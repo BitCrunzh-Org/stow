@@ -13,7 +13,7 @@ need to remember a password.
 Sign in with a one-time email link implemented in the Ktor server:
 
 - A random 256-bit token, stored only as a hash, valid for 15 minutes, used once.
-- Sessions are random tokens stored hashed in Postgres; the phone keeps its
+- Sessions are random tokens stored hashed in MariaDB; the phone keeps its
   session in the iOS Keychain or Android Keystore; the web app uses an
   HttpOnly, Secure, SameSite cookie.
 - Rate limits per email address and per IP address on link requests.

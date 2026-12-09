@@ -52,7 +52,7 @@ user with PTSD and a helper, and an autistic user without a helper).
 
 ```
 iPhone app (Compose) ─HTTPS─┐
-                           ├──> Stow server (Ktor) ──> PostgreSQL
+                           ├──> Stow server (Ktor) ──> MariaDB
 Helper web app (Wasm) ─────┘          │            │
                                       │            └──> EU email provider (sign-in links, alerts)
                                       └──> Apple push service: content-free "sync" nudge
@@ -103,11 +103,12 @@ re-planning", "Making room", "Waiting list", "Push the rest of the day").
 
 ## 7. Hosting
 
-- Trial host: Hetzner Cloud, Germany. One VM runs API, PostgreSQL and the
-  helper web app via Docker Compose.
+- Trial host: the owner's NAS in Denmark. The server (API, helper web app,
+  print pages) runs as a Docker container; data is in the NAS's MariaDB.
+  Details in ADR-0010.
 - Self-hosting: the same `docker compose up` with a domain and an SMTP account,
   documented in the repo.
-- Backups: nightly encrypted database dump to storage in Germany, kept 14 days.
+- Backups: nightly encrypted database dump to storage off the NAS in the EU, kept 14 days.
 - Email: an EU mail provider (for example Brevo, France) or any SMTP server.
 
 ## 8. Privacy and data rules (hard boundaries)
@@ -155,7 +156,8 @@ that file.
 ## 11. Open questions
 
 - Apple Developer account: personal or company.
-- Hosting: confirm Hetzner Cloud.
+- NAS: model and CPU type (amd64 or arm64), MariaDB version, and how it is
+  reached from the internet (domain or dynamic DNS, port 443).
 - Domain name for the helper app and email.
 - Target week for the trial.
 - How much the owner wants to read or change the code himself.

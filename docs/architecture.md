@@ -13,7 +13,7 @@ What the app must do is defined in [`specs/000-product/`](../specs/000-product/)
 ## Overview
 
 ```
- iPhone / Android app ───┐                          ┌──> PostgreSQL
+ iPhone / Android app ───┐                          ┌──> MariaDB (on the NAS)
  (Compose Multiplatform)  │                          │
                           ├──HTTPS──> Stow server ───┼──> Scheduler (re-planning, alerts)
  Helper web app ──────────┤          (Ktor, JVM)     │
@@ -30,12 +30,12 @@ What the app must do is defined in [`specs/000-product/`](../specs/000-product/)
 | Language | Kotlin 2.5 everywhere except the thin Apple Watch UI | [ADR-0002](adr/0002-kotlin-multiplatform.md) |
 | User app | Compose Multiplatform app for iPhone and Android, sharing UI and logic | [ADR-0003](adr/0003-compose-multiplatform-user-app.md) |
 | Helper app | Compose Multiplatform for Web (Kotlin/Wasm), reusing the user screens | [ADR-0004](adr/0004-helper-web-app.md) |
-| Backend | Ktor server on the JVM, PostgreSQL, Exposed, Flyway, db-scheduler | [ADR-0005](adr/0005-backend.md) |
+| Backend | Ktor server on the JVM, MariaDB, Exposed, Flyway, db-scheduler | [ADR-0005](adr/0005-backend.md) |
 | Planner | Pure, deterministic Kotlin module in common code; the server decides | [ADR-0006](adr/0006-shared-planner.md) |
 | Offline and sync | SQLDelight on the phone, action queue up, change feed down | [ADR-0007](adr/0007-offline-sync.md) |
 | Reminders | Local notifications on the device; push only as a content-free nudge, sent directly to APNs/FCM | [ADR-0008](adr/0008-reminders.md) |
-| Sign-in | One-time email links implemented in Ktor, sessions in Postgres | [ADR-0009](adr/0009-sign-in.md) |
-| Hosting | One Docker Compose stack; trial on Hetzner Cloud, Germany; self-hostable | [ADR-0010](adr/0010-hosting.md) |
+| Sign-in | One-time email links implemented in Ktor, sessions in MariaDB | [ADR-0009](adr/0009-sign-in.md) |
+| Hosting | Docker container on the owner's NAS in Denmark, with its MariaDB; self-hostable | [ADR-0010](adr/0010-hosting.md) |
 | Watch | Thin watch apps (SwiftUI + shared Kotlin; Compose for Wear OS), later | [ADR-0011](adr/0011-watch-apps.md) |
 | Print | Server-rendered HTML print pages from Ktor | [ADR-0012](adr/0012-print.md) |
 
@@ -107,13 +107,13 @@ BSD or similar, and must not send data to third parties.
 | Local database (phone) | SQLDelight | Apache-2.0 |
 | Notifications | Platform APIs behind an expect/actual interface: UNUserNotificationCenter (iOS), NotificationManager + AlarmManager (Android) | n/a |
 | Server | Ktor server (Netty) | Apache-2.0 |
-| Database access | PostgreSQL 18, Exposed, HikariCP | PostgreSQL / Apache-2.0 |
-| Migrations | Flyway (community edition) | Apache-2.0 |
-| Scheduled and background jobs | db-scheduler (jobs stored in Postgres) | Apache-2.0 |
+| Database access | MariaDB 11.4 LTS or newer, MariaDB Connector/J, Exposed, HikariCP | GPL-2.0 (server) / LGPL-2.1 (driver) / Apache-2.0 |
+| Migrations | Flyway (community edition, with `flyway-mysql` for MariaDB) | Apache-2.0 |
+| Scheduled and background jobs | db-scheduler (jobs stored in MariaDB) | Apache-2.0 |
 | Mail | Jakarta Mail (Eclipse Angus) over SMTP | EPL-2.0 / GPL-2.0 with Classpath exception |
 | Push nudges | Pushy (APNs) and FCM HTTP v1 calls with the Ktor client | MIT / n/a |
 | HTML for print pages | kotlinx.html | Apache-2.0 |
 | Logging (server) | SLF4J + Logback | MIT / EPL-1.0 |
-| Tests | kotlin.test, JUnit 5 (JVM), Kotest assertions, Compose UI tests, Testcontainers (Postgres), Maestro (phone end-to-end) | Apache-2.0 / EPL-2.0 / MIT |
+| Tests | kotlin.test, JUnit 5 (JVM), Kotest assertions, Compose UI tests, Testcontainers (MariaDB), Maestro (phone end-to-end) | Apache-2.0 / EPL-2.0 / MIT |
 | Lint and format | ktlint (via Spotless), detekt | MIT / Apache-2.0 |
 | iPhone builds | Xcode on a macOS runner, fastlane to TestFlight | MIT |
