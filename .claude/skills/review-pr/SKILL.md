@@ -34,7 +34,8 @@ Argument: PR number (`$ARGUMENTS`).
      `gh pr review $ARGUMENTS --request-changes --body "<summary>"`
    The summary lists: verdict, blocking findings, ACs verified by tests, and
    anything the owner must verify manually.
-6. If the PR touches `specs/000-product/`, `specs/trial-readiness.md` or
+6. If the PR touches `specs/000-product/`, `docs/architecture.md`, `docs/adr/`,
+   `specs/trial-readiness.md` or
    `.github/workflows/`, or carries the `spec-change` label, never approve.
    Still post your findings, then submit a comment-only review
    (`gh pr review $ARGUMENTS --comment`) whose summary starts with

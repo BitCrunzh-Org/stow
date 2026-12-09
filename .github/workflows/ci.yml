@@ -16,21 +16,22 @@ jobs:
   build:
     name: build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-java@v4
         with:
-          node-version: "24"
+          distribution: temurin
+          java-version: "21"
 
-      - name: Lint, type check and test
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Lint and test (JVM, common, Wasm)
         shell: bash
         run: |
-          if [ ! -f package.json ]; then
-            echo "::notice::No workspace yet (the first skeleton task adds it). Skipping build."
+          if [ ! -f gradlew ]; then
+            echo "::notice::No Gradle project yet (the first skeleton task adds it). Skipping build."
             exit 0
           fi
-          npm install -g pnpm@10
-          pnpm install --frozen-lockfile
-          pnpm verify
+          ./gradlew check --no-daemon

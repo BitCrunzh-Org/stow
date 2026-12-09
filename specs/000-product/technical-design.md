@@ -46,10 +46,14 @@ user with PTSD and a helper, and an autistic user without a helper).
 
 ## 3. Architecture
 
+> The maintained architecture is [`docs/architecture.md`](../../docs/architecture.md),
+> with decisions in [`docs/adr/`](../../docs/adr/). Where they differ from §3, §4,
+> §6 or §7 here, the architecture file and accepted ADRs win.
+
 ```
-iPhone app (Expo) ──HTTPS──┐
-                           ├──> API server (Node + Hono) ──> PostgreSQL
-Helper web app (React) ────┘          │            │
+iPhone app (Compose) ─HTTPS─┐
+                           ├──> Stow server (Ktor) ──> MariaDB
+Helper web app (Wasm) ─────┘          │            │
                                       │            └──> EU email provider (sign-in links, alerts)
                                       └──> Apple push service: content-free "sync" nudge
 ```
@@ -58,23 +62,14 @@ Helper web app (React) ────┘          │            │
   period, or the day ends. It saves the result and the move history.
 - The phone keeps a copy of the user's plan (SQLite) and schedules its own local
   notifications from it. It works offline and syncs when back online.
-- The planner package is pure TypeScript and runs unchanged on server and
+- The planner module is common Kotlin and runs unchanged on server and
   phone, so the phone can preview a re-plan (for example "Push the rest of
   today") before the server confirms it.
 
 ## 4. Stack and repository layout
 
-- TypeScript everywhere, strict mode. Node 24 LTS. pnpm workspaces.
-- `packages/domain` — task model, statuses, permissions, presets. Pure TS, no I/O.
-- `packages/planner` — the rule-based planner (§5). Pure TS, depends only on
-  `domain`. No clock reads, no randomness: time is passed in.
-- `apps/api` — Hono HTTP API, Drizzle ORM, PostgreSQL 18, scheduled jobs.
-- `apps/mobile` — Expo SDK 58 (React Native 0.88), Expo Router,
-  expo-notifications, expo-sqlite.
-- `apps/helper-web` — React + Vite, served by the API host.
-- Tests: Vitest for packages and API; React Native Testing Library for mobile
-  screens; Playwright for helper web flows where needed.
-- Lint and format: ESLint + Prettier. Type check with `tsc --noEmit`.
+See [`docs/architecture.md`](../../docs/architecture.md) and the ADRs. The
+owner chose Kotlin Multiplatform on 2026-12-09 (ADR-0002).
 
 ## 5. Planner
 
@@ -108,11 +103,12 @@ re-planning", "Making room", "Waiting list", "Push the rest of the day").
 
 ## 7. Hosting
 
-- Trial host: Hetzner Cloud, Germany. One VM runs API, PostgreSQL and the
-  helper web app via Docker Compose.
+- Trial host: the owner's NAS in Denmark. The server (API, helper web app,
+  print pages) runs as a Docker container; data is in the NAS's MariaDB.
+  Details in ADR-0010.
 - Self-hosting: the same `docker compose up` with a domain and an SMTP account,
   documented in the repo.
-- Backups: nightly encrypted database dump to storage in Germany, kept 14 days.
+- Backups: nightly encrypted database dump to storage off the NAS in the EU, kept 14 days.
 - Email: an EU mail provider (for example Brevo, France) or any SMTP server.
 
 ## 8. Privacy and data rules (hard boundaries)
@@ -137,9 +133,9 @@ These are blocking rules for every PR.
 
 ## 9. Distribution
 
-- iPhone builds go to testers through TestFlight, built with EAS Build. This
-  needs an Apple Developer Program membership.
-- Text and layout fixes during the trial may ship as Expo over-the-air updates.
+- iPhone builds go to testers through TestFlight, built on a Mac (Xcode, fastlane).
+  This needs an Apple Developer Program membership.
+- Fixes during the trial ship as new TestFlight builds.
 - The helper web app is a normal web address.
 
 ## 10. Build phases
@@ -160,7 +156,8 @@ that file.
 ## 11. Open questions
 
 - Apple Developer account: personal or company.
-- Hosting: confirm Hetzner Cloud.
+- NAS: model and CPU type (amd64 or arm64), MariaDB version, and how it is
+  reached from the internet (domain or dynamic DNS, port 443).
 - Domain name for the helper app and email.
 - Target week for the trial.
 - How much the owner wants to read or change the code himself.

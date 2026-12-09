@@ -57,16 +57,14 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-java@v4
         if: steps.rounds.outputs.stop == 'false'
         with:
-          node-version: "24"
+          distribution: temurin
+          java-version: "21"
 
-      - name: Install dependencies
-        if: steps.rounds.outputs.stop == 'false' && hashFiles('pnpm-lock.yaml') != ''
-        run: |
-          npm install -g pnpm@10
-          pnpm install --frozen-lockfile
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.rounds.outputs.stop == 'false'
 
       - name: Run coding agent on review feedback
         if: steps.rounds.outputs.stop == 'false'
@@ -78,4 +76,4 @@ jobs:
           prompt: "/address-review ${{ github.event.pull_request.number }}"
           claude_args: |
             --max-turns 60
-            --allowedTools "Read,Grep,Glob,Edit,Write,Bash(pnpm:*),Bash(git:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh api:*)"
+            --allowedTools "Read,Grep,Glob,Edit,Write,Bash(./gradlew:*),Bash(git:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh api:*)"

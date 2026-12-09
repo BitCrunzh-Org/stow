@@ -20,5 +20,5 @@
 
 - [ ] Tests were written before the implementation (separate commits)
 - [ ] No tests were removed, skipped or weakened
-- [ ] `pnpm verify` passes locally
+- [ ] `./gradlew check` passes locally
 - [ ] No change to the privacy rules (design §8); no task text in logs, emails or push payloads
