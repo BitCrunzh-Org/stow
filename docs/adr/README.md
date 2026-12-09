@@ -16,7 +16,7 @@ record; PRs that add or change records are labelled `spec-change`.
 | [0003](0003-compose-multiplatform-user-app.md) | Compose Multiplatform for the user app on iPhone and Android | Proposed |
 | [0004](0004-helper-web-app.md) | Helper web app in Compose for Web (Kotlin/Wasm) | Proposed |
 | [0005](0005-backend.md) | Ktor server with PostgreSQL | Proposed |
-| [0006](0006-shared-planner.md) | Shared, deterministic planner package; the server decides | Proposed |
+| [0006](0006-shared-planner.md) | Shared, deterministic planner module; the server decides | Proposed |
 | [0007](0007-offline-sync.md) | Own offline sync: action queue up, change feed down | Proposed |
 | [0008](0008-reminders.md) | Local reminders; push only as content-free nudges | Proposed |
 | [0009](0009-sign-in.md) | Email-link sign-in implemented in Ktor | Proposed |

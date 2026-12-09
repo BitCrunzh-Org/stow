@@ -1,4 +1,4 @@
-# ADR-0006: Shared, deterministic planner package; the server decides
+# ADR-0006: Shared, deterministic planner module; the server decides
 
 **Status:** Proposed\
 **Date:** 2026-12-09
