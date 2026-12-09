@@ -1,0 +1,81 @@
+name: Claude address review
+
+# The coding agent's response loop. When the reviewer requests changes, the
+# agent fixes or rebuts each blocking comment and pushes. The push triggers a
+# new review. After MAX_ROUNDS change requests the loop stops and a human is
+# asked to step in.
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+concurrency:
+  group: claude-fix-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  MAX_ROUNDS: 3
+
+jobs:
+  address:
+    if: >-
+      github.event.review.state == 'changes_requested' &&
+      github.event.review.user.type == 'Bot' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(github.event.pull_request.labels.*.name, 'needs-human') &&
+      !contains(github.event.pull_request.labels.*.name, 'spec-change')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - name: Check round limit
+        id: rounds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          rounds=$(gh api "repos/$REPO/pulls/$PR/reviews" --paginate \
+            --jq '[.[] | select(.user.type == "Bot" and .state == "CHANGES_REQUESTED")] | length')
+          echo "Change-request rounds so far: $rounds"
+          if [ "$rounds" -gt "$MAX_ROUNDS" ]; then
+            gh pr edit "$PR" --repo "$REPO" --add-label needs-human
+            gh pr comment "$PR" --repo "$REPO" --body "Agents did not converge after $MAX_ROUNDS review rounds. Labelled \`needs-human\`; auto-merge stays blocked until the owner decides."
+            echo "stop=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stop=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v6
+        if: steps.rounds.outputs.stop == 'false'
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        if: steps.rounds.outputs.stop == 'false'
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        if: steps.rounds.outputs.stop == 'false' && hashFiles('pnpm-lock.yaml') != ''
+        run: |
+          npm install -g pnpm@10
+          pnpm install --frozen-lockfile
+
+      - name: Run coding agent on review feedback
+        if: steps.rounds.outputs.stop == 'false'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The review that triggers this run is posted by the Claude app.
+          allowed_bots: "claude"
+          prompt: "/address-review ${{ github.event.pull_request.number }}"
+          claude_args: |
+            --max-turns 60
+            --allowedTools "Read,Grep,Glob,Edit,Write,Bash(pnpm:*),Bash(git:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh api:*)"

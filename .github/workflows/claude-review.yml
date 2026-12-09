@@ -1,0 +1,88 @@
+name: Claude review
+
+# The reviewer agent. Runs on every PR update, posts inline comments and an
+# APPROVE / REQUEST_CHANGES review, and exposes the verdict as the required
+# status check "review-gate".
+#
+# review-gate passes on the head commit when either
+#   - the reviewer bot approved it, or
+#   - an owner (vars.REVIEW_GATE_OWNERS, default "bitcrunzh") approved it.
+# Owner-only PRs (spec-change label, specs/000-product, trial-readiness.md, workflows)
+# are never approved by the bot, so the owner's approval is what opens the
+# gate. An owner's latest "changes requested" on the head always fails.
+#
+# When a person submits or dismisses a review, review-gate-refresh.yml
+# re-runs this workflow's latest run for the head commit. A re-run
+# (run_attempt > 1) skips the agent and only recomputes the verdict, so the
+# required check flips in place instead of a second "review-gate" check
+# appearing in another check suite.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: review-gate
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        if: github.run_attempt == 1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Run reviewer agent
+        if: github.run_attempt == 1
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Pushes from the fixer agent come from the Claude app.
+          allowed_bots: "claude"
+          prompt: "/review-pr ${{ github.event.pull_request.number }}"
+          claude_args: |
+            --max-turns 40
+            --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr review:*),Bash(gh pr comment:*),Bash(gh api:*),Bash(git log:*),Bash(git diff:*),mcp__github_inline_comment__create_inline_comment"
+
+      - name: Enforce verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          OWNERS: ${{ vars.REVIEW_GATE_OWNERS || 'bitcrunzh' }}
+        run: |
+          reviews=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --paginate --jq '.[]' | jq -s '.')
+          verdict() {
+            echo "$reviews" | jq -r --arg sha "$HEAD_SHA" --arg owners ",${OWNERS,,}," --arg who "$1" '
+              [ .[]
+                | select(.commit_id == $sha)
+                | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")
+                | select(if $who == "bot"
+                         then .user.type == "Bot"
+                         else ((.user.login | ascii_downcase) as $l | $owners | contains("," + $l + ",")) end)
+              ] | last | .state // "NONE"'
+          }
+          bot=$(verdict bot)
+          owner=$(verdict owner)
+          echo "Head $HEAD_SHA: reviewer bot=$bot, owner=$owner (owners: $OWNERS)"
+          if [ "$owner" = "CHANGES_REQUESTED" ]; then
+            echo "::error::An owner requested changes on this commit."
+            exit 1
+          fi
+          if [ "$bot" = "APPROVED" ] || [ "$owner" = "APPROVED" ]; then
+            exit 0
+          fi
+          echo "::error::Neither the reviewer nor an owner approved this commit."
+          exit 1

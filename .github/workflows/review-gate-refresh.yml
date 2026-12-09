@@ -1,0 +1,41 @@
+name: Review gate refresh
+
+# When a person submits or dismisses a review, re-run the latest "Claude
+# review" run for the PR's head commit so the required "review-gate" check
+# re-reads the reviews. The re-run skips the reviewer agent
+# (run_attempt > 1) and only recomputes the verdict. Bot reviews are posted
+# from inside that run, before its verdict step, so they need no refresh.
+
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  refresh:
+    if: github.event.review.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Re-run review-gate for the head commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=$(gh api "repos/$REPO/actions/workflows/claude-review.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=1" \
+            --jq '.workflow_runs[0] | select(. != null) | "\(.id) \(.status)"')
+          if [ -z "$run" ]; then
+            echo "No Claude review run for $HEAD_SHA yet; its verdict step will read the current reviews."
+            exit 0
+          fi
+          read -r id status <<< "$run"
+          if [ "$status" != "completed" ]; then
+            echo "Run $id is $status; its verdict step will read the current reviews."
+            exit 0
+          fi
+          gh api -X POST "repos/$REPO/actions/runs/$id/rerun"
+          echo "Re-ran Claude review run $id for $HEAD_SHA."

@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Lint, type check and test
+        shell: bash
+        run: |
+          if [ ! -f package.json ]; then
+            echo "::notice::No workspace yet (the first skeleton task adds it). Skipping build."
+            exit 0
+          fi
+          npm install -g pnpm@10
+          pnpm install --frozen-lockfile
+          pnpm verify
