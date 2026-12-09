@@ -1,22 +1,24 @@
 # 001 — Workspace skeleton, task model and planner core
 
-**Design:** `specs/000-product/technical-design.md` §4, §5, §10 phases 1–2\
+**Design:** `specs/000-product/technical-design.md` §5, §10 phases 1–2; `docs/architecture.md`; ADR-0002, ADR-0006
+**Depends on:** ADR-0002 to ADR-0006 being Accepted (PR 6)\
 **Product spec:** `specs/000-product/spec-tasks-and-replanning.md` (cited below as *Tasks*)
 
 ## Goal
 
-Set up the TypeScript workspace and build the two pure packages everything
-else depends on: `@stow/domain` (the task model) and `@stow/planner` (the
-rule-based re-planner). When this slice is done, every re-planning rule in
+Set up the Gradle Kotlin Multiplatform build and the two pure modules
+everything else depends on: `shared/domain` (the task model) and
+`shared/planner` (the rule-based re-planner). When this slice is done, every re-planning rule in
 the tasks spec runs and is tested without any app, server or database.
 
 ## In scope
 
-- pnpm workspace, strict TypeScript, Vitest, ESLint, Prettier, `pnpm verify`,
-  CI green.
-- `@stow/domain`: task fields and type defaults, occurrences and statuses,
+- Gradle (Kotlin DSL, version catalog, wrapper), Kotlin 2.5 Multiplatform
+  with JVM, Android, iOS and Wasm targets for the shared modules, kotlin.test,
+  ktlint (Spotless) and detekt, `./gradlew check`, CI green.
+- `shared/domain`: task fields and type defaults, occurrences and statuses,
   repeat rules, capacity, waking hours, busy time, user settings defaults.
-- `@stow/planner`: day load, slot finding, automatic re-planning, task order,
+- `shared/planner`: day load, slot finding, automatic re-planning, task order,
   making room, waiting list, cancel near next repeat, push the rest of the
   day, undo of a move, "keeps sliding" signal, signals for helper notes.
 
@@ -41,8 +43,9 @@ later slice's job.
 
 ### Workspace
 
-- **AC-1** `pnpm install` and `pnpm verify` (lint, type check, all tests) pass
-  on a clean checkout and in the CI `build` job. *(design §4)*
+- **AC-1** `./gradlew check` (ktlint, detekt, all JVM, common and Wasm tests)
+  passes on a clean checkout and in the CI `build` job, and both shared modules
+  compile for the iOS targets on macOS. *(architecture: Repository layout)*
 
 ### Task model
 
@@ -139,8 +142,9 @@ later slice's job.
 ### Signals and guarantees
 
 - **AC-22** The planner is deterministic (same input, same output) and the
-  `domain` and `planner` source contains no I/O, logging, `Date.now()`,
-  `new Date()` without arguments, or `Math.random()`. *(design §5, §8; CLAUDE.md)*
+  `domain` and `planner` main source sets contain no I/O, logging,
+  `Clock.System`, `Random`, or platform-specific (`actual`) code.
+  *(design §5, §8; CLAUDE.md; ADR-0006)*
 - **AC-23** The planner returns signals for later slices: *entered waiting
   list*, *Done by at risk* (AC-18), and *keeps sliding* the first time an
   occurrence reaches 3 moves (once per task). *(Tasks: Waiting list, Moved many times; Helpers: Alerts)*

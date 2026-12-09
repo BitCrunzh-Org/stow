@@ -2,10 +2,11 @@
 
 Each task is one PR. Test-writer first, then implementer.
 
-- [ ] **T-1 Workspace skeleton** — pnpm workspace, strict TS config, ESLint,
-      Prettier, Vitest, `pnpm verify`, empty `@stow/domain` and
-      `@stow/planner` packages with one trivial test each. *(AC-1)*
-- [ ] **T-2 Time and task model** — `time.ts`, `task.ts`, `settings.ts`,
+- [ ] **T-1 Build skeleton** — Gradle wrapper, version catalog, Kotlin
+      Multiplatform convention plugin, Spotless/ktlint, detekt, empty
+      `shared/domain` and `shared/planner` modules with one trivial test each.
+      *(AC-1)*
+- [ ] **T-2 Time and task model** — `Time.kt`, `Task.kt`, `Settings.kt`,
       type defaults. *(AC-2, AC-3, AC-6)*
 - [ ] **T-3 Repeats and occurrences** — repeat expansion and occurrence
       statuses. Waits for open question 3 for month-end rules. *(AC-4, AC-5)*

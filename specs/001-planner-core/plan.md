@@ -1,79 +1,85 @@
 # 001 — Plan
 
-## Workspace (AC-1)
+## Build (AC-1)
 
-- Root `package.json` (private), `pnpm-workspace.yaml` with `packages/*` and
-  `apps/*`, `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`,
-  ES2023, NodeNext), ESLint flat config, Prettier.
-- Root scripts: `lint`, `typecheck`, `test`, and `verify` = all three.
-- Each package: `src/`, `test/`, `package.json` (`@stow/<name>`), `tsconfig.json`,
-  Vitest. No build step needed yet; packages are consumed as TS source.
+- Gradle with Kotlin DSL, `gradle/libs.versions.toml`, wrapper committed,
+  JDK 21.
+- A convention plugin in `build-logic/` applies Kotlin Multiplatform with the
+  targets `jvm`, `androidTarget`, `iosArm64`, `iosSimulatorArm64` and
+  `wasmJs`, plus Spotless (ktlint) and detekt.
+- Modules: `:shared:domain`, `:shared:planner` (depends on `domain`).
+- Dependencies allowed in these modules: Kotlin stdlib, kotlinx-datetime,
+  kotlinx-serialization. Tests: kotlin.test, Kotest assertions.
+- `./gradlew check` runs everything CI runs on Linux. iOS compilation is
+  checked on macOS (a CI job added in a later slice).
 
 ## Time representation
 
-No `Date` inside the packages. The planner uses:
+The planner never reads the clock. It uses kotlinx-datetime value types:
 
-- `LocalDate` — `'YYYY-MM-DD'` string with helpers (`addDays`, `weekday`,
-  `compare`, `daysBetween`) implemented on integer day numbers.
-- `Minutes` — minutes since local midnight (0–1439).
-- `Now` — `{ date: LocalDate, minutes: Minutes }`, always passed in.
+- `LocalDate` for days, `LocalTime` (minute precision) for times of day.
+- `Now(date: LocalDate, time: LocalTime)`, always passed in.
 
-Daylight-saving and time zones are handled by the apps when they convert to
+Daylight saving and time zones are handled by the apps when they convert to
 instants (later slice), so the planner never sees a 23- or 25-hour day.
 
-## `@stow/domain` (AC-2 … AC-6)
+## `shared/domain` (AC-2 … AC-6)
 
-| Module | Contents | ACs |
+Package `app.stow.domain`.
+
+| File | Contents | ACs |
 | --- | --- | --- |
-| `time.ts` | `LocalDate`, `Minutes`, `Now`, date helpers | all |
-| `task.ts` | `Task` (all fields from *Tasks* "Task fields"), `TaskType`, `Priority`, `Energy` (1–3), `TimeMode`, `PreferredTime`, `IfNotDone`; `createTask(input)` applying `TYPE_DEFAULTS` | AC-2, AC-3 |
-| `repeat.ts` | `RepeatRule` union; `occurrencesBetween(task, from, to)`; `nextOccurrenceAfter(task, date)` | AC-4 |
-| `occurrence.ts` | `Occurrence` (`taskId`, `date`, `time?`, `status`, `moveCount`, `handPlaced`, `waitingSince?`, `notMoved?`), `OccurrenceStatus` | AC-5 |
-| `capacity.ts` | `DayLimits` per weekday, `WakingHours` per weekday, `BusyBlock` (days, start, end, energy, restAfter, pauses) | AC-7, AC-8 |
-| `settings.ts` | `UserSettings` and `DEFAULT_SETTINGS` | AC-6 |
+| `Time.kt` | `Now`, date helpers (weekday, days between) | all |
+| `Task.kt` | `Task` (all fields from *Tasks* "Task fields"), enums `TaskType`, `Priority`, `TimeMode`, `PreferredTime`, `IfNotDone`; `Energy` (1–3, value class); `Task.create(...)` applying `TypeDefaults` | AC-2, AC-3 |
+| `Repeat.kt` | sealed `RepeatRule`; `occurrencesBetween(task, from, to)`; `nextOccurrenceAfter(task, date)` | AC-4 |
+| `Occurrence.kt` | `Occurrence` (`taskId`, `date`, `time`, `status`, `moveCount`, `handPlaced`, `waitingSince`, `notMoved`), enum `OccurrenceStatus` | AC-5 |
+| `Capacity.kt` | `DayLimits` per weekday, `WakingHours` per weekday, `BusyBlock` (days, start, end, energy, restAfter, pauses) | AC-7, AC-8 |
+| `Settings.kt` | `UserSettings` and `UserSettings.DEFAULT` | AC-6 |
 
-## `@stow/planner` (AC-7 … AC-24)
+## `shared/planner` (AC-7 … AC-24)
 
-Public API (one entry point, pure functions):
+Package `app.stow.planner`. Public API (one object, pure functions):
 
-```ts
-type PlanInput = { now: Now; tasks: Task[]; occurrences: Occurrence[];
-                   limits: DayLimits; waking: WakingHours; busy: BusyBlock[];
-                   settings: UserSettings };
-type Move = { taskId; from: Slot; to: Slot | 'waiting' | 'cancelled';
-              reason: 'automatic' | 'push' | 'by-hand' | { madeRoomFor: string };
-              actor: 'planner' | 'user' | 'helper' };
-type Signal = { kind: 'entered-waiting' | 'done-by-at-risk' | 'keeps-sliding'; taskId; date };
-type PlanResult = { occurrences: Occurrence[]; moves: Move[]; signals: Signal[] };
+```kotlin
+data class PlanInput(val now: Now, val tasks: List<Task>, val occurrences: List<Occurrence>,
+                     val limits: DayLimits, val waking: WakingHours,
+                     val busy: List<BusyBlock>, val settings: UserSettings)
+data class Move(val taskId: TaskId, val from: Slot, val to: MoveTarget,   // Slot, Waiting or Cancelled
+                val reason: MoveReason, val actor: Actor)                // Automatic, Push, ByHand, MadeRoomFor(id)
+data class Signal(val kind: SignalKind, val taskId: TaskId, val date: LocalDate)
+data class PlanResult(val occurrences: List<Occurrence>, val moves: List<Move>, val signals: List<Signal>)
 
-replan(input): PlanResult                    // AC-11 … AC-19, AC-23
-previewPushRestOfDay(input): PushPreview     // AC-20
-pushRestOfDay(input): PlanResult             // AC-20
-undoMoves(input, moves): PlanResult          // AC-20, AC-21
-dayLoad(input, date): DayLoad                // AC-7, AC-8
+object Planner {
+    fun replan(input: PlanInput): PlanResult                      // AC-11 … AC-19, AC-23
+    fun previewPushRestOfDay(input: PlanInput): PushPreview       // AC-20
+    fun pushRestOfDay(input: PlanInput): PlanResult               // AC-20
+    fun undoMoves(input: PlanInput, moves: List<Move>): PlanResult // AC-20, AC-21
+    fun dayLoad(input: PlanInput, date: LocalDate): DayLoad       // AC-7, AC-8
+}
 ```
 
 | Module | Responsibility | ACs |
 | --- | --- | --- |
-| `load.ts` | energy, count, level per day | AC-7, AC-8 |
-| `slots.ts` | `fits(…)`, `findSlot(…)` search order | AC-9, AC-10 |
-| `due.ts` | which occurrences need re-planning at `now` | AC-11 … AC-14 |
-| `order.ts` | comparator for placement order | AC-15 |
-| `room.ts` | making room, one level deep | AC-16 |
-| `waiting.ts` | waiting list, retry, Done by fallback | AC-17, AC-18 |
-| `repeats.ts` | cancel near next repeat, no pile-ups | AC-19 |
-| `push.ts` | preview, apply, same-day undo | AC-20 |
-| `moves.ts` | move records, undo | AC-21 |
-| `signals.ts` | signal rules | AC-23 |
+| `Load.kt` | energy, count, level per day | AC-7, AC-8 |
+| `Slots.kt` | `fits(…)`, `findSlot(…)` search order | AC-9, AC-10 |
+| `Due.kt` | which occurrences need re-planning at `now` | AC-11 … AC-14 |
+| `Order.kt` | `Comparator` for placement order | AC-15 |
+| `Room.kt` | making room, one level deep | AC-16 |
+| `Waiting.kt` | waiting list, retry, Done by fallback | AC-17, AC-18 |
+| `Repeats.kt` | cancel near next repeat, no pile-ups | AC-19 |
+| `Push.kt` | preview, apply, same-day undo | AC-20 |
+| `Moves.kt` | move records, undo | AC-21 |
+| `Signals.kt` | signal rules | AC-23 |
 
 ## Test strategy
 
-- Unit tests per module with Vitest, named after the AC.
+- Unit tests in `commonTest` with kotlin.test, run on JVM and Wasm, named
+  after the AC (backtick names).
 - Planner tests build scenarios with a small fixture builder
-  (`scenario().day('Tue').capacity(8, 6).task('Laundry', {energy: 2})…`) so a
+  (`scenario { day(TUESDAY) { capacity(8, 6) }; task("Laundry") { energy = 2 } }`) so a
   non-programmer can read them.
-- AC-22: a static test scans `packages/domain/src` and `packages/planner/src`
-  for forbidden calls; a property-style test runs `replan` twice on the same
+- AC-22: a JVM test scans `shared/domain/src/commonMain` and
+  `shared/planner/src/commonMain` for forbidden calls; a property-style test runs `replan` twice on the same
   input and compares results.
 - AC-24: one test file per worked example, with the spec's steps as comments.
 - No manual verification in this slice.
