@@ -56,13 +56,25 @@ later slice's job.
 - **AC-3** A field set on a single task overrides its type default, for example
   a Household task made Anchored. *(Tasks: Task types)*
 - **AC-4** Repeat rules expand to occurrences on the right dates for: none,
-  daily, chosen weekdays, every N days, monthly and yearly. *(Tasks: Task fields)*
+  daily, chosen weekdays, every N days, monthly on a day number, monthly on
+  the last day of the month, and yearly. A monthly repeat on day 29, 30 or 31
+  falls on the last day of any month that is shorter, in that same month; a
+  yearly repeat on 29 February falls on 28 February in other years. No
+  occurrence is skipped or moved into the next month. *(Tasks: Task fields;
+  owner answer to [#3](https://github.com/BitCrunzh-Org/stow/issues/3))*
 - **AC-5** Each occurrence has its own status (Planned, Done, Skipped, Moved,
   Cancelled, Waiting, Missed). Changing one occurrence never changes another
-  occurrence of the same series. *(Tasks: Task status and repetition)*
+  occurrence of the same series. When the planner moves an occurrence, its
+  status is Planned in the new slot and it keeps a move count and a moved
+  flag, which placement order (AC-15), the question after 3 moves and the
+  moved mark use. *(Tasks: Task status and repetition; owner answer to
+  [#4](https://github.com/BitCrunzh-Org/stow/issues/4))*
 - **AC-6** User settings default to: grace 60 min, waking hours 08:00–22:00
   every weekday, look-ahead 14 days, auto-move on, cancel near next repeat
-  2 days, ask after 3 moves, late marking 7 days. *(Tasks: Decided questions)*
+  2 days, ask after 3 moves, late marking 7 days, and times of day morning
+  08:00–12:00, afternoon 12:00–17:00, evening 17:00–22:00 (start included,
+  end excluded), which the user can adjust. *(Tasks: Decided questions; owner
+  answer to [#1](https://github.com/BitCrunzh-Org/stow/issues/1))*
 
 ### Day load
 
@@ -84,7 +96,10 @@ later slice's job.
   today if that part of today has not passed; if none fits, the nearest
   fitting slot at any time. Preferred time "any" goes straight to the nearest
   fitting slot. A task open for the day is placed on a day, not at a time.
-  *(Tasks: Finding a slot)* — **blocked by open question 1**
+  New start times for a fixed-time task are on a 30-minute grid (:00 or :30).
+  *(Tasks: Finding a slot; owner answers to
+  [#1](https://github.com/BitCrunzh-Org/stow/issues/1) and
+  [#2](https://github.com/BitCrunzh-Org/stow/issues/2))*
 
 ### When and what is re-planned
 
@@ -153,19 +168,16 @@ later slice's job.
   the waiting list") match the spec step by step. *(Tasks: Worked examples)* —
   **blocked by open questions 1 and 2**
 
-## Open questions
+## Answered questions
 
-These are not answered by the product spec. Each has a `spec-question` issue.
-Tasks that depend on them wait for the owner's answer.
+The owner answered these on 2026-12-09; the answers are in the ACs above.
 
-1. [#1](https://github.com/BitCrunzh-Org/stow/issues/1) **Time-of-day boundaries.** Where do morning, afternoon and evening start
-   and end? The spec uses them for preferred time of day but does not define
-   them. (Affects AC-10, AC-24.)
-2. [#2](https://github.com/BitCrunzh-Org/stow/issues/2) **Slot granularity.** On what grid are fixed-time slots searched (for
-   example every 15 minutes, or on the hour)? (Affects AC-10, AC-24.)
-3. [#3](https://github.com/BitCrunzh-Org/stow/issues/3) **Monthly repeats on days that do not exist** (31st in a 30-day month,
-   29 February yearly): last day of the month, or skip? (Affects AC-4.)
-4. [#4](https://github.com/BitCrunzh-Org/stow/issues/4) **"Moved" vs "Planned" after a move.** The status table says a Moved
-   occurrence "becomes Planned in the new slot". Should the move count and
-   "moved" mark be kept on the occurrence (needed for AC-15 and the moved
-   mark in the views spec) while its status is Planned? (Affects AC-5, AC-15.)
+1. [#1](https://github.com/BitCrunzh-Org/stow/issues/1) Times of day: morning 08:00–12:00, afternoon 12:00–17:00,
+   evening 17:00–22:00, adjustable by the user. (AC-6, AC-10)
+2. [#2](https://github.com/BitCrunzh-Org/stow/issues/2) Slot grid: 30 minutes. (AC-10)
+3. [#3](https://github.com/BitCrunzh-Org/stow/issues/3) Month end: "last day of the month" is its own repeat option; day
+   29–31 falls on the last day of shorter months, and the task editor warns
+   about this when the user picks day 29 or later (that warning belongs to the
+   task editor slice, not this one). (AC-4)
+4. [#4](https://github.com/BitCrunzh-Org/stow/issues/4) Move count: kept, with a moved flag, while the status is
+   Planned. (AC-5)
