@@ -1,6 +1,6 @@
 # ADR-0012: Print pages rendered by the server
 
-**Status:** Proposed\
+**Status:** Accepted\
 **Date:** 2026-12-09
 
 ## Context

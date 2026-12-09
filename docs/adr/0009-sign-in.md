@@ -1,6 +1,6 @@
 # ADR-0009: Email-link sign-in implemented in Ktor
 
-**Status:** Proposed\
+**Status:** Accepted\
 **Date:** 2026-12-09
 
 ## Context

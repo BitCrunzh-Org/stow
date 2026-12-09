@@ -1,6 +1,6 @@
 # ADR-0010: Docker container on the owner's NAS
 
-**Status:** Proposed\
+**Status:** Accepted\
 **Date:** 2026-12-09
 
 ## Context

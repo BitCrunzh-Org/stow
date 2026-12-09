@@ -61,7 +61,7 @@ context, so tests are derived from the spec and not from the implementation.
   a new ADR (status Proposed) in a PR labelled `spec-change`.
 - A PR that changes the architecture updates `docs/architecture.md` in the
   same PR.
-- While ADRs 0002–0012 are Proposed, no implementation task starts.
+- ADRs 0002–0012 were accepted by the owner on 2026-12-09 (PR #6); implementation may start, one task per PR.
 
 ## Architecture rules
 

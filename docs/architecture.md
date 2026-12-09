@@ -1,6 +1,6 @@
 # Stow architecture
 
-**Status:** Proposed, waiting for the owner's approval\
+**Status:** Accepted by the owner (PR #6, 2026-12-09)\
 **Last updated:** 2026-12-09
 
 This file describes how Stow is built *now*. It is kept up to date: a PR that

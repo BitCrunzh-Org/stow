@@ -1,6 +1,6 @@
 # ADR-0007: Own offline sync: action queue up, change feed down
 
-**Status:** Proposed\
+**Status:** Accepted\
 **Date:** 2026-12-09
 
 ## Context

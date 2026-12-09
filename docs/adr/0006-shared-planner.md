@@ -1,6 +1,6 @@
 # ADR-0006: Shared, deterministic planner module; the server decides
 
-**Status:** Proposed\
+**Status:** Accepted\
 **Date:** 2026-12-09
 
 ## Context

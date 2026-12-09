@@ -1,6 +1,6 @@
 # ADR-0004: Helper web app in Compose for Web (Kotlin/Wasm)
 
-**Status:** Proposed\
+**Status:** Accepted\
 **Date:** 2026-12-09
 
 ## Context
