@@ -7,7 +7,8 @@ name: Claude review
 # review-gate passes on the head commit when either
 #   - the reviewer bot approved it, or
 #   - an owner (vars.REVIEW_GATE_OWNERS, default "bitcrunzh") approved it.
-# Owner-only PRs (spec-change label, specs/000-product, trial-readiness.md, workflows)
+# Owner-only PRs (spec-change label, specs/000-product, docs/architecture.md,
+# docs/adr, trial-readiness.md, workflows)
 # are never approved by the bot, so the owner's approval is what opens the
 # gate. An owner's latest "changes requested" on the head always fails.
 #

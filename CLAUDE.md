@@ -51,15 +51,17 @@ context, so tests are derived from the spec and not from the implementation.
 - **Anchored tasks never move** by the planner (tasks spec). No code path may
   move an Anchored task except the user unanchoring it.
 
-## Tech stack
+## Architecture and decisions
 
-- TypeScript (strict) everywhere. Node 24 LTS. pnpm workspaces.
-- `apps/mobile`: Expo SDK 58 (React Native 0.88), Expo Router,
-  expo-notifications, expo-sqlite.
-- `apps/helper-web`: React + Vite.
-- `apps/api`: Hono, Drizzle ORM, PostgreSQL 18.
-- Tests: Vitest; React Native Testing Library for screens.
-- ESLint + Prettier; `tsc --noEmit` for type checks.
+- The current architecture is in `docs/architecture.md`; the decisions behind
+  it are ADRs in `docs/adr/`. Read both before choosing a library, framework
+  or pattern.
+- Only use frameworks and libraries that an **Accepted** ADR or the library
+  table in `docs/architecture.md` allows. Anything new, or a deviation, needs
+  a new ADR (status Proposed) in a PR labelled `spec-change`.
+- A PR that changes the architecture updates `docs/architecture.md` in the
+  same PR.
+- While ADRs 0002–0012 are Proposed, no implementation task starts.
 
 ## Architecture rules
 

@@ -46,6 +46,10 @@ user with PTSD and a helper, and an autistic user without a helper).
 
 ## 3. Architecture
 
+> The maintained architecture is [`docs/architecture.md`](../../docs/architecture.md),
+> with decisions in [`docs/adr/`](../../docs/adr/). Where they differ from §3, §4,
+> §6 or §7 here, the architecture file and accepted ADRs win.
+
 ```
 iPhone app (Expo) ──HTTPS──┐
                            ├──> API server (Node + Hono) ──> PostgreSQL
