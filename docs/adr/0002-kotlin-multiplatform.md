@@ -1,6 +1,6 @@
 # ADR-0002: Kotlin Multiplatform as the main language
 
-**Status:** Proposed (the owner chose Kotlin Multiplatform over TypeScript on 2026-12-09)\
+**Status:** Accepted (the owner chose Kotlin Multiplatform over TypeScript on 2026-12-09)\
 **Date:** 2026-12-09
 
 ## Context

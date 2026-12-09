@@ -1,6 +1,6 @@
 # ADR-0008: Local reminders; push only as content-free nudges
 
-**Status:** Proposed\
+**Status:** Accepted\
 **Date:** 2026-12-09
 
 ## Context

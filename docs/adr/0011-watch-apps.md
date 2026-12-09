@@ -1,6 +1,6 @@
 # ADR-0011: Thin native watch apps, later
 
-**Status:** Proposed\
+**Status:** Accepted\
 **Date:** 2026-12-09
 
 ## Context
