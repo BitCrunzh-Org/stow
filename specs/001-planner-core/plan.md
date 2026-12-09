@@ -31,10 +31,10 @@ Package `app.stow.domain`.
 | --- | --- | --- |
 | `Time.kt` | `Now`, date helpers (weekday, days between) | all |
 | `Task.kt` | `Task` (all fields from *Tasks* "Task fields"), enums `TaskType`, `Priority`, `TimeMode`, `PreferredTime`, `IfNotDone`; `Energy` (1–3, value class); `Task.create(...)` applying `TypeDefaults` | AC-2, AC-3 |
-| `Repeat.kt` | sealed `RepeatRule`; `occurrencesBetween(task, from, to)`; `nextOccurrenceAfter(task, date)` | AC-4 |
+| `Repeat.kt` | sealed `RepeatRule` (incl. `MonthlyOnDay`, `MonthlyLastDay`; day 29–31 clamps to month end); `occurrencesBetween(task, from, to)`; `nextOccurrenceAfter(task, date)` | AC-4 |
 | `Occurrence.kt` | `Occurrence` (`taskId`, `date`, `time`, `status`, `moveCount`, `handPlaced`, `waitingSince`, `notMoved`), enum `OccurrenceStatus` | AC-5 |
 | `Capacity.kt` | `DayLimits` per weekday, `WakingHours` per weekday, `BusyBlock` (days, start, end, energy, restAfter, pauses) | AC-7, AC-8 |
-| `Settings.kt` | `UserSettings` and `UserSettings.DEFAULT` | AC-6 |
+| `Settings.kt` | `UserSettings` and `UserSettings.DEFAULT`, incl. `TimesOfDay` boundaries; `SLOT_GRID_MINUTES = 30` | AC-6 |
 
 ## `shared/planner` (AC-7 … AC-24)
 
