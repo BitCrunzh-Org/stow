@@ -12,11 +12,11 @@ rest of today".
 
 ## Decision
 
-- The planner is a pure TypeScript package (`packages/planner`) with no I/O,
+- The planner is a pure Kotlin module in common code (`shared/planner`) with no I/O,
   no clock reads and no randomness. The same input always gives the same
   output, and every move carries a reason.
 - The server is the authority: it runs the planner and stores the result.
-- The phone runs the same package to preview results and to keep the plan
+- The phone runs the same module to preview results and to keep the plan
   sensible while offline; the server's result replaces the preview on sync.
 
 ## Alternatives considered

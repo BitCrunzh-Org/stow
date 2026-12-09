@@ -1,18 +1,22 @@
-# ADR-0012: Print from web layouts
+# ADR-0012: Print pages rendered by the server
 
 **Status:** Proposed\
 **Date:** 2026-12-09
 
 ## Context
 
-Printable day and week plans on paper are listed for later (views spec).
+Printable day and week plans on paper are listed for later (views spec). The
+helper web app draws on a canvas (ADR-0004), which prints poorly.
 
 ## Decision
 
-Add print layouts (print CSS) to the user and helper web apps for the day and
-week views. Users print from the browser or save as PDF. Only if testers need
-scheduled or emailed PDFs do we add server-side PDF rendering, as a new ADR.
+The Ktor server renders day and week plans as plain HTML pages with a print
+stylesheet (kotlinx.html), using the same permission and privacy rules as the
+API. Users and helpers open them from the apps and print or save as PDF from
+the browser. Server-side PDF files only if testers need scheduled or emailed
+plans, as a new ADR.
 
 ## Consequences
 
-No extra service. Print shows the same data and privacy rules as the screen.
+Print works the same from phone and web, with no extra service, and private
+tasks follow the same rules as on screen.

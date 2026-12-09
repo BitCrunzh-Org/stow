@@ -12,5 +12,5 @@ Rules:
 - Do not edit, delete, skip or weaken tests. If a test looks wrong, stop and
   report why instead of changing it.
 - Respect the package boundaries and safety rules in CLAUDE.md.
-- Run `pnpm verify` and make it pass before you finish.
+- Run `./gradlew check` and make it pass before you finish.
 - Finish by reporting: files changed, ACs now satisfied, anything left open.

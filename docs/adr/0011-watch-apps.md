@@ -12,8 +12,9 @@ watch screens.
 ## Decision
 
 - V1: no watch app; notifications reach the watch through iOS.
-- Later: a SwiftUI watch app added to the Expo project as an extra target, and
-  a Wear OS app in Kotlin with Compose for Wear OS. Both are thin: they show
+- Later: a SwiftUI watch app in the Xcode project (it can use the shared
+  Kotlin modules; the watchOS target is Beta), and a Wear OS app with Compose
+  for Wear OS that uses the shared modules directly. Both are thin: they show
   the next task and send Done or Postpone to the phone app, which owns the
   plan and the sync.
 

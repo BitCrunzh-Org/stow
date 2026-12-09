@@ -31,8 +31,8 @@ specs/000-product/*.md                  (product + technical design, owned by th
 
 | Role | Definition | May change | Must not change |
 | - | - | - | - |
-| test-writer | `.claude/agents/test-writer.md` | `**/test/**`, `**/*.test.ts(x)`, test fixtures | `**/src/**`, specs |
-| implementer | `.claude/agents/implementer.md` | `**/src/**`, package and build config, `tasks.md` checkboxes | tests (except compile fixes the test-writer agreed to), specs |
+| test-writer | `.claude/agents/test-writer.md` | test source sets (`**/src/*Test/**`), test fixtures | main source sets (`**/src/*Main/**`), specs |
+| implementer | `.claude/agents/implementer.md` | main source sets (`**/src/*Main/**`), Gradle build files, `tasks.md` checkboxes | tests (except compile fixes the test-writer agreed to), specs |
 | reviewer | `.claude/agents/reviewer.md` + `REVIEW.md` | nothing (comments and review verdict only) | any file |
 
 The test-writer always runs before the implementer for a task, in a separate
@@ -65,28 +65,25 @@ context, so tests are derived from the spec and not from the implementation.
 
 ## Architecture rules
 
-- Layout:
-  - `packages/domain` — task model, statuses, permissions and presets. Pure TS.
-  - `packages/planner` — rule-based planner. Pure TS, depends only on `domain`.
-  - `apps/api` — HTTP API, database, jobs, email, push nudges.
-  - `apps/mobile` — iPhone user app.
-  - `apps/helper-web` — helper web app.
-- `domain` and `planner` do no I/O: no network, database, file system, logging,
-  `Date.now()` or `Math.random()`. Time is passed in.
+- Layout: see `docs/architecture.md` ("Repository layout").
+- `shared/domain` and `shared/planner` are common Kotlin and do no I/O: no
+  network, database, file system, logging, `Clock.System`, or `Random`.
+  Time is passed in.
+- Only `server` may import JDBC, Exposed or Ktor server; only `actual`
+  implementations may call platform APIs.
 - The planner is deterministic and gives a reason for every move it makes.
-- Apps depend on packages, never the other way round. Apps never import each other.
+- Apps and `server` depend on `shared/*`, never the other way round.
 - Every helper request is checked against the permission model in
-  `packages/domain` on the server, before any data is read.
+  `shared/domain` on the server, before any data is read.
 - Data sent to a helper goes through one serializer that drops private-task
   content; never return a task row to a helper directly.
-- User-facing text lives in translation files (Danish first), not in components.
+- User-facing text lives in Compose resources (Danish first), not in code.
 
 ## Commands
 
-- Install: `pnpm install`
-- Everything CI runs: `pnpm verify` (lint, type check, tests)
-- Tests only: `pnpm test`
-- One package: `pnpm --filter @stow/planner test`
+- Everything CI runs: `./gradlew check` (lint, detekt, all JVM/common/Wasm tests)
+- One module: `./gradlew :shared:planner:allTests`
+- iOS tests (macOS only): `./gradlew iosSimulatorArm64Test`
 
 ## Pull requests
 

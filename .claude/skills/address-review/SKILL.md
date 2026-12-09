@@ -1,7 +1,7 @@
 ---
 name: address-review
 description: Coding-agent procedure for responding to a REQUEST_CHANGES review - fix or rebut every blocking comment, push, and let the reviewer re-review. Argument is the PR number.
-allowed-tools: Read, Grep, Glob, Edit, Write, Bash(pnpm:*), Bash(git:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr comment:*), Bash(gh api:*)
+allowed-tools: Read, Grep, Glob, Edit, Write, Bash(./gradlew:*), Bash(git:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr comment:*), Bash(gh api:*)
 ---
 
 # Address review feedback
@@ -23,6 +23,6 @@ test-writer when the finding is about tests). Follow CLAUDE.md role rules.
 3. `nit:` comments: fix if trivial, otherwise reply briefly. Never let nits
    expand the PR.
 4. Never delete, skip or weaken a test to make the review or CI pass.
-5. `pnpm verify` must be green.
+5. `./gradlew check` must be green.
 6. Commit `fix(T-n): address review` and `git push`. The push triggers the
    reviewer again.

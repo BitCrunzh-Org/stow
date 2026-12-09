@@ -10,8 +10,8 @@ must be possible (product decisions).
 
 ## Decision
 
-- Ship the backend as one Docker Compose stack: API (also serving the helper
-  web app), PostgreSQL and a Caddy reverse proxy with automatic HTTPS.
+- Ship the backend as one Docker Compose stack: Ktor server (also serving the helper
+  web app and print pages), PostgreSQL and a Caddy reverse proxy with automatic HTTPS.
 - Trial host: one Hetzner Cloud VM in Germany (German company, EU data
   centres), with Hetzner's data processing agreement.
 - Nightly encrypted database backups to storage in Germany, kept 14 days.

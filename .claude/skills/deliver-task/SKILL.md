@@ -19,7 +19,7 @@ You are the coordinator. You do not write tests or production code yourself.
 5. **Pre-review (optional, recommended).** Run the `reviewer` subagent
    locally. If it finds blocking issues, send them back to the implementer
    (or to the test-writer for test issues) and repeat once.
-6. **Verify.** `pnpm verify` must be green.
+6. **Verify.** `./gradlew check` must be green.
 7. **Open the PR.** Push the branch and run
    `gh pr create --title "T-n: <summary>" --body-file <body>` using
    `.github/pull_request_template.md` filled in: task ID, ACs covered, tests

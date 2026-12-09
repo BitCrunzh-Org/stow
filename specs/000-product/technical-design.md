@@ -51,9 +51,9 @@ user with PTSD and a helper, and an autistic user without a helper).
 > §6 or §7 here, the architecture file and accepted ADRs win.
 
 ```
-iPhone app (Expo) ──HTTPS──┐
-                           ├──> API server (Node + Hono) ──> PostgreSQL
-Helper web app (React) ────┘          │            │
+iPhone app (Compose) ─HTTPS─┐
+                           ├──> Stow server (Ktor) ──> PostgreSQL
+Helper web app (Wasm) ─────┘          │            │
                                       │            └──> EU email provider (sign-in links, alerts)
                                       └──> Apple push service: content-free "sync" nudge
 ```
@@ -62,23 +62,14 @@ Helper web app (React) ────┘          │            │
   period, or the day ends. It saves the result and the move history.
 - The phone keeps a copy of the user's plan (SQLite) and schedules its own local
   notifications from it. It works offline and syncs when back online.
-- The planner package is pure TypeScript and runs unchanged on server and
+- The planner module is common Kotlin and runs unchanged on server and
   phone, so the phone can preview a re-plan (for example "Push the rest of
   today") before the server confirms it.
 
 ## 4. Stack and repository layout
 
-- TypeScript everywhere, strict mode. Node 24 LTS. pnpm workspaces.
-- `packages/domain` — task model, statuses, permissions, presets. Pure TS, no I/O.
-- `packages/planner` — the rule-based planner (§5). Pure TS, depends only on
-  `domain`. No clock reads, no randomness: time is passed in.
-- `apps/api` — Hono HTTP API, Drizzle ORM, PostgreSQL 18, scheduled jobs.
-- `apps/mobile` — Expo SDK 58 (React Native 0.88), Expo Router,
-  expo-notifications, expo-sqlite.
-- `apps/helper-web` — React + Vite, served by the API host.
-- Tests: Vitest for packages and API; React Native Testing Library for mobile
-  screens; Playwright for helper web flows where needed.
-- Lint and format: ESLint + Prettier. Type check with `tsc --noEmit`.
+See [`docs/architecture.md`](../../docs/architecture.md) and the ADRs. The
+owner chose Kotlin Multiplatform on 2026-12-09 (ADR-0002).
 
 ## 5. Planner
 
@@ -141,9 +132,9 @@ These are blocking rules for every PR.
 
 ## 9. Distribution
 
-- iPhone builds go to testers through TestFlight, built with EAS Build. This
-  needs an Apple Developer Program membership.
-- Text and layout fixes during the trial may ship as Expo over-the-air updates.
+- iPhone builds go to testers through TestFlight, built on a Mac (Xcode, fastlane).
+  This needs an Apple Developer Program membership.
+- Fixes during the trial ship as new TestFlight builds.
 - The helper web app is a normal web address.
 
 ## 10. Build phases
