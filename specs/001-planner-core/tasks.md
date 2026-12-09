@@ -9,11 +9,12 @@ Each task is one PR. Test-writer first, then implementer.
 - [ ] **T-2 Time and task model** — `Time.kt`, `Task.kt`, `Settings.kt`,
       type defaults. *(AC-2, AC-3, AC-6)*
 - [ ] **T-3 Repeats and occurrences** — repeat expansion and occurrence
-      statuses. Waits for open question 3 for month-end rules. *(AC-4, AC-5)*
+      statuses. Waits for open question 3 ([#3](https://github.com/BitCrunzh-Org/stow/issues/3)) for month-end rules
+      and question 4 ([#4](https://github.com/BitCrunzh-Org/stow/issues/4)) for the move count. *(AC-4, AC-5)*
 - [ ] **T-4 Capacity and day load** — limits, waking hours, busy time, load
       levels. *(AC-7, AC-8)*
 - [ ] **T-5 Finding a slot** — fit rules and search order. Waits for open
-      questions 1 and 2. *(AC-9, AC-10)*
+      questions 1 and 2 ([#1](https://github.com/BitCrunzh-Org/stow/issues/1), [#2](https://github.com/BitCrunzh-Org/stow/issues/2)). *(AC-9, AC-10)*
 - [ ] **T-6 Due for re-planning** — fixed-time grace, end of day, Anchored to
       Missed, auto-move off. *(AC-11, AC-12, AC-13, AC-14)*
 - [ ] **T-7 Order and making room** — placement order and one-level making
