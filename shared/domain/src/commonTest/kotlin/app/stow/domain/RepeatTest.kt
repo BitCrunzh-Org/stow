@@ -17,8 +17,8 @@ import kotlin.test.assertTrue
  *
  * Calendar used: Thursday 10 December 2026. 2027 is not a leap year, 2028 is.
  *
- * Range ends ([to]) are chosen so they never fall on an occurrence, so these
- * tests do not depend on whether [to] is included.
+ * Range ends ([to]) are chosen so they never fall on an occurrence, except in
+ * the test that checks that both [from] and [to] are included.
  */
 class RepeatTest {
     private val thursday10Dec2026 = LocalDate(2026, 12, 10)
@@ -80,6 +80,17 @@ class RepeatTest {
 
         assertEquals(thursday10Dec2026, dates.first())
         assertTrue(dates.none { it < thursday10Dec2026 })
+    }
+
+    @Test
+    fun `AC-4 occurrencesBetween includes the from and to dates when they are occurrence dates`() {
+        val daily = task(thursday10Dec2026, RepeatRule.Daily)
+
+        assertEquals(
+            listOf(LocalDate(2026, 12, 10), LocalDate(2026, 12, 11), LocalDate(2026, 12, 12)),
+            datesBetween(daily, thursday10Dec2026, LocalDate(2026, 12, 12)),
+            "daily from 10 to 12 December includes 12 December",
+        )
     }
 
     @Test

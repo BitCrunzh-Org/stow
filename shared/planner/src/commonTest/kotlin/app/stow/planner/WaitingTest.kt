@@ -1,6 +1,7 @@
 package app.stow.planner
 
 import app.stow.domain.BusyBlock
+import app.stow.domain.CancelNearNextRepeat
 import app.stow.domain.DayLimit
 import app.stow.domain.Now
 import app.stow.domain.Occurrence
@@ -114,7 +115,7 @@ class WaitingTest {
             type = TaskType.OTHER,
             anchored = false,
             repeat = RepeatRule.Weekdays(setOf(DayOfWeek.MONDAY)),
-            cancelNearNextRepeatDays = null,
+            cancelNearNextRepeat = CancelNearNextRepeat.Off,
         )
 
     // ------------------------------------------------------------ entering the waiting list
