@@ -22,7 +22,7 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-8 Waiting list and Done by fallback** — *(AC-17, AC-18)*
 - [ ] **T-9 Repeats in re-planning** — cancel near next repeat, no pile-ups.
       *(AC-19)*
-- [ ] **T-10 Push the rest of the day, moves and undo** — *(AC-20, AC-21)*
+- [x] **T-10 Push the rest of the day, moves and undo** — *(AC-20, AC-21)*
 - [ ] **T-11 Signals and purity checks** — *(AC-22, AC-23)*
 - [ ] **T-12 Worked examples** — the three *Tasks* worked examples as
       end-to-end planner tests. *(AC-24)*
