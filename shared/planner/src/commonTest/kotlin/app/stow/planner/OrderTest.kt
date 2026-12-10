@@ -167,6 +167,17 @@ class OrderTest {
         scenario.assertFirstThenSecond(first = first, second = second)
     }
 
+    @Test
+    fun `AC-15 places otherwise equal tasks by their old planned time not by their place in the list`() {
+        val scenario = oneSpotOnWednesday()
+        // Review follow-up: "planned order" is the occurrence's old date and time,
+        // earlier first. Both were planned on Tuesday; the 18:00 one is listed first.
+        val evening = scenario.fixedChore("Evening walk", tuesday, LocalTime(18, 0))
+        val morning = scenario.fixedChore("Morning stretch", tuesday, LocalTime(9, 0))
+
+        scenario.assertFirstThenSecond(first = morning, second = evening)
+    }
+
     // ------------------------------------------------------------ the comparator
 
     @Test

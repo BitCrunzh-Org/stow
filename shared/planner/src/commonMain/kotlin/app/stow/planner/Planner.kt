@@ -32,10 +32,14 @@ data class PlanResult(
 /** The planner's public API: pure, deterministic functions of a [PlanInput]. */
 object Planner {
     /**
-     * Re-plans what is due at `now` (AC-11 to AC-16): checks what is due, then
-     * places the due occurrences one at a time in placement order (AC-15),
-     * each in its nearest fitting slot, making room when it cannot otherwise
-     * be placed in time (AC-16). An occurrence with no slot is set Waiting.
+     * Re-plans what is due at `now` (AC-11 to AC-18): checks what is due and
+     * cancels waiting repeating occurrences whose next repeat has arrived, then
+     * places the due and the waiting occurrences together, one at a time in
+     * placement order (AC-15), each in its nearest fitting slot, making room
+     * when it cannot otherwise be placed in time (AC-16). One with no slot goes
+     * on its Done by day if it has one after today (AC-18), else it waits
+     * (AC-17); one already waiting keeps the time it started waiting.
+     * The caller runs this whenever room may have appeared.
      */
     fun replan(input: PlanInput): PlanResult = Replan(input).run()
 
@@ -52,7 +56,7 @@ private class Replan(
 ) {
     private val tasksById = input.tasks.associateBy { it.id }
     private val working: MutableList<Occurrence>
-    private val due: List<Int>
+    private val toPlace: List<Int>
     private val locked = mutableSetOf<Int>()
     private val moves = mutableListOf<Move>()
 
@@ -60,16 +64,33 @@ private class Replan(
         val check = checkDue(input)
         working = check.occurrences.toMutableList()
         val dueSet = check.toReplan.toSet()
+        working.indices
+            .filter { isWaitingAndMovable(it) && nextRepeatArrived(input.now, taskAt(it), working[it]) }
+            .forEach(::cancel)
         val order = placementOrder(input.tasks)
-        due =
-            input.occurrences.indices
-                .filter { input.occurrences[it] in dueSet }
+        toPlace =
+            working.indices
+                .filter { input.occurrences[it] in dueSet || isWaitingAndMovable(it) }
                 .sortedWith { a, b -> order.compare(working[a], working[b]) }
     }
 
     fun run(): PlanResult {
-        due.forEach(::place)
+        toPlace.forEach(::place)
         return PlanResult(working.toList(), moves.toList())
+    }
+
+    /** Cancels the occurrence at [index] and records why (AC-17). */
+    private fun cancel(index: Int) {
+        val from = working[index]
+        working[index] = from.copy(status = OccurrenceStatus.CANCELLED)
+        val fromSlot = Slot(from.date, from.time)
+        moves += Move(from.taskId, fromSlot, MoveTarget.Cancelled, MoveReason.NextRepeatArrived, Actor.PLANNER)
+    }
+
+    /** Anchored occurrences are never moved, not even off the waiting list. */
+    private fun isWaitingAndMovable(index: Int): Boolean {
+        val waiting = working[index].status == OccurrenceStatus.WAITING
+        return waiting && !taskAt(index).anchored
     }
 
     private fun taskAt(index: Int): Task =
@@ -97,22 +118,25 @@ private class Replan(
             .forEach { moveTo(it, nearestFor(it), MoveReason.MadeRoomFor(task.id)) }
     }
 
-    /** Moves the occurrence at [index] to [slot], or to the waiting list when there is none, and records why. */
+    /**
+     * Moves the occurrence at [index] to [slot] and records why. With no slot it
+     * goes on its Done by day (AC-18) or else to the waiting list (AC-17); one
+     * already waiting then stays as it is, with no new move.
+     */
     private fun moveTo(
         index: Int,
         slot: Slot?,
         reason: MoveReason,
     ) {
         val from = working[index]
-        val target: MoveTarget
-        if (slot == null) {
+        val target = slot ?: doneByFallback(input.now, taskAt(index), from)
+        if (target == null && from.status == OccurrenceStatus.WAITING) return
+        if (target == null) {
             val since = LocalDateTime(input.now.date, input.now.time)
             working[index] = from.copy(status = OccurrenceStatus.WAITING, waitingSince = since)
-            target = MoveTarget.Waiting
         } else {
-            working[index] = from.movedTo(slot.date, slot.time)
-            target = slot
+            working[index] = from.movedTo(target.date, target.time)
         }
-        moves += Move(from.taskId, Slot(from.date, from.time), target, reason, Actor.PLANNER)
+        moves += Move(from.taskId, Slot(from.date, from.time), target ?: MoveTarget.Waiting, reason, Actor.PLANNER)
     }
 }

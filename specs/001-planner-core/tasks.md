@@ -19,7 +19,7 @@ Each task is one PR. Test-writer first, then implementer.
       Missed, auto-move off. *(AC-11, AC-12, AC-13, AC-14)*
 - [x] **T-7 Order and making room** — placement order and one-level making
       room. *(AC-15, AC-16)*
-- [ ] **T-8 Waiting list and Done by fallback** — *(AC-17, AC-18)*
+- [x] **T-8 Waiting list and Done by fallback** — *(AC-17, AC-18)*
 - [ ] **T-9 Repeats in re-planning** — cancel near next repeat, no pile-ups.
       *(AC-19)*
 - [ ] **T-10 Push the rest of the day, moves and undo** — *(AC-20, AC-21)*
