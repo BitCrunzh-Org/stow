@@ -4,8 +4,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
-/** The status of one occurrence (*Tasks*: Task status and repetition). */
-enum class OccurrenceStatus { PLANNED, DONE, SKIPPED, MOVED, CANCELLED, WAITING, MISSED }
+/**
+ * The status of one occurrence (*Tasks*: Task status and repetition). [EXPIRED]
+ * is a movable occurrence not done when its Done by day ended (AC-18a).
+ */
+enum class OccurrenceStatus { PLANNED, DONE, SKIPPED, MOVED, CANCELLED, WAITING, MISSED, EXPIRED }
 
 /**
  * One dated occurrence of a task (AC-5). Each has its own status; changing one

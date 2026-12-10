@@ -4,13 +4,16 @@ import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.TaskId
 
-/** Where a move put an occurrence: a [Slot], the waiting list, or cancelled. */
+/** Where a move put an occurrence: a [Slot], the waiting list, cancelled, or expired. */
 sealed interface MoveTarget {
     /** The occurrence found no slot and is waiting (AC-17). */
     data object Waiting : MoveTarget
 
     /** The occurrence was cancelled, for example still waiting when its next repeat arrived (AC-17). */
     data object Cancelled : MoveTarget
+
+    /** The occurrence was not done when its Done by day ended and is Expired (AC-18a). */
+    data object Expired : MoveTarget
 }
 
 /** Why the planner moved an occurrence (AC-21). */
@@ -23,6 +26,9 @@ sealed interface MoveReason {
 
     /** It was still waiting when the next occurrence of its series arrived, so it was cancelled (AC-17). */
     data object NextRepeatArrived : MoveReason
+
+    /** Its Done by day ended before it was done, so it expired (AC-18a). */
+    data object DoneByPassed : MoveReason
 
     /** It was moved aside to make room for an occurrence of [taskId] (AC-16). */
     data class MadeRoomFor(
@@ -54,7 +60,9 @@ data class Move(
  * counted), or, if that day has passed, on today at the old time.
  *
  * A move whose occurrence is no longer where the move put it (done, moved
- * again, and so on), or that cancelled an occurrence, is left as it is.
+ * again, and so on), or that cancelled or expired an occurrence, is left as it
+ * is: undoing an expiry is not supported, as re-planning an expired occurrence
+ * by hand belongs to a later slice (AC-18a).
  * Undoing is the user's action, not a planner move, so no moves are returned;
  * the caller records the undo in the history. Nor are signals returned.
  */
