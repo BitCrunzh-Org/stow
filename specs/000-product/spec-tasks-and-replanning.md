@@ -97,7 +97,7 @@ Each day a task is planned is its own occurrence with its own status. Marking or
 
 Rules for repeating tasks:
 
-1. **Cancel near next repeat.** A repeating task that would move to within its set number of days of the next repeat is cancelled instead. Weekly vacuuming missed on Saturday with a 2-day setting moves to Sunday or Monday at the latest, and is otherwise cancelled.
+1. **Cancel near next repeat.** A repeating task that would move to within its set number of days of the next repeat is cancelled instead. The days are counted back from the next repeat. Weekly vacuuming missed on Saturday with a 2-day setting can move up to Wednesday; Thursday and Friday are within 2 days of the next Saturday, so if only those fit it is cancelled instead.
 2. **No pile-ups.** With that setting off, a moved occurrence is still dropped once the next occurrence arrives, so the user never sees two.
 3. **Anchored**** tasks never stack.** A missed dose of medicine yesterday is not added to today.
 4. **Late marking.** The user can mark a past occurrence as done up to 7 days back. This removes it from moved, waiting or missed.

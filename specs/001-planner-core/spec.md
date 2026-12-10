@@ -163,11 +163,13 @@ later slice's job.
 ### Repeats
 
 - **AC-19** With cancel near next repeat on (N days), an occurrence whose only
-  fitting slots are within N days of the series' next occurrence is Cancelled
+  fitting slots are within N days of the series' next occurrence (N days or
+  fewer before it, counted back from the next occurrence) is Cancelled
   instead of moved. With it off, a moved occurrence is still dropped when the
   next occurrence arrives, so two never show at once. A task's N follows the
   user setting unless that task overrides it. *(Tasks: Cancel near next repeat;
-  repetition rules 1–2; owner answer to [#13](https://github.com/BitCrunzh-Org/stow/issues/13))*
+  repetition rules 1–2; owner answers to [#13](https://github.com/BitCrunzh-Org/stow/issues/13) and
+  [#25](https://github.com/BitCrunzh-Org/stow/issues/25))*
 
 ### Push the rest of the day and undo
 
