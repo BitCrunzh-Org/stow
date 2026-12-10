@@ -107,6 +107,7 @@ class PushTest {
      * Laundry and Shopping, and the evening medicine at 20:00. Wednesday already
      * holds 4 points and 3 tasks; Thursday is empty.
      */
+    @Suppress("LongParameterList")
     private class HardAfternoon(
         val scenario: PlanScenario,
         val morningMedicine: TaskId,
