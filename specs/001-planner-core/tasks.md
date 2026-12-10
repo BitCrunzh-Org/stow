@@ -13,7 +13,7 @@ Each task is one PR. Test-writer first, then implementer.
       *(AC-4, AC-5)*
 - [x] **T-4 Capacity and day load** — limits, waking hours, busy time, load
       levels. *(AC-7, AC-8)*
-- [ ] **T-5 Finding a slot** — fit rules, 30-minute grid and search order.
+- [x] **T-5 Finding a slot** — fit rules, 30-minute grid and search order.
       *(AC-9, AC-10)*
 - [ ] **T-6 Due for re-planning** — fixed-time grace, end of day, Anchored to
       Missed, auto-move off. *(AC-11, AC-12, AC-13, AC-14)*
