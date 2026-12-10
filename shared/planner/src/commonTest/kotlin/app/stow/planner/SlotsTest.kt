@@ -65,6 +65,8 @@ import kotlin.time.Duration.Companion.minutes
  * The week used: Monday 14 to Sunday 20 December 2026 and on. Limits are
  * 8 energy points and 6 tasks per day, as in the *Tasks* worked examples.
  */
+private const val MAX_CHORE_ENERGY = 3
+
 class SlotsTest {
     private val monday = LocalDate(2026, 12, 14)
     private val tuesday = LocalDate(2026, 12, 15)
@@ -129,17 +131,24 @@ class SlotsTest {
     private fun Task.occurrence(status: OccurrenceStatus = OccurrenceStatus.PLANNED): Occurrence =
         Occurrence(taskId = id, date = date, time = time, status = status)
 
-    /** Planned 1-point chores on [date] until it holds [energy] points across [count] tasks (count <= energy). */
+    /**
+     * Planned chores on [date] holding exactly [energy] points across exactly [count] tasks,
+     * each chore 1-3 points (the energy scale), spread as evenly as possible.
+     */
     private fun dayHolding(
         date: LocalDate,
         energy: Int,
         count: Int,
     ): List<Task> {
-        require(count in 1..energy)
-        return List(count - 1) { chore(date, energy = 1) } + chore(date, energy = energy - (count - 1))
+        require(count >= 1 && energy in count..count * MAX_CHORE_ENERGY) {
+            "Cannot hold $energy points in $count chores of 1-$MAX_CHORE_ENERGY points each"
+        }
+        val base = energy / count
+        val extra = energy % count
+        return List(count) { i -> chore(date, energy = if (i < extra) base + 1 else base) }
     }
 
-    /** A day already at 8 points across 4 tasks: no room for any more energy. */
+    /** A day already at 8 points across 4 tasks (2 + 2 + 2 + 2): no room for any more energy. */
     private fun fullDay(date: LocalDate): List<Task> = dayHolding(date, energy = 8, count = 4)
 
     @Suppress("LongParameterList")
@@ -259,13 +268,13 @@ class SlotsTest {
 
     @Test
     fun `AC-9 a task already done on the day takes no room`() {
-        // Tuesday: 8 points of chores, but the 7-point one is already done. 1 + 2 makes 3 of 8.
-        val done = chore(tuesday, energy = 7)
+        // Tuesday: 8 points of chores, but 7 of them (3 + 3 + 1) are already done. 1 + 2 makes 3 of 8.
+        val done = listOf(chore(tuesday, energy = 3), chore(tuesday, energy = 3), chore(tuesday, energy = 1))
         val planned = chore(tuesday, energy = 1)
         val laundry = chore(tuesday, energy = 2)
-        val occurrences = listOf(done.occurrence(OccurrenceStatus.DONE), planned.occurrence())
+        val occurrences = done.map { it.occurrence(OccurrenceStatus.DONE) } + planned.occurrence()
 
-        assertTrue(fitsAt(laundry, tuesday, null, onCalendar = listOf(done, planned), occurrences = occurrences))
+        assertTrue(fitsAt(laundry, tuesday, null, onCalendar = done + planned, occurrences = occurrences))
     }
 
     @Test
