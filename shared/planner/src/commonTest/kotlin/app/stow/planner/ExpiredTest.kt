@@ -218,13 +218,17 @@ class ExpiredTest {
     @Test
     fun `AC-18a an Expired occurrence does not count in the load of its old day`() {
         // Friday holds 4 Anchored tasks and Call the bank, which expires at the end of Friday.
+        // At 22 00 the Anchored tasks are Missed too (AC-13), so compare with the same Friday without the bank call.
         val scenario = scenario(at(friday, 22))
         scenario.chore("Call the bank", friday, doneBy = friday)
         scenario.fullOfAnchored(friday)
+        val without = scenario(at(friday, 22))
+        without.fullOfAnchored(friday)
 
         val fridayLoad = scenario.loadAfter(scenario.replan(), friday)
+        val expected = without.loadAfter(without.replan(), friday)
 
-        assertEquals(4, fridayLoad.count, "only the 4 Anchored tasks are in the plan")
+        assertEquals(expected, fridayLoad, "the expired bank call adds nothing to Friday")
     }
 
     // ------------------------------------------------------------ still placed while the Done by day runs
