@@ -2,10 +2,13 @@ package app.stow.planner
 
 import app.stow.domain.TaskId
 
-/** Where a move put an occurrence: a [Slot], or the waiting list. */
+/** Where a move put an occurrence: a [Slot], the waiting list, or cancelled. */
 sealed interface MoveTarget {
     /** The occurrence found no slot and is waiting (AC-17). */
     data object Waiting : MoveTarget
+
+    /** The occurrence was cancelled, for example still waiting when its next repeat arrived (AC-17). */
+    data object Cancelled : MoveTarget
 }
 
 /** Why the planner moved an occurrence (AC-21). */
