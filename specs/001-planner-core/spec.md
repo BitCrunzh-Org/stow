@@ -221,7 +221,7 @@ ACs above.
     list of expired tasks and is only re-planned by hand. Notifications and
     summaries of expired tasks, which can depend on priority, come in later
     slices. (AC-5, AC-18a, AC-23)
-12. The expired list (a view in a later slice) holds Expired, Cancelled and
-    Missed occurrences, and can be filtered by type, priority, reason
-    and date. The planner already returns these statuses (with move
-    reasons for Expired and Cancelled), so this slice needs no change. (Owner decision, 2026-12-10)
+12. The expired list (a view in a later slice) holds Expired and Cancelled
+    occurrences, not Missed ones, and can be filtered by type, priority, reason
+    and date. The planner already returns both statuses with their move
+    reasons, so this slice needs no change. (Owner decision, 2026-12-10)

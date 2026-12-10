@@ -187,11 +187,12 @@ The list of expired tasks holds every task that was not done and that Huske will
 
 - **Expired:** a task that is still not done when its Done by date has passed. Huske removes it from the plan and from the waiting list. It is never moved automatically again.
 - **Cancelled:** a repeat that was dropped because the next repeat was near, or because it was still waiting when the next repeat arrived.
-- **Missed:** an Anchored task, such as a dose of medicine, that was not done on its day. It is never added to a later day (repetition rule 3).
 
-- Each task on the list shows why it is there (Done by passed, cancelled because the next repeat was near or had arrived, or missed) and its date.
+Missed Anchored tasks, such as a missed dose, are not on the list. They are never done later (repetition rule 3) and show in history and statistics.
+
+- Each task on the list shows why it is there (Done by passed, or cancelled because the next repeat was near or had arrived) and its date.
 - The list can be filtered by type, priority, reason and date.
-- The user, or a helper with permission, can re-plan an expired or cancelled task from the list by hand, or let it go. A missed Anchored task can only be marked done late (repetition rule 4) or let go.
+- The user, or a helper with permission, can re-plan a task from the list by hand or let it go.
 - The user and the helper can each choose how they hear about expired tasks: a notification, a daily summary, a weekly summary, or nothing. Notifications can depend on the task's priority, such as only for High.
 
 ### Moved many times
