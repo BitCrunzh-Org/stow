@@ -103,11 +103,16 @@ private fun blockedSpans(
  * start on the 30-minute grid, strictly after now: first the nearest one that
  * starts in its preferred time of day, else the nearest one at any time.
  * Preferred time "any" goes straight to the nearest one.
+ *
+ * With [firstDay] after today, only days from [firstDay] on are searched; the
+ * look-ahead still counts from today. The push of the rest of the day uses
+ * this to start tomorrow (AC-20).
  */
 internal fun findSlot(
     input: PlanInput,
     task: Task,
-): Slot? = nearestSlot(input, task, searchDays(input))
+    firstDay: LocalDate = input.now.date,
+): Slot? = nearestSlot(input, task, searchDays(input).filter { it >= firstDay })
 
 /**
  * The slot on [date] alone where [task] fits, by the same rules as [findSlot],
