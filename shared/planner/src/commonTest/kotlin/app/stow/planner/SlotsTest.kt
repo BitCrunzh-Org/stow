@@ -43,7 +43,9 @@ import kotlin.time.Duration.Companion.minutes
  *   fitting slot in the preferred time of day, starting later today if that part
  *   of today has not passed, else the nearest fitting slot at any time;
  *   preferred time "any" goes straight to the nearest fitting slot;
- * - open-for-the-day tasks are placed on a day, not at a time;
+ * - open-for-the-day tasks are placed on a day, not at a time, and so is a
+ *   fixed-time task with no time (owner answer to #11);
+ * - the slot plus the task's own rest after must be free (owner answer to #19);
  * - new start times are on the 30-minute grid; times of day default to morning
  *   08-12, afternoon 12-17, evening 17-22 and can be adjusted.
  *
@@ -57,6 +59,10 @@ import kotlin.time.Duration.Companion.minutes
  *     data class Slot(val date: LocalDate, val time: LocalTime?)   // time null = open for the day
  *     internal fun fits(input: PlanInput, task: Task, slot: Slot): Boolean
  *     internal fun findSlot(input: PlanInput, task: Task): Slot?   // null = nothing in the look-ahead
+ *
+ * The searches here are not caused by a passed time. What happens to a fixed-time
+ * occurrence re-planned because its time passed (owner answers to #12, #17 and
+ * #18) is tested through `Planner.replan` in MissedTimeTest.
  *
  * The task being placed is in `input.tasks` but has no occurrence in
  * `input.occurrences`; those are the occurrences already on the calendar.
@@ -126,6 +132,17 @@ class SlotsTest {
             restAfter = restAfter,
             energy = Energy(1),
             doneBy = doneBy,
+        )
+
+    /** A movable task set to fixed time but given no time (owner answer to #11: open for the day). */
+    private fun fixedWithoutTime(date: LocalDate): Task =
+        Task.create(
+            id = TaskId("no-time-${nextId++}"),
+            title = "Fill in the form",
+            date = date,
+            type = TaskType.OTHER,
+            timeMode = TimeMode.FIXED_TIME,
+            energy = Energy(1),
         )
 
     private fun Task.occurrence(status: OccurrenceStatus = OccurrenceStatus.PLANNED): Occurrence =
@@ -461,6 +478,45 @@ class SlotsTest {
         assertTrue(fitsAt(call, tuesday, at(10), onCalendar = listOf(laundry)))
     }
 
+    // ---------------------------------------------------------------- AC-9 the task's own rest after (#19)
+    // The slot plus the task's own rest after may not overlap busy time or another fixed-time task.
+
+    @Test
+    fun `AC-9 a task does not fit when its own rest after runs into another fixed-time task`() {
+        // Psychologist on Tuesday 14-15. A half-hour call at 13 30 with 15 minutes of rest after rests until 14 15.
+        val psychologist = appointment(tuesday, at(14), duration = 60.minutes)
+        val call = appointment(tuesday, at(13, 30), restAfter = 15.minutes)
+
+        assertFalse(fitsAt(call, tuesday, at(13, 30), onCalendar = listOf(psychologist)))
+    }
+
+    @Test
+    fun `AC-9 a task fits when its own rest after ends exactly as another fixed-time task starts`() {
+        // Psychologist on Tuesday 14-15. A half-hour call at 13 00 with 30 minutes of rest after rests until 14 00.
+        val psychologist = appointment(tuesday, at(14), duration = 60.minutes)
+        val call = appointment(tuesday, at(13), restAfter = 30.minutes)
+
+        assertTrue(fitsAt(call, tuesday, at(13), onCalendar = listOf(psychologist)))
+    }
+
+    @Test
+    fun `AC-9 a task does not fit when its own rest after runs into busy time`() {
+        // A treatment session on Tuesday 10-12. A half-hour task at 09 00 with an hour of rest after rests until 10 30.
+        val treatment = busy(setOf(DayOfWeek.TUESDAY), at(10), at(12))
+        val call = appointment(tuesday, at(9), restAfter = 60.minutes)
+
+        assertFalse(fitsAt(call, tuesday, at(9), busy = listOf(treatment)))
+    }
+
+    @Test
+    fun `AC-9 a task fits when its own rest after ends exactly as busy time starts`() {
+        // A treatment session on Tuesday 10-12. A half-hour task at 09 00 with 30 minutes of rest rests until 10 00.
+        val treatment = busy(setOf(DayOfWeek.TUESDAY), at(10), at(12))
+        val call = appointment(tuesday, at(9), restAfter = 30.minutes)
+
+        assertTrue(fitsAt(call, tuesday, at(9), busy = listOf(treatment)))
+    }
+
     // ---------------------------------------------------------------- AC-9 Done by
 
     @Test
@@ -701,6 +757,32 @@ class SlotsTest {
         val slot = findSlot(inputOf(Now(monday, at(22)), bank, onCalendar = onCalendar), bank)
 
         assertEquals(Slot(wednesday, null), slot)
+    }
+
+    // ---------------------------------------------------------------- AC-10 fixed time with no time (#11)
+
+    @Test
+    fun `AC-10 a fixed-time task with no time is placed on a day and not at a time`() {
+        // Owner answer to #11: treated as open for the day. Monday 22 00, the day has ended; Tuesday has room.
+        val form = fixedWithoutTime(monday)
+
+        val slot = findSlot(inputOf(Now(monday, at(22)), form), form)
+
+        assertEquals(Slot(tuesday, null), slot)
+    }
+
+    // ---------------------------------------------------------------- AC-10 the task's own rest after (#19)
+
+    @Test
+    fun `AC-10 the search keeps the task's own rest after free before the next fixed-time task`() {
+        // Monday 07 00. A dentist Monday 09 00-09 30. The task takes 30 minutes plus an hour of rest:
+        // 08 00 and 08 30 would rest into the dentist, 09 00 is the dentist, so the nearest slot is 09 30.
+        val dentist = appointment(monday, at(9))
+        val task = appointment(monday, at(9), restAfter = 60.minutes, preferredTime = PreferredTime.ANY)
+
+        val slot = findSlot(inputOf(Now(monday, at(7)), task, onCalendar = listOf(dentist)), task)
+
+        assertEquals(Slot(monday, at(9, 30)), slot)
     }
 
     // ---------------------------------------------------------------- AC-10 look-ahead and Done by
