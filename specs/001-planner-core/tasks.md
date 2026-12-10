@@ -26,7 +26,7 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-11 Signals and purity checks** — *(AC-22, AC-23)*
 - [ ] **T-12 Worked examples** — the three *Tasks* worked examples as
       end-to-end planner tests. *(AC-24)*
-- [ ] **T-13 Owner answers in the model and slot search** — fixed time with
+- [x] **T-13 Owner answers in the model and slot search** — fixed time with
       no time is open for the day, a time outside the times of day takes the
       nearest time of day (#11, #12); on a later day keep the original time if
       free, never the rest of the same time of day, and keep the task's own
