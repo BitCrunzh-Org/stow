@@ -1,6 +1,5 @@
 package app.stow.domain
 
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -60,21 +59,5 @@ data class UserSettings(
                 lateMarkingDays = 7,
                 timesOfDay = TimesOfDay.DEFAULT,
             )
-    }
-}
-
-/** Waking hours for each weekday. Every weekday must have an entry. */
-data class WakingHours(
-    val byDay: Map<DayOfWeek, TimeRange>,
-) {
-    init {
-        require(byDay.keys.containsAll(DayOfWeek.entries)) { "Waking hours need an entry for every weekday" }
-    }
-
-    fun on(day: DayOfWeek): TimeRange = byDay.getValue(day)
-
-    companion object {
-        /** The same hours on every weekday. */
-        fun everyDay(hours: TimeRange): WakingHours = WakingHours(DayOfWeek.entries.associateWith { hours })
     }
 }
