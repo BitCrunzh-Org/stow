@@ -48,13 +48,16 @@ object Planner {
     /**
      * Re-plans what is due at `now` (AC-11 to AC-18a): checks what is due,
      * expires movable Planned and Waiting occurrences whose Done by day has
-     * ended (AC-18a; they are never placed again), and cancels waiting
-     * repeating occurrences whose next repeat has arrived, then
+     * ended (AC-18a; they are never placed again), and cancels due or waiting
+     * repeating occurrences whose next repeat has arrived (AC-17, AC-19), then
      * places the due and the waiting occurrences together, one at a time in
      * placement order (AC-15), each in its nearest fitting slot, making room
      * when it cannot otherwise be placed in time (AC-16). One with no slot goes
      * on its Done by day if it has one today or later (AC-18), else it waits
      * (AC-17); one already waiting keeps the time it started waiting.
+     * A repeating occurrence is never placed onto or past its next repeat, nor
+     * within its cancel near next repeat days of it; one that only fits there
+     * is cancelled when that setting is on (AC-19).
      * The caller runs this whenever room may have appeared.
      *
      * Signals (AC-23): expired for each expiry, entered waiting list when an occurrence newly waits,
@@ -111,6 +114,7 @@ private class Replan(
     private val signals = mutableListOf<Signal>()
     private val keepsSlidingAsked = input.keepsSlidingAsked.toMutableSet()
     private val isExpiring: (Int) -> Boolean = { expiresNow(input, taskAt(it), working[it]) }
+    private val limitAt: (Int) -> RepeatLimit? = { repeatLimit(taskAt(it), working[it], input.settings) }
 
     /** Indices of fixed-time occurrences due because their time passed (AC-10, #17 and #18). */
     private val missed = mutableSetOf<Int>()
@@ -125,14 +129,14 @@ private class Replan(
         val dueSet = check.toReplan.toSet()
         missed += working.indices.filter { input.occurrences[it] in dueSet && input.occurrences[it].time != null }
         working.indices.filter(isExpiring).forEach(::expire)
-        working.indices
-            .filter { isWaitingAndMovable(it) && nextRepeatArrived(input.now, taskAt(it), working[it]) }
-            .forEach(::cancel)
-        val toPlace =
-            working.indices.filter {
-                val due = input.occurrences[it] in dueSet && working[it].status == OccurrenceStatus.PLANNED
-                due || isWaitingAndMovable(it)
-            }
+        val isDue = { index: Int ->
+            input.occurrences[index] in dueSet && working[index].status == OccurrenceStatus.PLANNED
+        }
+        val (arrived, toPlace) =
+            working.indices
+                .filter { isDue(it) || isWaitingAndMovable(it) }
+                .partition { nextRepeatArrived(input.now, taskAt(it), working[it]) }
+        arrived.forEach { cancel(it, MoveReason.NextRepeatArrived) }
         return placeAll(toPlace)
     }
 
@@ -162,12 +166,15 @@ private class Replan(
         signals += Signal(SignalKind.EXPIRED, from.taskId, from.date)
     }
 
-    /** Cancels the occurrence at [index] and records why (AC-17). */
-    private fun cancel(index: Int) {
+    /** Cancels the occurrence at [index] and records the [reason] (AC-17, AC-19). */
+    private fun cancel(
+        index: Int,
+        reason: MoveReason,
+    ) {
         val from = working[index]
         working[index] = from.copy(status = OccurrenceStatus.CANCELLED)
         val fromSlot = Slot(from.date, from.time)
-        moves += Move(from.taskId, fromSlot, MoveTarget.Cancelled, MoveReason.NextRepeatArrived, Actor.PLANNER)
+        moves += Move(from.taskId, fromSlot, MoveTarget.Cancelled, reason, Actor.PLANNER)
     }
 
     /** Anchored occurrences are never moved, not even off the waiting list. */
@@ -181,19 +188,25 @@ private class Replan(
 
     /**
      * The nearest slot for the occurrence at [index], with that occurrence itself
-     * left out. One whose fixed time passed is searched from its missed slot.
+     * left out, no later than [lastDay]. One whose fixed time passed is searched
+     * from its missed slot.
      */
-    private fun nearestFor(index: Int): Slot? {
+    private fun nearestFor(
+        index: Int,
+        lastDay: LocalDate?,
+    ): Slot? {
         val others = input.copy(occurrences = working.filterIndexed { i, _ -> i != index })
         val missedSlot = if (index in missed) input.occurrences[index].let { Slot(it.date, it.time) } else null
-        return findSlot(others, taskAt(index), firstDay, missedSlot)
+        return findSlot(others, taskAt(index), firstDay, missedSlot, lastDay)
     }
 
     private fun place(index: Int) {
         locked += index
         val task = taskAt(index)
-        val nearest = nearestFor(index)
-        val room = if (mayMakeRoom(input.now, task, nearest)) findRoom(input, working, index, locked) else null
+        val lastDay = limitAt(index)?.lastDay
+        val nearest = nearestFor(index, lastDay)
+        val room =
+            if (mayMakeRoom(input.now, task, nearest)) findRoom(input, working, index, locked, lastDay) else null
         if (room == null) {
             moveTo(index, nearest, reason)
             return
@@ -204,14 +217,18 @@ private class Replan(
         val order = placementOrder(input.tasks)
         room.movedAside
             .sortedWith { a, b -> order.compare(working[a], working[b]) }
-            .forEach { moveTo(it, nearestFor(it), MoveReason.MadeRoomFor(task.id)) }
+            .forEach { moveTo(it, nearestFor(it, limitAt(it)?.lastDay), MoveReason.MadeRoomFor(task.id)) }
     }
 
     /**
-     * Moves the occurrence at [index] to [slot] and records why. With no slot it
-     * goes on its Done by day if that is [firstDay] or later (AC-18), or else to
-     * the waiting list (AC-17); one already waiting then stays as it is, with
-     * no new move. The move's signals (AC-23) are recorded with it.
+     * Moves the occurrence at [index] to [slot], found within its repeat limit
+     * (AC-19), and records why. With no slot, a repeating occurrence with cancel
+     * near next repeat on that fits only too close to, on or after its next
+     * occurrence is cancelled instead (owner answer to #25). Otherwise it goes
+     * on its Done by day if that is [firstDay] or later and within its repeat
+     * limit (AC-18), or else to the waiting list (AC-17); one already waiting
+     * then stays as it is, with no new move. The move's signals (AC-23) are
+     * recorded with it.
      */
     private fun moveTo(
         index: Int,
@@ -219,7 +236,15 @@ private class Replan(
         reason: MoveReason,
     ) {
         val from = working[index]
-        val target = slot ?: doneByFallback(input.now, taskAt(index), from)?.takeIf { it.date >= firstDay }
+        val limit = limitAt(index)
+        if (slot == null && limit?.cancelNear == true && nearestFor(index, null) != null) {
+            cancel(index, MoveReason.NearNextRepeat(limit.nextDate))
+            return
+        }
+        val target =
+            slot ?: doneByFallback(input.now, taskAt(index), from)?.takeIf {
+                it.date >= firstDay && (limit == null || it.date <= limit.lastDay)
+            }
         if (target == null && from.status == OccurrenceStatus.WAITING) return
         if (target == null) {
             val since = LocalDateTime(input.now.date, input.now.time)

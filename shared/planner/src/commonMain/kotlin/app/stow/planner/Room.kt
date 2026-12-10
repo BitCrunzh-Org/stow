@@ -44,7 +44,7 @@ internal fun mayMakeRoom(
  * priority occurrences aside (AC-16), or null if none can be made in time.
  *
  * Days are tried from tomorrow up to the Done by date, for a High task at most
- * 2 days ahead, and never past the look-ahead. On a day it moves as few
+ * 2 days ahead, and never past the look-ahead or [lastDay] (AC-19). On a day it moves as few
  * occurrences as possible; among equally few, the lowest priority and those
  * without a Done by date go first. It never moves aside Anchored, hand-placed or
  * auto-move-off occurrences, ones of the same or higher priority, ones on today,
@@ -55,6 +55,7 @@ internal fun findRoom(
     working: List<Occurrence>,
     placing: Int,
     locked: Set<Int>,
+    lastDay: LocalDate? = null,
 ): Room? {
     val tasksById = input.tasks.associateBy { it.id }
     val taskOf = { occurrence: Occurrence ->
@@ -62,13 +63,13 @@ internal fun findRoom(
     }
     val task = taskOf(working[placing])
     val firstDay = input.now.date.plus(1, DateTimeUnit.DAY)
-    val lastDay = lastRoomDay(input, task)
-    if (lastDay < firstDay) return null
+    val lastRoom = listOfNotNull(lastRoomDay(input, task), lastDay).min()
+    if (lastRoom < firstDay) return null
     val asideOrder =
         compareBy<Int> { taskOf(working[it]).priority }
             .thenBy { taskOf(working[it]).doneBy != null }
     return generateSequence(firstDay) { it.plus(1, DateTimeUnit.DAY) }
-        .takeWhile { it <= lastDay }
+        .takeWhile { it <= lastRoom }
         .firstNotNullOfOrNull { date ->
             val candidates =
                 working.indices

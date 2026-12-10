@@ -115,14 +115,16 @@ private fun blockedSpans(
  *
  * [missed] is given only when the occurrence is re-planned because its fixed
  * time passed: its old date and time. Then the search follows [afterMissed].
+ * With [lastDay], no day after it is searched (AC-19, see [RepeatLimit]).
  */
 internal fun findSlot(
     input: PlanInput,
     task: Task,
     firstDay: LocalDate = input.now.date,
     missed: Slot? = null,
+    lastDay: LocalDate? = null,
 ): Slot? {
-    val days = searchDays(input).filter { it >= firstDay }
+    val days = searchDays(input).filter { it >= firstDay && (lastDay == null || it <= lastDay) }
     val missedTime = missed?.time
     return if (missedTime == null || task.time == null) {
         nearestSlot(input, task, days)

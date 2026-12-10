@@ -78,7 +78,7 @@ class TaskTest {
         assertEquals(30.minutes, task.duration)
         assertEquals(Priority.NORMAL, task.priority)
         assertEquals(Duration.ZERO, task.restAfter, "rest after: none")
-        assertEquals(2, task.cancelNearNextRepeatDays)
+        assertEquals(CancelNearNextRepeat.FollowUser, task.cancelNearNextRepeat, "follows the user's setting (#13)")
         assertNull(task.doneBy)
         assertFalse(task.autoMoveOff, "auto-move follows the user's default")
         assertFalse(task.private)
@@ -162,7 +162,11 @@ class TaskTest {
             assertEquals(30.minutes, task.duration, "duration for $type")
             assertEquals(Priority.NORMAL, task.priority, "priority for $type")
             assertEquals(Duration.ZERO, task.restAfter, "rest after for $type")
-            assertEquals(2, task.cancelNearNextRepeatDays, "cancel near next repeat for $type")
+            assertEquals(
+                CancelNearNextRepeat.FollowUser,
+                task.cancelNearNextRepeat,
+                "cancel near next repeat for $type",
+            )
             assertNull(task.doneBy, "done by for $type")
             assertFalse(task.autoMoveOff, "auto-move for $type")
             assertFalse(task.private, "private for $type")
@@ -453,7 +457,7 @@ class TaskTest {
                 duration = 90.minutes,
                 priority = Priority.HIGH,
                 restAfter = 60.minutes,
-                cancelNearNextRepeatDays = 3,
+                cancelNearNextRepeat = CancelNearNextRepeat.Days(3),
                 doneBy = doneBy,
                 autoMoveOff = true,
                 private = true,
@@ -463,7 +467,7 @@ class TaskTest {
         assertEquals(90.minutes, task.duration)
         assertEquals(Priority.HIGH, task.priority)
         assertEquals(60.minutes, task.restAfter)
-        assertEquals(3, task.cancelNearNextRepeatDays)
+        assertEquals(CancelNearNextRepeat.Days(3), task.cancelNearNextRepeat)
         assertEquals(doneBy, task.doneBy)
         assertTrue(task.autoMoveOff)
         assertTrue(task.private)
@@ -471,5 +475,48 @@ class TaskTest {
         // Type defaults for Other are unchanged.
         assertFalse(task.anchored)
         assertEquals(Energy(1), task.energy)
+    }
+
+    // ---------------------------------------------------------------- cancel near next repeat (AC-19, issue #13)
+
+    private fun weekly(setting: CancelNearNextRepeat? = null): Task =
+        if (setting == null) {
+            Task.create(id = id, title = "Vacuuming", date = thursday, type = TaskType.HOUSEHOLD)
+        } else {
+            Task.create(
+                id = id,
+                title = "Vacuuming",
+                date = thursday,
+                type = TaskType.HOUSEHOLD,
+                cancelNearNextRepeat = setting,
+            )
+        }
+
+    private fun userDays(n: Int?) = UserSettings.DEFAULT.copy(cancelNearNextRepeatDays = n)
+
+    @Test
+    fun `AC-19 a task that follows the user setting gets the user's default of 2 days`() {
+        assertEquals(2, weekly().cancelNearNextRepeatDays(UserSettings.DEFAULT))
+    }
+
+    @Test
+    fun `AC-19 a task that follows the user setting gets the user's own number of days`() {
+        assertEquals(4, weekly(CancelNearNextRepeat.FollowUser).cancelNearNextRepeatDays(userDays(4)))
+    }
+
+    @Test
+    fun `AC-19 a task that follows the user setting is off when the user has turned it off`() {
+        assertNull(weekly(CancelNearNextRepeat.FollowUser).cancelNearNextRepeatDays(userDays(null)))
+    }
+
+    @Test
+    fun `AC-19 a task's own number of days overrides the user setting`() {
+        assertEquals(5, weekly(CancelNearNextRepeat.Days(5)).cancelNearNextRepeatDays(userDays(2)))
+        assertEquals(5, weekly(CancelNearNextRepeat.Days(5)).cancelNearNextRepeatDays(userDays(null)))
+    }
+
+    @Test
+    fun `AC-19 a task turned off overrides the user setting`() {
+        assertNull(weekly(CancelNearNextRepeat.Off).cancelNearNextRepeatDays(userDays(2)))
     }
 }
