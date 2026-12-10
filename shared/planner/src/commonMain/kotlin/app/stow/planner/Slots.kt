@@ -18,7 +18,7 @@ import kotlinx.datetime.plus
 data class Slot(
     val date: LocalDate,
     val time: LocalTime?,
-)
+) : MoveTarget
 
 private const val MINUTES_PER_HOUR = 60
 private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
@@ -107,8 +107,23 @@ private fun blockedSpans(
 internal fun findSlot(
     input: PlanInput,
     task: Task,
+): Slot? = nearestSlot(input, task, searchDays(input))
+
+/**
+ * The slot on [date] alone where [task] fits, by the same rules as [findSlot],
+ * or null if there is none. Used when making room on one day (AC-16).
+ */
+internal fun findSlotOn(
+    input: PlanInput,
+    task: Task,
+    date: LocalDate,
+): Slot? = nearestSlot(input, task, listOf(date))
+
+private fun nearestSlot(
+    input: PlanInput,
+    task: Task,
+    days: List<LocalDate>,
 ): Slot? {
-    val days = searchDays(input)
     if (task.timeMode == TimeMode.OPEN_FOR_DAY) {
         return days
             .filter { it != input.now.date || input.now.time < input.waking.on(it.dayOfWeek).end }

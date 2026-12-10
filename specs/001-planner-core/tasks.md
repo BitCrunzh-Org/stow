@@ -17,7 +17,7 @@ Each task is one PR. Test-writer first, then implementer.
       *(AC-9, AC-10)*
 - [x] **T-6 Due for re-planning** — fixed-time grace, end of day, Anchored to
       Missed, auto-move off. *(AC-11, AC-12, AC-13, AC-14)*
-- [ ] **T-7 Order and making room** — placement order and one-level making
+- [x] **T-7 Order and making room** — placement order and one-level making
       room. *(AC-15, AC-16)*
 - [ ] **T-8 Waiting list and Done by fallback** — *(AC-17, AC-18)*
 - [ ] **T-9 Repeats in re-planning** — cancel near next repeat, no pile-ups.
