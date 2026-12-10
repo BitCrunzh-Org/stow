@@ -26,6 +26,11 @@ Each task is one PR. Test-writer first, then implementer.
 - [ ] **T-11 Signals and purity checks** — *(AC-22, AC-23)*
 - [ ] **T-12 Worked examples** — the three *Tasks* worked examples as
       end-to-end planner tests. *(AC-24)*
+- [ ] **T-13 Owner answers in the model and slot search** — fixed time with
+      no time is open for the day, a time outside the times of day takes the
+      nearest time of day (#11, #12); on a later day keep the original time if
+      free, never the rest of the same time of day, and keep the task's own
+      rest after free (#17, #18, #19). Do this before T-12. *(AC-2, AC-9, AC-10)*
 
-All open questions are answered (see the spec), so every task can start in
-order once this slice and the architecture are approved.
+Open questions are tracked as `spec-question` issues; a task that depends on
+one waits for its answer.
