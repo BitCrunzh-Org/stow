@@ -37,7 +37,7 @@ class RepeatTest {
     // ---------------------------------------------------------------- none
 
     @Test
-    fun `AC-4 a task that does not repeat has one occurrence, on its date`() {
+    fun `AC-4 a task that does not repeat has one occurrence on its date`() {
         val once = task(thursday10Dec2026, RepeatRule.None)
 
         assertEquals(
@@ -141,7 +141,7 @@ class RepeatTest {
     }
 
     @Test
-    fun `AC-4 every N days counts from the first day, not from the start of the range`() {
+    fun `AC-4 every N days counts from the first day and not from the start of the range`() {
         // Range starts Monday 14 December; the series is 10, 13, 16, 19 ...
         val every3 = task(thursday10Dec2026, RepeatRule.EveryNDays(3))
 
@@ -177,7 +177,7 @@ class RepeatTest {
     }
 
     @Test
-    fun `AC-4 a monthly task on day 31 falls on the last day of shorter months, then back on the 31st`() {
+    fun `AC-4 a monthly task on day 31 falls on the last day of shorter months and then back on the 31st`() {
         // Owner answer to #3: day 29-31 falls on the last day of any shorter month.
         val on31 = task(LocalDate(2027, 1, 31), RepeatRule.MonthlyOnDay(31))
 

@@ -51,7 +51,7 @@ class OccurrenceTest {
     }
 
     @Test
-    fun `AC-5 a new occurrence is Planned, never moved, not hand-placed, not waiting and not marked not-moved`() {
+    fun `AC-5 a new occurrence is Planned and never moved and not hand-placed and not waiting and not marked not-moved`() {
         val occurrence = fridayOccurrence()
 
         assertEquals(OccurrenceStatus.PLANNED, occurrence.status)
