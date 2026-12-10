@@ -1,10 +1,14 @@
 package app.stow.planner
 
 import app.stow.domain.DayLimit
+import app.stow.domain.Energy
 import app.stow.domain.Now
 import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
+import app.stow.domain.RepeatRule
+import app.stow.domain.Task
 import app.stow.domain.TaskId
+import app.stow.domain.TaskType
 import app.stow.domain.TimeRange
 import app.stow.domain.UserSettings
 import app.stow.domain.WakingHours
@@ -80,6 +84,35 @@ class ExpiredTest {
     ): Move = Move(id, from, MoveTarget.Expired, MoveReason.DoneByPassed, Actor.PLANNER)
 
     private fun PlanResult.signalsOf(id: TaskId): List<Signal> = signals.filter { it.taskId == id }
+
+    /** Call the bank as a movable one-off on [on], done by [doneBy], with auto-move off for this task. */
+    private fun PlanScenario.bankWithAutoMoveOff(
+        on: LocalDate,
+        doneBy: LocalDate,
+    ): TaskId {
+        val task =
+            Task.create(
+                id = TaskId("Call the bank"),
+                title = "Call the bank",
+                date = on,
+                type = TaskType.OTHER,
+                anchored = false,
+                energy = Energy(1),
+                doneBy = doneBy,
+                repeat = RepeatRule.None,
+                autoMoveOff = true,
+            )
+        return series(task, listOf(Occurrence(task.id, on, null)))
+    }
+
+    private fun assertExpiredOnFriday(
+        result: PlanResult,
+        bank: TaskId,
+    ) {
+        assertEquals(OccurrenceStatus.EXPIRED, result.after(bank).status)
+        assertEquals(listOf(expiryOf(bank, Slot(friday, null))), result.moves.filter { it.taskId == bank })
+        assertEquals(listOf(Signal(SignalKind.EXPIRED, bank, friday)), result.signalsOf(bank))
+    }
 
     /** The one occurrence of [id] after this run, whatever its status. */
     private fun PlanResult.after(id: TaskId): Occurrence = Replanned(occurrences).only(id)
@@ -257,6 +290,38 @@ class ExpiredTest {
 
         assertEquals(wednesday, Replanned(result.occurrences).dateOf(bank), "the AC-18 fallback puts it on today")
         assertTrue(result.moves.none { it.to == MoveTarget.Expired }, "${result.moves}")
+    }
+
+    @Test
+    fun `AC-18a a Planned occurrence whose task has auto-move off still becomes Expired when its Done by day ends`() {
+        // AC-18a names no auto-move exception: Not moved (AC-14) only applies while the Done by day runs.
+        val scenario = scenario(at(friday, 22))
+        val bank = scenario.bankWithAutoMoveOff(friday, doneBy = friday)
+
+        assertExpiredOnFriday(scenario.result(), bank)
+    }
+
+    @Test
+    fun `AC-18a a Planned occurrence still becomes Expired when the user has auto-move off`() {
+        val scenario = scenario(at(friday, 22), UserSettings.DEFAULT.copy(autoMove = false))
+        val bank = scenario.chore("Call the bank", friday, doneBy = friday)
+
+        assertExpiredOnFriday(scenario.result(), bank)
+    }
+
+    @Test
+    fun `AC-18a and AC-20 a push meeting an occurrence whose Done by day has ended expires it instead of placing it`() {
+        // Friday at 22 and no replan has run since. Call the bank is still Planned on Friday, done by Friday.
+        // Saturday onward is empty, but lies after the Done by date.
+        val scenario = scenario(at(friday, 22))
+        val bank = scenario.chore("Call the bank", friday, doneBy = friday)
+
+        val result = Planner.pushRestOfDay(scenario.input())
+
+        assertExpiredOnFriday(result, bank)
+        val bankAfter = Replanned(result.occurrences).all(bank)
+        assertTrue(bankAfter.none { it.date > friday }, "not on any later day: $bankAfter")
+        assertTrue(result.moves.none { it.taskId == bank && it.to is Slot }, "no move to a slot: ${result.moves}")
     }
 
     // ------------------------------------------------------------ Waiting
