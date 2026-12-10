@@ -56,7 +56,7 @@ data class Move(
  * A move whose occurrence is no longer where the move put it (done, moved
  * again, and so on), or that cancelled an occurrence, is left as it is.
  * Undoing is the user's action, not a planner move, so no moves are returned;
- * the caller records the undo in the history.
+ * the caller records the undo in the history. Nor are signals returned.
  */
 internal fun undo(
     input: PlanInput,
@@ -78,7 +78,7 @@ internal fun undo(
                 waitingSince = null,
             )
     }
-    return PlanResult(working.toList(), emptyList())
+    return PlanResult(working.toList(), emptyList(), emptyList())
 }
 
 private fun isWhereMovePutIt(

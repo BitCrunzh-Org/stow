@@ -6,6 +6,7 @@ import app.stow.domain.Now
 import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.Task
+import app.stow.domain.TaskId
 import app.stow.domain.UserSettings
 import app.stow.domain.WakingHours
 import app.stow.domain.movedTo
@@ -23,12 +24,23 @@ data class PlanInput(
     val waking: WakingHours,
     val busy: List<BusyBlock>,
     val settings: UserSettings,
+    /**
+     * Tasks the keeps-sliding question was already raised for (AC-23). The
+     * planner keeps no memory between runs, so the caller stores this and
+     * passes it in; no keeps-sliding signal is given for these tasks.
+     */
+    val keepsSlidingAsked: Set<TaskId> = emptySet(),
 )
 
-/** The planner's output: every occurrence after planning, and every [moves] it made, each with its reason. */
+/**
+ * The planner's output: every occurrence after planning, every [moves] it made,
+ * each with its reason, and the [signals] for later slices (AC-23), in the
+ * order the moves were made.
+ */
 data class PlanResult(
     val occurrences: List<Occurrence>,
     val moves: List<Move>,
+    val signals: List<Signal>,
 )
 
 /** The planner's public API: pure, deterministic functions of a [PlanInput]. */
@@ -42,6 +54,11 @@ object Planner {
      * on its Done by day if it has one today or later (AC-18), else it waits
      * (AC-17); one already waiting keeps the time it started waiting.
      * The caller runs this whenever room may have appeared.
+     *
+     * Signals (AC-23): entered waiting list when an occurrence newly waits,
+     * Done by at risk when it goes on its Done by day, and keeps sliding when
+     * a move takes it to [UserSettings.askAfterMoves] moves and its task is not
+     * in [PlanInput.keepsSlidingAsked] (at most once per task per run).
      */
     fun replan(input: PlanInput): PlanResult = Replan(input, input.now.date, MoveReason.Automatic).runDue()
 
@@ -56,7 +73,7 @@ object Planner {
      * Done by day if that is tomorrow or later (AC-18), else it waits (AC-17).
      * Anchored occurrences stay. Every move has reason [MoveReason.Push] and
      * actor [Actor.PLANNER]; occurrences moved aside to make room keep reason
-     * [MoveReason.MadeRoomFor].
+     * [MoveReason.MadeRoomFor]. Signals (AC-23) are given as in [replan].
      */
     fun pushRestOfDay(input: PlanInput): PlanResult =
         Replan(input, input.now.date.plus(1, DateTimeUnit.DAY), MoveReason.Push).run(pushIndices(input))
@@ -88,6 +105,8 @@ private class Replan(
     private val working: MutableList<Occurrence> = input.occurrences.toMutableList()
     private val locked = mutableSetOf<Int>()
     private val moves = mutableListOf<Move>()
+    private val signals = mutableListOf<Signal>()
+    private val keepsSlidingAsked = input.keepsSlidingAsked.toMutableSet()
 
     /** [Planner.replan]: the due check, cancelling, then placing the due and waiting occurrences. */
     fun runDue(): PlanResult {
@@ -104,7 +123,7 @@ private class Replan(
     fun run(indices: List<Int>): PlanResult {
         val order = placementOrder(input.tasks)
         indices.sortedWith { a, b -> order.compare(working[a], working[b]) }.forEach(::place)
-        return PlanResult(working.toList(), moves.toList())
+        return PlanResult(working.toList(), moves.toList(), signals.toList())
     }
 
     /** Cancels the occurrence at [index] and records why (AC-17). */
@@ -150,7 +169,7 @@ private class Replan(
      * Moves the occurrence at [index] to [slot] and records why. With no slot it
      * goes on its Done by day if that is [firstDay] or later (AC-18), or else to
      * the waiting list (AC-17); one already waiting then stays as it is, with
-     * no new move.
+     * no new move. The move's signals (AC-23) are recorded with it.
      */
     private fun moveTo(
         index: Int,
@@ -167,5 +186,10 @@ private class Replan(
             working[index] = from.movedTo(target.date, target.time)
         }
         moves += Move(from.taskId, Slot(from.date, from.time), target ?: MoveTarget.Waiting, reason, Actor.PLANNER)
+        val onDoneByFallback = slot == null && target != null
+        val askAfter = input.settings.askAfterMoves
+        val found = signalsForMove(from, working[index], onDoneByFallback, askAfter, keepsSlidingAsked)
+        found.filter { it.kind == SignalKind.KEEPS_SLIDING }.forEach { keepsSlidingAsked += it.taskId }
+        signals += found
     }
 }
