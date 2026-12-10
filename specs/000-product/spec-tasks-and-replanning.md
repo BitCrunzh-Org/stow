@@ -293,7 +293,7 @@ The 20:00 reminder still comes. If the evening dose isn't marked done by 22:00, 
 
 ### Autistic user without a helper: a task that keeps sliding
 
-Weekly vacuuming is planned for Saturdays at 10:00, with Normal priority and a 2-day cancel-near-next-repeat setting. Sunday 09:00 to 13:00 is busy time for a family visit.
+Weekly vacuuming is planned for Saturdays at 10:00, with Normal priority and a 2-day cancel-near-next-repeat setting. Sunday 08:00 to 13:00 is busy time for a family visit, so the whole Sunday morning is taken.
 
 1. At 11:00 on Saturday the grace period ends and vacuuming isn't done. Saturday morning is over and Sunday morning is busy, so it moves to Monday at 10:00.
 2. This is its third move, because it already slid twice the week before. Huske asks: "This one keeps sliding. Keep it, make it smaller, or let it go?"
