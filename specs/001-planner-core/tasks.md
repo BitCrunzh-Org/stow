@@ -2,7 +2,7 @@
 
 Each task is one PR. Test-writer first, then implementer.
 
-- [ ] **T-1 Build skeleton** — Gradle wrapper, version catalog, Kotlin
+- [x] **T-1 Build skeleton** — Gradle wrapper, version catalog, Kotlin
       Multiplatform convention plugin, Spotless/ktlint, detekt, empty
       `shared/domain` and `shared/planner` modules with one trivial test each.
       *(AC-1)*
