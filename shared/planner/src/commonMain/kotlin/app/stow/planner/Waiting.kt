@@ -23,10 +23,10 @@ internal fun nextRepeatArrived(
 
 /**
  * Where [occurrence] goes when it found no slot and no room could be made
- * (AC-18): if [task] has a Done by date after today, that day, even if it
- * becomes over. The occurrence keeps its time (none when open for the day).
- * Null when there is no Done by date or it is today or has passed; the
- * occurrence then goes to the waiting list.
+ * (AC-18): if [task] has a Done by date of today or later, that day, even if
+ * it becomes over. The occurrence keeps its time (none when open for the day).
+ * Null when there is no Done by date or it has passed; the occurrence then
+ * goes to the waiting list.
  */
 internal fun doneByFallback(
     now: Now,
@@ -34,5 +34,5 @@ internal fun doneByFallback(
     occurrence: Occurrence,
 ): Slot? {
     val doneBy = task.doneBy ?: return null
-    return if (doneBy > now.date) Slot(doneBy, occurrence.time) else null
+    return if (doneBy >= now.date) Slot(doneBy, occurrence.time) else null
 }

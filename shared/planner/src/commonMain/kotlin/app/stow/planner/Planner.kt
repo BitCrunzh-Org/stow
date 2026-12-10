@@ -84,7 +84,7 @@ private class Replan(
         val from = working[index]
         working[index] = from.copy(status = OccurrenceStatus.CANCELLED)
         val fromSlot = Slot(from.date, from.time)
-        moves += Move(from.taskId, fromSlot, MoveTarget.Cancelled, MoveReason.Automatic, Actor.PLANNER)
+        moves += Move(from.taskId, fromSlot, MoveTarget.Cancelled, MoveReason.NextRepeatArrived, Actor.PLANNER)
     }
 
     /** Anchored occurrences are never moved, not even off the waiting list. */

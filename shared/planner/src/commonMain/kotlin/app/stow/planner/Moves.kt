@@ -16,6 +16,9 @@ sealed interface MoveReason {
     /** Its slot or day passed undone and it was re-planned (AC-11, AC-12). */
     data object Automatic : MoveReason
 
+    /** It was still waiting when the next occurrence of its series arrived, so it was cancelled (AC-17). */
+    data object NextRepeatArrived : MoveReason
+
     /** It was moved aside to make room for an occurrence of [taskId] (AC-16). */
     data class MadeRoomFor(
         val taskId: TaskId,
