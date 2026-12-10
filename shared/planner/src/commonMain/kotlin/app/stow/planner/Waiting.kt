@@ -43,11 +43,9 @@ internal fun doneByFallback(
  * movable, the occurrence is Planned or Waiting, and the task's Done by day has
  * ended, that is the end of that day's waking hours, exactly at the end
  * counting as ended (the same day end as for AC-12 and AC-13). Anchored
- * occurrences become Missed instead (AC-13).
- *
- * The spec does not say what happens to a Planned occurrence with auto-move
- * off (AC-14) whose Done by day has ended; it keeps its AC-14 behaviour (it
- * stays, marked "Not moved") and does not expire.
+ * occurrences become Missed instead (AC-13). Auto-move off (AC-14) makes no
+ * difference: expiring is not a move to another slot, so a Planned occurrence
+ * with auto-move off expires too.
  */
 internal fun expiresNow(
     input: PlanInput,
@@ -56,9 +54,5 @@ internal fun expiresNow(
 ): Boolean {
     val doneBy = task.doneBy
     if (task.anchored || doneBy == null || !dayEnded(input, doneBy)) return false
-    return when (occurrence.status) {
-        OccurrenceStatus.WAITING -> true
-        OccurrenceStatus.PLANNED -> !task.autoMoveOff && input.settings.autoMove
-        else -> false
-    }
+    return occurrence.status == OccurrenceStatus.WAITING || occurrence.status == OccurrenceStatus.PLANNED
 }
