@@ -27,7 +27,7 @@ specs/000-product/*.md                  (product + technical design, owned by th
 - Spec changes are made by the human only. Agents may propose them in a PR
   labelled `spec-change`, which is never auto-merged.
 - `.github/CODEOWNERS` requests the owner's review on every PR that touches
-  `specs/`, `docs/adr/`, `docs/architecture.md` or this file.
+  `specs/`, `docs/adr/`, `docs/architecture.md`, `.github/` or this file.
 
 ## Roles
 
