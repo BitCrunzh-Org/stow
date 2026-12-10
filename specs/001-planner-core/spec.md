@@ -52,7 +52,13 @@ later slice's job.
 - **AC-2** A task can be created from only a title and a date. Every other
   field takes the default from its type, as in the *Tasks* "Task fields" and
   "Task types" tables (for example Daily care: Anchored, energy 1, fixed time,
-  daily; Household: can move, energy 2, open for the day). *(Tasks: Task fields, Task types)*
+  daily; Household: can move, energy 2, open for the day). A fixed-time task
+  with no time is treated as open for the day until a time is added. A task
+  with a fixed time prefers the time of day that time falls in; a time outside
+  morning, afternoon and evening takes the nearest one (07:30 is morning, 22:30
+  is evening). *(Tasks: Task fields, Task types; owner answers to
+  [#11](https://github.com/BitCrunzh-Org/stow/issues/11) and
+  [#12](https://github.com/BitCrunzh-Org/stow/issues/12))*
 - **AC-3** A field set on a single task overrides its type default, for example
   a Household task made Anchored. *(Tasks: Task types)*
 - **AC-4** Repeat rules expand to occurrences on the right dates for: none,
@@ -140,7 +146,9 @@ later slice's job.
 - **AC-19** With cancel near next repeat on (N days), an occurrence whose only
   fitting slots are within N days of the series' next occurrence is Cancelled
   instead of moved. With it off, a moved occurrence is still dropped when the
-  next occurrence arrives, so two never show at once. *(Tasks: Cancel near next repeat; repetition rules 1–2)*
+  next occurrence arrives, so two never show at once. A task's N follows the
+  user setting unless that task overrides it. *(Tasks: Cancel near next repeat;
+  repetition rules 1–2; owner answer to [#13](https://github.com/BitCrunzh-Org/stow/issues/13))*
 
 ### Push the rest of the day and undo
 
@@ -165,12 +173,12 @@ later slice's job.
   occurrence reaches 3 moves (once per task). *(Tasks: Waiting list, Moved many times; Helpers: Alerts)*
 - **AC-24** The planner's results for the three worked examples in the *Tasks*
   spec ("pushing a hard afternoon", "a task that keeps sliding", "priority and
-  the waiting list") match the spec step by step. *(Tasks: Worked examples)* —
-  **blocked by open questions 1 and 2**
+  the waiting list") match the spec step by step. *(Tasks: Worked examples)*
 
 ## Answered questions
 
-The owner answered these on 2026-12-09; the answers are in the ACs above.
+The owner answered these on 2026-12-09 and 2026-12-10; the answers are in the
+ACs above.
 
 1. [#1](https://github.com/BitCrunzh-Org/stow/issues/1) Times of day: morning 08:00–12:00, afternoon 12:00–17:00,
    evening 17:00–22:00, adjustable by the user. (AC-6, AC-10)
@@ -181,3 +189,7 @@ The owner answered these on 2026-12-09; the answers are in the ACs above.
    task editor slice, not this one). (AC-4)
 4. [#4](https://github.com/BitCrunzh-Org/stow/issues/4) Move count: kept, with a moved flag, while the status is
    Planned. (AC-5)
+5. [#11](https://github.com/BitCrunzh-Org/stow/issues/11) Fixed time with no time: treated as open for the day. (AC-2)
+6. [#12](https://github.com/BitCrunzh-Org/stow/issues/12) Time outside the times of day: nearest time of day. (AC-2, AC-10)
+7. [#13](https://github.com/BitCrunzh-Org/stow/issues/13) Cancel near next repeat: a task follows the user setting
+   unless overridden. (AC-19)
