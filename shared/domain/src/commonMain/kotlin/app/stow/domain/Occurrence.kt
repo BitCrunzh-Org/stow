@@ -1,0 +1,53 @@
+package app.stow.domain
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+
+/** The status of one occurrence (*Tasks*: Task status and repetition). */
+enum class OccurrenceStatus { PLANNED, DONE, SKIPPED, MOVED, CANCELLED, WAITING, MISSED }
+
+/**
+ * One dated occurrence of a task (AC-5). Each has its own status; changing one
+ * never changes another occurrence of the same series.
+ *
+ * [time] is null for open-for-the-day tasks. [moveCount] counts the moves the
+ * occurrence has had while staying Planned (owner answer to issue #4).
+ * [handPlaced] means the user put it in its slot; [waitingSince] is when it went
+ * on the waiting list (AC-17); [notMoved] is the "Not moved" mark (AC-14).
+ */
+data class Occurrence(
+    val taskId: TaskId,
+    val date: LocalDate,
+    val time: LocalTime?,
+    val status: OccurrenceStatus = OccurrenceStatus.PLANNED,
+    val moveCount: Int = 0,
+    val handPlaced: Boolean = false,
+    val waitingSince: LocalDateTime? = null,
+    val notMoved: Boolean = false,
+) {
+    init {
+        require(moveCount >= 0) { "Move count cannot be negative" }
+    }
+}
+
+/** True once the occurrence has been moved at least once; shows the moved mark. */
+val Occurrence.moved: Boolean get() = moveCount > 0
+
+/**
+ * This occurrence moved to [date] at [time]: Planned in the new slot, with one
+ * more move counted, and no longer waiting or marked "Not moved". The original
+ * value is unchanged.
+ */
+fun Occurrence.movedTo(
+    date: LocalDate,
+    time: LocalTime?,
+): Occurrence =
+    copy(
+        date = date,
+        time = time,
+        status = OccurrenceStatus.PLANNED,
+        moveCount = moveCount + 1,
+        waitingSince = null,
+        notMoved = false,
+    )

@@ -36,16 +36,6 @@ enum class PreferredTime { MORNING, AFTERNOON, EVENING, ANY }
 
 enum class IfNotDone { NOTHING, SUGGEST_FOLLOW_UP, TELL_HELPER }
 
-/** How a task repeats. The remaining rules and their expansion come in T-3 (AC-4). */
-sealed interface RepeatRule {
-    data object None : RepeatRule
-
-    data object Daily : RepeatRule
-
-    /** Every year on the task's date. */
-    data object Yearly : RepeatRule
-}
-
 /** The defaults one task type sets (*Tasks*: Task types). */
 data class TypeDefaults(
     val anchored: Boolean,

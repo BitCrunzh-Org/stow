@@ -8,7 +8,7 @@ Each task is one PR. Test-writer first, then implementer.
       *(AC-1)*
 - [x] **T-2 Time and task model** — `Time.kt`, `Task.kt`, `Settings.kt`,
       type defaults. *(AC-2, AC-3, AC-6)*
-- [ ] **T-3 Repeats and occurrences** — repeat expansion and occurrence
+- [x] **T-3 Repeats and occurrences** — repeat expansion and occurrence
       statuses, including last day of month and the move count.
       *(AC-4, AC-5)*
 - [ ] **T-4 Capacity and day load** — limits, waking hours, busy time, load
