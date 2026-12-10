@@ -1,5 +1,6 @@
 package app.stow.planner
 
+import app.stow.domain.BusyBlock
 import app.stow.domain.DayLimit
 import app.stow.domain.DayLimits
 import app.stow.domain.Energy
@@ -13,7 +14,9 @@ import app.stow.domain.TaskId
 import app.stow.domain.TaskType
 import app.stow.domain.TimeMode
 import app.stow.domain.UserSettings
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.assertEquals
 
@@ -21,21 +24,51 @@ import kotlin.test.assertEquals
  * A small scenario builder for planner tests (T-7 onward), so a test reads like
  * the spec's worked examples: "Wednesday holds 3 anchored tasks and Laundry".
  *
- * Every day has the same [limit]. Waking hours, times of day and the look-ahead
- * are the defaults from [UserSettings.DEFAULT] (08:00-22:00, 14 days).
- * Each task here repeats never, so a task has exactly one occurrence and the
- * occurrence can be found by its task id.
+ * Every day has the same [limit] unless [limitOn] changes one weekday. Waking
+ * hours, times of day and the look-ahead come from [settings], by default
+ * [UserSettings.DEFAULT] (08:00-22:00, 14 days). There is no busy time unless
+ * [busy] adds some.
+ * Each task made by the helpers here repeats never, so a task has exactly one
+ * occurrence and the occurrence can be found by its task id; [series] adds a
+ * task with any occurrences, for repeating tasks.
  */
 internal class PlanScenario(
     private val now: Now,
     private val limit: DayLimit,
+    private val settings: UserSettings = UserSettings.DEFAULT,
 ) {
     private val tasks = mutableListOf<Task>()
     private val occurrences = mutableListOf<Occurrence>()
+    private val limitOverrides = mutableMapOf<DayOfWeek, DayLimit>()
+    private val busyBlocks = mutableListOf<BusyBlock>()
+
+    /** Every [day] of the week holds [dayLimit] instead of the scenario's limit. */
+    fun limitOn(
+        day: DayOfWeek,
+        dayLimit: DayLimit,
+    ) {
+        limitOverrides[day] = dayLimit
+    }
+
+    /** Adds busy time, such as work or school. */
+    fun busy(block: BusyBlock) {
+        busyBlocks += block
+    }
+
+    /** Adds [task] with exactly the given [taskOccurrences], for example a repeating task. Returns its id. */
+    fun series(
+        task: Task,
+        taskOccurrences: List<Occurrence>,
+    ): TaskId {
+        tasks += task
+        occurrences += taskOccurrences
+        return task.id
+    }
 
     /**
-     * A movable task of type Other, open for the day, planned on [on].
-     * [name] is also its id. Returns the id.
+     * A movable task of type Other, open for the day, on [on].
+     * [name] is also its id. Its occurrence has [status], Planned by default,
+     * and [waitingSince] when it is on the waiting list. Returns the id.
      */
     @Suppress("LongParameterList")
     fun chore(
@@ -46,6 +79,8 @@ internal class PlanScenario(
         doneBy: LocalDate? = null,
         moveCount: Int = 0,
         handPlaced: Boolean = false,
+        status: OccurrenceStatus = OccurrenceStatus.PLANNED,
+        waitingSince: LocalDateTime? = null,
     ): TaskId {
         val task =
             Task.create(
@@ -59,7 +94,17 @@ internal class PlanScenario(
                 doneBy = doneBy,
                 repeat = RepeatRule.None,
             )
-        add(task, Occurrence(task.id, on, null, moveCount = moveCount, handPlaced = handPlaced))
+        val occurrence =
+            Occurrence(
+                task.id,
+                on,
+                null,
+                status = status,
+                moveCount = moveCount,
+                handPlaced = handPlaced,
+                waitingSince = waitingSince,
+            )
+        add(task, occurrence)
         return task.id
     }
 
@@ -125,15 +170,24 @@ internal class PlanScenario(
             now = now,
             tasks = tasks.toList(),
             occurrences = occurrences.toList(),
-            limits = DayLimits.everyDay(limit),
-            waking = UserSettings.DEFAULT.wakingHours,
-            busy = emptyList(),
-            settings = UserSettings.DEFAULT,
+            limits = DayLimits(DayOfWeek.entries.associateWith { limitOverrides[it] ?: limit }),
+            waking = settings.wakingHours,
+            busy = busyBlocks.toList(),
+            settings = settings,
         )
 
     fun occurrence(id: TaskId): Occurrence = occurrences.single { it.taskId == id }
 
     fun replan(): Replanned = Replanned(Planner.replan(input()).occurrences)
+
+    /** The full result of [Planner.replan], including the moves. */
+    fun result(): PlanResult = Planner.replan(input())
+
+    /** The load of [date] once [replanned] is applied to this scenario's input. */
+    fun loadAfter(
+        replanned: Replanned,
+        date: LocalDate,
+    ): DayLoad = Planner.dayLoad(input().copy(occurrences = replanned.occurrences), date)
 
     private fun add(
         task: Task,
@@ -146,7 +200,7 @@ internal class PlanScenario(
 
 /** The occurrences after [Planner.replan], looked up by task id. */
 internal class Replanned(
-    private val occurrences: List<Occurrence>,
+    val occurrences: List<Occurrence>,
 ) {
     /**
      * The Planned occurrence of [id]. If the planner keeps an old copy with
@@ -160,6 +214,11 @@ internal class Replanned(
     fun all(id: TaskId): List<Occurrence> = occurrences.filter { it.taskId == id }
 
     fun dateOf(id: TaskId): LocalDate = planned(id).date
+
+    /** The one occurrence of a task that has exactly one, whatever its status. */
+    fun only(id: TaskId): Occurrence =
+        all(id).singleOrNull()
+            ?: error("Expected exactly one occurrence of ${id.value} in $occurrences")
 
     /** Asserts that [original] is still Planned and exactly as it was: same day, time and move count. */
     fun assertUntouched(original: Occurrence) {
