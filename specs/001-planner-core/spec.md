@@ -96,16 +96,28 @@ later slice's job.
 - **AC-9** A slot fits only if the day has room for the task's energy and for
   one more task, the time is inside waking hours, it does not overlap busy
   time, its rest after, another fixed-time task or that task's rest after, and
-  it is not after the task's Done by date. *(Tasks: Finding a slot)*
+  it is not after the task's Done by date. The task's own rest after must also
+  be free: the slot plus its rest after may not overlap busy time or another
+  fixed-time task. *(Tasks: Finding a slot; owner answer to
+  [#19](https://github.com/BitCrunzh-Org/stow/issues/19))*
 - **AC-10** The search looks up to the look-ahead (default 14 days) for the
-  nearest fitting slot in the task's preferred time of day, starting later
-  today if that part of today has not passed; if none fits, the nearest
-  fitting slot at any time. Preferred time "any" goes straight to the nearest
-  fitting slot. A task open for the day is placed on a day, not at a time.
-  New start times for a fixed-time task are on a 30-minute grid (:00 or :30).
+  nearest fitting slot in the task's preferred time of day (for a time outside
+  the times of day, the nearest time of day, see AC-2), starting later today if
+  that part of today has not passed; if none fits, the nearest fitting slot at
+  any time. Preferred time "any" goes straight to the nearest fitting slot. A
+  task open for the day is placed on a day, not at a time. New start times for
+  a fixed-time task are on a 30-minute grid (:00 or :30).
+  A fixed-time occurrence that is re-planned because its time passed is not
+  placed in the rest of the same time of day today; it moves to that time of
+  day on a later day. On the day it moves to, it keeps its original time if
+  that time fits, otherwise it takes the nearest fitting grid time in the same
+  time of day.
   *(Tasks: Finding a slot; owner answers to
-  [#1](https://github.com/BitCrunzh-Org/stow/issues/1) and
-  [#2](https://github.com/BitCrunzh-Org/stow/issues/2))*
+  [#1](https://github.com/BitCrunzh-Org/stow/issues/1),
+  [#2](https://github.com/BitCrunzh-Org/stow/issues/2),
+  [#12](https://github.com/BitCrunzh-Org/stow/issues/12),
+  [#17](https://github.com/BitCrunzh-Org/stow/issues/17) and
+  [#18](https://github.com/BitCrunzh-Org/stow/issues/18))*
 
 ### When and what is re-planned
 
@@ -193,3 +205,8 @@ ACs above.
 6. [#12](https://github.com/BitCrunzh-Org/stow/issues/12) Time outside the times of day: nearest time of day. (AC-2, AC-10)
 7. [#13](https://github.com/BitCrunzh-Org/stow/issues/13) Cancel near next repeat: a task follows the user setting
    unless overridden. (AC-19)
+8. [#17](https://github.com/BitCrunzh-Org/stow/issues/17) Time on the later day: the original time if it is free,
+   otherwise the nearest free time in the same time of day. (AC-10)
+9. [#18](https://github.com/BitCrunzh-Org/stow/issues/18) A task missed in a time of day is not moved into the rest
+   of that time of day; it moves to that time of day on a later day. (AC-10)
+10. [#19](https://github.com/BitCrunzh-Org/stow/issues/19) A moved task's own rest after must be free too. (AC-9)
