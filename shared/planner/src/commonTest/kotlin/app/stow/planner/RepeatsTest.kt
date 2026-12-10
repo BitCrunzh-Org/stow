@@ -46,8 +46,6 @@ import kotlin.test.assertTrue
  *     // shared/planner, Moves.kt
  *     data class MoveReason.NearNextRepeat(val nextDate: LocalDate) : MoveReason
  *
- * "Within N days" is only tested well inside or well outside the window; a
- * slot exactly N days before the next occurrence is not tested (open question).
  * Only dates and statuses are asserted; all tasks here are open for the day.
  *
  * The days: Vacuuming is a Household task (movable, energy 2) every Saturday
@@ -61,6 +59,7 @@ class RepeatsTest {
     private val saturday = LocalDate(2026, 12, 12)
     private val sunday = LocalDate(2026, 12, 13)
     private val wednesday = LocalDate(2026, 12, 16)
+    private val thursday = LocalDate(2026, 12, 17)
     private val friday = LocalDate(2026, 12, 18)
     private val nextSaturday = LocalDate(2026, 12, 19)
     private val nextSunday = LocalDate(2026, 12, 20)
@@ -210,6 +209,47 @@ class RepeatsTest {
         scenario.weeklyVacuuming(CancelNearNextRepeat.FollowUser)
 
         assertMovedTo(scenario.replan(), friday)
+    }
+
+    // ------------------------------------------------------------ the boundary, counted back from the next repeat
+
+    @Test
+    fun `AC-19 cancels when the only slot is exactly the user's 2 days before the next repeat`() {
+        // User setting: 2 days (default). The only free day is Thursday 17, exactly 2 days before Saturday 19.
+        val scenario = scenario(freeDays = setOf(thursday))
+        scenario.weeklyVacuuming()
+
+        assertCancelledOnItsDay(scenario.replan())
+    }
+
+    @Test
+    fun `AC-19 records a cancellation exactly 2 days before the next repeat with the reason near next repeat`() {
+        val scenario = scenario(freeDays = setOf(thursday))
+        scenario.weeklyVacuuming()
+
+        val moves = scenario.result().moves.filter { it.taskId == vacuuming }
+
+        assertEquals(
+            listOf(
+                Move(
+                    vacuuming,
+                    Slot(saturday, null),
+                    MoveTarget.Cancelled,
+                    MoveReason.NearNextRepeat(nextSaturday),
+                    Actor.PLANNER,
+                ),
+            ),
+            moves,
+        )
+    }
+
+    @Test
+    fun `AC-19 moves when the only slot is 3 days before the next repeat with the user's 2 days`() {
+        // User setting: 2 days (default). The only free day is Wednesday 16, 3 days before Saturday 19.
+        val scenario = scenario(freeDays = setOf(wednesday))
+        scenario.weeklyVacuuming()
+
+        assertMovedTo(scenario.replan(), wednesday)
     }
 
     // ------------------------------------------------------------ per-task override
