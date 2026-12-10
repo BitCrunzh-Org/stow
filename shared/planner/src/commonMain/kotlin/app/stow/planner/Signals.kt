@@ -15,6 +15,9 @@ enum class SignalKind {
 
     /** An occurrence reached the "ask after" number of moves, the first time for its task. */
     KEEPS_SLIDING,
+
+    /** A movable occurrence was not done when its Done by day ended and is Expired (AC-18a). */
+    EXPIRED,
 }
 
 /**
@@ -24,7 +27,8 @@ enum class SignalKind {
  * - [SignalKind.DONE_BY_AT_RISK]: the Done by day the occurrence was put on;
  * - [SignalKind.KEEPS_SLIDING]: the day the move put it on;
  * - [SignalKind.ENTERED_WAITING_LIST]: a waiting occurrence has no new date,
- *   so the date it had before it went to the waiting list.
+ *   so the date it had before it went to the waiting list;
+ * - [SignalKind.EXPIRED]: an expired occurrence has no new date, so its old date.
  */
 data class Signal(
     val kind: SignalKind,
