@@ -36,7 +36,7 @@ import kotlin.time.Duration.Companion.minutes
  * - #19: the slot plus the task's own rest after must be free.
  *
  * The worked example is the *Tasks* spec "a task that keeps sliding", step 1:
- * vacuuming is planned for Saturday at 10:00, Sunday 09:00-13:00 is busy for a
+ * vacuuming is planned for Saturday at 10:00, Sunday 08:00-13:00 is busy for a
  * family visit, and at 11:00 on Saturday (grace period 60 minutes over) it
  * moves to Monday at 10:00. Here vacuuming does not repeat, so that cancel
  * near next repeat plays no part.
@@ -120,7 +120,7 @@ class MissedTimeTest {
     fun `AC-10 vacuuming missed at 11 00 on Saturday goes to Monday 10 00 when Sunday morning is busy`() {
         // Worked example "a task that keeps sliding", step 1. Saturday 11 30 is free but not used.
         val scenario = scenario(Now(saturday, at(11)))
-        scenario.busy(busy(DayOfWeek.SUNDAY, at(9), at(13)))
+        scenario.busy(busy(DayOfWeek.SUNDAY, at(8), at(13)))
         val vacuuming = scenario.household("Vacuuming", saturday, at(10))
 
         val result = scenario.replan()
