@@ -11,7 +11,7 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-3 Repeats and occurrences** — repeat expansion and occurrence
       statuses, including last day of month and the move count.
       *(AC-4, AC-5)*
-- [ ] **T-4 Capacity and day load** — limits, waking hours, busy time, load
+- [x] **T-4 Capacity and day load** — limits, waking hours, busy time, load
       levels. *(AC-7, AC-8)*
 - [ ] **T-5 Finding a slot** — fit rules, 30-minute grid and search order.
       *(AC-9, AC-10)*
