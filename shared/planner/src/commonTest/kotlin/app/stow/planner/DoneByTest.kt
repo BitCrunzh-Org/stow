@@ -4,7 +4,9 @@ import app.stow.domain.DayLimit
 import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.Priority
+import app.stow.domain.TaskId
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,6 +40,7 @@ class DoneByTest {
     private val saturday = LocalDate(2026, 12, 19)
 
     private val endOfTuesday = Now(tuesday, LocalTime(22, 0))
+    private val wednesdayMorning = Now(wednesday, LocalTime(9, 0))
 
     private fun scenario(): PlanScenario = PlanScenario(endOfTuesday, DayLimit(energy = 8, tasks = 4))
 
@@ -134,5 +137,88 @@ class DoneByTest {
 
         assertEquals(friday, result.dateOf(bank))
         anchoredOnFriday.forEach { result.assertUntouched(it) }
+    }
+
+    // ------------------------------------------------------------ Done by today or passed
+
+    /**
+     * Wednesday 16 December at 09:00, so Wednesday's waking hours (08:00-22:00)
+     * are still running. "Call the bank" (Normal, energy 1) was planned for
+     * Tuesday, was missed, and is re-planned now. Wednesday holds 4 Anchored
+     * tasks, so it is full and nothing on it can be moved aside (AC-16: never
+     * Anchored tasks, never occurrences on today). Every day after Wednesday is
+     * empty but lies after the Done by date, so no slot fits (AC-9).
+     */
+    private fun missedBankDoneBy(doneBy: LocalDate): Pair<PlanScenario, TaskId> {
+        val scenario = PlanScenario(wednesdayMorning, DayLimit(energy = 8, tasks = 4))
+        val bank = scenario.chore("Call the bank", tuesday, doneBy = doneBy)
+        scenario.fullOfAnchored(wednesday)
+        return scenario to bank
+    }
+
+    @Test
+    fun `AC-18 puts a missed occurrence on today when today is its Done by day and nothing fits`() {
+        val (scenario, bank) = missedBankDoneBy(doneBy = wednesday)
+
+        val result = scenario.replan()
+
+        val bankAfter = result.planned(bank)
+        assertEquals(wednesday, bankAfter.date, "it goes on its Done by day, today")
+        assertEquals(OccurrenceStatus.PLANNED, bankAfter.status)
+        assertTrue(
+            result.all(bank).none { it.status == OccurrenceStatus.WAITING },
+            "it does not go on the waiting list",
+        )
+    }
+
+    @Test
+    fun `AC-18 lets today become over when today is the Done by day`() {
+        val (scenario, _) = missedBankDoneBy(doneBy = wednesday)
+
+        val wednesdayLoad = scenario.loadAfter(scenario.replan(), wednesday)
+
+        assertEquals(LoadLevel.OVER, wednesdayLoad.level, "Wednesday holds 5 tasks against a limit of 4")
+        assertEquals(5, wednesdayLoad.count)
+    }
+
+    @Test
+    fun `AC-18 records the move to today when today is the Done by day`() {
+        val (scenario, bank) = missedBankDoneBy(doneBy = wednesday)
+
+        val moves = scenario.result().moves.filter { it.taskId == bank }
+
+        assertEquals(
+            listOf(Move(bank, Slot(tuesday, null), Slot(wednesday, null), MoveReason.Automatic, Actor.PLANNER)),
+            moves,
+        )
+    }
+
+    // The spec does not say what happens when the Done by day has already passed:
+    // AC-18's "its Done by day" would be a day in the past. Issue #24 asks the
+    // owner. Until it is answered, the occurrence is never put on a past day and
+    // goes to the waiting list like any occurrence with no fitting slot (AC-17).
+    @Test
+    fun `AC-17 and AC-18 put an occurrence whose Done by day has passed on the waiting list`() {
+        val (scenario, bank) = missedBankDoneBy(doneBy = tuesday)
+
+        val result = scenario.replan()
+
+        val bankAfter = result.only(bank)
+        assertEquals(OccurrenceStatus.WAITING, bankAfter.status, "no slot fits and the Done by day has passed")
+        assertEquals(LocalDateTime(wednesday, LocalTime(9, 0)), bankAfter.waitingSince, "it waits from now")
+    }
+
+    @Test
+    fun `AC-17 and AC-18 never put an occurrence on a past day when its Done by day has passed`() {
+        val (scenario, bank) = missedBankDoneBy(doneBy = tuesday)
+
+        val result = scenario.replan()
+
+        assertTrue(
+            result.all(bank).none { it.status == OccurrenceStatus.PLANNED && it.date < wednesday },
+            "it is not planned on Tuesday or any other past day: ${result.all(bank)}",
+        )
+        val toPastDays = scenario.result().moves.filter { it.taskId == bank && it.to is Slot }
+        assertTrue(toPastDays.none { (it.to as Slot).date < wednesday }, "no move to a past day: $toPastDays")
     }
 }

@@ -286,6 +286,27 @@ class WaitingTest {
     }
 
     @Test
+    fun `AC-17 records the cancel of a waiting repeat with the reason that its next repeat arrived`() {
+        // The same Monday 21 December, 10:00 as above: last Monday's watering is cancelled.
+        val scenario = scenario(Now(nextMonday, LocalTime(10, 0)))
+        val plants = weeklyPlants()
+        val lastWeek = Occurrence(plants.id, monday, null, OccurrenceStatus.WAITING, waitingSince = mondayEvening)
+        val thisWeek = Occurrence(plants.id, nextMonday, null)
+        scenario.series(plants, listOf(lastWeek, thisWeek))
+        scenario.anchoredEveryDay(nextMonday, nextMonday, count = 3)
+        scenario.anchoredEveryDay(nextMonday.plus(1, DateTimeUnit.DAY), nextMonday.plus(14, DateTimeUnit.DAY))
+
+        val moves = scenario.result().moves.filter { it.taskId == plants.id }
+
+        assertEquals(
+            listOf(
+                Move(plants.id, Slot(monday, null), MoveTarget.Cancelled, MoveReason.NextRepeatArrived, Actor.PLANNER),
+            ),
+            moves,
+        )
+    }
+
+    @Test
     fun `AC-17 keeps a repeating occurrence waiting until its next repeat arrives`() {
         // Sunday 20 December, 10:00, the day before the next repeat. No day has room.
         val scenario = scenario(Now(sunday, LocalTime(10, 0)))
