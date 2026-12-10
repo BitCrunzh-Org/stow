@@ -6,7 +6,7 @@ Each task is one PR. Test-writer first, then implementer.
       Multiplatform convention plugin, Spotless/ktlint, detekt, empty
       `shared/domain` and `shared/planner` modules with one trivial test each.
       *(AC-1)*
-- [ ] **T-2 Time and task model** — `Time.kt`, `Task.kt`, `Settings.kt`,
+- [x] **T-2 Time and task model** — `Time.kt`, `Task.kt`, `Settings.kt`,
       type defaults. *(AC-2, AC-3, AC-6)*
 - [ ] **T-3 Repeats and occurrences** — repeat expansion and occurrence
       statuses, including last day of month and the move count.
