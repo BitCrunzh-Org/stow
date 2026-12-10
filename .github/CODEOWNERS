@@ -1,0 +1,6 @@
+# The owner reviews every change to the product, specs and architecture decisions.
+# GitHub requests his review automatically on any PR that touches these paths.
+/specs/            @bitcrunzh
+/docs/adr/         @bitcrunzh
+/docs/architecture.md @bitcrunzh
+/CLAUDE.md         @bitcrunzh
