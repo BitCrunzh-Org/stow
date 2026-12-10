@@ -22,6 +22,26 @@ data class TimesOfDay(
             else -> null
         }
 
+    /**
+     * The part of the day [time] falls in or, for a time outside all of them, the
+     * nearest one (owner answer to issue #12: 07:30 is morning, 22:30 is evening).
+     * On a tie the earlier part of the day is taken.
+     */
+    fun nearest(time: LocalTime): PreferredTime {
+        val inside = at(time)
+        return inside ?: parts().minBy { (_, range) -> range.minutesTo(time) }.first
+    }
+
+    /** The span of [preferred], or null for [PreferredTime.ANY]. */
+    fun rangeOf(preferred: PreferredTime): TimeRange? = parts().firstOrNull { it.first == preferred }?.second
+
+    private fun parts(): List<Pair<PreferredTime, TimeRange>> =
+        listOf(
+            PreferredTime.MORNING to morning,
+            PreferredTime.AFTERNOON to afternoon,
+            PreferredTime.EVENING to evening,
+        )
+
     companion object {
         val DEFAULT =
             TimesOfDay(

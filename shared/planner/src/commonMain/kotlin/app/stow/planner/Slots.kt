@@ -4,15 +4,14 @@
 package app.stow.planner
 
 import app.stow.domain.OccurrenceStatus
-import app.stow.domain.PreferredTime
 import app.stow.domain.SLOT_GRID_MINUTES
 import app.stow.domain.Task
 import app.stow.domain.TimeMode
-import app.stow.domain.TimeRange
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
+import kotlin.math.abs
 
 /** A place on the calendar: a [date] and a start [time], or no time for a task open for the day. */
 data class Slot(
@@ -33,12 +32,16 @@ private data class Span(
 
 private val LocalTime.minuteOfDay: Int get() = hour * MINUTES_PER_HOUR + minute
 
+/** Every start time on the 30-minute grid, from 00:00. */
+private val gridTimes: List<LocalTime> =
+    (0 until MINUTES_PER_DAY step SLOT_GRID_MINUTES).map { LocalTime(it / MINUTES_PER_HOUR, it % MINUTES_PER_HOUR) }
+
 /**
  * True if [task] fits in [slot] (AC-9): the day stays within both limits with
  * the task added, the slot is not after the task's Done by date and, for a slot
- * with a time, the task's whole duration is inside waking hours and clear of
- * busy time, busy time's rest after, other planned fixed-time tasks and their
- * rest after. Edges may touch. The current time is not looked at here.
+ * with a time, the task's whole duration is inside waking hours and, with its
+ * own rest after (owner answer to #19), clear of busy time, busy time's rest
+ * after, other planned fixed-time tasks and their rest after. Edges may touch. The current time is not looked at here.
  */
 internal fun fits(
     input: PlanInput,
@@ -68,9 +71,10 @@ private fun isTimeFree(
     time: LocalTime,
 ): Boolean {
     val span = Span(time.minuteOfDay, time.minuteOfDay + task.duration.inWholeMinutes.toInt())
+    val withRest = span.copy(end = span.end + task.restAfter.inWholeMinutes.toInt())
     val waking = input.waking.on(date.dayOfWeek)
     val inWakingHours = span.start >= waking.start.minuteOfDay && span.end <= waking.end.minuteOfDay
-    return inWakingHours && blockedSpans(input, date).none { it.overlaps(span) }
+    return inWakingHours && blockedSpans(input, date).none { it.overlaps(withRest) }
 }
 
 /** Busy time and planned fixed-time tasks on [date], each with its rest after. */
@@ -98,8 +102,9 @@ private fun blockedSpans(
  * The nearest slot where [task] fits (AC-10), from today up to the look-ahead,
  * or null if there is none.
  *
- * A task open for the day gets the nearest day with room (today only while
- * today's waking hours have not ended), with no time. A fixed-time task gets a
+ * A task open for the day, or set to fixed time with no time (owner answer to
+ * #11), gets the nearest day with room (today only while today's waking hours
+ * have not ended), with no time. A fixed-time task gets a
  * start on the 30-minute grid, strictly after now: first the nearest one that
  * starts in its preferred time of day, else the nearest one at any time.
  * Preferred time "any" goes straight to the nearest one.
@@ -107,12 +112,24 @@ private fun blockedSpans(
  * With [firstDay] after today, only days from [firstDay] on are searched; the
  * look-ahead still counts from today. The push of the rest of the day uses
  * this to start tomorrow (AC-20).
+ *
+ * [missed] is given only when the occurrence is re-planned because its fixed
+ * time passed: its old date and time. Then the search follows [afterMissed].
  */
 internal fun findSlot(
     input: PlanInput,
     task: Task,
     firstDay: LocalDate = input.now.date,
-): Slot? = nearestSlot(input, task, searchDays(input).filter { it >= firstDay })
+    missed: Slot? = null,
+): Slot? {
+    val days = searchDays(input).filter { it >= firstDay }
+    val missedTime = missed?.time
+    return if (missedTime == null || task.time == null) {
+        nearestSlot(input, task, days)
+    } else {
+        afterMissed(input, task, days, missed.date, missedTime)
+    }
+}
 
 /**
  * The slot on [date] alone where [task] fits, by the same rules as [findSlot],
@@ -129,46 +146,64 @@ private fun nearestSlot(
     task: Task,
     days: List<LocalDate>,
 ): Slot? {
-    if (task.timeMode == TimeMode.OPEN_FOR_DAY) {
+    if (task.timeMode == TimeMode.OPEN_FOR_DAY || task.time == null) {
         return days
             .filter { it != input.now.date || input.now.time < input.waking.on(it.dayOfWeek).end }
             .map { Slot(it, null) }
             .firstOrNull { fits(input, task, it) }
     }
-    val preferred = preferredRange(input, task.preferredTime)
-    val inPreferred = preferred?.let { range -> nearestOnGrid(input, task, days) { it in range } }
-    return inPreferred ?: nearestOnGrid(input, task, days) { true }
+    val preferred = input.settings.timesOfDay.rangeOf(task.preferredTime)
+    val inPreferred = preferred?.let { range -> nearestOnGrid(input, task, days) { _, time -> time in range } }
+    return inPreferred ?: nearestOnGrid(input, task, days) { _, _ -> true }
+}
+
+/**
+ * The slot for a fixed-time occurrence missed on [missedDate] at [missedTime]
+ * (AC-10, owner answers to #12, #17 and #18). Its time of day is the one
+ * [missedTime] falls in or is nearest to. It is not placed in the rest of that
+ * time of day on [missedDate]; on the nearest later day where it fits in that
+ * time of day it keeps [missedTime] if that fits, else it takes the fitting grid
+ * time in that time of day nearest to [missedTime] (the earlier one on a tie).
+ * If no later day has room in that time of day, it takes the nearest grid slot
+ * at any time, still outside the rest of that time of day on [missedDate].
+ */
+private fun afterMissed(
+    input: PlanInput,
+    task: Task,
+    days: List<LocalDate>,
+    missedDate: LocalDate,
+    missedTime: LocalTime,
+): Slot? {
+    val times = input.settings.timesOfDay
+    val range = times.rangeOf(times.nearest(missedTime)) ?: return nearestSlot(input, task, days)
+    val candidates =
+        listOf(missedTime) +
+            gridTimes.filter { it in range }.sortedBy { abs(it.minuteOfDay - missedTime.minuteOfDay) }
+    val later =
+        days.filter { it > missedDate }.firstNotNullOfOrNull { date ->
+            candidates
+                .filter { date != input.now.date || it > input.now.time }
+                .map { Slot(date, it) }
+                .firstOrNull { fits(input, task, it) }
+        }
+    return later ?: nearestOnGrid(input, task, days) { date, time -> date != missedDate || time !in range }
 }
 
 /** Today and each day after it up to and including the look-ahead. */
 private fun searchDays(input: PlanInput): List<LocalDate> =
     (0..input.settings.lookAheadDays).map { input.now.date.plus(it, DateTimeUnit.DAY) }
 
-private fun preferredRange(
-    input: PlanInput,
-    preferred: PreferredTime,
-): TimeRange? {
-    val times = input.settings.timesOfDay
-    return when (preferred) {
-        PreferredTime.MORNING -> times.morning
-        PreferredTime.AFTERNOON -> times.afternoon
-        PreferredTime.EVENING -> times.evening
-        PreferredTime.ANY -> null
-    }
-}
-
 /** The earliest fitting grid start on the earliest day, among starts that pass [startAllowed]. */
 private fun nearestOnGrid(
     input: PlanInput,
     task: Task,
     days: List<LocalDate>,
-    startAllowed: (LocalTime) -> Boolean,
+    startAllowed: (LocalDate, LocalTime) -> Boolean,
 ): Slot? =
     days.firstNotNullOfOrNull { date ->
-        (0 until MINUTES_PER_DAY step SLOT_GRID_MINUTES)
-            .map { LocalTime(it / MINUTES_PER_HOUR, it % MINUTES_PER_HOUR) }
+        gridTimes
             .filter { date != input.now.date || it > input.now.time }
-            .filter(startAllowed)
+            .filter { startAllowed(date, it) }
             .map { Slot(date, it) }
             .firstOrNull { fits(input, task, it) }
     }

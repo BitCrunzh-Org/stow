@@ -117,8 +117,9 @@ data class Task(
         /**
          * Creates a task from a title and a date. Every field left out takes its
          * default from [type] (AC-2); every field given overrides it (AC-3).
-         * The preferred time of day, if not given, is taken from [time] using
-         * [timesOfDay], else any.
+         * The preferred time of day, if not given, is the one [time] falls in or is
+         * nearest to in [timesOfDay] (owner answer to #12), else any. A fixed-time
+         * task with no time prefers any and is planned as open for the day (#11).
          */
         @Suppress("LongParameterList")
         fun create(
@@ -154,7 +155,7 @@ data class Task(
                 type = type,
                 timeMode = mode,
                 time = fixedTime,
-                preferredTime = preferredTime ?: fixedTime?.let(timesOfDay::at) ?: PreferredTime.ANY,
+                preferredTime = preferredTime ?: fixedTime?.let(timesOfDay::nearest) ?: PreferredTime.ANY,
                 duration = duration,
                 anchored = anchored ?: defaults.anchored,
                 priority = priority,
