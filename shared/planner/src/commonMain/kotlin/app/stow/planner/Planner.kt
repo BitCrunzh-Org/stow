@@ -112,6 +112,9 @@ private class Replan(
     private val keepsSlidingAsked = input.keepsSlidingAsked.toMutableSet()
     private val isExpiring: (Int) -> Boolean = { expiresNow(input, taskAt(it), working[it]) }
 
+    /** Indices of fixed-time occurrences due because their time passed (AC-10, #17 and #18). */
+    private val missed = mutableSetOf<Int>()
+
     /**
      * [Planner.replan]: the due check, expiring (AC-18a), cancelling, then
      * placing the due and waiting occurrences.
@@ -120,6 +123,7 @@ private class Replan(
         val check = checkDue(input)
         check.occurrences.forEachIndexed { index, occurrence -> working[index] = occurrence }
         val dueSet = check.toReplan.toSet()
+        missed += working.indices.filter { input.occurrences[it] in dueSet && input.occurrences[it].time != null }
         working.indices.filter(isExpiring).forEach(::expire)
         working.indices
             .filter { isWaitingAndMovable(it) && nextRepeatArrived(input.now, taskAt(it), working[it]) }
@@ -175,9 +179,15 @@ private class Replan(
     private fun taskAt(index: Int): Task =
         tasksById[working[index].taskId] ?: error("No task for occurrence ${working[index].taskId.value}")
 
-    /** The nearest slot for the occurrence at [index], with that occurrence itself left out. */
-    private fun nearestFor(index: Int): Slot? =
-        findSlot(input.copy(occurrences = working.filterIndexed { i, _ -> i != index }), taskAt(index), firstDay)
+    /**
+     * The nearest slot for the occurrence at [index], with that occurrence itself
+     * left out. One whose fixed time passed is searched from its missed slot.
+     */
+    private fun nearestFor(index: Int): Slot? {
+        val others = input.copy(occurrences = working.filterIndexed { i, _ -> i != index })
+        val missedSlot = if (index in missed) input.occurrences[index].let { Slot(it.date, it.time) } else null
+        return findSlot(others, taskAt(index), firstDay, missedSlot)
+    }
 
     private fun place(index: Int) {
         locked += index
