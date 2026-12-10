@@ -15,7 +15,7 @@ Each task is one PR. Test-writer first, then implementer.
       levels. *(AC-7, AC-8)*
 - [x] **T-5 Finding a slot** — fit rules, 30-minute grid and search order.
       *(AC-9, AC-10)*
-- [ ] **T-6 Due for re-planning** — fixed-time grace, end of day, Anchored to
+- [x] **T-6 Due for re-planning** — fixed-time grace, end of day, Anchored to
       Missed, auto-move off. *(AC-11, AC-12, AC-13, AC-14)*
 - [ ] **T-7 Order and making room** — placement order and one-level making
       room. *(AC-15, AC-16)*

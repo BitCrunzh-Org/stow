@@ -15,6 +15,8 @@ enum class OccurrenceStatus { PLANNED, DONE, SKIPPED, MOVED, CANCELLED, WAITING,
  * occurrence has had while staying Planned (owner answer to issue #4).
  * [handPlaced] means the user put it in its slot; [waitingSince] is when it went
  * on the waiting list (AC-17); [notMoved] is the "Not moved" mark (AC-14).
+ * [postponedTo] is the last time the reminder was postponed to, null if never;
+ * the grace period starts there instead of at [time] (AC-11).
  */
 data class Occurrence(
     val taskId: TaskId,
@@ -25,6 +27,7 @@ data class Occurrence(
     val handPlaced: Boolean = false,
     val waitingSince: LocalDateTime? = null,
     val notMoved: Boolean = false,
+    val postponedTo: LocalTime? = null,
 ) {
     init {
         require(moveCount >= 0) { "Move count cannot be negative" }
@@ -36,7 +39,8 @@ val Occurrence.moved: Boolean get() = moveCount > 0
 
 /**
  * This occurrence moved to [date] at [time]: Planned in the new slot, with one
- * more move counted, and no longer waiting or marked "Not moved". The original
+ * more move counted, no longer waiting or marked "Not moved", and with no
+ * postponed reminder left over from the old slot. The original
  * value is unchanged.
  */
 fun Occurrence.movedTo(
@@ -50,4 +54,5 @@ fun Occurrence.movedTo(
         moveCount = moveCount + 1,
         waitingSince = null,
         notMoved = false,
+        postponedTo = null,
     )
