@@ -36,6 +36,36 @@ enum class PreferredTime { MORNING, AFTERNOON, EVENING, ANY }
 
 enum class IfNotDone { NOTHING, SUGGEST_FOLLOW_UP, TELL_HELPER }
 
+/**
+ * A task's "Cancel near next repeat" setting (AC-19). By default it follows the
+ * user's setting (owner answer to #13); the task may override it with [Off] or
+ * its own number of days.
+ */
+sealed interface CancelNearNextRepeat {
+    /** Use [UserSettings.cancelNearNextRepeatDays]. */
+    data object FollowUser : CancelNearNextRepeat
+
+    /** Off for this task, whatever the user's setting. */
+    data object Off : CancelNearNextRepeat
+
+    /** On for this task with [n] days, whatever the user's setting. */
+    data class Days(
+        val n: Int,
+    ) : CancelNearNextRepeat {
+        init {
+            require(n >= 0) { "Cancel near next repeat needs a number of days of at least 0" }
+        }
+    }
+}
+
+/** The number of days for cancel near next repeat for this task under [settings], or null when it is off (AC-19). */
+fun Task.cancelNearNextRepeatDays(settings: UserSettings): Int? =
+    when (val setting = cancelNearNextRepeat) {
+        CancelNearNextRepeat.FollowUser -> settings.cancelNearNextRepeatDays
+        CancelNearNextRepeat.Off -> null
+        is CancelNearNextRepeat.Days -> setting.n
+    }
+
 /** The defaults one task type sets (*Tasks*: Task types). */
 data class TypeDefaults(
     val anchored: Boolean,
@@ -83,8 +113,9 @@ data class TypeDefaults(
  * omitted fields from the type defaults.
  *
  * [time] is only set with [TimeMode.FIXED_TIME]. [alertHelperAfter] is null when the
- * alert is off, [cancelNearNextRepeatDays] is null when cancel near next repeat is off,
- * and [autoMoveOff] true means auto-move is off for this task (false follows the user's default).
+ * alert is off, [cancelNearNextRepeat] follows the user's setting unless the task
+ * overrides it (see [cancelNearNextRepeatDays]), and [autoMoveOff] true means
+ * auto-move is off for this task (false follows the user's default).
  */
 @Suppress("LongParameterList")
 data class Task(
@@ -101,7 +132,7 @@ data class Task(
     val energy: Energy,
     val restAfter: Duration,
     val repeat: RepeatRule,
-    val cancelNearNextRepeatDays: Int?,
+    val cancelNearNextRepeat: CancelNearNextRepeat,
     val doneBy: LocalDate?,
     val autoMoveOff: Boolean,
     val alertHelperAfter: Duration?,
@@ -136,7 +167,7 @@ data class Task(
             energy: Energy? = null,
             restAfter: Duration = Duration.ZERO,
             repeat: RepeatRule? = null,
-            cancelNearNextRepeatDays: Int? = 2,
+            cancelNearNextRepeat: CancelNearNextRepeat = CancelNearNextRepeat.FollowUser,
             doneBy: LocalDate? = null,
             autoMoveOff: Boolean = false,
             alertHelperAfter: Duration? = null,
@@ -162,7 +193,7 @@ data class Task(
                 energy = energy ?: defaults.energy,
                 restAfter = restAfter,
                 repeat = repeat ?: defaults.repeat,
-                cancelNearNextRepeatDays = cancelNearNextRepeatDays,
+                cancelNearNextRepeat = cancelNearNextRepeat,
                 doneBy = doneBy,
                 autoMoveOff = autoMoveOff,
                 alertHelperAfter = alertHelperAfter ?: defaults.alertHelperAfter,

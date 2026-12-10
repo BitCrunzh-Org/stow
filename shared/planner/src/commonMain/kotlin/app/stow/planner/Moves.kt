@@ -3,6 +3,7 @@ package app.stow.planner
 import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.TaskId
+import kotlinx.datetime.LocalDate
 
 /** Where a move put an occurrence: a [Slot], the waiting list, cancelled, or expired. */
 sealed interface MoveTarget {
@@ -24,8 +25,20 @@ sealed interface MoveReason {
     /** The user pushed the rest of the day, and it was placed again starting tomorrow (AC-20). */
     data object Push : MoveReason
 
-    /** It was still waiting when the next occurrence of its series arrived, so it was cancelled (AC-17). */
+    /**
+     * It was still waiting, or due again, when the next occurrence of its series
+     * arrived, so it was cancelled (AC-17, AC-19).
+     */
     data object NextRepeatArrived : MoveReason
+
+    /**
+     * It is a repeating occurrence whose only fitting slots were within the
+     * task's cancel near next repeat days of its series' next occurrence on
+     * [nextDate], or on or after it, so it was cancelled instead of moved (AC-19).
+     */
+    data class NearNextRepeat(
+        val nextDate: LocalDate,
+    ) : MoveReason
 
     /** Its Done by day ended before it was done, so it expired (AC-18a). */
     data object DoneByPassed : MoveReason

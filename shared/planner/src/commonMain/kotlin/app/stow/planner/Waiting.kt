@@ -4,22 +4,6 @@ import app.stow.domain.Now
 import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.Task
-import app.stow.domain.nextOccurrenceAfter
-
-/**
- * True if [occurrence], on the waiting list, is a repeating occurrence whose
- * series' next occurrence has arrived (AC-17): the next occurrence after its
- * date is dated today or earlier. It is then cancelled instead of tried again.
- * A one-off task has no next occurrence and is never cancelled here.
- */
-internal fun nextRepeatArrived(
-    now: Now,
-    task: Task,
-    occurrence: Occurrence,
-): Boolean {
-    val next = nextOccurrenceAfter(task, occurrence.date)
-    return occurrence.status == OccurrenceStatus.WAITING && next != null && next.date <= now.date
-}
 
 /**
  * Where [occurrence] goes when it found no slot and no room could be made
