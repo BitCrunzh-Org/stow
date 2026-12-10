@@ -46,8 +46,10 @@ data class PlanResult(
 /** The planner's public API: pure, deterministic functions of a [PlanInput]. */
 object Planner {
     /**
-     * Re-plans what is due at `now` (AC-11 to AC-18): checks what is due and
-     * cancels waiting repeating occurrences whose next repeat has arrived, then
+     * Re-plans what is due at `now` (AC-11 to AC-18a): checks what is due,
+     * expires movable Planned and Waiting occurrences whose Done by day has
+     * ended (AC-18a; they are never placed again), and cancels waiting
+     * repeating occurrences whose next repeat has arrived, then
      * places the due and the waiting occurrences together, one at a time in
      * placement order (AC-15), each in its nearest fitting slot, making room
      * when it cannot otherwise be placed in time (AC-16). One with no slot goes
@@ -55,7 +57,7 @@ object Planner {
      * (AC-17); one already waiting keeps the time it started waiting.
      * The caller runs this whenever room may have appeared.
      *
-     * Signals (AC-23): entered waiting list when an occurrence newly waits,
+     * Signals (AC-23): expired for each expiry, entered waiting list when an occurrence newly waits,
      * Done by at risk when it goes on its Done by day, and keeps sliding when
      * a move takes it to [UserSettings.askAfterMoves] moves and its task is not
      * in [PlanInput.keepsSlidingAsked] (at most once per task per run).
@@ -71,7 +73,8 @@ object Planner {
      * rules starting tomorrow, in placement order (AC-15), making room when it
      * cannot otherwise be placed in time (AC-16). One with no slot goes on its
      * Done by day if that is tomorrow or later (AC-18), else it waits (AC-17).
-     * Anchored occurrences stay. Every move has reason [MoveReason.Push] and
+     * One whose Done by day has ended expires instead (AC-18a).
+     * Anchored occurrences stay. Every placing move has reason [MoveReason.Push] and
      * actor [Actor.PLANNER]; occurrences moved aside to make room keep reason
      * [MoveReason.MadeRoomFor]. Signals (AC-23) are given as in [replan].
      */
@@ -107,27 +110,56 @@ private class Replan(
     private val moves = mutableListOf<Move>()
     private val signals = mutableListOf<Signal>()
     private val keepsSlidingAsked = input.keepsSlidingAsked.toMutableSet()
+    private val isExpiring: (Int) -> Boolean = { expiresNow(input, taskAt(it), working[it]) }
 
     /** Indices of fixed-time occurrences due because their time passed (AC-10, #17 and #18). */
     private val missed = mutableSetOf<Int>()
 
-    /** [Planner.replan]: the due check, cancelling, then placing the due and waiting occurrences. */
+    /**
+     * [Planner.replan]: the due check, expiring (AC-18a), cancelling, then
+     * placing the due and waiting occurrences.
+     */
     fun runDue(): PlanResult {
         val check = checkDue(input)
         check.occurrences.forEachIndexed { index, occurrence -> working[index] = occurrence }
         val dueSet = check.toReplan.toSet()
         missed += working.indices.filter { input.occurrences[it] in dueSet && input.occurrences[it].time != null }
+        working.indices.filter(isExpiring).forEach(::expire)
         working.indices
             .filter { isWaitingAndMovable(it) && nextRepeatArrived(input.now, taskAt(it), working[it]) }
             .forEach(::cancel)
-        return run(working.indices.filter { input.occurrences[it] in dueSet || isWaitingAndMovable(it) })
+        val toPlace =
+            working.indices.filter {
+                val due = input.occurrences[it] in dueSet && working[it].status == OccurrenceStatus.PLANNED
+                due || isWaitingAndMovable(it)
+            }
+        return placeAll(toPlace)
+    }
+
+    /**
+     * [Planner.pushRestOfDay]: expires the occurrences at [indices] whose Done by
+     * day has ended (AC-18a), then places the rest.
+     */
+    fun run(indices: List<Int>): PlanResult {
+        val (expiring, toPlace) = indices.partition(isExpiring)
+        expiring.forEach(::expire)
+        return placeAll(toPlace)
     }
 
     /** Places the occurrences at [indices] in placement order (AC-15). */
-    fun run(indices: List<Int>): PlanResult {
+    private fun placeAll(indices: List<Int>): PlanResult {
         val order = placementOrder(input.tasks)
         indices.sortedWith { a, b -> order.compare(working[a], working[b]) }.forEach(::place)
         return PlanResult(working.toList(), moves.toList(), signals.toList())
+    }
+
+    /** Expires the occurrence at [index] and records the move and the expired signal (AC-18a, AC-23). */
+    private fun expire(index: Int) {
+        val from = working[index]
+        working[index] = from.copy(status = OccurrenceStatus.EXPIRED, waitingSince = null)
+        val fromSlot = Slot(from.date, from.time)
+        moves += Move(from.taskId, fromSlot, MoveTarget.Expired, MoveReason.DoneByPassed, Actor.PLANNER)
+        signals += Signal(SignalKind.EXPIRED, from.taskId, from.date)
     }
 
     /** Cancels the occurrence at [index] and records why (AC-17). */

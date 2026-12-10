@@ -69,7 +69,7 @@ later slice's job.
   occurrence is skipped or moved into the next month. *(Tasks: Task fields;
   owner answer to [#3](https://github.com/BitCrunzh-Org/stow/issues/3))*
 - **AC-5** Each occurrence has its own status (Planned, Done, Skipped, Moved,
-  Cancelled, Waiting, Missed). Changing one occurrence never changes another
+  Cancelled, Waiting, Missed, Expired). Changing one occurrence never changes another
   occurrence of the same series. When the planner moves an occurrence, its
   status is Planned in the new slot and it keeps a move count and a moved
   flag, which placement order (AC-15), the question after 3 moves and the
@@ -152,6 +152,13 @@ later slice's job.
 - **AC-18** An occurrence with a Done by date that still does not fit after
   making room is put on its Done by day even if that day becomes over.
   *(Tasks: Waiting list, last rule)*
+- **AC-18a** A movable occurrence that is not done when its Done by day has
+  ended (Planned or Waiting) becomes Expired: it leaves the plan and the
+  waiting list, is never placed again by the planner, and the change is
+  returned as a move with its own reason. An Anchored occurrence still becomes
+  Missed (AC-13). Re-planning an expired occurrence by hand, and notifications
+  or summaries of expired tasks, belong to later slices. *(Tasks: Expired
+  tasks; owner answer to [#24](https://github.com/BitCrunzh-Org/stow/issues/24))*
 
 ### Repeats
 
@@ -181,7 +188,7 @@ later slice's job.
   `Clock.System`, `Random`, or platform-specific (`actual`) code.
   *(design §5, §8; CLAUDE.md; ADR-0006)*
 - **AC-23** The planner returns signals for later slices: *entered waiting
-  list*, *Done by at risk* (AC-18), and *keeps sliding* the first time an
+  list*, *Done by at risk* (AC-18), *expired* (AC-18a), and *keeps sliding* the first time an
   occurrence reaches 3 moves (once per task). *(Tasks: Waiting list, Moved many times; Helpers: Alerts)*
 - **AC-24** The planner's results for the three worked examples in the *Tasks*
   spec ("pushing a hard afternoon", "a task that keeps sliding", "priority and
@@ -210,3 +217,11 @@ ACs above.
 9. [#18](https://github.com/BitCrunzh-Org/stow/issues/18) A task missed in a time of day is not moved into the rest
    of that time of day; it moves to that time of day on a later day. (AC-10)
 10. [#19](https://github.com/BitCrunzh-Org/stow/issues/19) A moved task's own rest after must be free too. (AC-9)
+11. [#24](https://github.com/BitCrunzh-Org/stow/issues/24) A task past its Done by date is expired: it goes to a
+    list of expired tasks and is only re-planned by hand. Notifications and
+    summaries of expired tasks, which can depend on priority, come in later
+    slices. (AC-5, AC-18a, AC-23)
+12. The expired list (a view in a later slice) holds Expired and Cancelled
+    occurrences, not Missed ones, and can be filtered by type, priority, reason
+    and date. The planner already returns both statuses with their move
+    reasons, so this slice needs no change. (Owner decision, 2026-12-10)

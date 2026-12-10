@@ -31,6 +31,9 @@ Each task is one PR. Test-writer first, then implementer.
       nearest time of day (#11, #12); on a later day keep the original time if
       free, never the rest of the same time of day, and keep the task's own
       rest after free (#17, #18, #19). Do this before T-12. *(AC-2, AC-9, AC-10)*
+- [x] **T-14 Expired tasks** — Expired status, Done by passed goes to the
+      expired list instead of the waiting list (replaces the T-8 behaviour),
+      and the expired signal (#24). *(AC-5, AC-18a, AC-23)*
 
 Open questions are tracked as `spec-question` issues; a task that depends on
 one waits for its answer.

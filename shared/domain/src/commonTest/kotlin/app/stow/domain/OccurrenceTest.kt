@@ -45,7 +45,7 @@ class OccurrenceTest {
     @Test
     fun `AC-5 an occurrence can have each status from the tasks spec and no other`() {
         assertEquals(
-            setOf("PLANNED", "DONE", "SKIPPED", "MOVED", "CANCELLED", "WAITING", "MISSED"),
+            setOf("PLANNED", "DONE", "SKIPPED", "MOVED", "CANCELLED", "WAITING", "MISSED", "EXPIRED"),
             OccurrenceStatus.entries.map { it.name }.toSet(),
         )
     }
