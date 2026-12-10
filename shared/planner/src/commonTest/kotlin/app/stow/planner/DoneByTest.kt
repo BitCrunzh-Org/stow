@@ -6,7 +6,6 @@ import app.stow.domain.OccurrenceStatus
 import app.stow.domain.Priority
 import app.stow.domain.TaskId
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -193,23 +192,21 @@ class DoneByTest {
         )
     }
 
-    // The spec does not say what happens when the Done by day has already passed:
-    // AC-18's "its Done by day" would be a day in the past. Issue #24 asks the
-    // owner. Until it is answered, the occurrence is never put on a past day and
-    // goes to the waiting list like any occurrence with no fitting slot (AC-17).
+    // When the Done by day has already passed, the occurrence is Expired (AC-18a,
+    // owner answer to issue #24; T-14 replaced the earlier "goes to the waiting
+    // list" behaviour). It is never put on a past day. ExpiredTest covers expiry.
     @Test
-    fun `AC-17 and AC-18 put an occurrence whose Done by day has passed on the waiting list`() {
+    fun `AC-18 and AC-18a expire an occurrence whose Done by day has passed instead of making it wait`() {
         val (scenario, bank) = missedBankDoneBy(doneBy = tuesday)
 
         val result = scenario.replan()
 
         val bankAfter = result.only(bank)
-        assertEquals(OccurrenceStatus.WAITING, bankAfter.status, "no slot fits and the Done by day has passed")
-        assertEquals(LocalDateTime(wednesday, LocalTime(9, 0)), bankAfter.waitingSince, "it waits from now")
+        assertEquals(OccurrenceStatus.EXPIRED, bankAfter.status, "the Done by day has passed")
     }
 
     @Test
-    fun `AC-17 and AC-18 never put an occurrence on a past day when its Done by day has passed`() {
+    fun `AC-18 and AC-18a never put an occurrence on a past day when its Done by day has passed`() {
         val (scenario, bank) = missedBankDoneBy(doneBy = tuesday)
 
         val result = scenario.replan()
