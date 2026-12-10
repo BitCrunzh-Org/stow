@@ -108,13 +108,15 @@ internal class PlanScenario(
         return task.id
     }
 
-    /** A movable fixed-time task of type Other at [time] on [on]. Returns its id. */
+    /** A movable fixed-time task of type Other at [time] on [on], with an optional [doneBy]. Returns its id. */
+    @Suppress("LongParameterList")
     fun fixedChore(
         name: String,
         on: LocalDate,
         time: LocalTime,
         priority: Priority = Priority.NORMAL,
         energy: Int = 1,
+        doneBy: LocalDate? = null,
     ): TaskId {
         val task =
             Task.create(
@@ -127,6 +129,7 @@ internal class PlanScenario(
                 anchored = false,
                 priority = priority,
                 energy = Energy(energy),
+                doneBy = doneBy,
                 repeat = RepeatRule.None,
             )
         add(task, Occurrence(task.id, on, time))
@@ -135,13 +138,14 @@ internal class PlanScenario(
 
     /**
      * An Anchored task, open for the day, on [on]. It takes room but can never
-     * be moved or moved aside, whatever its [priority]. Returns its id.
+     * be moved or moved aside, whatever its [priority] or [doneBy]. Returns its id.
      */
     fun anchored(
         name: String,
         on: LocalDate,
         energy: Int = 1,
         priority: Priority = Priority.LOW,
+        doneBy: LocalDate? = null,
     ): TaskId {
         val task =
             Task.create(
@@ -152,6 +156,7 @@ internal class PlanScenario(
                 anchored = true,
                 priority = priority,
                 energy = Energy(energy),
+                doneBy = doneBy,
                 repeat = RepeatRule.None,
             )
         add(task, Occurrence(task.id, on, null))

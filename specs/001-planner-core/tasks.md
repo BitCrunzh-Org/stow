@@ -22,10 +22,18 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-8 Waiting list and Done by fallback** — *(AC-17, AC-18)*
 - [ ] **T-9 Repeats in re-planning** — cancel near next repeat, no pile-ups.
       *(AC-19)*
-- [ ] **T-10 Push the rest of the day, moves and undo** — *(AC-20, AC-21)*
-- [ ] **T-11 Signals and purity checks** — *(AC-22, AC-23)*
+- [x] **T-10 Push the rest of the day, moves and undo** — *(AC-20, AC-21)*
+- [x] **T-11 Signals and purity checks** — *(AC-22, AC-23)*
 - [ ] **T-12 Worked examples** — the three *Tasks* worked examples as
       end-to-end planner tests. *(AC-24)*
+- [x] **T-13 Owner answers in the model and slot search** — fixed time with
+      no time is open for the day, a time outside the times of day takes the
+      nearest time of day (#11, #12); on a later day keep the original time if
+      free, never the rest of the same time of day, and keep the task's own
+      rest after free (#17, #18, #19). Do this before T-12. *(AC-2, AC-9, AC-10)*
+- [x] **T-14 Expired tasks** — Expired status, Done by passed goes to the
+      expired list instead of the waiting list (replaces the T-8 behaviour),
+      and the expired signal (#24). *(AC-5, AC-18a, AC-23)*
 
-All open questions are answered (see the spec), so every task can start in
-order once this slice and the architecture are approved.
+Open questions are tracked as `spec-question` issues; a task that depends on
+one waits for its answer.

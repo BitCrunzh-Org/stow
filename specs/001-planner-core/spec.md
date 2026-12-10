@@ -52,7 +52,13 @@ later slice's job.
 - **AC-2** A task can be created from only a title and a date. Every other
   field takes the default from its type, as in the *Tasks* "Task fields" and
   "Task types" tables (for example Daily care: Anchored, energy 1, fixed time,
-  daily; Household: can move, energy 2, open for the day). *(Tasks: Task fields, Task types)*
+  daily; Household: can move, energy 2, open for the day). A fixed-time task
+  with no time is treated as open for the day until a time is added. A task
+  with a fixed time prefers the time of day that time falls in; a time outside
+  morning, afternoon and evening takes the nearest one (07:30 is morning, 22:30
+  is evening). *(Tasks: Task fields, Task types; owner answers to
+  [#11](https://github.com/BitCrunzh-Org/stow/issues/11) and
+  [#12](https://github.com/BitCrunzh-Org/stow/issues/12))*
 - **AC-3** A field set on a single task overrides its type default, for example
   a Household task made Anchored. *(Tasks: Task types)*
 - **AC-4** Repeat rules expand to occurrences on the right dates for: none,
@@ -63,7 +69,7 @@ later slice's job.
   occurrence is skipped or moved into the next month. *(Tasks: Task fields;
   owner answer to [#3](https://github.com/BitCrunzh-Org/stow/issues/3))*
 - **AC-5** Each occurrence has its own status (Planned, Done, Skipped, Moved,
-  Cancelled, Waiting, Missed). Changing one occurrence never changes another
+  Cancelled, Waiting, Missed, Expired). Changing one occurrence never changes another
   occurrence of the same series. When the planner moves an occurrence, its
   status is Planned in the new slot and it keeps a move count and a moved
   flag, which placement order (AC-15), the question after 3 moves and the
@@ -90,16 +96,28 @@ later slice's job.
 - **AC-9** A slot fits only if the day has room for the task's energy and for
   one more task, the time is inside waking hours, it does not overlap busy
   time, its rest after, another fixed-time task or that task's rest after, and
-  it is not after the task's Done by date. *(Tasks: Finding a slot)*
+  it is not after the task's Done by date. The task's own rest after must also
+  be free: the slot plus its rest after may not overlap busy time or another
+  fixed-time task. *(Tasks: Finding a slot; owner answer to
+  [#19](https://github.com/BitCrunzh-Org/stow/issues/19))*
 - **AC-10** The search looks up to the look-ahead (default 14 days) for the
-  nearest fitting slot in the task's preferred time of day, starting later
-  today if that part of today has not passed; if none fits, the nearest
-  fitting slot at any time. Preferred time "any" goes straight to the nearest
-  fitting slot. A task open for the day is placed on a day, not at a time.
-  New start times for a fixed-time task are on a 30-minute grid (:00 or :30).
+  nearest fitting slot in the task's preferred time of day (for a time outside
+  the times of day, the nearest time of day, see AC-2), starting later today if
+  that part of today has not passed; if none fits, the nearest fitting slot at
+  any time. Preferred time "any" goes straight to the nearest fitting slot. A
+  task open for the day is placed on a day, not at a time. New start times for
+  a fixed-time task are on a 30-minute grid (:00 or :30).
+  A fixed-time occurrence that is re-planned because its time passed is not
+  placed in the rest of the same time of day today; it moves to that time of
+  day on a later day. On the day it moves to, it keeps its original time if
+  that time fits, otherwise it takes the nearest fitting grid time in the same
+  time of day.
   *(Tasks: Finding a slot; owner answers to
-  [#1](https://github.com/BitCrunzh-Org/stow/issues/1) and
-  [#2](https://github.com/BitCrunzh-Org/stow/issues/2))*
+  [#1](https://github.com/BitCrunzh-Org/stow/issues/1),
+  [#2](https://github.com/BitCrunzh-Org/stow/issues/2),
+  [#12](https://github.com/BitCrunzh-Org/stow/issues/12),
+  [#17](https://github.com/BitCrunzh-Org/stow/issues/17) and
+  [#18](https://github.com/BitCrunzh-Org/stow/issues/18))*
 
 ### When and what is re-planned
 
@@ -134,13 +152,22 @@ later slice's job.
 - **AC-18** An occurrence with a Done by date that still does not fit after
   making room is put on its Done by day even if that day becomes over.
   *(Tasks: Waiting list, last rule)*
+- **AC-18a** A movable occurrence that is not done when its Done by day has
+  ended (Planned or Waiting) becomes Expired: it leaves the plan and the
+  waiting list, is never placed again by the planner, and the change is
+  returned as a move with its own reason. An Anchored occurrence still becomes
+  Missed (AC-13). Re-planning an expired occurrence by hand, and notifications
+  or summaries of expired tasks, belong to later slices. *(Tasks: Expired
+  tasks; owner answer to [#24](https://github.com/BitCrunzh-Org/stow/issues/24))*
 
 ### Repeats
 
 - **AC-19** With cancel near next repeat on (N days), an occurrence whose only
   fitting slots are within N days of the series' next occurrence is Cancelled
   instead of moved. With it off, a moved occurrence is still dropped when the
-  next occurrence arrives, so two never show at once. *(Tasks: Cancel near next repeat; repetition rules 1–2)*
+  next occurrence arrives, so two never show at once. A task's N follows the
+  user setting unless that task overrides it. *(Tasks: Cancel near next repeat;
+  repetition rules 1–2; owner answer to [#13](https://github.com/BitCrunzh-Org/stow/issues/13))*
 
 ### Push the rest of the day and undo
 
@@ -161,16 +188,16 @@ later slice's job.
   `Clock.System`, `Random`, or platform-specific (`actual`) code.
   *(design §5, §8; CLAUDE.md; ADR-0006)*
 - **AC-23** The planner returns signals for later slices: *entered waiting
-  list*, *Done by at risk* (AC-18), and *keeps sliding* the first time an
+  list*, *Done by at risk* (AC-18), *expired* (AC-18a), and *keeps sliding* the first time an
   occurrence reaches 3 moves (once per task). *(Tasks: Waiting list, Moved many times; Helpers: Alerts)*
 - **AC-24** The planner's results for the three worked examples in the *Tasks*
   spec ("pushing a hard afternoon", "a task that keeps sliding", "priority and
-  the waiting list") match the spec step by step. *(Tasks: Worked examples)* —
-  **blocked by open questions 1 and 2**
+  the waiting list") match the spec step by step. *(Tasks: Worked examples)*
 
 ## Answered questions
 
-The owner answered these on 2026-12-09; the answers are in the ACs above.
+The owner answered these on 2026-12-09 and 2026-12-10; the answers are in the
+ACs above.
 
 1. [#1](https://github.com/BitCrunzh-Org/stow/issues/1) Times of day: morning 08:00–12:00, afternoon 12:00–17:00,
    evening 17:00–22:00, adjustable by the user. (AC-6, AC-10)
@@ -181,3 +208,20 @@ The owner answered these on 2026-12-09; the answers are in the ACs above.
    task editor slice, not this one). (AC-4)
 4. [#4](https://github.com/BitCrunzh-Org/stow/issues/4) Move count: kept, with a moved flag, while the status is
    Planned. (AC-5)
+5. [#11](https://github.com/BitCrunzh-Org/stow/issues/11) Fixed time with no time: treated as open for the day. (AC-2)
+6. [#12](https://github.com/BitCrunzh-Org/stow/issues/12) Time outside the times of day: nearest time of day. (AC-2, AC-10)
+7. [#13](https://github.com/BitCrunzh-Org/stow/issues/13) Cancel near next repeat: a task follows the user setting
+   unless overridden. (AC-19)
+8. [#17](https://github.com/BitCrunzh-Org/stow/issues/17) Time on the later day: the original time if it is free,
+   otherwise the nearest free time in the same time of day. (AC-10)
+9. [#18](https://github.com/BitCrunzh-Org/stow/issues/18) A task missed in a time of day is not moved into the rest
+   of that time of day; it moves to that time of day on a later day. (AC-10)
+10. [#19](https://github.com/BitCrunzh-Org/stow/issues/19) A moved task's own rest after must be free too. (AC-9)
+11. [#24](https://github.com/BitCrunzh-Org/stow/issues/24) A task past its Done by date is expired: it goes to a
+    list of expired tasks and is only re-planned by hand. Notifications and
+    summaries of expired tasks, which can depend on priority, come in later
+    slices. (AC-5, AC-18a, AC-23)
+12. The expired list (a view in a later slice) holds Expired and Cancelled
+    occurrences, not Missed ones, and can be filtered by type, priority, reason
+    and date. The planner already returns both statuses with their move
+    reasons, so this slice needs no change. (Owner decision, 2026-12-10)

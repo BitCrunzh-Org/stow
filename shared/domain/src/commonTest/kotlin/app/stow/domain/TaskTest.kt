@@ -23,6 +23,18 @@ class TaskTest {
     private val id = TaskId("task-1")
     private val thursday = LocalDate(2026, 12, 10)
 
+    private fun fixedAt(
+        time: LocalTime,
+        times: TimesOfDay,
+    ) = Task.create(
+        id = id,
+        title = "Medicine",
+        date = thursday,
+        type = TaskType.DAILY_CARE,
+        time = time,
+        timesOfDay = times,
+    )
+
     private fun dailyCareAt(
         title: String,
         time: LocalTime,
@@ -87,9 +99,8 @@ class TaskTest {
         assertEquals(PreferredTime.ANY, task.preferredTime)
     }
 
-    // Daily care and Appointment default to fixed time, and the Task fields table
-    // says a time is required with fixed time but has no default. The spec does
-    // not say what a fixed-time task without a time means, so these tests give a time.
+    // Daily care and Appointment default to fixed time. These tests give a time;
+    // a fixed-time task with no time is covered below (owner answer to #11).
 
     @Test
     fun `AC-2 a Daily care task is Anchored with energy 1 fixed time and daily repeat`() {
@@ -182,6 +193,76 @@ class TaskTest {
         val task = dailyCareAt("Dinner", LocalTime(17, 0))
 
         assertEquals(PreferredTime.EVENING, task.preferredTime)
+    }
+
+    // ---------------------------------------------------------------- AC-2 owner answer to #12
+    // A time outside morning, afternoon and evening takes the nearest time of day.
+
+    @Test
+    fun `AC-2 a fixed time of 07_30 before the morning prefers the morning`() {
+        val task = dailyCareAt("Early medicine", LocalTime(7, 30))
+
+        assertEquals(PreferredTime.MORNING, task.preferredTime)
+    }
+
+    @Test
+    fun `AC-2 a fixed time of 22_30 after the evening prefers the evening`() {
+        val task = dailyCareAt("Late medicine", LocalTime(22, 30))
+
+        assertEquals(PreferredTime.EVENING, task.preferredTime)
+    }
+
+    @Test
+    fun `AC-2 a fixed time of 22_00 where the evening ends prefers the evening`() {
+        // The evening runs 17-22 with the end excluded, so 22 00 is just outside it.
+        val task = dailyCareAt("Night medicine", LocalTime(22, 0))
+
+        assertEquals(PreferredTime.EVENING, task.preferredTime)
+    }
+
+    @Test
+    fun `AC-2 a fixed time of 05_00 early in the day prefers the morning`() {
+        // 3 hours before the morning starts, 7 hours after the evening ended the day before.
+        val task = dailyCareAt("Dawn medicine", LocalTime(5, 0))
+
+        assertEquals(PreferredTime.MORNING, task.preferredTime)
+    }
+
+    @Test
+    fun `AC-2 a fixed time before the user-adjusted morning prefers the morning`() {
+        // The user's morning is 09-12. 08 30 is before it.
+        val times = TimesOfDay.DEFAULT.copy(morning = TimeRange(LocalTime(9, 0), LocalTime(12, 0)))
+        val task = fixedAt(LocalTime(8, 30), times)
+
+        assertEquals(PreferredTime.MORNING, task.preferredTime)
+    }
+
+    @Test
+    fun `AC-2 a fixed time in a gap between two user-adjusted times of day prefers the nearer one`() {
+        // The user's morning is 08-11 and afternoon 12-17. 11 15 is nearer the morning,
+        // 11 45 is nearer the afternoon.
+        val times = TimesOfDay.DEFAULT.copy(morning = TimeRange(LocalTime(8, 0), LocalTime(11, 0)))
+
+        assertEquals(PreferredTime.MORNING, fixedAt(LocalTime(11, 15), times).preferredTime)
+        assertEquals(PreferredTime.AFTERNOON, fixedAt(LocalTime(11, 45), times).preferredTime)
+    }
+
+    // ---------------------------------------------------------------- AC-2 owner answer to #11
+    // A fixed-time task with no time is treated as open for the day until a time is added.
+
+    @Test
+    fun `AC-2 a Daily care task can be created from only a title and a date without a time`() {
+        val task = Task.create(id = id, title = "Medicine", date = thursday, type = TaskType.DAILY_CARE)
+
+        assertNull(task.time)
+        assertTrue(task.anchored, "it is still Anchored as its type says")
+    }
+
+    @Test
+    fun `AC-2 a fixed-time task with no time prefers no time of day like a task open for the day`() {
+        val task = Task.create(id = id, title = "Psychologist", date = thursday, type = TaskType.APPOINTMENT)
+
+        assertEquals(PreferredTime.ANY, task.preferredTime)
     }
 
     @Test

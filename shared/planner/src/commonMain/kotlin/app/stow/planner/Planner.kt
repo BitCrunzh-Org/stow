@@ -6,11 +6,14 @@ import app.stow.domain.Now
 import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.Task
+import app.stow.domain.TaskId
 import app.stow.domain.UserSettings
 import app.stow.domain.WakingHours
 import app.stow.domain.movedTo
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.plus
 
 /** Everything the planner looks at. [now] is always passed in; the planner never reads the clock. */
 data class PlanInput(
@@ -21,27 +24,68 @@ data class PlanInput(
     val waking: WakingHours,
     val busy: List<BusyBlock>,
     val settings: UserSettings,
+    /**
+     * Tasks the keeps-sliding question was already raised for (AC-23). The
+     * planner keeps no memory between runs, so the caller stores this and
+     * passes it in; no keeps-sliding signal is given for these tasks.
+     */
+    val keepsSlidingAsked: Set<TaskId> = emptySet(),
 )
 
-/** The planner's output: every occurrence after planning, and every [moves] it made, each with its reason. */
+/**
+ * The planner's output: every occurrence after planning, every [moves] it made,
+ * each with its reason, and the [signals] for later slices (AC-23), in the
+ * order the moves were made.
+ */
 data class PlanResult(
     val occurrences: List<Occurrence>,
     val moves: List<Move>,
+    val signals: List<Signal>,
 )
 
 /** The planner's public API: pure, deterministic functions of a [PlanInput]. */
 object Planner {
     /**
-     * Re-plans what is due at `now` (AC-11 to AC-18): checks what is due and
-     * cancels waiting repeating occurrences whose next repeat has arrived, then
+     * Re-plans what is due at `now` (AC-11 to AC-18a): checks what is due,
+     * expires movable Planned and Waiting occurrences whose Done by day has
+     * ended (AC-18a; they are never placed again), and cancels waiting
+     * repeating occurrences whose next repeat has arrived, then
      * places the due and the waiting occurrences together, one at a time in
      * placement order (AC-15), each in its nearest fitting slot, making room
      * when it cannot otherwise be placed in time (AC-16). One with no slot goes
-     * on its Done by day if it has one after today (AC-18), else it waits
+     * on its Done by day if it has one today or later (AC-18), else it waits
      * (AC-17); one already waiting keeps the time it started waiting.
      * The caller runs this whenever room may have appeared.
+     *
+     * Signals (AC-23): expired for each expiry, entered waiting list when an occurrence newly waits,
+     * Done by at risk when it goes on its Done by day, and keeps sliding when
+     * a move takes it to [UserSettings.askAfterMoves] moves and its task is not
+     * in [PlanInput.keepsSlidingAsked] (at most once per task per run).
      */
-    fun replan(input: PlanInput): PlanResult = Replan(input).run()
+    fun replan(input: PlanInput): PlanResult = Replan(input, input.now.date, MoveReason.Automatic).runDue()
+
+    /** What "Push the rest of today" would move and what stays (AC-20). See [previewPush]. */
+    fun previewPushRestOfDay(input: PlanInput): PushPreview = previewPush(input)
+
+    /**
+     * Pushes the rest of today (AC-20): every Planned, movable occurrence on
+     * today, including those with auto-move off, is placed by the re-planning
+     * rules starting tomorrow, in placement order (AC-15), making room when it
+     * cannot otherwise be placed in time (AC-16). One with no slot goes on its
+     * Done by day if that is tomorrow or later (AC-18), else it waits (AC-17).
+     * One whose Done by day has ended expires instead (AC-18a).
+     * Anchored occurrences stay. Every placing move has reason [MoveReason.Push] and
+     * actor [Actor.PLANNER]; occurrences moved aside to make room keep reason
+     * [MoveReason.MadeRoomFor]. Signals (AC-23) are given as in [replan].
+     */
+    fun pushRestOfDay(input: PlanInput): PlanResult =
+        Replan(input, input.now.date.plus(1, DateTimeUnit.DAY), MoveReason.Push).run(pushIndices(input))
+
+    /** Undoes [moves] on the occurrences in [input], which are the state after them (AC-20, AC-21). See [undo]. */
+    fun undoMoves(
+        input: PlanInput,
+        moves: List<Move>,
+    ): PlanResult = undo(input, moves)
 
     /** The energy, task count and load level of [date] (AC-7, AC-8). */
     fun dayLoad(
@@ -50,33 +94,72 @@ object Planner {
     ): DayLoad = app.stow.planner.dayLoad(input, date)
 }
 
-/** One run of [Planner.replan]. Occurrences are referred to by their index in the input list. */
+/**
+ * One planning run. Occurrences are referred to by their index in the input
+ * list. Slots are searched from [firstDay] on, and each placed occurrence's
+ * move has [reason].
+ */
 private class Replan(
     private val input: PlanInput,
+    private val firstDay: LocalDate,
+    private val reason: MoveReason,
 ) {
     private val tasksById = input.tasks.associateBy { it.id }
-    private val working: MutableList<Occurrence>
-    private val toPlace: List<Int>
+    private val working: MutableList<Occurrence> = input.occurrences.toMutableList()
     private val locked = mutableSetOf<Int>()
     private val moves = mutableListOf<Move>()
+    private val signals = mutableListOf<Signal>()
+    private val keepsSlidingAsked = input.keepsSlidingAsked.toMutableSet()
+    private val isExpiring: (Int) -> Boolean = { expiresNow(input, taskAt(it), working[it]) }
 
-    init {
+    /** Indices of fixed-time occurrences due because their time passed (AC-10, #17 and #18). */
+    private val missed = mutableSetOf<Int>()
+
+    /**
+     * [Planner.replan]: the due check, expiring (AC-18a), cancelling, then
+     * placing the due and waiting occurrences.
+     */
+    fun runDue(): PlanResult {
         val check = checkDue(input)
-        working = check.occurrences.toMutableList()
+        check.occurrences.forEachIndexed { index, occurrence -> working[index] = occurrence }
         val dueSet = check.toReplan.toSet()
+        missed += working.indices.filter { input.occurrences[it] in dueSet && input.occurrences[it].time != null }
+        working.indices.filter(isExpiring).forEach(::expire)
         working.indices
             .filter { isWaitingAndMovable(it) && nextRepeatArrived(input.now, taskAt(it), working[it]) }
             .forEach(::cancel)
-        val order = placementOrder(input.tasks)
-        toPlace =
-            working.indices
-                .filter { input.occurrences[it] in dueSet || isWaitingAndMovable(it) }
-                .sortedWith { a, b -> order.compare(working[a], working[b]) }
+        val toPlace =
+            working.indices.filter {
+                val due = input.occurrences[it] in dueSet && working[it].status == OccurrenceStatus.PLANNED
+                due || isWaitingAndMovable(it)
+            }
+        return placeAll(toPlace)
     }
 
-    fun run(): PlanResult {
-        toPlace.forEach(::place)
-        return PlanResult(working.toList(), moves.toList())
+    /**
+     * [Planner.pushRestOfDay]: expires the occurrences at [indices] whose Done by
+     * day has ended (AC-18a), then places the rest.
+     */
+    fun run(indices: List<Int>): PlanResult {
+        val (expiring, toPlace) = indices.partition(isExpiring)
+        expiring.forEach(::expire)
+        return placeAll(toPlace)
+    }
+
+    /** Places the occurrences at [indices] in placement order (AC-15). */
+    private fun placeAll(indices: List<Int>): PlanResult {
+        val order = placementOrder(input.tasks)
+        indices.sortedWith { a, b -> order.compare(working[a], working[b]) }.forEach(::place)
+        return PlanResult(working.toList(), moves.toList(), signals.toList())
+    }
+
+    /** Expires the occurrence at [index] and records the move and the expired signal (AC-18a, AC-23). */
+    private fun expire(index: Int) {
+        val from = working[index]
+        working[index] = from.copy(status = OccurrenceStatus.EXPIRED, waitingSince = null)
+        val fromSlot = Slot(from.date, from.time)
+        moves += Move(from.taskId, fromSlot, MoveTarget.Expired, MoveReason.DoneByPassed, Actor.PLANNER)
+        signals += Signal(SignalKind.EXPIRED, from.taskId, from.date)
     }
 
     /** Cancels the occurrence at [index] and records why (AC-17). */
@@ -96,9 +179,15 @@ private class Replan(
     private fun taskAt(index: Int): Task =
         tasksById[working[index].taskId] ?: error("No task for occurrence ${working[index].taskId.value}")
 
-    /** The nearest slot for the occurrence at [index], with that occurrence itself left out. */
-    private fun nearestFor(index: Int): Slot? =
-        findSlot(input.copy(occurrences = working.filterIndexed { i, _ -> i != index }), taskAt(index))
+    /**
+     * The nearest slot for the occurrence at [index], with that occurrence itself
+     * left out. One whose fixed time passed is searched from its missed slot.
+     */
+    private fun nearestFor(index: Int): Slot? {
+        val others = input.copy(occurrences = working.filterIndexed { i, _ -> i != index })
+        val missedSlot = if (index in missed) input.occurrences[index].let { Slot(it.date, it.time) } else null
+        return findSlot(others, taskAt(index), firstDay, missedSlot)
+    }
 
     private fun place(index: Int) {
         locked += index
@@ -106,10 +195,10 @@ private class Replan(
         val nearest = nearestFor(index)
         val room = if (mayMakeRoom(input.now, task, nearest)) findRoom(input, working, index, locked) else null
         if (room == null) {
-            moveTo(index, nearest, MoveReason.Automatic)
+            moveTo(index, nearest, reason)
             return
         }
-        moveTo(index, room.slot, MoveReason.Automatic)
+        moveTo(index, room.slot, reason)
         locked += room.movedAside
         // Placed again by the same rules, but without making room in turn (one level only).
         val order = placementOrder(input.tasks)
@@ -120,8 +209,9 @@ private class Replan(
 
     /**
      * Moves the occurrence at [index] to [slot] and records why. With no slot it
-     * goes on its Done by day (AC-18) or else to the waiting list (AC-17); one
-     * already waiting then stays as it is, with no new move.
+     * goes on its Done by day if that is [firstDay] or later (AC-18), or else to
+     * the waiting list (AC-17); one already waiting then stays as it is, with
+     * no new move. The move's signals (AC-23) are recorded with it.
      */
     private fun moveTo(
         index: Int,
@@ -129,7 +219,7 @@ private class Replan(
         reason: MoveReason,
     ) {
         val from = working[index]
-        val target = slot ?: doneByFallback(input.now, taskAt(index), from)
+        val target = slot ?: doneByFallback(input.now, taskAt(index), from)?.takeIf { it.date >= firstDay }
         if (target == null && from.status == OccurrenceStatus.WAITING) return
         if (target == null) {
             val since = LocalDateTime(input.now.date, input.now.time)
@@ -138,5 +228,10 @@ private class Replan(
             working[index] = from.movedTo(target.date, target.time)
         }
         moves += Move(from.taskId, Slot(from.date, from.time), target ?: MoveTarget.Waiting, reason, Actor.PLANNER)
+        val onDoneByFallback = slot == null && target != null
+        val askAfter = input.settings.askAfterMoves
+        val found = signalsForMove(from, working[index], onDoneByFallback, askAfter, keepsSlidingAsked)
+        found.filter { it.kind == SignalKind.KEEPS_SLIDING }.forEach { keepsSlidingAsked += it.taskId }
+        signals += found
     }
 }

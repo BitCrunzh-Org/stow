@@ -93,6 +93,7 @@ Each day a task is planned is its own occurrence with its own status. Marking or
 | Cancelled | Dropped because the next repeat is near | Huske | Counts as not done in statistics. Visible in history |
 | Waiting | No room found, so it is in the waiting list | Huske | Placed again as soon as room appears |
 | Missed | An Anchored task that was not done | Huske at end of day | Stays on its day. Follows If not done |
+| Expired | Its Done by date has passed and it was not done | Huske at the end of the Done by day | Leaves the plan and the waiting list and goes to the list of expired tasks. Never moved automatically again |
 
 Rules for repeating tasks:
 
@@ -179,6 +180,20 @@ A task that finds no slot within the look-ahead period goes to the waiting list 
 - The user or helper can place a waiting task by hand, or let it go.
 - A repeating task in the waiting list is cancelled when its next repeat arrives.
 - A task with a Done by date that still does not fit after making room goes on its Done by day, even if that day becomes over, and the user and helper are told.
+
+### Expired tasks
+
+The list of expired tasks holds every task that was not done and that Huske will not try to plan again:
+
+- **Expired:** a task that is still not done when its Done by date has passed. Huske removes it from the plan and from the waiting list. It is never moved automatically again.
+- **Cancelled:** a repeat that was dropped because the next repeat was near, or because it was still waiting when the next repeat arrived.
+
+Missed Anchored tasks, such as a missed dose, are not on the list. They are never done later (repetition rule 3) and show in history and statistics.
+
+- Each task on the list shows why it is there (Done by passed, or cancelled because the next repeat was near or had arrived) and its date.
+- The list can be filtered by type, priority, reason and date.
+- The user, or a helper with permission, can re-plan a task from the list by hand or let it go.
+- The user and the helper can each choose how they hear about expired tasks: a notification, a daily summary, a weekly summary, or nothing. Notifications can depend on the task's priority, such as only for High.
 
 ### Moved many times
 

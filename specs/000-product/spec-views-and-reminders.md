@@ -68,6 +68,7 @@ The week view shows today and the next 6 days, one row per day, so the user can 
 - **Tapping a day** opens that day in the same layout as the today view.
 - **Dragging a task** to another day moves it by hand. Anchored tasks resist, and Huske asks whether to unanchor them first.
 - **Waiting list.** A line at the bottom, such as "Waiting (2)", opens the waiting list. From there the user can place a task on a day, or let it go. The line is hidden when the list is empty.
+- **Expired list.** A line below it, such as "Expired (3)", opens the list of expired tasks (Done by passed or cancelled repeats, see the tasks spec). It can be filtered by type, priority, reason and date. From there the user can re-plan a task by hand, or let it go. The line is hidden when the list is empty.
 - **Moved tasks.** A small mark shows tasks that Huske moved, if the user has turned that on. Tapping it shows where the task came from and offers Undo.
 
 ## Detail settings

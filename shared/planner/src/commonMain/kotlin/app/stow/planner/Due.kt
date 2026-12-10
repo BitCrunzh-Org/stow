@@ -84,7 +84,7 @@ private fun minutesSinceStartOf(
 ): Long = date.daysUntil(input.now.date).toLong() * MINUTES_PER_DAY + input.now.time.minuteOfDay
 
 /** True once the waking hours of [date] have ended; exactly at the end counts as ended. */
-private fun dayEnded(
+internal fun dayEnded(
     input: PlanInput,
     date: LocalDate,
 ): Boolean {
