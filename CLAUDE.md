@@ -64,6 +64,7 @@ context, so tests are derived from the spec and not from the implementation.
 - A PR that changes the architecture updates `docs/architecture.md` in the
   same PR.
 - ADRs 0002–0012 were accepted by the owner on 2026-12-09 (PR #6); implementation may start, one task per PR.
+- ADR-0013 (Android app in the first trial) was accepted by the owner on 2026-12-11.
 
 ## Architecture rules
 

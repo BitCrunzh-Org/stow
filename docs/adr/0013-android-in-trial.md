@@ -1,6 +1,6 @@
 # ADR-0013: Android app in the first trial
 
-**Status:** Proposed\
+**Status:** Accepted (by the owner on 2026-12-11)\
 **Date:** 2026-12-11
 
 ## Context
