@@ -1,0 +1,159 @@
+package app.stow.api
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+private const val POSTPONE_SHORT = 15
+private const val POSTPONE_MEDIUM = 30
+private const val POSTPONE_LONG = 60
+
+/** The minutes a reminder can be postponed by (Views: Postpone). */
+private val POSTPONE_MINUTES = setOf(POSTPONE_SHORT, POSTPONE_MEDIUM, POSTPONE_LONG)
+
+/**
+ * A change a client sends to `POST /api/actions` (AC-14, AC-15). Each carries
+ * the [clientActionId] the client chose, so sending it again applies it once.
+ * Occurrences are named by their task and repeat date.
+ */
+@Serializable
+sealed class Action {
+    abstract val clientActionId: String
+
+    @Serializable
+    @SerialName("add_task")
+    data class AddTask(
+        override val clientActionId: String,
+        val task: TaskDto,
+    ) : Action()
+
+    @Serializable
+    @SerialName("edit_task")
+    data class EditTask(
+        override val clientActionId: String,
+        val task: TaskDto,
+    ) : Action()
+
+    @Serializable
+    @SerialName("delete_task")
+    data class DeleteTask(
+        override val clientActionId: String,
+        val taskId: String,
+    ) : Action()
+
+    @Serializable
+    @SerialName("mark_done")
+    data class MarkDone(
+        override val clientActionId: String,
+        val taskId: String,
+        val repeatDate: LocalDate,
+    ) : Action()
+
+    @Serializable
+    @SerialName("mark_skipped")
+    data class MarkSkipped(
+        override val clientActionId: String,
+        val taskId: String,
+        val repeatDate: LocalDate,
+    ) : Action()
+
+    /** Postpones the reminder by 15, 30 or 60 [minutes] (Views: Postpone). */
+    @Serializable
+    @SerialName("postpone_reminder")
+    data class PostponeReminder(
+        override val clientActionId: String,
+        val taskId: String,
+        val repeatDate: LocalDate,
+        val minutes: Int,
+    ) : Action() {
+        init {
+            require(minutes in POSTPONE_MINUTES) { "A reminder can be postponed by 15, 30 or 60 minutes" }
+        }
+    }
+
+    /** Moves an occurrence by hand to [toDate], at [toTime] or open for the day. */
+    @Serializable
+    @SerialName("move_by_hand")
+    data class MoveByHand(
+        override val clientActionId: String,
+        val taskId: String,
+        val repeatDate: LocalDate,
+        val toDate: LocalDate,
+        val toTime: LocalTime?,
+    ) : Action()
+
+    @Serializable
+    @SerialName("unanchor")
+    data class Unanchor(
+        override val clientActionId: String,
+        val taskId: String,
+    ) : Action()
+
+    @Serializable
+    @SerialName("push_rest_of_today")
+    data class PushRestOfToday(
+        override val clientActionId: String,
+        val date: LocalDate,
+    ) : Action()
+
+    @Serializable
+    @SerialName("undo_moves")
+    data class UndoMoves(
+        override val clientActionId: String,
+        val moveIds: List<Long>,
+    ) : Action() {
+        init {
+            require(moveIds.isNotEmpty()) { "Undo needs at least one move" }
+        }
+    }
+
+    @Serializable
+    @SerialName("replan_expired")
+    data class ReplanExpired(
+        override val clientActionId: String,
+        val taskId: String,
+        val repeatDate: LocalDate,
+    ) : Action()
+
+    @Serializable
+    @SerialName("update_plan_settings")
+    data class UpdatePlanSettings(
+        override val clientActionId: String,
+        val settings: PlanSettingsDto,
+    ) : Action()
+}
+
+/** The outcome of one action (AC-16). */
+@Serializable
+sealed class ActionResult {
+    abstract val clientActionId: String
+
+    @Serializable
+    @SerialName("applied")
+    data class Applied(
+        override val clientActionId: String,
+    ) : ActionResult()
+
+    @Serializable
+    @SerialName("rejected")
+    data class Rejected(
+        override val clientActionId: String,
+        val reason: RejectReason,
+    ) : ActionResult()
+}
+
+/** Why an action was rejected; the app turns the code into plain words (AC-16). */
+enum class RejectReason {
+    /** The task or occurrence does not exist (any more). */
+    TASK_NOT_FOUND,
+
+    /** The action would move an Anchored task. */
+    ANCHORED,
+
+    /** The occurrence is older than the late-marking limit. */
+    TOO_LATE,
+
+    /** The action does not apply to the task in its current state. */
+    NOT_APPLICABLE,
+}

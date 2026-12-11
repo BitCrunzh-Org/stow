@@ -8,7 +8,7 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-2 Schema** — Flyway migrations and Exposed tables for accounts,
       sessions, link tokens, tasks, occurrences, plan settings, moves,
       signals, applied actions and the change log. *(AC-3)*
-- [ ] **T-3 API types** — DTOs, actions, change feed, mappers, JSON
+- [x] **T-3 API types** — DTOs, actions, change feed, mappers, JSON
       round trips. *(AC-12)*
 - [ ] **T-4 Sign-in links and mail** — link request, tokens, rate limits,
       sign-up rule, `Mailer` and `SmtpMailer`. *(AC-5, AC-6, AC-9, AC-11)*

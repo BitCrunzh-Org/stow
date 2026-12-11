@@ -1,0 +1,341 @@
+// Named Dto.kt as in plan.md: it holds all entity DTOs and their mappers.
+@file:Suppress("MatchingDeclarationName")
+
+package app.stow.api
+
+import app.stow.domain.CancelNearNextRepeat
+import app.stow.domain.Energy
+import app.stow.domain.IfNotDone
+import app.stow.domain.Occurrence
+import app.stow.domain.OccurrenceStatus
+import app.stow.domain.PreferredTime
+import app.stow.domain.Priority
+import app.stow.domain.RepeatRule
+import app.stow.domain.Task
+import app.stow.domain.TaskId
+import app.stow.domain.TaskType
+import app.stow.domain.TimeMode
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+// Tasks
+
+/** A task on the wire: every field of [Task], durations in whole minutes. */
+@Serializable
+data class TaskDto(
+    val id: String,
+    val title: String,
+    val date: LocalDate,
+    val type: TaskType,
+    val timeMode: TimeMode,
+    val time: LocalTime?,
+    val preferredTime: PreferredTime,
+    val durationMinutes: Int,
+    val anchored: Boolean,
+    val priority: Priority,
+    val energy: Int,
+    val restAfterMinutes: Int,
+    val repeat: RepeatRuleDto,
+    val cancelNearNextRepeat: CancelNearNextRepeatDto,
+    val doneBy: LocalDate?,
+    val autoMoveOff: Boolean,
+    val alertHelperAfterMinutes: Int?,
+    val ifNotDone: IfNotDone,
+    val private: Boolean,
+    val note: String?,
+)
+
+@Serializable
+sealed class RepeatRuleDto {
+    @Serializable
+    @SerialName("none")
+    data object None : RepeatRuleDto()
+
+    @Serializable
+    @SerialName("daily")
+    data object Daily : RepeatRuleDto()
+
+    @Serializable
+    @SerialName("weekdays")
+    data class Weekdays(
+        val days: List<DayOfWeek>,
+    ) : RepeatRuleDto()
+
+    @Serializable
+    @SerialName("every_n_days")
+    data class EveryNDays(
+        val n: Int,
+    ) : RepeatRuleDto()
+
+    @Serializable
+    @SerialName("monthly_on_day")
+    data class MonthlyOnDay(
+        val day: Int,
+    ) : RepeatRuleDto()
+
+    @Serializable
+    @SerialName("monthly_last_day")
+    data object MonthlyLastDay : RepeatRuleDto()
+
+    @Serializable
+    @SerialName("yearly")
+    data object Yearly : RepeatRuleDto()
+}
+
+@Serializable
+sealed class CancelNearNextRepeatDto {
+    @Serializable
+    @SerialName("follow_user")
+    data object FollowUser : CancelNearNextRepeatDto()
+
+    @Serializable
+    @SerialName("off")
+    data object Off : CancelNearNextRepeatDto()
+
+    @Serializable
+    @SerialName("days")
+    data class Days(
+        val n: Int,
+    ) : CancelNearNextRepeatDto()
+}
+
+fun Task.toDto(): TaskDto =
+    TaskDto(
+        id = id.value,
+        title = title,
+        date = date,
+        type = type,
+        timeMode = timeMode,
+        time = time,
+        preferredTime = preferredTime,
+        durationMinutes = duration.toMinutes(),
+        anchored = anchored,
+        priority = priority,
+        energy = energy.value,
+        restAfterMinutes = restAfter.toMinutes(),
+        repeat = repeat.toDto(),
+        cancelNearNextRepeat = cancelNearNextRepeat.toDto(),
+        doneBy = doneBy,
+        autoMoveOff = autoMoveOff,
+        alertHelperAfterMinutes = alertHelperAfter?.toMinutes(),
+        ifNotDone = ifNotDone,
+        private = private,
+        note = note,
+    )
+
+/** The domain task; throws [IllegalArgumentException] for values the domain refuses, such as energy 4. */
+fun TaskDto.toDomain(): Task =
+    Task(
+        id = TaskId(id),
+        title = title,
+        date = date,
+        type = type,
+        timeMode = timeMode,
+        time = time,
+        preferredTime = preferredTime,
+        duration = durationMinutes.minutes,
+        anchored = anchored,
+        priority = priority,
+        energy = Energy(energy),
+        restAfter = restAfterMinutes.minutes,
+        repeat = repeat.toDomain(),
+        cancelNearNextRepeat = cancelNearNextRepeat.toDomain(),
+        doneBy = doneBy,
+        autoMoveOff = autoMoveOff,
+        alertHelperAfter = alertHelperAfterMinutes?.minutes,
+        ifNotDone = ifNotDone,
+        private = private,
+        note = note,
+    )
+
+fun RepeatRule.toDto(): RepeatRuleDto =
+    when (this) {
+        RepeatRule.None -> RepeatRuleDto.None
+        RepeatRule.Daily -> RepeatRuleDto.Daily
+        is RepeatRule.Weekdays -> RepeatRuleDto.Weekdays(days.sorted())
+        is RepeatRule.EveryNDays -> RepeatRuleDto.EveryNDays(n)
+        is RepeatRule.MonthlyOnDay -> RepeatRuleDto.MonthlyOnDay(day)
+        RepeatRule.MonthlyLastDay -> RepeatRuleDto.MonthlyLastDay
+        RepeatRule.Yearly -> RepeatRuleDto.Yearly
+    }
+
+fun RepeatRuleDto.toDomain(): RepeatRule =
+    when (this) {
+        RepeatRuleDto.None -> RepeatRule.None
+        RepeatRuleDto.Daily -> RepeatRule.Daily
+        is RepeatRuleDto.Weekdays -> RepeatRule.Weekdays(days.toSet())
+        is RepeatRuleDto.EveryNDays -> RepeatRule.EveryNDays(n)
+        is RepeatRuleDto.MonthlyOnDay -> RepeatRule.MonthlyOnDay(day)
+        RepeatRuleDto.MonthlyLastDay -> RepeatRule.MonthlyLastDay
+        RepeatRuleDto.Yearly -> RepeatRule.Yearly
+    }
+
+fun CancelNearNextRepeat.toDto(): CancelNearNextRepeatDto =
+    when (this) {
+        CancelNearNextRepeat.FollowUser -> CancelNearNextRepeatDto.FollowUser
+        CancelNearNextRepeat.Off -> CancelNearNextRepeatDto.Off
+        is CancelNearNextRepeat.Days -> CancelNearNextRepeatDto.Days(n)
+    }
+
+fun CancelNearNextRepeatDto.toDomain(): CancelNearNextRepeat =
+    when (this) {
+        CancelNearNextRepeatDto.FollowUser -> CancelNearNextRepeat.FollowUser
+        CancelNearNextRepeatDto.Off -> CancelNearNextRepeat.Off
+        is CancelNearNextRepeatDto.Days -> CancelNearNextRepeat.Days(n)
+    }
+
+// Occurrences
+
+/** One occurrence, named by [id] and by its task and the [repeatDate] the rule gave it. */
+@Serializable
+data class OccurrenceDto(
+    val id: String,
+    val taskId: String,
+    val repeatDate: LocalDate,
+    val date: LocalDate,
+    val time: LocalTime?,
+    val status: OccurrenceStatus,
+    val moveCount: Int,
+    val handPlaced: Boolean,
+    val waitingSince: LocalDateTime?,
+    val notMoved: Boolean,
+    val postponedTo: LocalTime?,
+)
+
+fun Occurrence.toDto(
+    id: String,
+    repeatDate: LocalDate,
+): OccurrenceDto =
+    OccurrenceDto(
+        id = id,
+        taskId = taskId.value,
+        repeatDate = repeatDate,
+        date = date,
+        time = time,
+        status = status,
+        moveCount = moveCount,
+        handPlaced = handPlaced,
+        waitingSince = waitingSince,
+        notMoved = notMoved,
+        postponedTo = postponedTo,
+    )
+
+fun OccurrenceDto.toDomain(): Occurrence =
+    Occurrence(
+        taskId = TaskId(taskId),
+        date = date,
+        time = time,
+        status = status,
+        moveCount = moveCount,
+        handPlaced = handPlaced,
+        waitingSince = waitingSince,
+        notMoved = notMoved,
+        postponedTo = postponedTo,
+    )
+
+/** Whole minutes; the API counts durations in minutes. */
+internal fun Duration.toMinutes(): Int = inWholeMinutes.toInt()
+
+// Moves, signals and the account
+
+/** One move the planner or the user made, with its [reason] (design §5). */
+@Serializable
+data class MoveDto(
+    val id: Long,
+    val taskId: String,
+    val fromDate: LocalDate,
+    val fromTime: LocalTime?,
+    val to: MoveTargetDto,
+    val reason: MoveReasonDto,
+    val actor: ActorDto,
+    val madeAt: Instant,
+)
+
+/** Where a move put the occurrence. */
+@Serializable
+sealed class MoveTargetDto {
+    @Serializable
+    @SerialName("slot")
+    data class Slot(
+        val date: LocalDate,
+        val time: LocalTime?,
+    ) : MoveTargetDto()
+
+    @Serializable
+    @SerialName("waiting")
+    data object Waiting : MoveTargetDto()
+
+    @Serializable
+    @SerialName("cancelled")
+    data object Cancelled : MoveTargetDto()
+
+    @Serializable
+    @SerialName("expired")
+    data object Expired : MoveTargetDto()
+}
+
+/** Why a move was made; the app turns it into plain words. */
+@Serializable
+sealed class MoveReasonDto {
+    @Serializable
+    @SerialName("automatic")
+    data object Automatic : MoveReasonDto()
+
+    @Serializable
+    @SerialName("push")
+    data object Push : MoveReasonDto()
+
+    @Serializable
+    @SerialName("by_hand")
+    data object ByHand : MoveReasonDto()
+
+    @Serializable
+    @SerialName("undo")
+    data object Undo : MoveReasonDto()
+
+    @Serializable
+    @SerialName("next_repeat_arrived")
+    data object NextRepeatArrived : MoveReasonDto()
+
+    @Serializable
+    @SerialName("done_by_passed")
+    data object DoneByPassed : MoveReasonDto()
+
+    @Serializable
+    @SerialName("near_next_repeat")
+    data class NearNextRepeat(
+        val nextDate: LocalDate,
+    ) : MoveReasonDto()
+
+    @Serializable
+    @SerialName("made_room_for")
+    data class MadeRoomFor(
+        val taskId: String,
+    ) : MoveReasonDto()
+}
+
+enum class ActorDto { PLANNER, USER }
+
+/** Something the app shows the user about a task on [date]. */
+@Serializable
+data class SignalDto(
+    val kind: SignalKindDto,
+    val taskId: String,
+    val date: LocalDate,
+)
+
+enum class SignalKindDto { ENTERED_WAITING_LIST, DONE_BY_AT_RISK, KEEPS_SLIDING, EXPIRED }
+
+/** The signed-in user's account: only what design §8 allows. */
+@Serializable
+data class AccountDto(
+    val email: String,
+    val nickname: String,
+)
