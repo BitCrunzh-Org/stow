@@ -3,7 +3,7 @@
 Stow (working name, formerly Huske) helps neurodivergent people and people with
 PTSD get everyday and rare tasks done. It re-plans undone tasks automatically
 from each day's energy and task capacity. V1 is a one-week trial prototype:
-an iPhone app for the user and a web app for the helper.
+an iPhone and Android app for the user and a web app for the helper.
 
 The source of truth is `specs/000-product/`: the technical design
 (`technical-design.md`) and the three reviewed product specs it links to.
@@ -43,7 +43,7 @@ context, so tests are derived from the spec and not from the implementation.
 ## Hard gates
 
 - **Trial gate:** no build is distributed to testers (TestFlight external
-  testing, public helper URL) until the owner has used the app himself and
+  testing, Google Play testing tracks, public helper URL) until the owner has used the app himself and
   recorded the result in `specs/trial-readiness.md`. Agents never fill in
   that file.
 - **Privacy rules (design §8):** no private-task content to helpers, no task
