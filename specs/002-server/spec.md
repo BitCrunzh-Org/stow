@@ -55,7 +55,7 @@ checks that the data belongs to the signed-in user (AC-13).
   the CI `build` job (ADR-0005: never an in-memory stand-in). *(ADR-0005)*
 - **AC-2** The server reads all configuration from environment variables:
   database URL, user and password, SMTP host, port, user and password, sender
-  address, public base URL, and the sign-up setting (AC-11). If a required
+  address, public base URL, and the rate limits (AC-9). If a required
   value is missing it stops at start-up with a message that names the
   variable, and never prints a secret's value. *(design §8.8; ADR-0010)*
 - **AC-3** Flyway migrations create the full schema in an empty database.
@@ -80,9 +80,9 @@ checks that the data belongs to the signed-in user (AC-13).
   only email, nickname and when it was created. *(design §8.1)*
 - **AC-8** Using a link starts a session: a random token, stored only as a
   hash. The phone sends it as a bearer token; the web app gets it as an
-  HttpOnly, Secure, SameSite cookie. Signing out ends that session at once.
-  Session lifetime: see open question
-  [#46](https://github.com/BitCrunzh-Org/stow/issues/46). *(ADR-0009)*
+  HttpOnly, Secure, SameSite cookie. A session ends after 90 days without
+  use; each use extends it. Signing out ends that session at once. *(ADR-0009;
+  owner answer to [#46](https://github.com/BitCrunzh-Org/stow/issues/46))*
 - **AC-9** Link requests are rate-limited per email address and per IP
   address; a request over the limit gets 429 and sends no email. Defaults: 5
   per address and 20 per IP address per hour, set in config. The per-address
@@ -91,8 +91,9 @@ checks that the data belongs to the signed-in user (AC-13).
   (AC-5). *(ADR-0009)*
 - **AC-10** A signed-in user can read their own account (email, nickname) and
   change their nickname. *(design §8.1)*
-- **AC-11** Who may create an account: see open question
-  [#45](https://github.com/BitCrunzh-Org/stow/issues/45).
+- **AC-11** Sign-up is open: any email address can request a link and create
+  an account (AC-7), within the AC-9 rate limits. *(owner answer to
+  [#45](https://github.com/BitCrunzh-Org/stow/issues/45))*
 
 ### Data, actions and re-planning
 
@@ -122,10 +123,12 @@ checks that the data belongs to the signed-in user (AC-13).
   app turns into plain words. It changes nothing, and the actions after it
   are still applied. *(ADR-0007 "Conflicts"; Tasks "Anchor icon")*
 - **AC-17** After each batch of accepted actions the server runs the planner
-  for that user with "now" in the user's time zone (open question
-  [#44](https://github.com/BitCrunzh-Org/stow/issues/44)) and stores the new
+  for that user with "now" in the user's time zone and stores the new
   occurrences, the moves with their reason and who made them, and the
-  signals. *(design §3, §5)*
+  signals. The user's time zone (an IANA name such as `Europe/Copenhagen`) is
+  a plan setting, not account data. The phone sends it, and a change of zone
+  on the phone updates it through the settings action (AC-15). *(design §3,
+  §5; owner answer to [#44](https://github.com/BitCrunzh-Org/stow/issues/44))*
 - **AC-18** No server code path moves an Anchored occurrence. Only the
   unanchor action changes it, after which it is an ordinary task. *(CLAUDE.md
   hard gate; Tasks "Anchor icon")*
@@ -164,6 +167,4 @@ checks that the data belongs to the signed-in user (AC-13).
 
 ## Open questions
 
-- [#44](https://github.com/BitCrunzh-Org/stow/issues/44) Where the user's time zone comes from.
-- [#45](https://github.com/BitCrunzh-Org/stow/issues/45) Who may create an account during the trial.
-- [#46](https://github.com/BitCrunzh-Org/stow/issues/46) How long a sign-in lasts.
+None. #44, #45 and #46 were answered by the owner on 2026-12-11.
