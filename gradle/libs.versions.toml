@@ -10,6 +10,7 @@ hikaricp = "7.1.0"
 exposed = "1.6.1"
 mariadb-client = "3.5.11"
 flyway = "13.14.0"
+db-scheduler = "17.3.0"
 logback = "1.6.8"
 slf4j = "2.0.20"
 junit = "5.14.5"
@@ -32,6 +33,7 @@ exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "e
 exposed-kotlin-datetime = { module = "org.jetbrains.exposed:exposed-kotlin-datetime", version.ref = "exposed" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 flyway-mysql = { module = "org.flywaydb:flyway-mysql", version.ref = "flyway" }
+db-scheduler = { module = "com.github.kagkarlsson:db-scheduler", version.ref = "db-scheduler" }
 mariadb-client = { module = "org.mariadb.jdbc:mariadb-java-client", version.ref = "mariadb-client" }
 angus-mail = { module = "org.eclipse.angus:angus-mail", version.ref = "angus-mail" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
