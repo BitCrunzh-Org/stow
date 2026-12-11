@@ -1,6 +1,7 @@
 package app.stow.server.store
 
 import app.stow.api.ActorDto
+import app.stow.api.EntityKind
 import app.stow.api.MoveDto
 import app.stow.api.MoveReasonDto
 import app.stow.api.MoveTargetDto
@@ -11,11 +12,13 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
 /**
  * The move history of one account (AC-17, AC-21). Every function must run
- * inside the caller's transaction and is scoped by account id.
+ * inside the caller's transaction and is scoped by account id. Every write is
+ * logged in [ChangeLogRows] (AC-19).
  */
 internal object MoveRows {
     /** Every move of [accountId], oldest first. */
@@ -42,23 +45,37 @@ internal object MoveRows {
         accountId: Long,
         moves: List<MoveDto>,
     ) {
-        moves.forEach { move ->
-            Moves.insert {
-                it[Moves.accountId] = accountId
-                it[taskId] = move.taskId
-                it[fromDate] = move.fromDate
-                it[fromTime] = move.fromTime
-                it[toKind] = toKindOf(move.to)
-                it[toDate] = (move.to as? MoveTargetDto.Slot)?.date
-                it[toTime] = (move.to as? MoveTargetDto.Slot)?.time
-                it[reason] = reasonCodeOf(move.reason)
-                it[reasonDate] = (move.reason as? MoveReasonDto.NearNextRepeat)?.nextDate
-                it[reasonTaskId] = (move.reason as? MoveReasonDto.MadeRoomFor)?.taskId
-                it[actor] = move.actor.name
-                it[madeAt] = move.madeAt
+        val ids =
+            moves.map { move ->
+                Moves.insert {
+                    it[Moves.accountId] = accountId
+                    it[taskId] = move.taskId
+                    it[fromDate] = move.fromDate
+                    it[fromTime] = move.fromTime
+                    it[toKind] = toKindOf(move.to)
+                    it[toDate] = (move.to as? MoveTargetDto.Slot)?.date
+                    it[toTime] = (move.to as? MoveTargetDto.Slot)?.time
+                    it[reason] = reasonCodeOf(move.reason)
+                    it[reasonDate] = (move.reason as? MoveReasonDto.NearNextRepeat)?.nextDate
+                    it[reasonTaskId] = (move.reason as? MoveReasonDto.MadeRoomFor)?.taskId
+                    it[actor] = move.actor.name
+                    it[madeAt] = move.madeAt
+                }[Moves.id]
             }
-        }
+        val at = moves.firstOrNull()?.madeAt ?: return
+        ChangeLogRows.record(accountId, EntityKind.MOVE, ids.map(Long::toString), deleted = false, at)
     }
+
+    /** The ids of the moves of [taskId], oldest first. */
+    fun idsOfTask(
+        accountId: Long,
+        taskId: String,
+    ): List<Long> =
+        Moves
+            .select(Moves.id)
+            .where { (Moves.accountId eq accountId) and (Moves.taskId eq taskId) }
+            .orderBy(Moves.id, SortOrder.ASC)
+            .map { it[Moves.id] }
 
     private fun ResultRow.toMoveDto(): MoveDto =
         MoveDto(

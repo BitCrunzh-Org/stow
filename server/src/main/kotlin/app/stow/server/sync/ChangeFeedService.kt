@@ -1,0 +1,83 @@
+package app.stow.server.sync
+
+import app.stow.api.ChangeFeed
+import app.stow.api.EntityKind
+import app.stow.api.Tombstone
+import app.stow.server.store.ChangeLogRows
+import app.stow.server.store.MoveRows
+import app.stow.server.store.OccurrenceRows
+import app.stow.server.store.PlanSettingsRows
+import app.stow.server.store.TaskStore
+import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.sql.Connection
+
+/**
+ * The change feed of one account (AC-19, ADR-0007): the full plan, or what
+ * changed after a cursor. The cursor is the account's latest change-log
+ * sequence number (0 before its first change).
+ *
+ * Each answer is read in one repeatable-read transaction, so its cursor and
+ * its data are the same moment: as the sequence numbers commit in order
+ * (see [ChangeLogRows]), everything up to the cursor is in it and nothing
+ * after it. Lists are in a fixed order, so the same cursor gives the same
+ * answer while nothing changes.
+ */
+class ChangeFeedService(
+    private val database: Database,
+    private val tasks: TaskStore,
+) {
+    /** Every stored task, occurrence and move of [accountId], its plan settings and the cursor. */
+    fun snapshot(accountId: Long): ChangeFeed =
+        read {
+            ChangeFeed(
+                cursor = ChangeLogRows.latestSeq(accountId),
+                tasks = tasks.allInTransaction(accountId).sortedBy { it.id },
+                occurrences = OccurrenceRows.all(accountId).sortedBy { it.id },
+                moves = MoveRows.all(accountId),
+                settings = PlanSettingsRows.get(accountId),
+                tombstones = emptyList(),
+            )
+        }
+
+    /**
+     * What changed for [accountId] after [cursor], each as it is now, and
+     * deletions as tombstones; null when [cursor] is not one this account was
+     * given (not a whole number from 0 to its latest sequence number).
+     */
+    fun since(
+        accountId: Long,
+        cursor: String,
+    ): ChangeFeed? {
+        val seq = cursor.takeIf { CURSOR.matches(it) }?.toLongOrNull() ?: return null
+        return read {
+            val latest = ChangeLogRows.latestSeq(accountId)
+            if (seq > latest) return@read null
+            val changed = ChangeLogRows.since(accountId, seq)
+            val (deleted, current) = changed.partition { it.deleted }
+
+            fun idsOf(kind: EntityKind) = current.filter { it.kind == kind }.map { it.id }
+            ChangeFeed(
+                cursor = latest,
+                tasks = idsOf(EntityKind.TASK).sorted().mapNotNull { tasks.getInTransaction(accountId, it) },
+                occurrences = OccurrenceRows.byIds(accountId, idsOf(EntityKind.OCCURRENCE)).sortedBy { it.id },
+                moves = MoveRows.byIds(accountId, idsOf(EntityKind.MOVE).map(String::toLong)),
+                settings = if (idsOf(EntityKind.SETTINGS).isEmpty()) null else PlanSettingsRows.get(accountId),
+                tombstones =
+                    deleted
+                        .map { Tombstone(it.kind, it.id) }
+                        .sortedWith(compareBy({ it.kind }, { it.id })),
+            )
+        }
+    }
+
+    private fun <T> read(block: () -> T): T {
+        val isolation = Connection.TRANSACTION_REPEATABLE_READ
+        return transaction(database, isolation, readOnly = true) { block() }
+    }
+
+    private companion object {
+        /** At most 18 digits, so it always fits a Long; a longer one is never a cursor this server gave. */
+        val CURSOR = Regex("[0-9]{1,18}")
+    }
+}

@@ -1,6 +1,7 @@
 package app.stow.server.store
 
 import app.stow.api.CancelNearNextRepeatDto
+import app.stow.api.EntityKind
 import app.stow.api.RepeatRuleDto
 import app.stow.api.TaskDto
 import app.stow.domain.IfNotDone
@@ -28,7 +29,7 @@ import kotlin.time.Instant
  *
  * The `...InTransaction` functions must run inside a transaction the caller
  * opened, so an action and its stored result are written together (AC-14).
- * Task text is never logged.
+ * Every write is recorded in [ChangeLogRows] (AC-19). Task text is never logged.
  */
 class TaskStore(
     private val database: Database,
@@ -77,6 +78,7 @@ class TaskStore(
             it[createdAt] = now
             it[updatedAt] = now
         }
+        ChangeLogRows.record(accountId, EntityKind.TASK, listOf(task.id), deleted = false, now)
     }
 
     /** Replaces every field of the task with [task]'s id; false when [accountId] has no such task. */
@@ -84,17 +86,34 @@ class TaskStore(
         accountId: Long,
         task: TaskDto,
         now: Instant,
-    ): Boolean =
-        Tasks.update({ (Tasks.accountId eq accountId) and (Tasks.id eq task.id) }) {
-            it.setFields(task)
-            it[updatedAt] = now
-        } > 0
+    ): Boolean {
+        val updated =
+            Tasks.update({ (Tasks.accountId eq accountId) and (Tasks.id eq task.id) }) {
+                it.setFields(task)
+                it[updatedAt] = now
+            }
+        if (updated > 0) ChangeLogRows.record(accountId, EntityKind.TASK, listOf(task.id), deleted = false, now)
+        return updated > 0
+    }
 
-    /** Deletes the task and, by the schema's cascade, its occurrences; false when there was none. */
+    /**
+     * Deletes the task and, by the schema's cascade, its occurrences, moves
+     * and signals; false when there was none. The task, its occurrences and
+     * its moves are logged as deleted.
+     */
     fun deleteInTransaction(
         accountId: Long,
         taskId: String,
-    ): Boolean = Tasks.deleteWhere { (Tasks.accountId eq accountId) and (Tasks.id eq taskId) } > 0
+        now: Instant,
+    ): Boolean {
+        val occurrenceIds = OccurrenceRows.idsOfTask(accountId, taskId)
+        val moveIds = MoveRows.idsOfTask(accountId, taskId).map(Long::toString)
+        if (Tasks.deleteWhere { (Tasks.accountId eq accountId) and (Tasks.id eq taskId) } == 0) return false
+        ChangeLogRows.record(accountId, EntityKind.TASK, listOf(taskId), deleted = true, now)
+        ChangeLogRows.record(accountId, EntityKind.OCCURRENCE, occurrenceIds, deleted = true, now)
+        ChangeLogRows.record(accountId, EntityKind.MOVE, moveIds, deleted = true, now)
+        return true
+    }
 
     private fun UpdateBuilder<*>.setFields(task: TaskDto) {
         this[Tasks.title] = task.title

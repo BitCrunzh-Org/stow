@@ -25,7 +25,7 @@ Each task is one PR. Test-writer first, then implementer.
       must be IANA region names, and a plan action before any plan settings
       exist is rejected as NOT_APPLICABLE, not TASK_NOT_FOUND (PR #56
       review). *(AC-15, AC-16, AC-17)*
-- [ ] **T-8 Change feed** — change log, cursor, snapshot, tombstones.
+- [x] **T-8 Change feed** — change log, cursor, snapshot, tombstones.
       *(AC-19)*
 - [ ] **T-9 Push preview and move history** — *(AC-20, AC-21)*
 - [ ] **T-10 Scheduled re-planning** — db-scheduler jobs for the grace

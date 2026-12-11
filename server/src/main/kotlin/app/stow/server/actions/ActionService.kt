@@ -82,7 +82,7 @@ class ActionService(
         when (action) {
             is Action.AddTask -> addTask(accountId, action)
             is Action.EditTask -> found(action, editTask(accountId, action.task))
-            is Action.DeleteTask -> found(action, tasks.deleteInTransaction(accountId, action.taskId))
+            is Action.DeleteTask -> found(action, tasks.deleteInTransaction(accountId, action.taskId, now()))
             else -> null
         }
 
