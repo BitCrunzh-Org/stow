@@ -5,7 +5,7 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-1 Server skeleton** — `shared/api` and `server` modules, version
       catalog entries, Ktor app, `ServerConfig.fromEnv`, `/health`, the
       MariaDB test base. *(AC-1, AC-2, AC-4)*
-- [x] **T-2 Schema** — Flyway migrations and Exposed tables for accounts,
+- [ ] **T-2 Schema** — Flyway migrations and Exposed tables for accounts,
       sessions, link tokens, tasks, occurrences, plan settings, moves,
       signals, applied actions and the change log. *(AC-3)*
 - [ ] **T-3 API types** — DTOs, actions, change feed, mappers, JSON
