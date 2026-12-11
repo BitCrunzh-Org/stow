@@ -110,9 +110,8 @@ later slice's job.
   A fixed-time occurrence that is re-planned because its time passed is never
   placed later the same day, not even by the any-time fallback; it moves to
   that time of day on a later day. On the day it moves to, it keeps its
-  original time if
-  that time fits, otherwise it takes the nearest fitting grid time in the same
-  time of day.
+  original time if that time fits, otherwise it takes the nearest fitting
+  grid time in the same time of day.
   *(Tasks: Finding a slot; owner answers to
   [#1](https://github.com/BitCrunzh-Org/stow/issues/1),
   [#2](https://github.com/BitCrunzh-Org/stow/issues/2),
