@@ -26,8 +26,10 @@ distribution only covered the iPhone.
   CI and downloaded from the owner's server on the NAS (behind the same
   Caddy/TLS as the Stow server, on a link given only to testers). The signing
   key lives in CI secrets, never in the repository. Fixes during the trial
-  ship as a new APK; the app shows when a newer version is available, and the
-  tester installs it by hand.
+  ship as a new APK that the tester installs by hand; the owner tells testers
+  when one is out. An in-app "new version available" notice is not part of
+  this ADR. If the owner wants it, it is added as a phase 7 (trial polish)
+  item, and the check may only call the owner's server (design §8).
 
 ## Alternatives considered
 
