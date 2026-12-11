@@ -40,18 +40,34 @@ val ApplicationCall.accountId: Long
 object SessionCookie {
     const val NAME = "__Host-stow_session"
 
-    /** A `Set-Cookie` value that stores [token]. */
-    fun set(token: String): String = "$NAME=$token; Path=/; Secure; HttpOnly; SameSite=Lax"
+    /**
+     * How long a browser keeps the cookie: as long as the session may go
+     * unused, so it outlives closing the browser. Every use by cookie sends it
+     * again, so it runs from the last use, as the session does.
+     */
+    private val maxAgeSeconds: Long = SessionStore.IDLE_LIMIT.inWholeSeconds
+
+    /** A `Set-Cookie` value that stores [token] for [SessionStore.IDLE_LIMIT]. */
+    fun set(token: String): String = "$NAME=$token; Path=/; Max-Age=$maxAgeSeconds; Secure; HttpOnly; SameSite=Lax"
 
     /** A `Set-Cookie` value that removes the cookie. */
     val clear: String = "$NAME=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
 }
 
+/** A session token and whether it came from the [SessionCookie] rather than a bearer header. */
+class SessionCredential(
+    val token: String,
+    val fromCookie: Boolean,
+)
+
 /**
  * The session token a request carries: `Authorization: Bearer <token>` (the
  * phone) or else the [SessionCookie] (the web app); null when there is none.
  */
-fun ApplicationRequest.sessionToken(): String? {
+fun ApplicationRequest.sessionToken(): String? = sessionCredential()?.token
+
+/** Like [sessionToken], and also says which of the two the token came from. */
+fun ApplicationRequest.sessionCredential(): SessionCredential? {
     val authorization = headers[HttpHeaders.Authorization]?.trim()
     val bearer =
         authorization
@@ -60,7 +76,9 @@ fun ApplicationRequest.sessionToken(): String? {
             ?.get(1)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
-    return bearer ?: cookies[SessionCookie.NAME, CookieEncoding.RAW]?.takeIf { it.isNotEmpty() }
+    if (bearer != null) return SessionCredential(bearer, fromCookie = false)
+    val cookie = cookies[SessionCookie.NAME, CookieEncoding.RAW]?.takeIf { it.isNotEmpty() }
+    return cookie?.let { SessionCredential(it, fromCookie = true) }
 }
 
 /**
@@ -68,6 +86,10 @@ fun ApplicationRequest.sessionToken(): String? {
  * [sessionToken] belongs to a live session in [SessionStore], and sets
  * [SignedIn]. Every failure, whatever the reason, gets the same
  * `401 {"result":"unauthorized"}`, so it reveals nothing about the account.
+ *
+ * A request accepted by cookie gets the same cookie back with a fresh
+ * Max-Age, so the browser keeps it for 90 days from its last use (AC-8).
+ * A request accepted by bearer token, or rejected, sets no cookie.
  */
 class SessionAuthProvider internal constructor(
     config: Config,
@@ -81,10 +103,14 @@ class SessionAuthProvider internal constructor(
     }
 
     override suspend fun onAuthenticate(context: AuthenticationContext) {
-        val token = context.call.request.sessionToken()
-        val accountId = token?.let { withContext(Dispatchers.IO) { sessions.authenticate(it) } }
-        if (accountId != null) {
+        val credential = context.call.request.sessionCredential()
+        val accountId = credential?.let { withContext(Dispatchers.IO) { sessions.authenticate(it.token) } }
+        if (credential != null && accountId != null) {
             context.principal(name, SignedIn(accountId))
+            if (credential.fromCookie) {
+                context.call.response.headers
+                    .append(HttpHeaders.SetCookie, SessionCookie.set(credential.token))
+            }
         } else {
             context.challenge(CHALLENGE_KEY, AuthenticationFailedCause.InvalidCredentials) { challenge, call ->
                 call.respondText(UNAUTHORIZED_BODY, ContentType.Application.Json, HttpStatusCode.Unauthorized)
