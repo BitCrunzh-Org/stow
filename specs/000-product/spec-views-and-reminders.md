@@ -127,7 +127,7 @@ In V1 reminders are phone notifications (iPhone and Android) with Done and Postp
 
 **Lock screen.** Titles show by default. Private tasks show only "A private task". The user can hide all titles, so every reminder reads "Huske: time for a task".
 
-**Getting through Focus modes.** Anchored daily care tasks, such as medicine, can be marked time-sensitive so they get through the iPhone's Focus modes or Android's Do Not Disturb, if the user allows it.
+**Getting through Focus modes.** Anchored daily care tasks, such as medicine, can be marked time-sensitive so they get through the iPhone's Focus modes or Android's Do Not Disturb, if the user allows it. On iPhone that means allowing time-sensitive notifications for the app; on Android it means letting the app's anchored-reminder channel through Do Not Disturb (for example as a priority channel).
 
 **Sound.** The default sound, vibrate only, or silent, chosen by the user.
 
