@@ -107,17 +107,19 @@ later slice's job.
   any time. Preferred time "any" goes straight to the nearest fitting slot. A
   task open for the day is placed on a day, not at a time. New start times for
   a fixed-time task are on a 30-minute grid (:00 or :30).
-  A fixed-time occurrence that is re-planned because its time passed is not
-  placed in the rest of the same time of day today; it moves to that time of
-  day on a later day. On the day it moves to, it keeps its original time if
+  A fixed-time occurrence that is re-planned because its time passed is never
+  placed later the same day, not even by the any-time fallback; it moves to
+  that time of day on a later day. On the day it moves to, it keeps its
+  original time if
   that time fits, otherwise it takes the nearest fitting grid time in the same
   time of day.
   *(Tasks: Finding a slot; owner answers to
   [#1](https://github.com/BitCrunzh-Org/stow/issues/1),
   [#2](https://github.com/BitCrunzh-Org/stow/issues/2),
   [#12](https://github.com/BitCrunzh-Org/stow/issues/12),
-  [#17](https://github.com/BitCrunzh-Org/stow/issues/17) and
-  [#18](https://github.com/BitCrunzh-Org/stow/issues/18))*
+  [#17](https://github.com/BitCrunzh-Org/stow/issues/17),
+  [#18](https://github.com/BitCrunzh-Org/stow/issues/18) and
+  [#39](https://github.com/BitCrunzh-Org/stow/issues/39))*
 
 ### When and what is re-planned
 
@@ -227,3 +229,5 @@ ACs above.
     occurrences, not Missed ones, and can be filtered by type, priority, reason
     and date. The planner already returns both statuses with their move
     reasons, so this slice needs no change. (Owner decision, 2026-12-10)
+13. [#39](https://github.com/BitCrunzh-Org/stow/issues/39) A missed occurrence is never placed later the same day,
+    not even by the any-time fallback; only later days. (AC-10)
