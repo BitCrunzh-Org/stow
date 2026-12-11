@@ -16,6 +16,7 @@ import app.stow.api.toDto
 import app.stow.api.toUserSettings
 import app.stow.domain.Now
 import app.stow.domain.Occurrence
+import app.stow.domain.OccurrenceStatus
 import app.stow.domain.RepeatRule
 import app.stow.domain.TaskId
 import app.stow.domain.occurrencesBetween
@@ -44,6 +45,32 @@ import kotlin.time.Instant
 internal class LoadedPlan(
     val occurrences: List<OccurrenceDto>,
     val input: PlanInput,
+) {
+    /** The tasks that are Anchored now. */
+    val anchored: Set<TaskId> =
+        input.tasks
+            .filter { it.anchored }
+            .map { it.id }
+            .toSet()
+
+    /**
+     * Each of [after] (in the order of [input]) that differs from the stored
+     * occurrence, as it is to be stored. The Anchored guard (AC-18): an
+     * occurrence of an Anchored task keeps its day and time whatever it is given.
+     */
+    fun changes(after: List<Occurrence>): List<OccurrenceDto> =
+        after.mapIndexedNotNull { index, given ->
+            val before = input.occurrences[index]
+            val kept = if (given.taskId in anchored) given.copy(date = before.date, time = before.time) else given
+            if (kept == before) null else kept.toDto(occurrences[index].id, occurrences[index].repeatDate)
+        }
+}
+
+/** What pushing the rest of today would do (AC-20); see [PlanRuns.previewPush]. */
+internal class PushPreview(
+    val moves: List<MoveDto>,
+    val occurrences: List<OccurrenceDto>,
+    val staying: List<OccurrenceDto>,
 )
 
 /** "Now" in the user's own time zone, a plan setting (AC-17, #44). */
@@ -71,35 +98,46 @@ internal class PlanRuns(
     private val tasks: TaskStore,
 ) {
     /**
-     * Stores the missing occurrences of the look-ahead window: each repeat date
-     * from today to today + look-ahead that has none yet, and a one-off task's
-     * single occurrence (also when its day has passed) if it has none at all.
-     * Returns every stored occurrence.
+     * Stores the missing occurrences of the look-ahead window (see [window])
+     * and returns every stored occurrence.
      */
     fun fillWindow(
         accountId: Long,
         at: Instant,
     ): List<OccurrenceDto> {
         val stored = OccurrenceRows.all(accountId)
-        val settings = PlanSettingsRows.get(accountId) ?: return stored
+        val fresh = window(accountId, at, stored)
+        OccurrenceRows.insert(accountId, fresh, at)
+        return stored + fresh
+    }
+
+    /**
+     * The missing occurrences of the look-ahead window, not stored: each
+     * repeat date from today to today + look-ahead that has none in [stored]
+     * yet, and a one-off task's single occurrence (also when its day has
+     * passed) if it has none at all.
+     */
+    private fun window(
+        accountId: Long,
+        at: Instant,
+        stored: List<OccurrenceDto>,
+    ): List<OccurrenceDto> {
+        val settings = PlanSettingsRows.get(accountId) ?: return emptyList()
         val today = nowIn(settings, at).date
         val last = today.plus(settings.lookAheadDays, DateTimeUnit.DAY)
         val have = stored.map { it.taskId to it.repeatDate }.toSet()
         val withAny = stored.map { it.taskId }.toSet()
-        val fresh =
-            tasks
-                .allInTransaction(accountId)
-                .flatMap { dto ->
-                    val task = dto.toDomain()
-                    val oneOff = task.repeat == RepeatRule.None
-                    when {
-                        oneOff && dto.id in withAny -> emptyList()
-                        oneOff -> occurrencesBetween(task, minOf(task.date, today), last)
-                        else -> occurrencesBetween(task, today, last).filter { (dto.id to it.date) !in have }
-                    }
-                }.map { it.toDto(OccurrenceRows.idOf(it.taskId.value, it.date), it.date) }
-        OccurrenceRows.insert(accountId, fresh, at)
-        return stored + fresh
+        return tasks
+            .allInTransaction(accountId)
+            .flatMap { dto ->
+                val task = dto.toDomain()
+                val oneOff = task.repeat == RepeatRule.None
+                when {
+                    oneOff && dto.id in withAny -> emptyList()
+                    oneOff -> occurrencesBetween(task, minOf(task.date, today), last)
+                    else -> occurrencesBetween(task, today, last).filter { (dto.id to it.date) !in have }
+                }
+            }.map { it.toDto(OccurrenceRows.idOf(it.taskId.value, it.date), it.date) }
     }
 
     /**
@@ -123,13 +161,24 @@ internal class PlanRuns(
         fillWindow(accountId, at)
     }
 
-    /** The stored plan at [at], or null before the phone has sent plan settings. */
+    /**
+     * The stored plan at [at], or null before the phone has sent plan
+     * settings. The missing occurrences of the window are stored first, or
+     * without [save] only added in memory, so nothing is written.
+     */
     fun load(
         accountId: Long,
         at: Instant,
+        save: Boolean = true,
     ): LoadedPlan? {
         val settings = PlanSettingsRows.get(accountId) ?: return null
-        val stored = fillWindow(accountId, at).sortedWith(compareBy({ it.taskId }, { it.repeatDate }))
+        val all =
+            if (save) {
+                fillWindow(accountId, at)
+            } else {
+                OccurrenceRows.all(accountId).let { it + window(accountId, at, it) }
+            }
+        val stored = all.sortedWith(compareBy({ it.taskId }, { it.repeatDate }))
         val byId = tasks.allInTransaction(accountId).associateBy { it.id }
         val user = settings.toUserSettings()
         val asked = SignalRows.all(accountId).filter { it.kind == SignalKindDto.KEEPS_SLIDING }
@@ -172,6 +221,30 @@ internal class PlanRuns(
     }
 
     /**
+     * What [push] at [at] would do, without writing anything (AC-20): the
+     * moves and changed occurrences it would store, and the Anchored
+     * occurrences still Planned today, which stay. Null before plan settings.
+     * Being read-only, it may run in a read-only transaction without the lock.
+     */
+    fun previewPush(
+        accountId: Long,
+        at: Instant,
+    ): PushPreview? {
+        val plan = load(accountId, at, save = false) ?: return null
+        val today = plan.input.now.date
+        val anchored = plan.anchored.map { it.value }.toSet()
+        val result = Planner.pushRestOfDay(plan.input)
+        return PushPreview(
+            moves = plannerMoves(plan, result, at),
+            occurrences = plan.changes(result.occurrences),
+            staying =
+                plan.occurrences.filter {
+                    it.taskId in anchored && it.date == today && it.status == OccurrenceStatus.PLANNED
+                },
+        )
+    }
+
+    /**
      * Undoes the moves with [moveIds] (AC-15) as `Planner.undoMoves` does, last
      * first, and stores one move per undone move with reason Undo by the user.
      * Rejected if a move is not the account's, if its task is Anchored now
@@ -206,7 +279,7 @@ internal class PlanRuns(
             }
 
             else -> {
-                storeOccurrences(accountId, plan, occurrences, at)
+                plan.changes(occurrences).forEach { OccurrenceRows.update(accountId, it, at) }
                 MoveRows.insert(accountId, undone)
                 null
             }
@@ -238,42 +311,18 @@ internal class PlanRuns(
         result: PlanResult,
         at: Instant,
     ) {
-        val anchored =
-            plan.input.tasks
-                .filter { it.anchored }
-                .map { it.id }
-                .toSet()
-        storeOccurrences(accountId, plan, result.occurrences, at)
-        MoveRows.insert(accountId, result.moves.filter { it.taskId !in anchored }.map { it.toDto(at) })
+        plan.changes(result.occurrences).forEach { OccurrenceRows.update(accountId, it, at) }
+        MoveRows.insert(accountId, plannerMoves(plan, result, at))
         SignalRows.insert(accountId, result.signals.map { SignalDto(it.kind.toDto(), it.taskId.value, it.date) }, at)
     }
-
-    /**
-     * Stores each of [occurrences] (in the order of [plan]) that differs from
-     * the stored one. The Anchored guard (AC-18): an occurrence of an Anchored
-     * task keeps its day and time whatever it is given.
-     */
-    private fun storeOccurrences(
-        accountId: Long,
-        plan: LoadedPlan,
-        occurrences: List<Occurrence>,
-        at: Instant,
-    ) {
-        val anchored =
-            plan.input.tasks
-                .filter { it.anchored }
-                .map { it.id }
-                .toSet()
-        occurrences.forEachIndexed { index, after ->
-            val before = plan.input.occurrences[index]
-            val kept = if (after.taskId in anchored) after.copy(date = before.date, time = before.time) else after
-            if (kept != before) {
-                val stored = plan.occurrences[index]
-                OccurrenceRows.update(accountId, kept.toDto(stored.id, stored.repeatDate), at)
-            }
-        }
-    }
 }
+
+/** The planner's moves in [result] as stored, actor PLANNER; none of an Anchored task (AC-18). */
+private fun plannerMoves(
+    plan: LoadedPlan,
+    result: PlanResult,
+    at: Instant,
+): List<MoveDto> = result.moves.filter { it.taskId !in plan.anchored }.map { it.toDto(at) }
 
 /** A fresh occurrence as the repeat rule makes it, to tell whether a stored one was ever touched. */
 private fun fresh(

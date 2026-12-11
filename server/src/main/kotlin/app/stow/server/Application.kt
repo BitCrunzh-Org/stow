@@ -2,6 +2,7 @@ package app.stow.server
 
 import app.stow.api.StowJson
 import app.stow.server.actions.ActionService
+import app.stow.server.actions.PlanReads
 import app.stow.server.auth.LinkRateLimiter
 import app.stow.server.auth.SESSION_AUTH
 import app.stow.server.auth.SessionStore
@@ -20,6 +21,7 @@ import app.stow.server.routes.authSessionRoutes
 import app.stow.server.routes.changesRoute
 import app.stow.server.routes.healthRoute
 import app.stow.server.routes.meRoutes
+import app.stow.server.routes.planReadRoutes
 import app.stow.server.store.AccountStore
 import app.stow.server.store.AppliedActionStore
 import app.stow.server.store.TaskStore
@@ -83,6 +85,7 @@ fun Application.module(
         val tasks = TaskStore(db.database)
         val actions = ActionService(db.database, accounts, tasks, AppliedActionStore(), clock)
         val feed = ChangeFeedService(db.database, tasks)
+        val reads = PlanReads(db.database, tasks, clock)
 
         // Every /api route goes in here, so none can be reached without a session (AC-13).
         authenticate(SESSION_AUTH) {
@@ -90,6 +93,7 @@ fun Application.module(
                 meRoutes(accounts)
                 actionsRoute(actions)
                 changesRoute(feed)
+                planReadRoutes(reads)
             }
         }
     }
