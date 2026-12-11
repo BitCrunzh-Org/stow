@@ -66,6 +66,17 @@ internal object MoveRows {
         ChangeLogRows.record(accountId, EntityKind.MOVE, ids.map(Long::toString), deleted = false, at)
     }
 
+    /** Every move of [taskId] of [accountId], across its occurrences, oldest first (AC-21). */
+    fun ofTask(
+        accountId: Long,
+        taskId: String,
+    ): List<MoveDto> =
+        Moves
+            .selectAll()
+            .where { (Moves.accountId eq accountId) and (Moves.taskId eq taskId) }
+            .orderBy(Moves.id, SortOrder.ASC)
+            .map { it.toMoveDto() }
+
     /** The ids of the moves of [taskId], oldest first. */
     fun idsOfTask(
         accountId: Long,

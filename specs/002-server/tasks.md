@@ -22,7 +22,7 @@ Each task is one PR. Test-writer first, then implementer.
       *(AC-15, AC-17, AC-18)*
 - [x] **T-8 Change feed** — change log, cursor, snapshot, tombstones.
       *(AC-19)*
-- [ ] **T-9 Push preview and move history** — *(AC-20, AC-21)*
+- [x] **T-9 Push preview and move history** — *(AC-20, AC-21)*
 - [ ] **T-10 Scheduled re-planning** — db-scheduler jobs for the grace
       period and end of day. *(AC-22)*
 - [ ] **T-11 Private logs** — request log plugin, Logback rolling config,
