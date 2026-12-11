@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 
 include(":shared:domain")
 include(":shared:planner")
+include(":shared:api")
+include(":server")
