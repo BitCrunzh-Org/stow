@@ -43,9 +43,9 @@ context, so tests are derived from the spec and not from the implementation.
 ## Hard gates
 
 - **Trial gate:** no build is distributed to testers (TestFlight external
-  testing, Android APK download link, public helper URL) until the owner has used the app himself and
-  recorded the result in `specs/trial-readiness.md`. Agents never fill in
-  that file.
+  testing, Android APK download link, public helper URL) until the owner has
+  used the app himself and recorded the result in `specs/trial-readiness.md`.
+  Agents never fill in that file.
 - **Privacy rules (design §8):** no private-task content to helpers, no task
   text in logs, emails, push payloads or third-party services, permissions
   enforced on the server, minimal account data. A PR that breaks one of these
