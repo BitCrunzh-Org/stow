@@ -1,6 +1,7 @@
 package app.stow.server
 
 import app.stow.api.StowJson
+import app.stow.server.actions.ActionService
 import app.stow.server.auth.LinkRateLimiter
 import app.stow.server.auth.SESSION_AUTH
 import app.stow.server.auth.SessionStore
@@ -13,11 +14,14 @@ import app.stow.server.db.Migrations
 import app.stow.server.mail.Mailer
 import app.stow.server.mail.SignInMail
 import app.stow.server.mail.SmtpMailer
+import app.stow.server.routes.actionsRoute
 import app.stow.server.routes.authLinkRoute
 import app.stow.server.routes.authSessionRoutes
 import app.stow.server.routes.healthRoute
 import app.stow.server.routes.meRoutes
 import app.stow.server.store.AccountStore
+import app.stow.server.store.AppliedActionStore
+import app.stow.server.store.TaskStore
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
@@ -73,10 +77,14 @@ fun Application.module(
         )
         authSessionRoutes(SignIn(db.database, links, sessions, clock), sessions)
 
+        val accounts = AccountStore(db.database)
+        val actions = ActionService(db.database, accounts, TaskStore(db.database), AppliedActionStore(), clock)
+
         // Every /api route goes in here, so none can be reached without a session (AC-13).
         authenticate(SESSION_AUTH) {
             route("/api") {
-                meRoutes(AccountStore(db.database))
+                meRoutes(accounts)
+                actionsRoute(actions)
             }
         }
     }

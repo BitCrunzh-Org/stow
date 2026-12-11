@@ -15,7 +15,7 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-5 Accounts and sessions** — redeem link, create account, bearer
       and cookie sessions, sign out, `/api/me`, user scoping. *(AC-7, AC-8,
       AC-10, AC-13)*
-- [ ] **T-6 Action endpoint** — ordering, idempotency, rejection reasons,
+- [x] **T-6 Action endpoint** — ordering, idempotency, rejection reasons,
       task add, edit and delete. *(AC-14, AC-16, part of AC-15)*
 - [ ] **T-7 Plan actions and re-planning** — the remaining AC-15 actions
       and running the planner after each batch, with the Anchored guard.

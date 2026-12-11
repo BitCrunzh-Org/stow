@@ -1,0 +1,108 @@
+package app.stow.server.actions
+
+import app.stow.api.Action
+import app.stow.api.RepeatRuleDto
+import app.stow.api.StowJson
+import app.stow.api.TaskDto
+import app.stow.api.toDomain
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * Reads and checks the body of `POST /api/actions` (AC-14): a JSON object
+ * `{"actions": [...]}` with every action in the shared `StowJson` format.
+ *
+ * The whole batch is checked before anything is applied, so a batch with one
+ * bad action is refused as a whole and uses up no action id. Nothing of the
+ * body is kept in an error or a log, because it can hold task text (design
+ * §8.5).
+ */
+object ActionBatch {
+    /** At most this many actions in one request. */
+    const val MAX_ACTIONS = 500
+
+    /** At most this many bytes of body in one request. */
+    const val MAX_BODY_BYTES = 1_048_576L
+
+    /** The longest client action id and task id, as in the schema. */
+    private const val MAX_ID_LENGTH = 64
+
+    /** The most UTF-8 bytes a `TEXT` column (title, note) holds. */
+    private const val MAX_TEXT_BYTES = 65_535
+
+    /** The outcome of reading a batch. */
+    sealed interface Parsed {
+        data class Valid(
+            val actions: List<Action>,
+        ) : Parsed
+
+        data object Invalid : Parsed
+
+        data object TooLarge : Parsed
+    }
+
+    /** Reads [body], which was read with a limit of [MAX_BODY_BYTES]. */
+    fun parse(body: String): Parsed {
+        val list = (parseOrNull(body) as? JsonObject)?.get("actions") as? JsonArray
+        val actions = list?.takeIf { it.size <= MAX_ACTIONS }?.map(::decodeOrNull)
+        return when {
+            list == null -> Parsed.Invalid
+            actions == null -> Parsed.TooLarge
+            actions.all { it != null && isUsable(it) } -> Parsed.Valid(actions.filterNotNull())
+            else -> Parsed.Invalid
+        }
+    }
+
+    // Every way the shared format refuses a value is an IllegalArgumentException
+    // (SerializationException is one too), so it can be caught here as a whole.
+    private fun parseOrNull(body: String): JsonElement? =
+        try {
+            StowJson.parseToJsonElement(body)
+        } catch (ignored: IllegalArgumentException) {
+            null
+        }
+
+    private fun decodeOrNull(element: JsonElement): Action? =
+        try {
+            StowJson.decodeFromJsonElement(Action.serializer(), element)
+        } catch (ignored: IllegalArgumentException) {
+            null
+        }
+
+    private fun isUsable(action: Action): Boolean =
+        isId(action.clientActionId) &&
+            when (action) {
+                is Action.AddTask -> isStorable(action.task)
+                is Action.EditTask -> isStorable(action.task)
+                else -> true
+            }
+
+    private fun isId(id: String): Boolean = id.isNotBlank() && id.length <= MAX_ID_LENGTH
+
+    /** Whether [task] is one the domain accepts and fits the `tasks` table without loss. */
+    private fun isStorable(task: TaskDto): Boolean =
+        isId(task.id) &&
+            isDomainTask(task) &&
+            fitsText(task.title) &&
+            task.note?.let(::fitsText) != false &&
+            fitsRepeat(task.repeat)
+
+    private fun isDomainTask(task: TaskDto): Boolean =
+        try {
+            task.toDomain()
+            true
+        } catch (ignored: IllegalArgumentException) {
+            false
+        }
+
+    private fun fitsText(text: String): Boolean = text.encodeToByteArray().size <= MAX_TEXT_BYTES
+
+    /** `repeat_n` is a `SMALLINT`, and `repeat_weekdays` holds each weekday once. */
+    private fun fitsRepeat(repeat: RepeatRuleDto): Boolean =
+        when (repeat) {
+            is RepeatRuleDto.EveryNDays -> repeat.n <= Short.MAX_VALUE
+            is RepeatRuleDto.Weekdays -> repeat.days.size == repeat.days.toSet().size
+            else -> true
+        }
+}
