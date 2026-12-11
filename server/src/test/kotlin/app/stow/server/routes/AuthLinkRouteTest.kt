@@ -3,17 +3,21 @@ package app.stow.server.routes
 import app.stow.server.auth.SignInLinks
 import app.stow.server.config.ServerConfig
 import app.stow.server.db.Migrations
+import app.stow.server.mail.Mailer
 import app.stow.server.module
 import app.stow.server.testing.FakeMailer
+import app.stow.server.testing.LogCapture
 import app.stow.server.testing.MutableClock
 import app.stow.server.testing.TestDatabase
 import app.stow.server.testing.TestEnv
+import app.stow.server.testing.ThrowingMailer
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldMatch
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
@@ -29,9 +33,11 @@ import io.ktor.http.contentType
 import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.slf4j.LoggerFactory
 import java.net.URI
 import java.sql.Timestamp
 import java.time.Duration
@@ -89,6 +95,7 @@ class AuthLinkRouteTest {
 
     private fun withServer(
         env: Map<String, String> = TestEnv.forTestDatabase(),
+        mailer: Mailer = this.mailer,
         block: suspend ApplicationTestBuilder.() -> Unit,
     ) = testApplication {
         environment { config = MapApplicationConfig() }
@@ -328,6 +335,65 @@ class AuthLinkRouteTest {
 
             mailer.sent.shouldBeEmpty()
         }
+
+    @Test
+    fun `AC-5 a request body over 2 KB gets 400 like an invalid address and sends nothing`() =
+        withServer {
+            val invalid = requestLink("alice").answer()
+            val valid = buildJsonObject { put("email", "alice@example.test") }.toString()
+            // A valid request padded with an extra field to the given number of bytes.
+            val bodies =
+                listOf(2_049, 65_536).map { size ->
+                    valid.dropLast(1) + ",\"pad\":\"" + "x".repeat(size - valid.length - 9) + "\"}"
+                }
+
+            bodies.forEach { body ->
+                withClue("${body.length} bytes") {
+                    Json.parseToJsonElement(body).toString() shouldContain "\"email\":\"alice@example.test\""
+                    body.toByteArray().size shouldBe body.length
+                    postLink(body).answer() shouldBe invalid
+                }
+            }
+            bodies.map { it.length } shouldContainExactly listOf(2_049, 65_536)
+            invalid.status shouldBe HttpStatusCode.BadRequest
+            mailer.sent.shouldBeEmpty()
+            countRows("sign_in_tokens") shouldBe 0
+        }
+
+    // ---- AC-5: the mail server fails (design §8.6) ----
+
+    @Test
+    fun `AC-5 when the mail server fails the answer is 503 mail_unavailable, the same with or without an account`() =
+        withServer(mailer = ThrowingMailer()) {
+            insertAccount("alice@example.test", "Alice")
+
+            val withAccount = requestLink("alice@example.test").answer()
+            val withoutAccount = requestLink("bob@example.test").answer()
+
+            withAccount.status shouldBe HttpStatusCode.ServiceUnavailable
+            Json.parseToJsonElement(withAccount.body) shouldBe
+                Json.parseToJsonElement("""{"result":"mail_unavailable"}""")
+            withAccount shouldBe withoutAccount
+        }
+
+    @Test
+    fun `AC-5 when the mail server fails the log holds neither the address nor the failure message`() {
+        LogCapture().use { logs ->
+            withServer(mailer = ThrowingMailer()) {
+                insertAccount("alice@example.test", "Alice")
+
+                requestLink("alice@example.test").status shouldBe HttpStatusCode.ServiceUnavailable
+                requestLink("Bob@Example.test").status shouldBe HttpStatusCode.ServiceUnavailable
+            }
+            // Proves the capture sees events, so a clean log is not an empty one.
+            LoggerFactory.getLogger(AuthLinkRouteTest::class.java).error("capture-probe-M2")
+
+            val text = logs.text()
+            text shouldContain "capture-probe-M2"
+            listOf("alice@example.test", "bob@example.test", "Bob@Example.test", ThrowingMailer.MESSAGE_MARKER)
+                .forEach { secret -> withClue(secret) { text shouldNotContain secret } }
+        }
+    }
 
     // ---- AC-9: rate limits per address ----
 
