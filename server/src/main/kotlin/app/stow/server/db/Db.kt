@@ -3,6 +3,7 @@ package app.stow.server.db
 import app.stow.server.config.ServerConfig
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import org.jetbrains.exposed.v1.jdbc.Database
 import java.io.Closeable
 import javax.sql.DataSource
 
@@ -31,6 +32,9 @@ class Db(
                 addDataSourceProperty("connectTimeout", CONNECTION_TIMEOUT_MS.toString())
             },
         )
+
+    /** The Exposed database on this pool (ADR-0005); tables are in [Tables]. */
+    val database: Database by lazy { Database.connect(pool) }
 
     /**
      * Whether a working connection to the database can be had right now. Any
