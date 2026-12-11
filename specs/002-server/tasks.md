@@ -20,6 +20,11 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-7 Plan actions and re-planning** — the remaining AC-15 actions
       and running the planner after each batch, with the Anchored guard.
       *(AC-15, AC-17, AC-18)*
+- [ ] **T-7a Re-plan expired, only this time** — the re-planned occurrence
+      ignores its Done by date; the task keeps it (#57). Also: time zones
+      must be IANA region names, and a plan action before any plan settings
+      exist is rejected as NOT_APPLICABLE, not TASK_NOT_FOUND (PR #56
+      review). *(AC-15, AC-16, AC-17)*
 - [ ] **T-8 Change feed** — change log, cursor, snapshot, tombstones.
       *(AC-19)*
 - [ ] **T-9 Push preview and move history** — *(AC-20, AC-21)*
