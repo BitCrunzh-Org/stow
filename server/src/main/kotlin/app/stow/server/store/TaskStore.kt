@@ -49,6 +49,12 @@ class TaskStore(
             .singleOrNull()
             ?.toTaskDto()
 
+    /** Every task of [accountId], in no particular order. */
+    fun allInTransaction(accountId: Long): List<TaskDto> {
+        val rows = Tasks.selectAll().where { Tasks.accountId eq accountId }
+        return rows.map { it.toTaskDto() }
+    }
+
     fun existsInTransaction(
         accountId: Long,
         taskId: String,

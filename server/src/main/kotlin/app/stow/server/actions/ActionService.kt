@@ -3,6 +3,7 @@ package app.stow.server.actions
 import app.stow.api.Action
 import app.stow.api.ActionResult
 import app.stow.api.RejectReason
+import app.stow.api.TaskDto
 import app.stow.server.store.AccountStore
 import app.stow.server.store.AppliedActionStore
 import app.stow.server.store.TaskStore
@@ -12,7 +13,7 @@ import java.time.Clock
 import kotlin.time.Instant
 
 /**
- * Applies the actions of one account (AC-14, AC-15, AC-16; ADR-0007).
+ * Applies the actions of one account (AC-14 … AC-18; ADR-0007).
  *
  * Actions are applied one after another in the order sent, each in its own
  * transaction together with its stored result, so a rejected action changes
@@ -21,6 +22,10 @@ import kotlin.time.Instant
  * at the same time: an action id seen in the stored results is answered with
  * that result and not applied again, also when the same id arrives in two
  * requests at once.
+ *
+ * After a batch in which at least one action was newly applied, the planner
+ * runs for the account at the server clock's "now" in the user's time zone,
+ * in one more transaction (AC-17).
  */
 class ActionService(
     private val database: Database,
@@ -29,29 +34,45 @@ class ActionService(
     private val applied: AppliedActionStore,
     private val clock: Clock,
 ) {
+    private val runs = PlanRuns(tasks)
+    private val planActions = PlanActions(tasks, runs)
+
     /** One result per action of [accountId], in order; null when the account no longer exists. */
     fun apply(
         accountId: Long,
         actions: List<Action>,
     ): List<ActionResult>? {
         val results = ArrayList<ActionResult>(actions.size)
+        var changed = false
         for (action in actions) {
-            results += applyOne(accountId, action) ?: return null
+            val (result, fresh) = applyOne(accountId, action) ?: return null
+            results += result
+            changed = changed || (fresh && result is ActionResult.Applied)
         }
+        if (changed) replan(accountId)
         return results
     }
 
+    /** The result of [action] and whether it was applied now (not a stored result); null without the account. */
     private fun applyOne(
         accountId: Long,
         action: Action,
-    ): ActionResult? =
+    ): Pair<ActionResult, Boolean>? =
         transaction(database) {
             if (!accounts.lockInTransaction(accountId)) return@transaction null
-            applied.findInTransaction(accountId, action.clientActionId)?.let { return@transaction it }
-            val result = taskAction(accountId, action) ?: return@transaction notYetApplied(action)
+            applied.findInTransaction(accountId, action.clientActionId)?.let { return@transaction it to false }
+            val result =
+                taskAction(accountId, action)
+                    ?: checkNotNull(planActions.applyInTransaction(accountId, action, now()))
             applied.recordInTransaction(accountId, result, now())
-            result
+            result to true
         }
+
+    private fun replan(accountId: Long) {
+        transaction(database) {
+            if (accounts.lockInTransaction(accountId)) runs.replan(accountId, now())
+        }
+    }
 
     /** The result of a task action (add, edit, delete), or null for any other action. */
     private fun taskAction(
@@ -60,10 +81,20 @@ class ActionService(
     ): ActionResult? =
         when (action) {
             is Action.AddTask -> addTask(accountId, action)
-            is Action.EditTask -> found(action, tasks.replaceInTransaction(accountId, action.task, now()))
+            is Action.EditTask -> found(action, editTask(accountId, action.task))
             is Action.DeleteTask -> found(action, tasks.deleteInTransaction(accountId, action.taskId))
             else -> null
         }
+
+    /** Replaces the task; its occurrences nothing has touched yet follow the edit. */
+    private fun editTask(
+        accountId: Long,
+        task: TaskDto,
+    ): Boolean {
+        val found = tasks.replaceInTransaction(accountId, task, now())
+        if (found) runs.refreshAfterEdit(accountId, task.id, now())
+        return found
+    }
 
     private fun found(
         action: Action,
@@ -84,17 +115,9 @@ class ActionService(
             return ActionResult.Rejected(action.clientActionId, RejectReason.NOT_APPLICABLE)
         }
         tasks.addInTransaction(accountId, action.task, now())
+        // Its occurrences are stored at once, so later actions in the batch can name them.
+        runs.fillWindow(accountId, now())
         return ActionResult.Applied(action.clientActionId)
-    }
-
-    /**
-     * The occurrence, plan and settings actions come with T-7. Until then they
-     * are answered as not applicable and their result is not stored, so a
-     * client that sends them again once T-7 is in gets them applied.
-     */
-    private fun notYetApplied(action: Action): ActionResult {
-        val reason = RejectReason.NOT_APPLICABLE
-        return ActionResult.Rejected(action.clientActionId, reason)
     }
 
     private fun now(): Instant {

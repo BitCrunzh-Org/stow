@@ -1,13 +1,20 @@
 package app.stow.server.actions
 
 import app.stow.api.Action
+import app.stow.api.PlanSettingsDto
 import app.stow.api.RepeatRuleDto
 import app.stow.api.StowJson
 import app.stow.api.TaskDto
+import app.stow.api.toBusyBlocks
+import app.stow.api.toDayLimits
 import app.stow.api.toDomain
+import app.stow.api.toUserSettings
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import java.time.DateTimeException
+import java.time.ZoneId
 
 /**
  * Reads and checks the body of `POST /api/actions` (AC-14): a JSON object
@@ -27,6 +34,9 @@ object ActionBatch {
 
     /** The longest client action id and task id, as in the schema. */
     private const val MAX_ID_LENGTH = 64
+
+    /** The longest look-ahead the server plans for, in days. */
+    private const val MAX_LOOK_AHEAD_DAYS = 366
 
     /** The most UTF-8 bytes a `TEXT` column (title, note) holds. */
     private const val MAX_TEXT_BYTES = 65_535
@@ -75,6 +85,7 @@ object ActionBatch {
             when (action) {
                 is Action.AddTask -> isStorable(action.task)
                 is Action.EditTask -> isStorable(action.task)
+                is Action.UpdatePlanSettings -> isUsable(action.settings)
                 else -> true
             }
 
@@ -93,6 +104,27 @@ object ActionBatch {
             task.toDomain()
             true
         } catch (ignored: IllegalArgumentException) {
+            false
+        }
+
+    /**
+     * Whether [settings] are ones the domain accepts, with a time zone the
+     * server knows (AC-17) and a look-ahead of at most [MAX_LOOK_AHEAD_DAYS],
+     * and whose nested parts fit their `TEXT` columns.
+     */
+    private fun isUsable(settings: PlanSettingsDto): Boolean =
+        try {
+            ZoneId.of(settings.timeZone)
+            settings.toUserSettings()
+            settings.toDayLimits()
+            settings.toBusyBlocks()
+            settings.lookAheadDays in 0..MAX_LOOK_AHEAD_DAYS &&
+                settings.gracePeriodMinutes >= 0 &&
+                settings.lateMarkingDays >= 0 &&
+                fitsText(StowJson.encodeToString(settings.busy))
+        } catch (ignored: IllegalArgumentException) {
+            false
+        } catch (ignored: DateTimeException) {
             false
         }
 
