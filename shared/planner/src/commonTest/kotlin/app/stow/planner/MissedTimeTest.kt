@@ -31,6 +31,8 @@ import kotlin.time.Duration.Companion.minutes
  *   of day (07:30 is morning, 22:30 is evening);
  * - #18: the occurrence is not placed in the rest of the same time of day
  *   today; it moves to that time of day on a later day;
+ * - #39: it is never placed later the same day, not even by the any-time
+ *   fallback; only later days;
  * - #17: on that day it keeps its original time if that fits, else it takes
  *   the nearest fitting 30-minute grid time in the same time of day;
  * - #19: the slot plus the task's own rest after must be free.
@@ -114,7 +116,7 @@ class MissedTimeTest {
 
     private fun Replanned.slotOf(id: TaskId): Slot = planned(id).let { Slot(it.date, it.time) }
 
-    // ------------------------------------------------------------ #18 not the rest of the same time of day
+    // ------------------------------------------------------------ #18 and #39 not later the same day
 
     @Test
     fun `AC-10 vacuuming missed at 11 00 on Saturday goes to Monday 10 00 when Sunday morning is busy`() {
@@ -151,10 +153,11 @@ class MissedTimeTest {
     }
 
     @Test
-    fun `AC-10 a missed task with no later afternoon in the look-ahead takes the nearest slot after this afternoon`() {
+    fun `AC-10 a missed task with no later afternoon in the look-ahead takes a slot on a later day not this evening`() {
         // Every afternoon 12-17 is busy except today's. Saturday 15 00, the call was at 14 00.
-        // No later afternoon fits, so it takes the nearest slot at any time, but not the rest of this
-        // afternoon (15 30 to 16 30): the first one is 17 00 this evening.
+        // No later afternoon fits, so it takes the nearest slot at any time, but never later today (#39):
+        // not the rest of this afternoon and not this evening, though 17 00 today is free. Sunday is free outside
+        // the afternoon, so it goes to Sunday.
         val scenario = scenario(Now(saturday, at(15)))
         val everyDay = DayOfWeek.entries.toSet()
         val afternoons = BusyBlock(everyDay, at(12), at(17), 0, Duration.ZERO, pauses = listOf(saturday..saturday))
@@ -163,7 +166,25 @@ class MissedTimeTest {
 
         val result = scenario.replan()
 
-        assertEquals(Slot(saturday, at(17)), result.slotOf(call))
+        assertEquals(sunday, result.dateOf(call))
+        assertEquals(OccurrenceStatus.PLANNED, result.planned(call).status)
+    }
+
+    @Test
+    fun `AC-10 a task missed in the morning with no later morning free goes to a later day not this afternoon`() {
+        // Every morning 08-12 is busy except today's. Saturday 11 00, vacuuming was at 10 00. No later morning
+        // in the look-ahead fits, so the any-time fallback applies. This afternoon is free, but a missed task is
+        // never placed later the same day (#39); Sunday afternoon is free, so it goes to Sunday.
+        val scenario = scenario(Now(saturday, at(11)))
+        val everyDay = DayOfWeek.entries.toSet()
+        val mornings = BusyBlock(everyDay, at(8), at(12), 0, Duration.ZERO, pauses = listOf(saturday..saturday))
+        scenario.busy(mornings)
+        val vacuuming = scenario.household("Vacuuming", saturday, at(10))
+
+        val result = scenario.replan()
+
+        assertEquals(sunday, result.dateOf(vacuuming))
+        assertEquals(OccurrenceStatus.PLANNED, result.planned(vacuuming).status)
     }
 
     @Test
