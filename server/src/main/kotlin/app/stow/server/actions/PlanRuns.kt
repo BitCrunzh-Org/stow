@@ -119,7 +119,7 @@ internal class PlanRuns(
                 it.taskId == taskId && it.repeatDate >= today &&
                     it == fresh(it.id, it.taskId, it.repeatDate, it.time)
             }
-        OccurrenceRows.delete(accountId, untouched.map { it.id })
+        OccurrenceRows.delete(accountId, untouched.map { it.id }, at)
         fillWindow(accountId, at)
     }
 
