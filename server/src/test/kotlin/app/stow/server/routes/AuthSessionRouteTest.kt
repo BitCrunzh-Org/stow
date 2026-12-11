@@ -526,6 +526,64 @@ class AuthSessionRouteTest {
             meStatus(token) shouldBe HttpStatusCode.Unauthorized
         }
 
+    // ---- AC-8: the web app's cookie lasts 90 days from its last use ----
+
+    private val ninetyDaysInSeconds = Duration.ofDays(90).seconds.toString()
+
+    @Test
+    fun `AC-8 the sign-in cookie lasts 90 days, not only until the browser closes`() =
+        withServer {
+            val cookie = redeem(linkToken("alice@example.test", clock), nickname = "Alice").setCookies().single()
+
+            cookie["Max-Age"] shouldBe ninetyDaysInSeconds
+        }
+
+    @Test
+    fun `AC-8 each use by cookie re-sends the same cookie with a fresh 90 days`() =
+        withServer {
+            val token = signIn("alice@example.test", clock)
+            advance(Duration.ofDays(30))
+
+            val response = getMe(cookie = token)
+
+            response.status shouldBe HttpStatusCode.OK
+            val renewed = response.setCookies().single()
+            renewed.value shouldBe token
+            renewed["Max-Age"] shouldBe ninetyDaysInSeconds
+            renewed.has("HttpOnly") shouldBe true
+            renewed.has("Secure") shouldBe true
+            renewed["SameSite"]?.lowercase() shouldBe "lax"
+            renewed["Path"] shouldBe "/"
+            renewed.has("Domain") shouldBe false
+        }
+
+    @Test
+    fun `AC-8 use by bearer token sets no cookie, the phone keeps its token itself`() =
+        withServer {
+            val token = signIn("alice@example.test", clock)
+            advance(Duration.ofDays(30))
+
+            val response = getMe(bearer = token)
+
+            response.status shouldBe HttpStatusCode.OK
+            response.setCookies().shouldBeEmpty()
+        }
+
+    @Test
+    fun `AC-8 a rejected request does not renew the session cookie`() =
+        withServer {
+            val token = signIn("alice@example.test", clock)
+            advance(Duration.ofDays(90).plusSeconds(1))
+
+            val expired = getMe(cookie = token)
+            val unknown = getMe(cookie = "A".repeat(43))
+
+            expired.status shouldBe HttpStatusCode.Unauthorized
+            unknown.status shouldBe HttpStatusCode.Unauthorized
+            expired.setCookies().filter { it.value.isNotEmpty() }.shouldBeEmpty()
+            unknown.setCookies().filter { it.value.isNotEmpty() }.shouldBeEmpty()
+        }
+
     // ---- AC-8: signing out ----
 
     @Test
