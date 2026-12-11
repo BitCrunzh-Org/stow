@@ -38,6 +38,10 @@ object ActionBatch {
     /** The longest look-ahead the server plans for, in days. */
     private const val MAX_LOOK_AHEAD_DAYS = 366
 
+    /** Upper bounds keep day and minute arithmetic on these settings from overflowing. */
+    private const val MAX_GRACE_MINUTES = 1440
+    private const val MAX_SETTING_DAYS = 366
+
     /** The most UTF-8 bytes a `TEXT` column (title, note) holds. */
     private const val MAX_TEXT_BYTES = 65_535
 
@@ -109,7 +113,8 @@ object ActionBatch {
 
     /**
      * Whether [settings] are ones the domain accepts, with a time zone the
-     * server knows (AC-17) and a look-ahead of at most [MAX_LOOK_AHEAD_DAYS],
+     * server knows (AC-17), a look-ahead of at most [MAX_LOOK_AHEAD_DAYS], bounded
+     * day and minute counts,
      * and whose nested parts fit their `TEXT` columns.
      */
     private fun isUsable(settings: PlanSettingsDto): Boolean =
@@ -119,8 +124,10 @@ object ActionBatch {
             settings.toDayLimits()
             settings.toBusyBlocks()
             settings.lookAheadDays in 0..MAX_LOOK_AHEAD_DAYS &&
-                settings.gracePeriodMinutes >= 0 &&
-                settings.lateMarkingDays >= 0 &&
+                settings.gracePeriodMinutes in 0..MAX_GRACE_MINUTES &&
+                settings.lateMarkingDays in 0..MAX_SETTING_DAYS &&
+                settings.askAfterMoves in 0..MAX_SETTING_DAYS &&
+                settings.cancelNearNextRepeatDays.let { it == null || it in 0..MAX_SETTING_DAYS } &&
                 fitsText(StowJson.encodeToString(settings.busy))
         } catch (ignored: IllegalArgumentException) {
             false

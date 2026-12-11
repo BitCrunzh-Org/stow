@@ -101,4 +101,27 @@ class PlanSettingsActionTest : PlanServerTest() {
             }
             plans.settings(alice.id) shouldBe plan
         }
+
+    @Test
+    fun `AC-16 settings with huge day or minute counts are refused with 400 and the stored settings stay`() =
+        withServer {
+            val alice = signedIn(plan)
+            val huge =
+                listOf(
+                    plan.copy(lateMarkingDays = 2_000_000_000),
+                    plan.copy(gracePeriodMinutes = 2_000_000_000),
+                    plan.copy(askAfterMoves = 2_000_000_000),
+                    plan.copy(cancelNearNextRepeatDays = 2_000_000_000),
+                    plan.copy(lateMarkingDays = 367),
+                    plan.copy(gracePeriodMinutes = 1441),
+                )
+
+            huge.forEachIndexed { i, bad ->
+                withClue("case $i") {
+                    postActions(alice.token, Action.UpdatePlanSettings("c$i", bad)).status shouldBe
+                        HttpStatusCode.BadRequest
+                }
+            }
+            plans.settings(alice.id) shouldBe plan
+        }
 }
