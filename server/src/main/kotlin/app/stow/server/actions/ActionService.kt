@@ -25,7 +25,8 @@ import kotlin.time.Instant
  *
  * After a batch in which at least one action was newly applied, the planner
  * runs for the account at the server clock's "now" in the user's time zone,
- * in one more transaction (AC-17).
+ * in one more transaction (AC-17), and then [onReplanned] is called with the
+ * account id, so its scheduled re-plan follows the new plan (AC-22).
  */
 class ActionService(
     private val database: Database,
@@ -33,6 +34,7 @@ class ActionService(
     private val tasks: TaskStore,
     private val applied: AppliedActionStore,
     private val clock: Clock,
+    private val onReplanned: (accountId: Long) -> Unit = {},
 ) {
     private val runs = PlanRuns(tasks)
     private val planActions = PlanActions(tasks, runs)
@@ -49,7 +51,10 @@ class ActionService(
             results += result
             changed = changed || (fresh && result is ActionResult.Applied)
         }
-        if (changed) replan(accountId)
+        if (changed) {
+            replan(accountId)
+            onReplanned(accountId)
+        }
         return results
     }
 

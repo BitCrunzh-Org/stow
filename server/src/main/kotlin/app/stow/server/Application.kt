@@ -12,6 +12,7 @@ import app.stow.server.auth.stowSession
 import app.stow.server.config.ServerConfig
 import app.stow.server.db.Db
 import app.stow.server.db.Migrations
+import app.stow.server.jobs.ReplanJobs
 import app.stow.server.mail.Mailer
 import app.stow.server.mail.SignInMail
 import app.stow.server.mail.SmtpMailer
@@ -37,6 +38,12 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import java.time.Clock
+import java.time.Duration
+
+private const val JOBS_POLLING_SECONDS = 10L
+
+/** How often the running server looks for due scheduled re-plans (AC-22). */
+val JOBS_POLLING_INTERVAL: Duration = Duration.ofSeconds(JOBS_POLLING_SECONDS)
 
 /**
  * The Stow server application. [clock] is the only source of "now" on the
@@ -50,11 +57,17 @@ import java.time.Clock
  * container's restart policy starts it again once the database is back.
  * Once started, the server keeps running when the database goes down, and
  * `/health` reports it (AC-4).
+ *
+ * With a [jobsPollingInterval] the server runs a db-scheduler instance that
+ * looks for due scheduled re-plans at that interval, with [clock] as its
+ * clock, until the application stops (AC-22). With null no scheduler thread
+ * runs, but the jobs are still kept in the database.
  */
 fun Application.module(
     config: ServerConfig,
     clock: Clock,
     mailer: Mailer = SmtpMailer(config),
+    jobsPollingInterval: Duration? = JOBS_POLLING_INTERVAL,
 ) {
     val db = Db(config)
     val applied =
@@ -62,7 +75,12 @@ fun Application.module(
             .onFailure { db.close() }
             .getOrThrow()
     log.info("Database schema up to date ({} migrations applied)", applied)
-    monitor.subscribe(ApplicationStopped) { db.close() }
+    val jobs = ReplanJobs(db.dataSource, clock)
+    val scheduler = jobsPollingInterval?.let(jobs::start)
+    monitor.subscribe(ApplicationStopped) {
+        scheduler?.stop()
+        db.close()
+    }
 
     install(ContentNegotiation) { json(StowJson) }
 
@@ -83,7 +101,7 @@ fun Application.module(
 
         val accounts = AccountStore(db.database)
         val tasks = TaskStore(db.database)
-        val actions = ActionService(db.database, accounts, tasks, AppliedActionStore(), clock)
+        val actions = ActionService(db.database, accounts, tasks, AppliedActionStore(), clock, jobs::schedule)
         val feed = ChangeFeedService(db.database, tasks)
         val reads = PlanReads(db.database, tasks, clock)
 

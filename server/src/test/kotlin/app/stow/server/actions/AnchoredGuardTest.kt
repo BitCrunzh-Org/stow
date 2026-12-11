@@ -92,7 +92,10 @@ class AnchoredGuardTest {
     private fun withServer(block: suspend ApplicationTestBuilder.() -> Unit) =
         testApplication {
             environment { config = MapApplicationConfig() }
-            application { module(ServerConfig.fromEnv(TestEnv.forTestDatabase()), clock, FakeMailer()) }
+            application {
+                // No scheduler thread: here re-planning only follows action batches (T-10).
+                module(ServerConfig.fromEnv(TestEnv.forTestDatabase()), clock, FakeMailer(), jobsPollingInterval = null)
+            }
             block()
         }
 
