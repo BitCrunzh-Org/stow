@@ -29,19 +29,27 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.contentType
 import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Timeout
 import org.slf4j.LoggerFactory
 import java.net.URI
 import java.sql.Timestamp
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
@@ -80,6 +88,21 @@ import kotlin.test.Test
  * Every test starts from an empty, migrated database.
  */
 class AuthLinkRouteTest {
+    companion object {
+        /**
+         * Resolves the test database (and starts the Testcontainers MariaDB when
+         * `STOW_TEST_DB_URL` is not set) before any test runs, so the image pull
+         * and container start never count against a test's `@Timeout`.
+         */
+        @BeforeAll
+        @JvmStatic
+        fun startTestDatabase() {
+            TestDatabase.target
+        }
+
+        private const val MB = 1024L * 1024L
+    }
+
     private val baseUrl = TestEnv.valid().getValue(TestEnv.PUBLIC_BASE_URL)
     private val start = Instant.parse("2026-12-15T08:00:00Z")
     private val clock = MutableClock(start)
@@ -356,6 +379,92 @@ class AuthLinkRouteTest {
             }
             bodies.map { it.length } shouldContainExactly listOf(2_049, 65_536)
             invalid.status shouldBe HttpStatusCode.BadRequest
+            mailer.sent.shouldBeEmpty()
+            countRows("sign_in_tokens") shouldBe 0
+        }
+
+    /**
+     * A request body made on the fly: a valid sign-in request that starts
+     * `{"email":"alice@example.test","pad":"xxx…` and goes on for [total]
+     * bytes, or, when [hangAfter] is set, stops after that many bytes and then
+     * never ends. [written] counts the bytes handed to the server so far.
+     * [declaredLength] is sent as `Content-Length`; null sends none (chunked).
+     */
+    private class StreamedBody(
+        private val total: Long = Long.MAX_VALUE,
+        private val hangAfter: Long? = null,
+        private val declaredLength: Long? = null,
+    ) : OutgoingContent.WriteChannelContent() {
+        val written = AtomicLong()
+
+        override val contentType: ContentType = ContentType.Application.Json
+        override val contentLength: Long? get() = declaredLength
+
+        override suspend fun writeTo(channel: ByteWriteChannel) {
+            val head = "{\"email\":\"alice@example.test\",\"pad\":\"".toByteArray()
+            val limit = minOf(total, hangAfter ?: Long.MAX_VALUE)
+            channel.writeFully(head)
+            channel.flush()
+            written.addAndGet(head.size.toLong())
+            val chunk = ByteArray(CHUNK) { 'x'.code.toByte() }
+            while (written.get() < limit) {
+                val size = minOf(CHUNK.toLong(), limit - written.get()).toInt()
+                channel.writeFully(chunk, 0, size)
+                channel.flush()
+                written.addAndGet(size.toLong())
+            }
+            if (hangAfter != null) awaitCancellation()
+        }
+
+        private companion object {
+            const val CHUNK = 64 * 1024
+        }
+    }
+
+    private suspend fun ApplicationTestBuilder.postStreamed(body: StreamedBody): HttpResponse =
+        client.post("/auth/link") { setBody(body) }
+
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    fun `AC-5 a chunked request body far over 2 KB gets 400 without the server reading all of it`() =
+        withServer {
+            val invalid = requestLink("alice").answer()
+            val body = StreamedBody(total = 512 * MB)
+
+            val answer = postStreamed(body).answer()
+
+            answer shouldBe invalid
+            withClue("bytes the server pulled from a 512 MB body") {
+                (body.written.get() < 16 * MB) shouldBe true
+            }
+            mailer.sent.shouldBeEmpty()
+            countRows("sign_in_tokens") shouldBe 0
+        }
+
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    fun `AC-5 a chunked request body that never ends gets 400`() =
+        withServer {
+            val invalid = requestLink("alice").answer()
+
+            postStreamed(StreamedBody(hangAfter = 8 * 1024)).answer() shouldBe invalid
+
+            mailer.sent.shouldBeEmpty()
+            countRows("sign_in_tokens") shouldBe 0
+        }
+
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    fun `AC-5 a Content-Length over 2 KB gets 400 before the body is read`() =
+        withServer {
+            val invalid = requestLink("alice").answer()
+            // Declares 10 MB but sends only a short, valid start and then waits
+            // forever: only a server that rejects on the header alone answers.
+            val body = StreamedBody(hangAfter = 64, declaredLength = 10 * MB)
+
+            postStreamed(body).answer() shouldBe invalid
+
+            withClue("bytes the client sent") { body.written.get() shouldBe 64L }
             mailer.sent.shouldBeEmpty()
             countRows("sign_in_tokens") shouldBe 0
         }
