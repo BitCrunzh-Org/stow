@@ -1,8 +1,14 @@
 package app.stow.server
 
+import app.stow.server.auth.LinkRateLimiter
+import app.stow.server.auth.SignInLinks
 import app.stow.server.config.ServerConfig
 import app.stow.server.db.Db
 import app.stow.server.db.Migrations
+import app.stow.server.mail.Mailer
+import app.stow.server.mail.SignInMail
+import app.stow.server.mail.SmtpMailer
+import app.stow.server.routes.authLinkRoute
 import app.stow.server.routes.healthRoute
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -15,8 +21,8 @@ import java.time.Clock
 
 /**
  * The Stow server application. [clock] is the only source of "now" on the
- * server (plan 002), so tests control time; it is used by the slices that
- * follow T-1.
+ * server (plan 002), so tests control time. [mailer] sends the sign-in
+ * emails; tests pass a fake one.
  *
  * Start-up brings the schema up to date with [Migrations] (AC-3) before any
  * route is served. If that fails, for example because the database is not
@@ -26,10 +32,10 @@ import java.time.Clock
  * Once started, the server keeps running when the database goes down, and
  * `/health` reports it (AC-4).
  */
-@Suppress("UnusedParameter") // clock: used from T-4 on (plan 002).
 fun Application.module(
     config: ServerConfig,
     clock: Clock,
+    mailer: Mailer = SmtpMailer(config),
 ) {
     val db = Db(config)
     val applied =
@@ -43,5 +49,12 @@ fun Application.module(
 
     routing {
         healthRoute(db)
+        authLinkRoute(
+            publicBaseUrl = config.publicBaseUrl,
+            links = SignInLinks(db.database, clock),
+            limiter = LinkRateLimiter(config.linkLimitPerAddress, config.linkLimitPerIp, clock),
+            mailer = mailer,
+            mail = SignInMail.load(),
+        )
     }
 }

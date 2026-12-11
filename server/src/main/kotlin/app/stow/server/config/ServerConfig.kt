@@ -14,11 +14,17 @@ data class ServerConfig(
     val smtpPassword: String,
     val mailFrom: String,
     val publicBaseUrl: String,
+    val smtpSecurity: SmtpSecurity = SmtpSecurity.STARTTLS,
+    /** Sign-in link requests allowed per email address per hour (AC-9). */
+    val linkLimitPerAddress: Int = DEFAULT_LINK_LIMIT_PER_ADDRESS,
+    /** Sign-in link requests allowed per client IP address per hour (AC-9). */
+    val linkLimitPerIp: Int = DEFAULT_LINK_LIMIT_PER_IP,
 ) {
     override fun toString(): String =
         "ServerConfig(databaseUrl=$databaseUrl, databaseUser=$databaseUser, databasePassword=$MASK, " +
             "smtpHost=$smtpHost, smtpPort=$smtpPort, smtpUser=$smtpUser, smtpPassword=$MASK, " +
-            "mailFrom=$mailFrom, publicBaseUrl=$publicBaseUrl)"
+            "smtpSecurity=$smtpSecurity, mailFrom=$mailFrom, publicBaseUrl=$publicBaseUrl, " +
+            "linkLimitPerAddress=$linkLimitPerAddress, linkLimitPerIp=$linkLimitPerIp)"
 
     companion object {
         const val DB_URL = "STOW_DB_URL"
@@ -30,6 +36,12 @@ data class ServerConfig(
         const val SMTP_PASSWORD = "STOW_SMTP_PASSWORD"
         const val MAIL_FROM = "STOW_MAIL_FROM"
         const val PUBLIC_BASE_URL = "STOW_PUBLIC_BASE_URL"
+        const val SMTP_SECURITY = "STOW_SMTP_SECURITY"
+        const val LINK_LIMIT_PER_ADDRESS = "STOW_LINK_LIMIT_PER_ADDRESS"
+        const val LINK_LIMIT_PER_IP = "STOW_LINK_LIMIT_PER_IP"
+
+        const val DEFAULT_LINK_LIMIT_PER_ADDRESS = 5
+        const val DEFAULT_LINK_LIMIT_PER_IP = 20
 
         private const val MASK = "***"
         private val PORTS = 1..65535
@@ -43,6 +55,21 @@ data class ServerConfig(
                 env[name]?.takeIf { it.isNotBlank() }
                     ?: throw ConfigException("Missing required environment variable $name")
 
+            fun limit(
+                name: String,
+                default: Int,
+            ): Int {
+                val raw = env[name]?.takeIf { it.isNotBlank() } ?: return default
+                return raw.trim().toIntOrNull()?.takeIf { it >= 1 }
+                    ?: throw ConfigException("Environment variable $name must be a whole number of at least 1")
+            }
+
+            fun smtpSecurity(): SmtpSecurity {
+                val raw = env[SMTP_SECURITY]?.takeIf { it.isNotBlank() } ?: return SmtpSecurity.STARTTLS
+                return SmtpSecurity.entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
+                    ?: throw ConfigException("Environment variable $SMTP_SECURITY must be starttls, tls or none")
+            }
+
             return ServerConfig(
                 databaseUrl = required(DB_URL),
                 databaseUser = required(DB_USER),
@@ -55,6 +82,9 @@ data class ServerConfig(
                 smtpPassword = required(SMTP_PASSWORD),
                 mailFrom = required(MAIL_FROM),
                 publicBaseUrl = required(PUBLIC_BASE_URL),
+                smtpSecurity = smtpSecurity(),
+                linkLimitPerAddress = limit(LINK_LIMIT_PER_ADDRESS, DEFAULT_LINK_LIMIT_PER_ADDRESS),
+                linkLimitPerIp = limit(LINK_LIMIT_PER_IP, DEFAULT_LINK_LIMIT_PER_IP),
             )
         }
     }
