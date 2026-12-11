@@ -48,6 +48,8 @@ dependencies {
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.hikaricp)
+    implementation(libs.flyway.core)
+    runtimeOnly(libs.flyway.mysql)
     implementation(libs.slf4j.api)
     runtimeOnly(libs.mariadb.client)
     runtimeOnly(libs.logback.classic)
