@@ -162,6 +162,8 @@ class LogbackConfigTest {
         withClue("production config at ${configFile.absolutePath}") { configFile.isFile shouldBe true }
         val loaded = Class.forName("ch.qos.logback.classic.LoggerContext").getDeclaredConstructor().newInstance()
         context = loaded
+        // Only SLF4J's normal start-up gives a context its MDC adapter; without one, appenders drop every event.
+        call(loaded, "setMDCAdapter", org.slf4j.MDC.getMDCAdapter())
         val configurator =
             Class.forName("ch.qos.logback.classic.joran.JoranConfigurator").getDeclaredConstructor().newInstance()
         call(configurator, "setContext", loaded)
