@@ -1,0 +1,204 @@
+package app.stow.server.db
+
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.datetime.date
+import org.jetbrains.exposed.v1.datetime.datetime
+import org.jetbrains.exposed.v1.datetime.time
+import kotlin.time.Instant
+
+/*
+ * Exposed table objects for the schema in `db/migration/V1__create_schema.sql`
+ * (AC-3, ADR-0005). They describe that schema exactly; Flyway, not Exposed,
+ * creates and changes it. Column comments live in the migration.
+ */
+
+/** All Stow tables, in the order the migration creates them. */
+object Tables {
+    val all: List<Table> =
+        listOf(
+            Accounts,
+            Sessions,
+            SignInTokens,
+            Tasks,
+            Occurrences,
+            PlanSettings,
+            Moves,
+            Signals,
+            AppliedActions,
+            ChangeLog,
+        )
+}
+
+private const val BIN = "utf8mb4_bin"
+private const val EMAIL_LENGTH = 254
+private const val NICKNAME_LENGTH = 100
+private const val HASH_LENGTH = 32
+private const val ID_LENGTH = 64
+private const val TIME_ZONE_LENGTH = 64
+private const val REPEAT_WEEKDAYS_LENGTH = 80
+private const val LENGTH_8 = 8
+private const val LENGTH_16 = 16
+private const val LENGTH_20 = 20
+private const val LENGTH_24 = 24
+private const val LENGTH_32 = 32
+private const val LENGTH_40 = 40
+
+/**
+ * A point in time in a UTC `DATETIME(6)` column. Stored as its UTC wall time,
+ * whatever the JVM default time zone; every point-in-time column uses this.
+ */
+internal fun Table.utcInstant(name: String): Column<Instant> =
+    datetime(name).transform(
+        wrap = { it.toInstant(TimeZone.UTC) },
+        unwrap = { it.toLocalDateTime(TimeZone.UTC) },
+    )
+
+private fun Table.binId(name: String): Column<String> = varchar(name, ID_LENGTH, BIN)
+
+private fun Table.code(
+    name: String,
+    length: Int,
+): Column<String> = varchar(name, length, BIN)
+
+object Accounts : Table("accounts") {
+    val id = long("id").autoIncrement()
+    val email = varchar("email", EMAIL_LENGTH, BIN)
+    val nickname = varchar("nickname", NICKNAME_LENGTH)
+    val createdAt = utcInstant("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object Sessions : Table("sessions") {
+    val id = long("id").autoIncrement()
+    val tokenHash = binary("token_hash", HASH_LENGTH)
+    val accountId = long("account_id")
+    val createdAt = utcInstant("created_at")
+    val lastUsedAt = utcInstant("last_used_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object SignInTokens : Table("sign_in_tokens") {
+    val id = long("id").autoIncrement()
+    val tokenHash = binary("token_hash", HASH_LENGTH)
+    val email = varchar("email", EMAIL_LENGTH, BIN)
+    val createdAt = utcInstant("created_at")
+    val expiresAt = utcInstant("expires_at")
+    val usedAt = utcInstant("used_at").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+object Tasks : Table("tasks") {
+    val accountId = long("account_id")
+    val id = binId("id")
+    val title = text("title")
+    val note = text("note").nullable()
+    val startDate = date("start_date")
+    val taskType = code("task_type", LENGTH_16)
+    val timeMode = code("time_mode", LENGTH_16)
+    val fixedTime = time("fixed_time").nullable()
+    val preferredTime = code("preferred_time", LENGTH_16)
+    val durationMinutes = integer("duration_minutes")
+    val anchored = bool("anchored")
+    val priority = code("priority", LENGTH_8)
+    val energy = byte("energy")
+    val restAfterMinutes = integer("rest_after_minutes")
+    val repeatKind = code("repeat_kind", LENGTH_20)
+    val repeatN = short("repeat_n").nullable()
+    val repeatWeekdays = code("repeat_weekdays", REPEAT_WEEKDAYS_LENGTH).nullable()
+    val cancelNearKind = code("cancel_near_kind", LENGTH_16)
+    val cancelNearDays = integer("cancel_near_days").nullable()
+    val doneBy = date("done_by").nullable()
+    val autoMoveOff = bool("auto_move_off")
+    val alertHelperAfterMinutes = integer("alert_helper_after_minutes").nullable()
+    val ifNotDone = code("if_not_done", LENGTH_24)
+    val isPrivate = bool("is_private")
+    val createdAt = utcInstant("created_at")
+    val updatedAt = utcInstant("updated_at")
+    override val primaryKey = PrimaryKey(accountId, id)
+}
+
+object Occurrences : Table("occurrences") {
+    val accountId = long("account_id")
+    val id = binId("id")
+    val taskId = binId("task_id")
+    val repeatDate = date("repeat_date")
+    val plannedDate = date("planned_date")
+    val plannedTime = time("planned_time").nullable()
+    val status = code("status", LENGTH_16)
+    val moveCount = integer("move_count")
+    val handPlaced = bool("hand_placed")
+
+    /** Wall-clock time in the user's time zone, not UTC (see the migration). */
+    val waitingSince = datetime("waiting_since").nullable()
+    val notMoved = bool("not_moved")
+    val postponedTo = time("postponed_to").nullable()
+    val updatedAt = utcInstant("updated_at")
+    override val primaryKey = PrimaryKey(accountId, id)
+}
+
+object PlanSettings : Table("plan_settings") {
+    val accountId = long("account_id")
+    val timeZone = code("time_zone", TIME_ZONE_LENGTH)
+    val gracePeriodMinutes = integer("grace_period_minutes")
+    val lookAheadDays = integer("look_ahead_days")
+    val autoMove = bool("auto_move")
+    val cancelNearNextRepeatDays = integer("cancel_near_next_repeat_days").nullable()
+    val askAfterMoves = integer("ask_after_moves")
+    val lateMarkingDays = integer("late_marking_days")
+    val timesOfDay = text("times_of_day", BIN)
+    val wakingHours = text("waking_hours", BIN)
+    val dayLimits = text("day_limits", BIN)
+    val busyBlocks = text("busy_blocks", BIN)
+    val updatedAt = utcInstant("updated_at")
+    override val primaryKey = PrimaryKey(accountId)
+}
+
+object Moves : Table("moves") {
+    val accountId = long("account_id")
+    val id = long("id").autoIncrement()
+    val taskId = binId("task_id")
+    val fromDate = date("from_date")
+    val fromTime = time("from_time").nullable()
+    val toKind = code("to_kind", LENGTH_16)
+    val toDate = date("to_date").nullable()
+    val toTime = time("to_time").nullable()
+    val reason = code("reason", LENGTH_24)
+    val reasonDate = date("reason_date").nullable()
+    val reasonTaskId = binId("reason_task_id").nullable()
+    val actor = code("actor", LENGTH_16)
+    val madeAt = utcInstant("made_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object Signals : Table("signals") {
+    val accountId = long("account_id")
+    val id = long("id").autoIncrement()
+    val taskId = binId("task_id")
+    val kind = code("kind", LENGTH_32)
+    val signalDate = date("signal_date")
+    val createdAt = utcInstant("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object AppliedActions : Table("applied_actions") {
+    val accountId = long("account_id")
+    val clientActionId = binId("client_action_id")
+    val outcome = code("outcome", LENGTH_16)
+    val rejectReason = code("reject_reason", LENGTH_40).nullable()
+    val appliedAt = utcInstant("applied_at")
+    override val primaryKey = PrimaryKey(accountId, clientActionId)
+}
+
+object ChangeLog : Table("change_log") {
+    val accountId = long("account_id")
+    val seq = long("seq")
+    val entityKind = code("entity_kind", LENGTH_16)
+    val entityId = binId("entity_id")
+    val deleted = bool("deleted")
+    val changedAt = utcInstant("changed_at")
+    override val primaryKey = PrimaryKey(accountId, seq)
+}

@@ -3,14 +3,15 @@ package app.stow.server.db
 import app.stow.server.config.ServerConfig
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import org.jetbrains.exposed.v1.jdbc.Database
 import java.io.Closeable
-import java.sql.SQLException
 import javax.sql.DataSource
 
 /**
- * The MariaDB connection pool (HikariCP, ADR-0005). The pool starts even when
- * the database is down, so `/health` can report it (AC-4), and every wait is
- * short, so a request never hangs on an unreachable database.
+ * The MariaDB connection pool (HikariCP, ADR-0005). Creating the pool does not
+ * need the database to be up, and every wait is short, so a request never
+ * hangs on an unreachable database. (The server itself still needs the
+ * database at start-up to run the migrations; see `Application.module`.)
  */
 class Db(
     config: ServerConfig,
@@ -32,11 +33,19 @@ class Db(
             },
         )
 
-    /** Whether a working connection to the database can be had right now. */
+    /** The Exposed database on this pool (ADR-0005); tables are in [Tables]. */
+    val database: Database by lazy { Database.connect(pool) }
+
+    /**
+     * Whether a working connection to the database can be had right now. Any
+     * failure counts as not reachable, also a pool closed during shutdown, so
+     * `/health` never fails (AC-4).
+     */
+    @Suppress("TooGenericExceptionCaught") // Every failure means "not reachable".
     fun isReachable(): Boolean =
         try {
             pool.connection.use { it.isValid(VALIDATION_TIMEOUT_SECONDS) }
-        } catch (ignored: SQLException) {
+        } catch (ignored: Exception) {
             false
         }
 
