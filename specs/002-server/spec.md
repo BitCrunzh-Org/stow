@@ -115,9 +115,12 @@ checks that the data belongs to the signed-in user (AC-13).
   minutes (the task keeps its slot and re-planning waits until the grace
   period after the postponed time); move by hand to any day, also over
   capacity; unanchor; push the rest of today; undo one or more moves;
-  re-plan an expired task by hand; change plan settings, day limits, waking
-  hours and busy time. *(Tasks: Task fields, Push the rest of the day,
-  manual moves and history, Expired tasks; Views: Postpone)*
+  re-plan an expired task by hand (only this time: the re-planned
+  occurrence ignores its Done by date, and the task and its later repeats
+  keep their Done by date; owner, 2026-12-11, #57); change plan settings,
+  day limits, waking hours and busy time. *(Tasks: Task fields, Push the
+  rest of the day, manual moves and history, Expired tasks; Views:
+  Postpone)*
 - **AC-16** An action that no longer applies, such as Done on a deleted task
   or a hand move of an Anchored task, is rejected with a reason code that the
   app turns into plain words. It changes nothing, and the actions after it
