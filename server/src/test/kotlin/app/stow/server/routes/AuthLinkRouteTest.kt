@@ -29,10 +29,13 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.contentType
 import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.writeFully
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -356,6 +359,30 @@ class AuthLinkRouteTest {
             }
             bodies.map { it.length } shouldContainExactly listOf(2_049, 65_536)
             invalid.status shouldBe HttpStatusCode.BadRequest
+            mailer.sent.shouldBeEmpty()
+            countRows("sign_in_tokens") shouldBe 0
+        }
+
+    @Test
+    fun `AC-5 a chunked body over 2 KB gets 400 like an invalid address and sends nothing`() =
+        withServer {
+            val invalid = requestLink("alice").answer()
+            val chunk = ByteArray(1_024) { 'x'.code.toByte() }
+            val chunked =
+                object : OutgoingContent.WriteChannelContent() {
+                    override val contentType = ContentType.Application.Json
+
+                    // No content length: the server cannot tell the size before reading.
+                    override val contentLength: Long? = null
+
+                    override suspend fun writeTo(channel: ByteWriteChannel) {
+                        channel.writeFully("{\"email\":\"alice@example.test\",\"pad\":\"".toByteArray())
+                        repeat(4_096) { channel.writeFully(chunk) }
+                        channel.writeFully("\"}".toByteArray())
+                    }
+                }
+
+            client.post("/auth/link") { setBody(chunked) }.answer() shouldBe invalid
             mailer.sent.shouldBeEmpty()
             countRows("sign_in_tokens") shouldBe 0
         }

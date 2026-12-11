@@ -86,6 +86,11 @@ kotlinx-datetime and kotlinx-serialization, and do no I/O.
   emails and logs never contain it.
 - Everything server-side runs from one Docker Compose file, so a care
   organisation or a family can self-host it.
+- The server must only be reachable through the reverse proxy (ADR-0010). The
+  sign-in rate limit per IP address (`/auth/link`) reads the rightmost
+  `X-Forwarded-For` entry, which the proxy adds; reached directly, a client
+  could set the header itself and dodge the limit. The self-hosting notes
+  (T-12) must say so.
 
 ## Toolchain and libraries
 

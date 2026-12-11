@@ -8,12 +8,15 @@ import app.stow.server.mail.SignInMail
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.request.receiveText
+import io.ktor.server.request.contentLength
+import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.io.readByteArray
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -21,7 +24,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.slf4j.LoggerFactory
 
 private const val PATH = "/auth/link"
-private const val MAX_BODY_CHARS = 2_048
+private const val MAX_BODY_BYTES = 2_048
 
 private val accepted = AuthLinkResponse("link_sent")
 private val invalidEmail = AuthLinkResponse("invalid_email")
@@ -84,9 +87,22 @@ fun Route.authLinkRoute(
     }
 }
 
+/**
+ * The request body as text, or null when it is over [MAX_BODY_BYTES]. A
+ * declared length over the limit is refused without reading; otherwise at
+ * most one byte more than the limit is read, so a chunked body of any size
+ * never fills the heap.
+ */
+private suspend fun readBoundedText(call: ApplicationCall): String? {
+    val declared = call.request.contentLength()
+    if (declared != null && declared > MAX_BODY_BYTES) return null
+    val bytes = call.receiveChannel().readRemaining(MAX_BODY_BYTES + 1L).readByteArray()
+    return if (bytes.size > MAX_BODY_BYTES) null else bytes.decodeToString()
+}
+
 /** The normalised address from the JSON body, or null when there is none. */
 private suspend fun readEmail(call: ApplicationCall): String? {
-    val text = call.receiveText().takeIf { it.length <= MAX_BODY_CHARS }
+    val text = readBoundedText(call)
     val json =
         try {
             text?.let(Json::parseToJsonElement)
