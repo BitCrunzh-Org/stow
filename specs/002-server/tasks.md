@@ -29,6 +29,3 @@ Each task is one PR. Test-writer first, then implementer.
       log and error tests. *(AC-23)*
 - [ ] **T-12 Image and Compose** — Dockerfile, Compose file, `.env.example`,
       self-hosting notes. *(AC-24)*
-
-T-4, T-5 and T-10 wait for the owner's answers to #44, #45 and #46 where
-they depend on them.
