@@ -135,9 +135,9 @@ These are blocking rules for every PR.
 
 - iPhone builds go to testers through TestFlight, built on a Mac (Xcode, fastlane).
   This needs an Apple Developer Program membership.
-- Android builds go to testers through Google Play internal testing, built in CI
-  (ADR-0013). This needs a Google Play developer account.
-- Fixes during the trial ship as new TestFlight and internal-testing builds.
+- Android builds are signed APKs built in CI and downloaded from the owner's
+  server (ADR-0013). Testers allow installs from unknown sources once.
+- Fixes during the trial ship as new TestFlight builds and new APKs.
 - The helper web app is a normal web address.
 
 ## 10. Build phases

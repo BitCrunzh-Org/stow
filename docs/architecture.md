@@ -117,4 +117,4 @@ BSD or similar, and must not send data to third parties.
 | Tests | kotlin.test, JUnit 5 (JVM), Kotest assertions, Compose UI tests, Testcontainers (MariaDB), Maestro (phone end-to-end) | Apache-2.0 / EPL-2.0 / MIT |
 | Lint and format | ktlint (via Spotless), detekt | MIT / Apache-2.0 |
 | iPhone builds | Xcode on a macOS runner, fastlane to TestFlight | MIT |
-| Android builds | Android Gradle Plugin and Android SDK on a Linux runner, fastlane `supply` to Google Play internal testing ([ADR-0013](adr/0013-android-in-trial.md)) | Apache-2.0 / MIT |
+| Android builds | Android Gradle Plugin and Android SDK on a Linux runner, signed release APK downloaded from the owner's server ([ADR-0013](adr/0013-android-in-trial.md)) | Apache-2.0 |

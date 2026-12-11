@@ -22,14 +22,17 @@ distribution only covered the iPhone.
   notification permission on Android 13 and later.
 - The content-free sync nudge on Android uses FCM HTTP v1 (already in the
   library table). No task text in the payload (design §8).
-- **Distribution:** Google Play internal testing, built in CI and uploaded with
-  fastlane `supply`. Fixes during the trial ship as new internal-testing
-  builds. (Pending the owner's choice; alternatives below.)
+- **Distribution (owner's choice, 2026-12-11):** a signed release APK, built in
+  CI and downloaded from the owner's server on the NAS (behind the same
+  Caddy/TLS as the Stow server, on a link given only to testers). The signing
+  key lives in CI secrets, never in the repository. Fixes during the trial
+  ship as a new APK; the app shows when a newer version is available, and the
+  tester installs it by hand.
 
 ## Alternatives considered
 
-- **APK from the owner's server:** no Google account, but testers must allow
-  unknown sources and install every fix by hand.
+- **Google Play internal testing:** Play Store installs and automatic
+  updates, but needs a Google Play developer account.
 - **Firebase App Distribution:** free and invite by email, but testers need an
   extra tester app and it adds another Google service.
 - **Android later (the old scope):** not possible, the owner's first trial
@@ -45,4 +48,8 @@ distribution only covered the iPhone.
 - Every screen and reminder must be checked on a real Android phone as well as
   a real iPhone. Platform features differ: iPhone Focus modes and
   time-sensitive notifications, Android Do Not Disturb and exact alarms.
-- A Google Play developer account (one-time fee) is needed before the trial.
+- No Google Play account is needed. Testers must allow installs from unknown
+  sources once, and install each fix by hand, so fixes during the trial week
+  should be batched.
+- The APK download link is part of the trial gate: it is not shared before the
+  owner has dogfooded.
