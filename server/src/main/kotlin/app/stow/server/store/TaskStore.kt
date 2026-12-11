@@ -1,0 +1,206 @@
+package app.stow.server.store
+
+import app.stow.api.CancelNearNextRepeatDto
+import app.stow.api.RepeatRuleDto
+import app.stow.api.TaskDto
+import app.stow.domain.IfNotDone
+import app.stow.domain.PreferredTime
+import app.stow.domain.Priority
+import app.stow.domain.TaskType
+import app.stow.domain.TimeMode
+import app.stow.server.db.Tasks
+import kotlinx.datetime.DayOfWeek
+import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
+import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
+import kotlin.time.Instant
+
+/**
+ * The tasks of one account (AC-13, AC-15). Every query is scoped by the
+ * account id of the session; task ids are only unique within an account.
+ *
+ * The `...InTransaction` functions must run inside a transaction the caller
+ * opened, so an action and its stored result are written together (AC-14).
+ * Task text is never logged.
+ */
+class TaskStore(
+    private val database: Database,
+) {
+    /** The task [taskId] of [accountId], exactly as it was sent, or null when the account has none. */
+    fun get(
+        accountId: Long,
+        taskId: String,
+    ): TaskDto? = transaction(database) { getInTransaction(accountId, taskId) }
+
+    fun getInTransaction(
+        accountId: Long,
+        taskId: String,
+    ): TaskDto? =
+        Tasks
+            .selectAll()
+            .where { (Tasks.accountId eq accountId) and (Tasks.id eq taskId) }
+            .singleOrNull()
+            ?.toTaskDto()
+
+    fun existsInTransaction(
+        accountId: Long,
+        taskId: String,
+    ): Boolean =
+        !Tasks
+            .selectAll()
+            .where { (Tasks.accountId eq accountId) and (Tasks.id eq taskId) }
+            .empty()
+
+    /** Stores [task] as a new task of [accountId]; its id must not be in use for that account. */
+    fun addInTransaction(
+        accountId: Long,
+        task: TaskDto,
+        now: Instant,
+    ) {
+        Tasks.insert {
+            it[Tasks.accountId] = accountId
+            it[id] = task.id
+            it.setFields(task)
+            it[createdAt] = now
+            it[updatedAt] = now
+        }
+    }
+
+    /** Replaces every field of the task with [task]'s id; false when [accountId] has no such task. */
+    fun replaceInTransaction(
+        accountId: Long,
+        task: TaskDto,
+        now: Instant,
+    ): Boolean =
+        Tasks.update({ (Tasks.accountId eq accountId) and (Tasks.id eq task.id) }) {
+            it.setFields(task)
+            it[updatedAt] = now
+        } > 0
+
+    /** Deletes the task and, by the schema's cascade, its occurrences; false when there was none. */
+    fun deleteInTransaction(
+        accountId: Long,
+        taskId: String,
+    ): Boolean = Tasks.deleteWhere { (Tasks.accountId eq accountId) and (Tasks.id eq taskId) } > 0
+
+    private fun UpdateBuilder<*>.setFields(task: TaskDto) {
+        this[Tasks.title] = task.title
+        this[Tasks.note] = task.note
+        this[Tasks.startDate] = task.date
+        this[Tasks.taskType] = task.type.name
+        this[Tasks.timeMode] = task.timeMode.name
+        this[Tasks.fixedTime] = task.time
+        this[Tasks.preferredTime] = task.preferredTime.name
+        this[Tasks.durationMinutes] = task.durationMinutes
+        this[Tasks.anchored] = task.anchored
+        this[Tasks.priority] = task.priority.name
+        this[Tasks.energy] = task.energy.toByte()
+        this[Tasks.restAfterMinutes] = task.restAfterMinutes
+        this[Tasks.repeatKind] = repeatKind(task.repeat)
+        this[Tasks.repeatN] = repeatN(task.repeat)?.toShort()
+        this[Tasks.repeatWeekdays] = (task.repeat as? RepeatRuleDto.Weekdays)?.days?.joinToString(",") { it.name }
+        this[Tasks.cancelNearKind] = cancelNearKind(task.cancelNearNextRepeat)
+        this[Tasks.cancelNearDays] = (task.cancelNearNextRepeat as? CancelNearNextRepeatDto.Days)?.n
+        this[Tasks.doneBy] = task.doneBy
+        this[Tasks.autoMoveOff] = task.autoMoveOff
+        this[Tasks.alertHelperAfterMinutes] = task.alertHelperAfterMinutes
+        this[Tasks.ifNotDone] = task.ifNotDone.name
+        this[Tasks.isPrivate] = task.private
+    }
+
+    private fun ResultRow.toTaskDto(): TaskDto =
+        TaskDto(
+            id = this[Tasks.id],
+            title = this[Tasks.title],
+            date = this[Tasks.startDate],
+            type = TaskType.valueOf(this[Tasks.taskType]),
+            timeMode = TimeMode.valueOf(this[Tasks.timeMode]),
+            time = this[Tasks.fixedTime],
+            preferredTime = PreferredTime.valueOf(this[Tasks.preferredTime]),
+            durationMinutes = this[Tasks.durationMinutes],
+            anchored = this[Tasks.anchored],
+            priority = Priority.valueOf(this[Tasks.priority]),
+            energy = this[Tasks.energy].toInt(),
+            restAfterMinutes = this[Tasks.restAfterMinutes],
+            repeat = repeatRule(this[Tasks.repeatKind], this[Tasks.repeatN]?.toInt(), this[Tasks.repeatWeekdays]),
+            cancelNearNextRepeat = cancelNear(this[Tasks.cancelNearKind], this[Tasks.cancelNearDays]),
+            doneBy = this[Tasks.doneBy],
+            autoMoveOff = this[Tasks.autoMoveOff],
+            alertHelperAfterMinutes = this[Tasks.alertHelperAfterMinutes],
+            ifNotDone = IfNotDone.valueOf(this[Tasks.ifNotDone]),
+            private = this[Tasks.isPrivate],
+            note = this[Tasks.note],
+        )
+
+    private companion object {
+        const val NONE = "NONE"
+        const val DAILY = "DAILY"
+        const val WEEKDAYS = "WEEKDAYS"
+        const val EVERY_N_DAYS = "EVERY_N_DAYS"
+        const val MONTHLY_ON_DAY = "MONTHLY_ON_DAY"
+        const val MONTHLY_LAST_DAY = "MONTHLY_LAST_DAY"
+        const val YEARLY = "YEARLY"
+        const val FOLLOW_USER = "FOLLOW_USER"
+        const val OFF = "OFF"
+        const val DAYS = "DAYS"
+
+        fun repeatKind(repeat: RepeatRuleDto): String =
+            when (repeat) {
+                RepeatRuleDto.None -> NONE
+                RepeatRuleDto.Daily -> DAILY
+                is RepeatRuleDto.Weekdays -> WEEKDAYS
+                is RepeatRuleDto.EveryNDays -> EVERY_N_DAYS
+                is RepeatRuleDto.MonthlyOnDay -> MONTHLY_ON_DAY
+                RepeatRuleDto.MonthlyLastDay -> MONTHLY_LAST_DAY
+                RepeatRuleDto.Yearly -> YEARLY
+            }
+
+        fun repeatN(repeat: RepeatRuleDto): Int? =
+            when (repeat) {
+                is RepeatRuleDto.EveryNDays -> repeat.n
+                is RepeatRuleDto.MonthlyOnDay -> repeat.day
+                else -> null
+            }
+
+        fun repeatRule(
+            kind: String,
+            n: Int?,
+            weekdays: String?,
+        ): RepeatRuleDto =
+            when (kind) {
+                NONE -> RepeatRuleDto.None
+                DAILY -> RepeatRuleDto.Daily
+                WEEKDAYS -> RepeatRuleDto.Weekdays(checkNotNull(weekdays).split(",").map(DayOfWeek::valueOf))
+                EVERY_N_DAYS -> RepeatRuleDto.EveryNDays(checkNotNull(n))
+                MONTHLY_ON_DAY -> RepeatRuleDto.MonthlyOnDay(checkNotNull(n))
+                MONTHLY_LAST_DAY -> RepeatRuleDto.MonthlyLastDay
+                YEARLY -> RepeatRuleDto.Yearly
+                else -> error("Unknown repeat kind $kind")
+            }
+
+        fun cancelNearKind(cancel: CancelNearNextRepeatDto): String =
+            when (cancel) {
+                CancelNearNextRepeatDto.FollowUser -> FOLLOW_USER
+                CancelNearNextRepeatDto.Off -> OFF
+                is CancelNearNextRepeatDto.Days -> DAYS
+            }
+
+        fun cancelNear(
+            kind: String,
+            days: Int?,
+        ): CancelNearNextRepeatDto =
+            when (kind) {
+                FOLLOW_USER -> CancelNearNextRepeatDto.FollowUser
+                OFF -> CancelNearNextRepeatDto.Off
+                DAYS -> CancelNearNextRepeatDto.Days(checkNotNull(days))
+                else -> error("Unknown cancel-near kind $kind")
+            }
+    }
+}

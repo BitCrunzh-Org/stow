@@ -14,7 +14,7 @@ private const val MAX_BODY_BYTES = 2_048L
 
 /** The small JSON object in the request body, or null when the body is not one or is too big. */
 internal suspend fun readJsonObject(call: ApplicationCall): JsonObject? {
-    val text = readBoundedBody(call) ?: return null
+    val text = readBoundedBody(call, MAX_BODY_BYTES) ?: return null
     return try {
         Json.parseToJsonElement(text) as? JsonObject
     } catch (ignored: SerializationException) {
@@ -26,15 +26,18 @@ internal suspend fun readJsonObject(call: ApplicationCall): JsonObject? {
 internal fun JsonObject.string(key: String): String? = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /**
- * The body as UTF-8 text, or null when it is over [MAX_BODY_BYTES].
+ * The body as UTF-8 text, or null when it is over [maxBytes].
  *
  * A declared `Content-Length` over the limit is rejected without reading the
  * body. Otherwise at most one byte more than the limit is read, so a huge or
  * endless body never fills the heap or holds the request open.
  */
-private suspend fun readBoundedBody(call: ApplicationCall): String? {
+internal suspend fun readBoundedBody(
+    call: ApplicationCall,
+    maxBytes: Long,
+): String? {
     val declared = call.request.contentLength()
-    if (declared != null && declared > MAX_BODY_BYTES) return null
-    val bytes = call.receiveChannel().readRemaining(MAX_BODY_BYTES + 1).readByteArray()
-    return if (bytes.size > MAX_BODY_BYTES) null else bytes.decodeToString()
+    if (declared != null && declared > maxBytes) return null
+    val bytes = call.receiveChannel().readRemaining(maxBytes + 1).readByteArray()
+    return if (bytes.size > maxBytes) null else bytes.decodeToString()
 }
