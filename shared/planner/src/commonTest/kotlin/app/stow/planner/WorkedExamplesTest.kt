@@ -19,7 +19,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -381,15 +380,12 @@ class WorkedExamplesTest {
     }
 
     /**
-     * Step 5 as written. Ignored: it contradicts AC-10 as worded. Missed at
-     * 10:00 on Wednesday, the next morning outside the cancel window would be
-     * Saturday 26 or later (not allowed), so AC-10 falls back to "the nearest
-     * fitting slot at any time", which is Wednesday 12:00 today (only the rest of
-     * the same time of day is excluded), 3 days before Saturday and outside the
-     * window. The planner does that. Whether the any-time fallback may use the
-     * rest of today, or step 5 means something else, is a spec question.
+     * Step 5 as written. Missed at 10:00 on Wednesday, the next morning outside the
+     * cancel window would be Saturday 26 or later (not allowed). AC-10 (owner answer
+     * to #39): a missed fixed-time occurrence is never placed later the same day, not
+     * even by the any-time fallback, so the rest of Wednesday is out and the only
+     * fitting slots before Saturday are Thursday and Friday, within 2 days: Cancelled.
      */
-    @Ignore
     @Test
     fun `AC-24 keeps sliding step 5 past Wednesday the next spot is within 2 days of Saturday so it is Cancelled`() {
         assertCancelledNearSaturday(slideOn(monday21, tuesday22, wednesday23).last())
@@ -397,7 +393,7 @@ class WorkedExamplesTest {
 
     @Test
     fun `AC-24 keeps sliding step 5 with the rest of Wednesday taken it is Cancelled as next Saturday is near`() {
-        // Variant of step 5 that does not depend on the open question: Wednesday 12-22 is busy,
+        // Variant of step 5 with the rest of Wednesday also busy (Wednesday 12-22),
         // so the only fitting slots left before Saturday 26 are Thursday and Friday, within 2 days.
         val restOfWednesday = BusyBlock(setOf(DayOfWeek.WEDNESDAY), at(12), at(22), energy = 0)
 
