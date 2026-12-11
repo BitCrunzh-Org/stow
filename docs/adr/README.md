@@ -23,5 +23,6 @@ record; PRs that add or change records are labelled `spec-change`.
 | [0010](0010-hosting.md) | Docker container on the owner's NAS | Accepted |
 | [0011](0011-watch-apps.md) | Thin native watch apps, later | Accepted |
 | [0012](0012-print.md) | Print pages rendered by the server | Accepted |
+| [0013](0013-android-in-trial.md) | Android app in the first trial | Proposed |
 
 Template: [`template.md`](template.md).

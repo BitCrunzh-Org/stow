@@ -2,7 +2,7 @@
 
 2026-12-08 · @Brian
 
-This spec defines what the user sees in the iPhone app, how Huske reminds them, and how much it asks of them. It covers groups 3, 4 and 5 of the [feature structure](https://claude.ai/artifact/RK3tbB9Pm35CLaKLo9QSkt), starting from the accepted [mockups](https://claude.ai/artifact/QE9dcYocYGGGGBMCs2BkYS). It builds on the reviewed specs for [tasks and re-planning](spec-tasks-and-replanning.md) and [helpers](spec-helpers.md).
+This spec defines what the user sees in the phone app (iPhone and Android), how Huske reminds them, and how much it asks of them. It covers groups 3, 4 and 5 of the [feature structure](https://claude.ai/artifact/RK3tbB9Pm35CLaKLo9QSkt), starting from the accepted [mockups](https://claude.ai/artifact/QE9dcYocYGGGGBMCs2BkYS). It builds on the reviewed specs for [tasks and re-planning](spec-tasks-and-replanning.md) and [helpers](spec-helpers.md).
 
 Brian reviewed this spec on 8 December 2026. It is the agreed basis for building the user app in V1.
 
@@ -113,7 +113,7 @@ Adding a task takes one short screen, and everything beyond title and day is opt
 
 ## Reminders
 
-In V1 reminders are iPhone notifications with Done and Postpone buttons, the same words as in the app. Tasks open for the day are bundled so the user is not flooded.
+In V1 reminders are phone notifications (iPhone and Android) with Done and Postpone buttons, the same words as in the app. Tasks open for the day are bundled so the user is not flooded.
 
 | Reminder | When | Buttons |
 | --- | --- | --- |
@@ -127,7 +127,7 @@ In V1 reminders are iPhone notifications with Done and Postpone buttons, the sam
 
 **Lock screen.** Titles show by default. Private tasks show only "A private task". The user can hide all titles, so every reminder reads "Huske: time for a task".
 
-**Getting through Focus modes.** Anchored daily care tasks, such as medicine, can be marked time-sensitive so they get through the iPhone's Focus modes, if the user allows it.
+**Getting through Focus modes.** Anchored daily care tasks, such as medicine, can be marked time-sensitive so they get through the iPhone's Focus modes or Android's Do Not Disturb, if the user allows it. On iPhone that means allowing time-sensitive notifications for the app; on Android it means letting the app's anchored-reminder channel through Do Not Disturb (for example as a priority channel).
 
 **Sound.** The default sound, vibrate only, or silent, chosen by the user.
 
@@ -162,7 +162,7 @@ Every question can be dismissed without answering, and Huske never asks the same
 - **SMS reminders** for users without a smartphone at hand.
 - **Morning energy check-in** that lightens the day's plan on a low day.
 - **Printable day and week plans** on paper.
-- **Android app** and the user app on web.
+- **The user app on web.**
 
 ## Decided questions
 

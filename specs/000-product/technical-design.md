@@ -38,11 +38,11 @@ user with PTSD and a helper, and an autistic user without a helper).
 | Tasks | 5 types + busy time, energy 1 to 3, priority, Anchored, repeats, Done by, subtasks, per-task auto-move and "if not done" | Pictograms (ARASAAC), photos on tasks |
 | Time modes | Fixed time, open for the day | Context-aware (location, home detection) |
 | Planning | Rule-based planner (§5), re-plan after the grace period, waiting list, push rest of day, cancel near next repeat, ask after 3 moves, move history with undo, completion statistics | Constraint solver, capacity review over weeks |
-| User app (iPhone) | Next, Today (list and calendar), Week, waiting list, Postpone, detail settings per view, morning note, follow-up levels | Widgets, Watch app, print, simplified visual mode |
+| User app (iPhone and Android) | Next, Today (list and calendar), Week, waiting list, Postpone, detail settings per view, morning note, follow-up levels | Widgets, Watch app, print, simplified visual mode |
 | Reminders | Local notifications with Done and Postpone (§6) | SMS, haptic patterns, Control Center |
 | Helper web app | Invite and permissions, setup rights, Attention, Plan, User's view, Statistics, Tasks, Connection; alerts by email and browser notification | Helper phone app, several helpers per user |
 | Accounts | Email + nickname, sign-in by email link | Children and the handover at 13, optional E2E for private tasks |
-| Trial support | In-app feedback button, consent screen, Danish texts, usage log | English, Android |
+| Trial support | In-app feedback button, consent screen, Danish texts, usage log | English |
 
 ## 3. Architecture
 
@@ -51,11 +51,11 @@ user with PTSD and a helper, and an autistic user without a helper).
 > §6 or §7 here, the architecture file and accepted ADRs win.
 
 ```
-iPhone app (Compose) ─HTTPS─┐
-                           ├──> Stow server (Ktor) ──> MariaDB
-Helper web app (Wasm) ─────┘          │            │
-                                      │            └──> EU email provider (sign-in links, alerts)
-                                      └──> Apple push service: content-free "sync" nudge
+Phone app (Compose,     ─HTTPS─┐
+ iPhone + Android)             ├──> Stow server (Ktor) ──> MariaDB
+Helper web app (Wasm) ─────────┘          │            │
+                                          │            └──> EU email provider (sign-in links, alerts)
+                                          └──> Apple push service / FCM: content-free "sync" nudge
 ```
 
 - The server runs the planner whenever a task changes, a slot passes its grace
@@ -93,8 +93,8 @@ re-planning", "Making room", "Waiting list", "Push the rest of the day").
 
 - Reminders are local notifications scheduled on the phone from the synced
   plan, with Done and Postpone (Udsæt) actions.
-- The server sends Apple push messages only as content-free "plan changed,
-  sync now" nudges. No task text, title or time goes through Apple's servers.
+- The server sends push messages (Apple, FCM) only as content-free "plan changed,
+  sync now" nudges. No task text, title or time goes through Apple's or Google's servers.
 - Lock-screen text follows the views spec: private tasks read "A private task";
   the user can hide all titles.
 - Helper alerts go to the helper view, by email and by browser notification.
@@ -135,7 +135,9 @@ These are blocking rules for every PR.
 
 - iPhone builds go to testers through TestFlight, built on a Mac (Xcode, fastlane).
   This needs an Apple Developer Program membership.
-- Fixes during the trial ship as new TestFlight builds.
+- Android builds are signed APKs built in CI and downloaded from the owner's
+  server (ADR-0013). Testers allow installs from unknown sources once.
+- Fixes during the trial ship as new TestFlight builds and new APKs.
 - The helper web app is a normal web address.
 
 ## 10. Build phases
@@ -143,7 +145,7 @@ These are blocking rules for every PR.
 1. Repo skeleton, CI, empty apps that build.
 2. Task model and planner, with a readable list of rule tests.
 3. API, database, sign-in, sync.
-4. iPhone app views.
+4. Phone app views (iPhone and Android).
 5. Reminders and follow-up.
 6. Helper web app and alerts.
 7. Trial polish: feedback button, consent screen, usage log, self-hosting guide.

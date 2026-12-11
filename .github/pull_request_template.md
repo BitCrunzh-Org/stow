@@ -14,7 +14,7 @@
 
 ## Manual verification needed
 
-<!-- Anything the owner must check on a real iPhone or in the browser, or "None". -->
+<!-- Anything the owner must check on a real iPhone, a real Android phone or in the browser, or "None". -->
 
 ## Checklist
 
