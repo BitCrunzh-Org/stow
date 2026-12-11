@@ -114,7 +114,8 @@ private fun blockedSpans(
  * this to start tomorrow (AC-20).
  *
  * [missed] is given only when the occurrence is re-planned because its fixed
- * time passed: its old date and time. Then the search follows [afterMissed].
+ * time passed: its old date and time. Then the search follows [afterMissed]
+ * and never uses a later slot on that date (#39).
  * With [lastDay], no day after it is searched (AC-19, see [RepeatLimit]).
  */
 internal fun findSlot(
@@ -161,13 +162,13 @@ private fun nearestSlot(
 
 /**
  * The slot for a fixed-time occurrence missed on [missedDate] at [missedTime]
- * (AC-10, owner answers to #12, #17 and #18). Its time of day is the one
- * [missedTime] falls in or is nearest to. It is not placed in the rest of that
- * time of day on [missedDate]; on the nearest later day where it fits in that
+ * (AC-10, owner answers to #12, #17, #18 and #39). Its time of day is the one
+ * [missedTime] falls in or is nearest to. It is never placed later on
+ * [missedDate], at any time; on the nearest later day where it fits in that
  * time of day it keeps [missedTime] if that fits, else it takes the fitting grid
  * time in that time of day nearest to [missedTime] (the earlier one on a tie).
  * If no later day has room in that time of day, it takes the nearest grid slot
- * at any time, still outside the rest of that time of day on [missedDate].
+ * at any time on a day after [missedDate].
  */
 private fun afterMissed(
     input: PlanInput,
@@ -188,7 +189,7 @@ private fun afterMissed(
                 .map { Slot(date, it) }
                 .firstOrNull { fits(input, task, it) }
         }
-    return later ?: nearestOnGrid(input, task, days) { date, time -> date != missedDate || time !in range }
+    return later ?: nearestOnGrid(input, task, days.filter { it > missedDate }) { _, _ -> true }
 }
 
 /** Today and each day after it up to and including the look-ahead. */
