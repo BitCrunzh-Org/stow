@@ -1,7 +1,12 @@
 package app.stow.server
 
+import app.stow.api.StowJson
 import app.stow.server.auth.LinkRateLimiter
+import app.stow.server.auth.SESSION_AUTH
+import app.stow.server.auth.SessionStore
+import app.stow.server.auth.SignIn
 import app.stow.server.auth.SignInLinks
+import app.stow.server.auth.stowSession
 import app.stow.server.config.ServerConfig
 import app.stow.server.db.Db
 import app.stow.server.db.Migrations
@@ -9,13 +14,19 @@ import app.stow.server.mail.Mailer
 import app.stow.server.mail.SignInMail
 import app.stow.server.mail.SmtpMailer
 import app.stow.server.routes.authLinkRoute
+import app.stow.server.routes.authSessionRoutes
 import app.stow.server.routes.healthRoute
+import app.stow.server.routes.meRoutes
+import app.stow.server.store.AccountStore
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
 import io.ktor.server.application.log
+import io.ktor.server.auth.Authentication
+import io.ktor.server.auth.authenticate
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import java.time.Clock
 
@@ -45,16 +56,28 @@ fun Application.module(
     log.info("Database schema up to date ({} migrations applied)", applied)
     monitor.subscribe(ApplicationStopped) { db.close() }
 
-    install(ContentNegotiation) { json() }
+    install(ContentNegotiation) { json(StowJson) }
+
+    val links = SignInLinks(db.database, clock)
+    val sessions = SessionStore(db.database, clock)
+    install(Authentication) { stowSession(sessions) }
 
     routing {
         healthRoute(db)
         authLinkRoute(
             publicBaseUrl = config.publicBaseUrl,
-            links = SignInLinks(db.database, clock),
+            links = links,
             limiter = LinkRateLimiter(config.linkLimitPerAddress, config.linkLimitPerIp, clock),
             mailer = mailer,
             mail = SignInMail.load(),
         )
+        authSessionRoutes(SignIn(db.database, links, sessions, clock), sessions)
+
+        // Every /api route goes in here, so none can be reached without a session (AC-13).
+        authenticate(SESSION_AUTH) {
+            route("/api") {
+                meRoutes(AccountStore(db.database))
+            }
+        }
     }
 }

@@ -12,7 +12,7 @@ Each task is one PR. Test-writer first, then implementer.
       round trips. *(AC-12)*
 - [x] **T-4 Sign-in links and mail** — link request, tokens, rate limits,
       sign-up rule, `Mailer` and `SmtpMailer`. *(AC-5, AC-6, AC-9, AC-11)*
-- [ ] **T-5 Accounts and sessions** — redeem link, create account, bearer
+- [x] **T-5 Accounts and sessions** — redeem link, create account, bearer
       and cookie sessions, sign out, `/api/me`, user scoping. *(AC-7, AC-8,
       AC-10, AC-13)*
 - [ ] **T-6 Action endpoint** — ordering, idempotency, rejection reasons,
