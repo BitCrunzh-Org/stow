@@ -17,7 +17,7 @@ Each task is one PR. Test-writer first, then implementer.
       AC-10, AC-13)*
 - [x] **T-6 Action endpoint** — ordering, idempotency, rejection reasons,
       task add, edit and delete. *(AC-14, AC-16, part of AC-15)*
-- [ ] **T-7 Plan actions and re-planning** — the remaining AC-15 actions
+- [x] **T-7 Plan actions and re-planning** — the remaining AC-15 actions
       and running the planner after each batch, with the Anchored guard.
       *(AC-15, AC-17, AC-18)*
 - [ ] **T-8 Change feed** — change log, cursor, snapshot, tombstones.

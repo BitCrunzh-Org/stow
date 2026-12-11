@@ -26,4 +26,9 @@ class MutableClock private constructor(
     fun advanceBy(duration: Duration) {
         now.updateAndGet { it + duration }
     }
+
+    /** Sets "now" to [instant], for scenarios told as times of day. */
+    fun setTo(instant: Instant) {
+        now.set(instant)
+    }
 }
