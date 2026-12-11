@@ -23,6 +23,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Timeout
 import java.time.Clock
 import java.time.Instant
@@ -44,6 +45,19 @@ import kotlin.test.Test
  * front of the shared test database, so the database itself keeps running.
  */
 class HealthRouteTest {
+    companion object {
+        /**
+         * Resolves the test database (and starts the Testcontainers MariaDB when
+         * `STOW_TEST_DB_URL` is not set) before any test runs, so the image pull
+         * and container start never count against a test's `@Timeout`.
+         */
+        @BeforeAll
+        @JvmStatic
+        fun startTestDatabase() {
+            TestDatabase.target
+        }
+    }
+
     private val clock = Clock.fixed(Instant.parse("2026-12-15T08:00:00Z"), ZoneOffset.UTC)
 
     private fun withServer(
