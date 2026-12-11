@@ -13,6 +13,7 @@ import app.stow.server.config.ServerConfig
 import app.stow.server.db.Db
 import app.stow.server.db.Migrations
 import app.stow.server.jobs.ReplanJobs
+import app.stow.server.logging.RequestLog
 import app.stow.server.mail.Mailer
 import app.stow.server.mail.SignInMail
 import app.stow.server.mail.SmtpMailer
@@ -69,6 +70,8 @@ fun Application.module(
     mailer: Mailer = SmtpMailer(config),
     jobsPollingInterval: Duration? = JOBS_POLLING_INTERVAL,
 ) {
+    // First, so every request is logged and no exception message reaches an answer or a log (AC-23).
+    install(RequestLog)
     val db = Db(config)
     val applied =
         runCatching { Migrations.migrate(db.dataSource) }

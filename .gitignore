@@ -11,3 +11,4 @@ coverage/
 .gradle/
 .kotlin/
 local.properties
+logs/
