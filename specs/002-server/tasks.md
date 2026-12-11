@@ -10,7 +10,7 @@ Each task is one PR. Test-writer first, then implementer.
       signals, applied actions and the change log. *(AC-3)*
 - [ ] **T-3 API types** — DTOs, actions, change feed, mappers, JSON
       round trips. *(AC-12)*
-- [ ] **T-4 Sign-in links and mail** — link request, tokens, rate limits,
+- [x] **T-4 Sign-in links and mail** — link request, tokens, rate limits,
       sign-up rule, `Mailer` and `SmtpMailer`. *(AC-5, AC-6, AC-9, AC-11)*
 - [ ] **T-5 Accounts and sessions** — redeem link, create account, bearer
       and cookie sessions, sign out, `/api/me`, user scoping. *(AC-7, AC-8,
