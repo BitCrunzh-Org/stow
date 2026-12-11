@@ -67,9 +67,9 @@ checks that the data belongs to the signed-in user (AC-13).
 ### Sign-in and accounts
 
 - **AC-5** `POST /auth/link` with an email address always gives the same
-  answer, whether or not the address is known or allowed, so nobody can tell
-  which addresses have accounts. If the address may sign in (AC-11), the
-  server sends one email with a sign-in link. The email holds the link and a
+  answer, whether or not the address already has an account, so nobody can
+  tell which addresses have accounts. Unless a rate limit is hit (AC-9), the
+  server sends one email with a sign-in link (sign-up is open, AC-11). The email holds the link and a
   fixed text, nothing about the user's plan. *(ADR-0009; Helpers "Data kept
   about helpers"; design §8.5)*
 - **AC-6** A sign-in link holds a random 256-bit token. The server stores only
@@ -86,8 +86,8 @@ checks that the data belongs to the signed-in user (AC-13).
 - **AC-9** Link requests are rate-limited per email address and per IP
   address; a request over the limit gets 429 and sends no email. Defaults: 5
   per address and 20 per IP address per hour, set in config. The per-address
-  count includes every request, whether or not the address is known or
-  allowed, so a 429 reveals nothing about which addresses have accounts
+  count includes every request, whether or not the address has an account,
+  so a 429 reveals nothing about which addresses have accounts
   (AC-5). *(ADR-0009)*
 - **AC-10** A signed-in user can read their own account (email, nickname) and
   change their nickname. *(design §8.1)*
