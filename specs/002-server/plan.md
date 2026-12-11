@@ -12,7 +12,7 @@ Libraries (all in the architecture table): Ktor server (Netty) 3, Exposed,
 MariaDB Connector/J, HikariCP, Flyway + `flyway-mysql`, db-scheduler,
 Jakarta Mail (Angus), kotlinx.serialization, SLF4J + Logback. Tests:
 kotlin.test, JUnit 5, Kotest assertions, Ktor `testApplication`,
-Testcontainers (MariaDB, and a generic Mailpit container for the SMTP adapter).
+Testcontainers (MariaDB).
 
 ## `shared/api` (AC-12)
 
@@ -54,7 +54,8 @@ signals and the change-log rows, so a client never sees half a re-plan.
   run where Docker is not (for example a local MariaDB). In CI, GitHub's
   Linux runners have Docker.
 - Mail: a fake `Mailer` captures messages in route tests; `SmtpMailer` gets one
-  test against a Mailpit container.
+  test against a small SMTP stub written in the test itself (a plain socket
+  server), so no library outside the architecture table is needed.
 - AC-18: a test runs every action type and every job on a plan with Anchored
   occurrences and checks none of them moved (except after unanchor).
 - AC-23: a test captures log output while creating and editing a task with a
