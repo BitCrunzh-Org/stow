@@ -421,8 +421,10 @@ class AuthLinkRouteTest {
         }
     }
 
-    private suspend fun ApplicationTestBuilder.postStreamed(body: StreamedBody): HttpResponse =
-        client.post("/auth/link") { setBody(body) }
+    private suspend fun ApplicationTestBuilder.postStreamed(body: StreamedBody): HttpResponse {
+        val path = "/auth/link"
+        return client.post(path) { setBody(body) }
+    }
 
     @Test
     @Timeout(value = 10, unit = TimeUnit.SECONDS)
