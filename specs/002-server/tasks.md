@@ -20,7 +20,7 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-7 Plan actions and re-planning** — the remaining AC-15 actions
       and running the planner after each batch, with the Anchored guard.
       *(AC-15, AC-17, AC-18)*
-- [ ] **T-8 Change feed** — change log, cursor, snapshot, tombstones.
+- [x] **T-8 Change feed** — change log, cursor, snapshot, tombstones.
       *(AC-19)*
 - [ ] **T-9 Push preview and move history** — *(AC-20, AC-21)*
 - [ ] **T-10 Scheduled re-planning** — db-scheduler jobs for the grace

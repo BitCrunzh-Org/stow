@@ -2,6 +2,7 @@ package app.stow.server.store
 
 import app.stow.api.BusyBlockDto
 import app.stow.api.DayLimitDto
+import app.stow.api.EntityKind
 import app.stow.api.PlanSettingsDto
 import app.stow.api.StowJson
 import app.stow.api.TimeRangeDto
@@ -19,9 +20,13 @@ import kotlin.time.Instant
 /**
  * The plan settings of one account, one row (AC-15, AC-17). The nested parts
  * are JSON in the shared/api format. Every function must run inside the
- * caller's transaction and is scoped by account id.
+ * caller's transaction and is scoped by account id. Every write is logged in
+ * [ChangeLogRows] (AC-19) under the id [ENTITY_ID].
  */
 internal object PlanSettingsRows {
+    /** The change-log id of an account's one settings row. */
+    const val ENTITY_ID = "settings"
+
     fun get(accountId: Long): PlanSettingsDto? =
         PlanSettings
             .selectAll()
@@ -57,6 +62,7 @@ internal object PlanSettingsRows {
                 it.setFields(settings, now)
             }
         }
+        ChangeLogRows.record(accountId, EntityKind.SETTINGS, listOf(ENTITY_ID), deleted = false, now)
     }
 
     private fun UpdateBuilder<*>.setFields(

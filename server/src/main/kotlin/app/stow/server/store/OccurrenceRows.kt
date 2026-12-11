@@ -1,5 +1,6 @@
 package app.stow.server.store
 
+import app.stow.api.EntityKind
 import app.stow.api.OccurrenceDto
 import app.stow.domain.OccurrenceStatus
 import app.stow.server.db.Occurrences
@@ -11,6 +12,7 @@ import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import java.util.UUID
@@ -20,6 +22,7 @@ import kotlin.time.Instant
  * The occurrences of one account (AC-17). Every function must run inside the
  * caller's transaction and is scoped by account id. An occurrence is named by
  * its task and the repeat date its rule gave it; its id follows from those.
+ * Every write is logged in [ChangeLogRows] (AC-19).
  */
 internal object OccurrenceRows {
     /** The id of the occurrence of [taskId] on [repeatDate]: the same whenever it is made again. */
@@ -56,6 +59,7 @@ internal object OccurrenceRows {
             this[Occurrences.repeatDate] = occurrence.repeatDate
             setFields(occurrence, now)
         }
+        ChangeLogRows.record(accountId, EntityKind.OCCURRENCE, occurrences.map { it.id }, deleted = false, now)
     }
 
     /** Stores the changed fields of [occurrence], found by its id. */
@@ -64,18 +68,49 @@ internal object OccurrenceRows {
         occurrence: OccurrenceDto,
         now: Instant,
     ) {
-        Occurrences.update({ (Occurrences.accountId eq accountId) and (Occurrences.id eq occurrence.id) }) {
-            it.setFields(occurrence, now)
+        val updated =
+            Occurrences.update({ (Occurrences.accountId eq accountId) and (Occurrences.id eq occurrence.id) }) {
+                it.setFields(occurrence, now)
+            }
+        if (updated > 0) {
+            ChangeLogRows.record(accountId, EntityKind.OCCURRENCE, listOf(occurrence.id), deleted = false, now)
         }
     }
 
     fun delete(
         accountId: Long,
         ids: List<String>,
+        now: Instant,
     ) {
         if (ids.isEmpty()) return
         Occurrences.deleteWhere { (Occurrences.accountId eq accountId) and (Occurrences.id inList ids) }
+        ChangeLogRows.record(accountId, EntityKind.OCCURRENCE, ids, deleted = true, now)
     }
+
+    /** The ids of the occurrences of [taskId], lowest first. */
+    fun idsOfTask(
+        accountId: Long,
+        taskId: String,
+    ): List<String> =
+        Occurrences
+            .select(Occurrences.id)
+            .where { (Occurrences.accountId eq accountId) and (Occurrences.taskId eq taskId) }
+            .map { it[Occurrences.id] }
+            .sorted()
+
+    /** The occurrences of [accountId] among [ids]; ids the account does not have are left out. */
+    fun byIds(
+        accountId: Long,
+        ids: List<String>,
+    ): List<OccurrenceDto> =
+        if (ids.isEmpty()) {
+            emptyList()
+        } else {
+            Occurrences
+                .selectAll()
+                .where { (Occurrences.accountId eq accountId) and (Occurrences.id inList ids) }
+                .map { it.toOccurrenceDto() }
+        }
 
     private fun UpdateBuilder<*>.setFields(
         occurrence: OccurrenceDto,
