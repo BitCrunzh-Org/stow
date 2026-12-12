@@ -195,8 +195,12 @@ private class Replan(
         return waiting && !taskAt(index).anchored
     }
 
-    private fun taskAt(index: Int): Task =
-        tasksById[working[index].taskId] ?: error("No task for occurrence ${working[index].taskId.value}")
+    /** The task of the occurrence at [index], as it is planned for that occurrence ([forOccurrence]). */
+    private fun taskAt(index: Int): Task {
+        val occurrence = working[index]
+        val task = tasksById[occurrence.taskId] ?: error("No task for occurrence ${occurrence.taskId.value}")
+        return task.forOccurrence(occurrence)
+    }
 
     /**
      * The nearest slot for the occurrence at [index], with that occurrence itself

@@ -6,6 +6,17 @@ import app.stow.domain.OccurrenceStatus
 import app.stow.domain.Task
 
 /**
+ * [this] task as it is planned for [occurrence]: without its Done by date when
+ * the occurrence ignores it, as one re-planned by hand after it expired does
+ * (spec 002 AC-15, #57), so it is placed after that date and never expires
+ * again. Every other occurrence of the task keeps the Done by rules.
+ */
+internal fun Task.forOccurrence(occurrence: Occurrence): Task {
+    val ignored = occurrence.ignoresDoneBy && doneBy != null
+    return if (ignored) copy(doneBy = null) else this
+}
+
+/**
  * Where [occurrence] goes when it found no slot and no room could be made
  * (AC-18): if [task] has a Done by date of today or later, that day, even if
  * it becomes over. The occurrence keeps its time (none when open for the day).

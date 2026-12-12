@@ -69,22 +69,33 @@ internal class PlanActions(
         val now: Now,
     )
 
-    /** The occurrence of [taskId] on [repeatDate], or null when the account has none (AC-13, AC-16). */
-    private fun target(
+    /**
+     * Runs [block] on the occurrence of [taskId] on [repeatDate] and gives its
+     * result. `TASK_NOT_FOUND` when the account has no such task or occurrence
+     * (AC-13, AC-16); `NOT_APPLICABLE` when it has the task but no plan
+     * settings yet, as the plan cannot be worked out before them (PR #56 review).
+     */
+    private fun withTarget(
         accountId: Long,
         taskId: String,
         repeatDate: LocalDate,
         at: Instant,
-    ): Target? {
-        val occurrence =
-            OccurrenceRows.find(accountId, taskId, repeatDate)
-                ?: runs.fillWindow(accountId, at).firstOrNull { it.taskId == taskId && it.repeatDate == repeatDate }
+        block: (Target) -> RejectReason?,
+    ): RejectReason? {
         val task = tasks.getInTransaction(accountId, taskId)
         val settings = PlanSettingsRows.get(accountId)
-        return if (occurrence == null || task == null || settings == null) {
-            null
-        } else {
-            Target(occurrence, task, settings, nowIn(settings, at))
+        val occurrence =
+            if (task == null || settings == null) {
+                null
+            } else {
+                OccurrenceRows.find(accountId, taskId, repeatDate)
+                    ?: runs.fillWindow(accountId, at).firstOrNull { it.taskId == taskId && it.repeatDate == repeatDate }
+            }
+        return when {
+            task == null -> RejectReason.TASK_NOT_FOUND
+            settings == null -> RejectReason.NOT_APPLICABLE
+            occurrence == null -> RejectReason.TASK_NOT_FOUND
+            else -> block(Target(occurrence, task, settings, nowIn(settings, at)))
         }
     }
 
@@ -95,16 +106,16 @@ internal class PlanActions(
         repeatDate: LocalDate,
         status: OccurrenceStatus,
         at: Instant,
-    ): RejectReason? {
-        val target = target(accountId, taskId, repeatDate, at) ?: return RejectReason.TASK_NOT_FOUND
-        val occurrence = target.occurrence
-        val oldest = target.now.date.minus(target.settings.lateMarkingDays, DateTimeUnit.DAY)
-        return when {
-            occurrence.status !in MARKABLE -> RejectReason.NOT_APPLICABLE
-            occurrence.status != OccurrenceStatus.WAITING && occurrence.date < oldest -> RejectReason.TOO_LATE
-            else -> update(accountId, occurrence.copy(status = status, waitingSince = null), at)
+    ): RejectReason? =
+        withTarget(accountId, taskId, repeatDate, at) { target ->
+            val occurrence = target.occurrence
+            val oldest = target.now.date.minus(target.settings.lateMarkingDays, DateTimeUnit.DAY)
+            when {
+                occurrence.status !in MARKABLE -> RejectReason.NOT_APPLICABLE
+                occurrence.status != OccurrenceStatus.WAITING && occurrence.date < oldest -> RejectReason.TOO_LATE
+                else -> update(accountId, occurrence.copy(status = status, waitingSince = null), at)
+            }
         }
-    }
 
     /**
      * Postpones a Planned fixed-time reminder of today by the minutes asked,
@@ -116,21 +127,21 @@ internal class PlanActions(
         accountId: Long,
         action: Action.PostponeReminder,
         at: Instant,
-    ): RejectReason? {
-        val target = target(accountId, action.taskId, action.repeatDate, at) ?: return RejectReason.TASK_NOT_FOUND
-        val occurrence = target.occurrence
-        val time = occurrence.time
-        val applies = occurrence.status == OccurrenceStatus.PLANNED && occurrence.date == target.now.date
-        val now = target.now.time.let { LocalTime(it.hour, it.minute) }
-        val from = listOfNotNull(now, time, occurrence.postponedTo).max()
-        val minute = from.hour * MINUTES_PER_HOUR + from.minute + action.minutes
-        return if (!applies || time == null || minute >= MINUTES_PER_DAY) {
-            RejectReason.NOT_APPLICABLE
-        } else {
-            val to = LocalTime(minute / MINUTES_PER_HOUR, minute % MINUTES_PER_HOUR)
-            update(accountId, occurrence.copy(postponedTo = to), at)
+    ): RejectReason? =
+        withTarget(accountId, action.taskId, action.repeatDate, at) { target ->
+            val occurrence = target.occurrence
+            val time = occurrence.time
+            val applies = occurrence.status == OccurrenceStatus.PLANNED && occurrence.date == target.now.date
+            val now = target.now.time.let { LocalTime(it.hour, it.minute) }
+            val from = listOfNotNull(now, time, occurrence.postponedTo).max()
+            val minute = from.hour * MINUTES_PER_HOUR + from.minute + action.minutes
+            if (!applies || time == null || minute >= MINUTES_PER_DAY) {
+                RejectReason.NOT_APPLICABLE
+            } else {
+                val to = LocalTime(minute / MINUTES_PER_HOUR, minute % MINUTES_PER_HOUR)
+                update(accountId, occurrence.copy(postponedTo = to), at)
+            }
         }
-    }
 
     /**
      * Moves an occurrence by hand to any day from today on, also over
@@ -142,27 +153,27 @@ internal class PlanActions(
         accountId: Long,
         action: Action.MoveByHand,
         at: Instant,
-    ): RejectReason? {
-        val target = target(accountId, action.taskId, action.repeatDate, at) ?: return RejectReason.TASK_NOT_FOUND
-        val stored = target.occurrence
-        val time = if (target.task.timeMode == TimeMode.OPEN_FOR_DAY) null else action.toTime ?: stored.time
-        return when {
-            target.task.anchored -> {
-                RejectReason.ANCHORED
-            }
+    ): RejectReason? =
+        withTarget(accountId, action.taskId, action.repeatDate, at) { target ->
+            val stored = target.occurrence
+            val time = if (target.task.timeMode == TimeMode.OPEN_FOR_DAY) null else action.toTime ?: stored.time
+            when {
+                target.task.anchored -> {
+                    RejectReason.ANCHORED
+                }
 
-            stored.status !in MOVABLE_BY_HAND || action.toDate < target.now.date -> {
-                RejectReason.NOT_APPLICABLE
-            }
+                stored.status !in MOVABLE_BY_HAND || action.toDate < target.now.date -> {
+                    RejectReason.NOT_APPLICABLE
+                }
 
-            else -> {
-                val before = stored.toDomain()
-                val after = before.movedTo(action.toDate, time).copy(handPlaced = true)
-                MoveRows.insert(accountId, listOf(userMove(before, after, MoveReasonDto.ByHand, at)))
-                update(accountId, after.toDto(stored.id, stored.repeatDate), at)
+                else -> {
+                    val before = stored.toDomain()
+                    val after = before.movedTo(action.toDate, time).copy(handPlaced = true)
+                    MoveRows.insert(accountId, listOf(userMove(before, after, MoveReasonDto.ByHand, at)))
+                    update(accountId, after.toDto(stored.id, stored.repeatDate), at)
+                }
             }
         }
-    }
 
     /** Makes an Anchored task an ordinary one; nothing else about it changes. */
     private fun unanchor(
@@ -179,34 +190,36 @@ internal class PlanActions(
     }
 
     /**
-     * Puts an Expired occurrence back in the plan: its task's passed Done by
-     * date is cleared (else the planner would expire it again at once), and it
-     * goes on the waiting list, from which the re-planning after the batch
+     * Puts an Expired occurrence back in the plan, only this time (#57): the
+     * occurrence is marked to ignore its task's Done by date from now on (else
+     * the planner would expire it again at once), the task keeps the date, and
+     * it goes on the waiting list, from which the re-planning after the batch
      * places it in the nearest free slot.
      */
     private fun replanExpired(
         accountId: Long,
         action: Action.ReplanExpired,
         at: Instant,
-    ): RejectReason? {
-        val target = target(accountId, action.taskId, action.repeatDate, at) ?: return RejectReason.TASK_NOT_FOUND
-        val occurrence = target.occurrence
-        return when {
-            occurrence.status != OccurrenceStatus.EXPIRED -> {
-                RejectReason.NOT_APPLICABLE
-            }
+    ): RejectReason? =
+        withTarget(accountId, action.taskId, action.repeatDate, at) { target ->
+            val occurrence = target.occurrence
+            when {
+                occurrence.status != OccurrenceStatus.EXPIRED -> {
+                    RejectReason.NOT_APPLICABLE
+                }
 
-            target.task.anchored -> {
-                RejectReason.ANCHORED
-            }
+                target.task.anchored -> {
+                    RejectReason.ANCHORED
+                }
 
-            else -> {
-                tasks.replaceInTransaction(accountId, target.task.copy(doneBy = null), at)
-                val since = LocalDateTime(target.now.date, target.now.time)
-                update(accountId, occurrence.copy(status = OccurrenceStatus.WAITING, waitingSince = since), at)
+                else -> {
+                    val since = LocalDateTime(target.now.date, target.now.time)
+                    val waiting =
+                        occurrence.copy(status = OccurrenceStatus.WAITING, waitingSince = since, ignoresDoneBy = true)
+                    update(accountId, waiting, at)
+                }
             }
         }
-    }
 
     /** Stores [occurrence]; null, as the action is applied. */
     private fun update(
