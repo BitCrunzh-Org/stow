@@ -1,11 +1,41 @@
 <configuration>
-    <!-- Console only for now; the private request log and daily rolling files come in T-11 (AC-23). -->
+    <!--
+      Private logs (AC-23; design §8.5, §8.6). Nothing here may log at DEBUG:
+      Ktor, Exposed, HikariCP, Flyway, db-scheduler and the MariaDB driver log
+      URLs, headers, bodies or SQL values there. The request log
+      (app.stow.server.requests) holds method, route pattern, status and ms only.
+
+      Files go to ${STOW_LOG_DIR} (system property or environment variable,
+      default "logs" in the working directory), roll over daily, kept 7 days.
+    -->
+    <variable name="STOW_LOG_DIR" value="${STOW_LOG_DIR:-logs}"/>
+
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level %logger{36} - %msg%n</pattern>
         </encoder>
     </appender>
+
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${STOW_LOG_DIR}/stow.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${STOW_LOG_DIR}/stow.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>7</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Exposed logs failed statements with their values at WARN; the server logs the error type itself. -->
+    <logger name="Exposed" level="OFF"/>
+    <logger name="org.jetbrains.exposed" level="WARN"/>
+    <logger name="io.netty" level="WARN"/>
+    <logger name="com.zaxxer.hikari" level="INFO"/>
+    <logger name="org.mariadb.jdbc" level="WARN"/>
+
     <root level="INFO">
         <appender-ref ref="STDOUT"/>
+        <appender-ref ref="FILE"/>
     </root>
 </configuration>

@@ -22,10 +22,34 @@ class LogCapture : AutoCloseable {
         root.javaClass.getMethod("addAppender", appenderInterface).invoke(root, appender)
     }
 
+    /** One captured event: its level, logger name and formatted message, and [text] as [LogCapture.text] gives it. */
+    data class Event(
+        val level: String,
+        val logger: String,
+        val message: String,
+        val text: String,
+    )
+
     /** Every captured event as text: level, logger, message, arguments and any exception with its causes. */
-    fun text(): String {
+    fun text(): String = events().joinToString("\n") { it.text }
+
+    /** Every captured event, oldest first. */
+    fun events(): List<Event> {
         val events = synchronized(appender) { (appenderType.getField("list").get(appender) as List<*>).toList() }
-        return events.joinToString("\n") { event -> render(requireNotNull(event)) }
+        return events.map { event ->
+            val type = requireNotNull(event).javaClass
+            Event(
+                level = type.getMethod("getLevel").invoke(event).toString(),
+                logger = type.getMethod("getLoggerName").invoke(event).toString(),
+                message =
+                    type
+                        .getMethod("getFormattedMessage")
+                        .invoke(event)
+                        ?.toString()
+                        .orEmpty(),
+                text = render(event),
+            )
+        }
     }
 
     override fun close() {

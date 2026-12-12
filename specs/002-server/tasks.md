@@ -25,7 +25,7 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-9 Push preview and move history** — *(AC-20, AC-21)*
 - [x] **T-10 Scheduled re-planning** — db-scheduler jobs for the grace
       period and end of day. *(AC-22)*
-- [ ] **T-11 Private logs** — request log plugin, Logback rolling config,
+- [x] **T-11 Private logs** — request log plugin, Logback rolling config,
       log and error tests. *(AC-23)*
 - [ ] **T-12 Image and Compose** — Dockerfile, Compose file, `.env.example`,
       self-hosting notes. The notes say the server must only be reachable

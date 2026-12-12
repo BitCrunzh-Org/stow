@@ -71,3 +71,14 @@ dependencies {
     testImplementation(libs.testcontainers.mariadb)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
+
+// Test runs write their log files under build/, not into the source tree (AC-23).
+tasks.withType<Test>().configureEach {
+    systemProperty(
+        "STOW_LOG_DIR",
+        layout.buildDirectory
+            .dir("test-logs")
+            .get()
+            .asFile.absolutePath,
+    )
+}
