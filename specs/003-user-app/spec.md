@@ -23,12 +23,13 @@ in the next slice.
   strings in Compose resources.
 - `apps/android`: Android app shell (Android Gradle Plugin, ADR-0013).
 - `apps/ios`: Xcode project that wraps the shared framework (ADR-0003).
-- Small `shared/api` and `server` changes the app needs: the request and
-  response types the server now keeps to itself move to `shared/api`; and,
-  depending on the owner's answers below, sign-in link files for the phone
-  (OQ-1) and up to two new actions (OQ-2, OQ-5).
-- ADR-0014 (Proposed): test-only JVM targets and an Android build switch
-  (OQ-10).
+- `shared/api`, `shared/planner` and `server` changes the app needs: the
+  request and response types move to `shared/api` (done, T-2); sign-in
+  link files and a `/sign-in` page (OQ-1); a "postpone to another day"
+  action (OQ-2); per-occurrence edits (OQ-4); view settings on the server
+  (OQ-7); a title and Private on busy time (OQ-12).
+- ADR-0014 (Accepted 2026-12-12): test-only JVM targets and an Android
+  build switch (OQ-10).
 
 ## Out of scope
 
@@ -62,7 +63,9 @@ in the next slice.
 
 Rules 2, 3 and 4 (private tasks towards helpers, server-side permissions,
 helpers never granting themselves anything) apply from phase 6. This slice
-keeps Private as a task field and sends it to the server unchanged.
+keeps Private as a task field and sends it to the server unchanged. Busy
+time also gets a title and Private (AC-50); a private busy block's title is
+private content under rule 2 from phase 6 on.
 
 For the phone, rule 5 also means: the local plan and the session token are
 kept out of cloud backups (AC-44), because a backup would copy task text to
@@ -80,8 +83,8 @@ iOS builds as private artifacts; that is not distribution.
 
 "Now" in the app is the phone's clock in the plan's time zone (AC-19).
 *Manual* means checked by the owner on a real iPhone and a real Android
-phone (ADR-0013 "Consequences"). An AC marked *pending OQ-n* is written for
-the recommended answer and is changed if the owner answers otherwise.
+phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
+2026-12-12; ACs cite the answer as "OQ-n (a)" with its issue.
 
 ### Build and app shells
 
@@ -90,7 +93,7 @@ the recommended answer and is changed if the owner answers otherwise.
   Where the Android SDK is present (CI), it also runs the Android unit tests
   and builds the Android debug app. Where it is not (the agent sandbox), the
   Android parts are left out and every other check still runs.
-  *(ADR-0013 "Consequences"; ADR-0014, pending OQ-10)*
+  *(ADR-0013 "Consequences"; ADR-0014, OQ-10 (a) #79)*
 - **AC-2** `apps/android` builds a debug APK in CI with minimum SDK 26 and
   the newest stable target SDK, and starts on the sign-in screen, or on the
   start view when a session is stored. *Manual:* installs and starts on a
@@ -124,7 +127,7 @@ the recommended answer and is changed if the owner answers otherwise.
   universal links and Android App Links. On a device without the app, the
   link opens a short server page that says to open the link on the phone or
   paste it into the app, and shows nothing about the account. *Manual* on
-  both phones. *(ADR-0009; pending OQ-1)*
+  both phones. *(ADR-0009; OQ-1 (a) #70)*
 - **AC-8** The session token is kept only in the iOS Keychain (this device
   only, readable after first unlock) or in storage encrypted with a key in
   the Android Keystore. It is never written to the SQLite store, a log or a
@@ -189,13 +192,13 @@ the recommended answer and is changed if the owner answers otherwise.
   last successful pull is more than 15 minutes old, one quiet line at the
   top of the view says so ("Not synced since 14:05 · 3 changes waiting").
   Otherwise nothing about sync is shown. *(Views: "As little as possible on
-  screen"; pending OQ-9)*
+  screen"; OQ-9 (a) #78)*
 - **AC-18** The phone does not re-plan on its own. Offline, it shows the
   last synced plan with the user's own changes on top; a task whose slot
   passed stays where it was until the server's re-plan arrives. The only
   planner runs on the phone are the push preview and the push itself
   (AC-28) and the day load (AC-27). *(ADR-0006; Tasks "When a task is
-  re-planned" — re-planning runs on the server; pending OQ-8)*
+  re-planned" — re-planning runs on the server; OQ-8 (a) #77)*
 - **AC-19** On start and on coming to the foreground, if the phone's time
   zone differs from the plan settings' zone, the app sends
   `UpdatePlanSettings` with the phone's IANA zone. Views work out "now" in
@@ -230,12 +233,14 @@ the recommended answer and is changed if the owner answers otherwise.
 - **AC-24** Postpone (Udsæt) opens three choices. **Later today**: 15
   minutes, 30 minutes or 1 hour (`PostponeReminder`, the task keeps its
   slot), or a time the user picks (`MoveByHand` to today at that time).
-  **Another day**: Stow re-plans the task at once, starting tomorrow.
+  **Another day**: sends `PostponeToAnotherDay` and Stow re-plans this
+  time of the task at once, starting tomorrow (AC-47); not offered for
+  Anchored tasks.
   **Skip this time**: `MarkSkipped`. Anchored tasks offer only the 15, 30
   and 60 minute choices and Skip. For a task open for the day, Later today
   keeps it out of Next until the chosen time, on this phone only.
   *(Views: "Next task view" — Buttons; "Reminders" — Postpone; slice 002
-  AC-15; pending OQ-2, OQ-3)*
+  AC-15; OQ-2 (a) #71, OQ-3 (a) #72)*
 
 ### Today view
 
@@ -290,9 +295,11 @@ the recommended answer and is changed if the owner answers otherwise.
   expired tasks and is hidden when it is empty. Each entry shows why it is
   there (Done by passed; cancelled, next one is on <day>; cancelled because
   the next repeat arrived) and its date. The list can be filtered by type,
-  priority, reason and date. From there the user can re-plan a task by hand
-  (`ReplanExpired`) or let it go, after which it leaves the list. *(Views:
-  "Week view" — Expired list; Tasks "Expired tasks"; pending OQ-5)*
+  priority, reason and date. It holds only entries from the last 30 days;
+  older ones drop off by themselves and keep their status for history.
+  From there the user can re-plan a task by hand (`ReplanExpired`); there
+  is no "Let it go". *(Views: "Week view" — Expired list; Tasks "Expired
+  tasks"; OQ-5 (c) #74)*
 - **AC-34** When the Moved mark detail is on, tasks the planner moved carry
   a small mark. Tapping it shows where the task came from and why, and
   offers Undo (`UndoMoves`). *(Views: "Week view" — Moved tasks; Tasks
@@ -304,8 +311,9 @@ the recommended answer and is changed if the owner answers otherwise.
   in the *Views* "Detail settings" table, and each view shows only the
   details that are on. The settings screen shows a live preview of the view
   while the user flips the switches. The switches, the start view, the
-  hidden views and the calendar switch are kept on the phone. *(Views:
-  "Detail settings", "Navigation"; decided question 7; pending OQ-7)*
+  hidden views and the calendar switch are kept on the server (AC-49), so
+  they follow the user to a new phone. *(Views: "Detail settings",
+  "Navigation"; decided question 7; OQ-7 (b) #76)*
 
 ### Tasks
 
@@ -322,9 +330,10 @@ the recommended answer and is changed if the owner answers otherwise.
   `Unanchor`), Make private or Make shared (`EditTask`), History, and
   Delete at the bottom. Edit on a repeating task first asks "Only this
   time" or "This and all later times"; "This and all later times" sends
-  `EditTask`, and "Only this time" changes only this time's day and time
-  (`MoveByHand`). *(Views: "Actions on a task"; Tasks "Task status and
-  repetition" rule 5; pending OQ-4)*
+  `EditTask`, and "Only this time" opens the same fields for this time
+  only and sends `EditOccurrence` (AC-48); a changed day or time also sends
+  `MoveByHand`. *(Views: "Actions on a task"; Tasks "Task status and
+  repetition" rule 5; OQ-4 (b) #73)*
 - **AC-38** History lists every move of the task with the old day, the new
   day, why (in plain words for each `MoveReasonDto`) and who made it, each
   with Undo (`UndoMoves`). Online it reads `GET /api/tasks/{id}/moves`;
@@ -339,7 +348,7 @@ the recommended answer and is changed if the owner answers otherwise.
   in a folded "Earlier, not marked (n)" group at the bottom of Today,
   hidden when empty, and can be marked done or skipped. A `TOO_LATE`
   rejection becomes a notice (AC-16). *(Tasks "Task status and repetition"
-  rule 4; slice 002 AC-15; pending OQ-6)*
+  rule 4; slice 002 AC-15; OQ-6 (a) #75)*
 
 ### Settings
 
@@ -350,9 +359,10 @@ the recommended answer and is changed if the owner answers otherwise.
   off), ask after this many moves, late-marking days and the times of day;
   the account (AC-10) and Sign out (AC-9). Each plan-settings change sends
   one `UpdatePlanSettings`. The time zone is shown and follows the phone
-  (AC-19). Busy time shows with a neutral label. *(Views: "Navigation" —
+  (AC-19). Busy time has a title and a Private switch (AC-50); a block
+  without a title shows as "Optaget" (Busy). *(Views: "Navigation" —
   Settings; Tasks "Busy time", "Daily capacity and day load", "Automatic
-  re-planning"; slice 002 AC-15; pending OQ-12)*
+  re-planning"; slice 002 AC-15; OQ-12 (b) #81)*
 
 ### Text, tone and accessibility
 
@@ -365,7 +375,7 @@ the recommended answer and is changed if the owner answers otherwise.
 - **AC-43** Text follows the phone's font size setting, and every control
   that has only an icon (tick, anchor, plus, settings, moved mark) has a
   Danish label for the screen reader. *(No product spec section asks for
-  this; ADR-0003 "Consequences" (checked on real phones); pending OQ-11)*
+  this; ADR-0003 "Consequences" (checked on real phones); OQ-11 (a) #80)*
 
 ### Privacy
 
@@ -392,6 +402,49 @@ the recommended answer and is changed if the owner answers otherwise.
   or in a later CI job. *(design §10 phase 4; ADR-0013 "Consequences";
   architecture "Tests")*
 
+### Server and API additions (owner answers 2026-12-12)
+
+- **AC-47** `PostponeToAnotherDay(taskId, repeatDate)` re-plans one
+  occurrence with the push rules (*Tasks* "Push the rest of the day"),
+  searching from tomorrow: it lands on the first day with room, or on the
+  waiting list. Its move is stored with reason `POSTPONED` ("Udsat" in
+  plain words) and actor USER, and Undo (`UndoMoves`) brings it back. An
+  Anchored occurrence is refused with `ANCHORED`; Done, Skipped or Expired
+  ones with `NOT_APPLICABLE`. The planner function is pure and
+  deterministic like the rest of `shared/planner`. *(Views: "Next task
+  view" — Postpone, "Another day"; OQ-2 (a) #71; CLAUDE.md "Anchored tasks
+  never move")*
+- **AC-48** `EditOccurrence(taskId, repeatDate, title?, energy?,
+  durationMinutes?, note?)` stores changes for that one time of a
+  repeating task. The occurrence shows the changed values in every view and
+  in the change feed; the series and its other times keep theirs, and a
+  later `EditTask` on the series leaves the changed fields of this time as
+  they are. Planning uses the changed energy and duration for that day.
+  Completion statistics still count the occurrence in its series. An empty
+  field means "same as the series". Fields follow the same limits as
+  `AddTask`. *(Tasks "Task status and repetition" rule 5; OQ-4 (b) #73)*
+- **AC-49** View settings (start view, hidden views, calendar on or off,
+  and each view's detail switches with the *Views* defaults) are stored per
+  account on the server, changed by `UpdateViewSettings` and sent in the
+  change feed. A new account starts with the defaults. They hold no task
+  content. Helpers change them only from phase 6, through the permission
+  model. *(Views: "Detail settings"; OQ-7 (b) #76)*
+- **AC-50** Busy time has a title (at most 60 characters, optional) and a
+  Private switch, stored by the server in `BusyBlockDto` and changed with
+  `UpdatePlanSettings`. The app shows the title on the calendar and in
+  settings. A private busy block's title is never sent to a helper: the
+  helper serializer drops it and helpers see only that the time is busy
+  (design §8 rule 2; enforced from phase 6, with a server test now that the
+  helper serializer drops it). Busy titles are task text for the logging
+  rules (design §8 rule 6). *(Tasks "Busy time"; OQ-12 (b) #81)*
+- **AC-51** The server serves `/.well-known/apple-app-site-association`
+  and `/.well-known/assetlinks.json` from configuration (Apple Team ID and
+  bundle id; Android package name and signing-certificate SHA-256
+  fingerprint), and a `/sign-in` page (AC-7) that shows no account data and
+  sends no token to third parties. Nothing about these comes from the
+  repository: the values are server settings, and without them the files
+  answer 404 and paste-in still works (AC-6). *(ADR-0009; OQ-1 (a) #70)*
+
 ## What this slice leaves ready for later phases
 
 - **Phase 5 (reminders, follow-up):** the plan listener (AC-20) for the
@@ -404,18 +457,18 @@ the recommended answer and is changed if the owner answers otherwise.
 - **Phase 6 (helpers):** the view logic and screens in `shared/ui` take a
   plan and settings as input, so the helper's "User's view" can reuse them
   in Wasm with an in-memory store (ADR-0004, ADR-0007); detail settings sit
-  behind one interface so they can move to the server when a helper with
-  Full support may change them (OQ-7); the two helper fields are kept on
+  on the server (AC-49), ready for a helper with Full support to change
+  them; the two helper fields are kept on
   every task the app edits; the `/sign-in` path is shared with the helper
-  web app's sign-in (OQ-1).
+  web app's sign-in (AC-51).
 - **Phase 7 (trial polish):** a slot in settings for the feedback button
   and a first-start hook before setup for the consent screen; no usage log
   is written in this slice.
 
 ## Open questions
 
-Each has a recommended answer; the ACs marked *pending* follow it until the
-owner answers. Each becomes a `spec-question` issue.
+The owner answered OQ-1 to OQ-12 on 2026-12-12 (one decision each, recorded
+on the issues). OQ-13 is an environment setting, not a spec question.
 
 - **OQ-1 How does the emailed sign-in link reach the app?** ADR-0009 does
   not say. Options: (a) iOS universal links and Android App Links on the
@@ -427,6 +480,7 @@ owner answers. Each becomes a `spec-question` issue.
   the APK signing certificate's fingerprint. Both come from server
   configuration, not the repository. (c) lets another app claim the scheme
   and catch the token. Until (a) is set up, (b) works on its own.
+  **Answered 2026-12-12: (a)** (#70).
 - **OQ-2 What does Postpone → "Another day" send?** The API has no action
   for "re-plan this one task now". Options: (a) a new action that runs the
   push rules for this one occurrence, starting tomorrow (planner, server
@@ -435,6 +489,7 @@ owner answers. Each becomes a `spec-question` issue.
   stops the task from being moved aside, and ignores capacity); (c) the
   user picks the day (`MoveByHand`). **Recommended: (a)**, because the
   *Views* spec says Stow re-plans it.
+  **Answered 2026-12-12: (a)** (#71).
 - **OQ-3 What do "Later today" and "pick a time" do when the server cannot
   apply them?** `PostponeReminder` only applies to fixed-time tasks, and
   `MoveByHand` refuses Anchored tasks. Options: (a) for a task open for the
@@ -442,6 +497,7 @@ owner answers. Each becomes a `spec-question` issue.
   phone; Anchored tasks get 15/30/60 minutes but no "pick a time"; (b) hide
   Later today for tasks open for the day; (c) let the server store a
   postponed time for tasks open for the day too. **Recommended: (a).**
+  **Answered 2026-12-12: (a)** (#72).
 - **OQ-4 What can "Only this time" change on a repeating task?** `EditTask`
   changes the whole series; there is no per-occurrence edit. Options: (a)
   only this time's day and time (`MoveByHand`); other fields say they apply
@@ -449,6 +505,7 @@ owner answers. Each becomes a `spec-question` issue.
   changes (title, energy, duration, note); (c) skip this time and add a
   one-off copy (breaks the statistics for the series). **Recommended: (a)**
   for the trial, (b) later if testers ask.
+  **Answered 2026-12-12: (b)** (#73).
 - **OQ-5 How does "Let it go" work on the expired list?** `MarkSkipped`
   works on Expired occurrences only within the late-marking limit, and not
   at all on Cancelled ones; `DeleteTask` would delete the whole series.
@@ -456,17 +513,20 @@ owner answers. Each becomes a `spec-question` issue.
   its status for history and statistics; (b) `MarkSkipped` where it works,
   and the rest cannot be let go; (c) the list shows only the last 30 days.
   **Recommended: (a).**
+  **Answered 2026-12-12: (c)** (#74).
 - **OQ-6 Where does late marking happen?** The *Tasks* spec allows marking
   up to 7 days back; the *Views* spec shows no past days. Options: (a) a
   folded "Earlier, not marked (n)" group at the bottom of Today, hidden
   when empty; (b) only from the task sheet's history; (c) Week scrolls back
   7 days. **Recommended: (a).**
+  **Answered 2026-12-12: (a)** (#75).
 - **OQ-7 Where are view settings kept?** The start view, hidden views,
   calendar switch and detail switches are not in `PlanSettingsDto`, but the
   *Views* spec says a helper with Full support can change detail settings.
   Options: (a) on the phone only in this slice, moved to the server in
   phase 6; (b) on the server now (a new settings type and action).
   **Recommended: (a).**
+  **Answered 2026-12-12: (b)** (#76).
 - **OQ-8 Does the phone re-plan on its own while offline?** ADR-0006 allows
   the phone to run the planner "to keep the plan sensible while offline".
   Options: (a) no: show the last synced plan and the user's own changes
@@ -474,11 +534,13 @@ owner answers. Each becomes a `spec-question` issue.
   copy when the app opens offline, replaced by the server's result on sync.
   **Recommended: (a)**, because local moves that the server later undoes
   would make tasks jump; revisit after the trial.
+  **Answered 2026-12-12: (a)** (#77).
 - **OQ-9 What does the app show while offline or with unsent changes?** The
   *Views* spec does not say. Options: (a) one quiet line only when changes
   have waited over 1 minute or the last sync is over 15 minutes old; (b) a
   small sync icon always; (c) a mark on each unsent row.
   **Recommended: (a).**
+  **Answered 2026-12-12: (a)** (#78).
 - **OQ-10 Accept ADR-0014 (test-only JVM targets, Android build switch)?**
   Options: (a) accept: `shared/client` and `shared/ui` get a JVM target for
   tests only (Compose screen tests run headless on the JVM), and Android
@@ -486,16 +548,18 @@ owner answers. Each becomes a `spec-question` issue.
   always on and no JVM target for `shared/ui`: screen tests run as Android
   instrumented tests in CI only, and agents cannot build at all in the
   sandbox; (c) as (a) but screen tests only in Android CI.
-  **Answered 2026-12-12: (a), ADR-0014 accepted.**
+  **Answered 2026-12-12: (a), ADR-0014 accepted** (#79).
 - **OQ-11 Accessibility basics in the trial build?** The *Views* spec does
   not mention them. Options: (a) follow the phone's font size and label
   icon-only controls for screen readers (AC-43); (b) leave it for later.
   **Recommended: (a)**, it is cheap with Compose.
+  **Answered 2026-12-12: (a)** (#80).
 - **OQ-12 Busy time has no title in the API.** The *Tasks* spec gives busy
   time a title and Private, but `BusyBlockDto` has neither. Options: (a)
   show busy time with a neutral label ("Busy") in this slice and add the
   fields in a later `spec-change`; (b) add title and Private to
   `BusyBlockDto` and the server now. **Recommended: (a).**
+  **Answered 2026-12-12: (b)** (#81).
 - **OQ-13 May agent sessions reach Google's Maven repository?** Compose
   Multiplatform, the AndroidX libraries and the Android Gradle Plugin come
   from `maven.google.com`/`dl.google.com`, which the agent sandbox blocks,
@@ -504,3 +568,5 @@ owner answers. Each becomes a `spec-question` issue.
   settings; (b) keep them blocked and rely on CI for every screen task.
   **Recommended: (a)**; the plan works with (b), but each screen fix then
   needs a CI round.
+  **Open:** the owner was asked (2026-12-12) to allow these hosts in the
+  environment's network settings.
