@@ -1,6 +1,6 @@
 # ADR-0014: Test-only JVM targets and an Android build switch
 
-**Status:** Proposed\
+**Status:** Accepted (owner, 2026-12-12)\
 **Date:** 2026-12-12
 
 ## Context

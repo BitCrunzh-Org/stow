@@ -486,7 +486,7 @@ owner answers. Each becomes a `spec-question` issue.
   always on and no JVM target for `shared/ui`: screen tests run as Android
   instrumented tests in CI only, and agents cannot build at all in the
   sandbox; (c) as (a) but screen tests only in Android CI.
-  **Recommended: (a).**
+  **Answered 2026-12-12: (a), ADR-0014 accepted.**
 - **OQ-11 Accessibility basics in the trial build?** The *Views* spec does
   not mention them. Options: (a) follow the phone's font size and label
   icon-only controls for screen readers (AC-43); (b) leave it for later.
