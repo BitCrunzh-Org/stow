@@ -1,0 +1,66 @@
+package app.stow.api
+
+import kotlinx.serialization.Serializable
+
+/** The answer to `POST /api/actions` (AC-14): one result per action, in the order sent. */
+@Serializable
+data class ActionsResponse(
+    val results: List<ActionResult>,
+)
+
+/** The answer to a sign-in with a link (AC-6): the raw session token and the account. */
+@Serializable
+data class SessionResponse(
+    val token: String,
+    val account: AccountDto,
+)
+
+/**
+ * The answer to `GET /api/push-preview` (AC-28): the moves and changed
+ * occurrences a push would store, and the Anchored occurrences that stay.
+ */
+@Serializable
+data class PushPreviewResponse(
+    val moves: List<MoveDto>,
+    val occurrences: List<OccurrenceDto>,
+    val staying: List<OccurrenceDto>,
+)
+
+/** The answer to `GET /api/tasks/{id}/moves` (AC-38): every move of the task, oldest first. */
+@Serializable
+data class MovesResponse(
+    val moves: List<MoveDto>,
+)
+
+/**
+ * An error answer with one fixed value per case and nothing about the
+ * account or its tasks, such as `invalid_nickname`. [result] is kept as text
+ * so a value from a newer server still parses.
+ */
+@Serializable
+data class ResultResponse(
+    val result: String,
+) {
+    companion object {
+        const val INVALID_CURSOR = "invalid_cursor"
+        const val NICKNAME_REQUIRED = "nickname_required"
+        const val INVALID_NICKNAME = "invalid_nickname"
+        const val INVALID_TOKEN = "invalid_token"
+        const val INVALID_REQUEST = "invalid_request"
+        const val INVALID_ACTIONS = "invalid_actions"
+        const val TOO_LARGE = "too_large"
+        const val NOT_FOUND = "not_found"
+        const val UNAUTHORIZED = "unauthorized"
+        const val INTERNAL_ERROR = "internal_error"
+    }
+}
+
+/**
+ * The body of every answer from `POST /auth/link` (AC-5): one fixed value per
+ * status (`link_sent`, `invalid_email`, `too_many_requests`,
+ * `mail_unavailable`), nothing about the address.
+ */
+@Serializable
+data class AuthLinkResponse(
+    val result: String,
+)

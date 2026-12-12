@@ -1,5 +1,7 @@
 package app.stow.server.routes
 
+import app.stow.api.AuthLinkResponse
+import app.stow.api.Routes
 import app.stow.server.auth.EmailAddresses
 import app.stow.server.auth.LinkRateLimiter
 import app.stow.server.auth.SignInLinks
@@ -14,8 +16,6 @@ import io.ktor.server.routing.post
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
-
-private const val PATH = "/auth/link"
 
 private val accepted = AuthLinkResponse("link_sent")
 private val invalidEmail = AuthLinkResponse("invalid_email")
@@ -50,8 +50,8 @@ fun Route.authLinkRoute(
     mailer: Mailer,
     mail: SignInMail,
 ) {
-    val linkBase = publicBaseUrl.trimEnd('/') + "/sign-in?token="
-    post(PATH) {
+    val linkBase = publicBaseUrl.trimEnd('/') + Routes.SIGN_IN + "?token="
+    post(Routes.AUTH_LINK) {
         val email = readEmail(call)
         when {
             email == null -> {

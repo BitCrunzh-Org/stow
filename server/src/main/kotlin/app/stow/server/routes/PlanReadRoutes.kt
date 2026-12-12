@@ -1,7 +1,8 @@
 package app.stow.server.routes
 
-import app.stow.api.MoveDto
-import app.stow.api.OccurrenceDto
+import app.stow.api.MovesResponse
+import app.stow.api.PushPreviewResponse
+import app.stow.api.ResultResponse
 import app.stow.server.actions.PlanReads
 import app.stow.server.auth.accountId
 import io.ktor.http.HttpStatusCode
@@ -10,26 +11,11 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 
-private val notFound = ResultResponse("not_found")
+private val notFound = ResultResponse(ResultResponse.NOT_FOUND)
 
 /** The longest task id a client may choose (AC-14). */
 private const val MAX_TASK_ID_LENGTH = 64
-
-/** The answer to `GET /api/push-preview` (AC-20). */
-@Serializable
-data class PushPreviewResponse(
-    val moves: List<MoveDto>,
-    val occurrences: List<OccurrenceDto>,
-    val staying: List<OccurrenceDto>,
-)
-
-/** The answer to `GET /api/tasks/{id}/moves` (AC-21). */
-@Serializable
-data class MovesResponse(
-    val moves: List<MoveDto>,
-)
 
 /**
  * `GET /api/push-preview` (AC-20): what pushing the rest of today would do at

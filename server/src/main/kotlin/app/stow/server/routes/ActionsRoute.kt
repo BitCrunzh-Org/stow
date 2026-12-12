@@ -1,6 +1,7 @@
 package app.stow.server.routes
 
-import app.stow.api.ActionResult
+import app.stow.api.ActionsResponse
+import app.stow.api.ResultResponse
 import app.stow.server.actions.ActionBatch
 import app.stow.server.actions.ActionService
 import app.stow.server.auth.accountId
@@ -10,17 +11,10 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 
-private val invalidActions = ResultResponse("invalid_actions")
-private val tooLarge = ResultResponse("too_large")
-private val unauthorized = ResultResponse("unauthorized")
-
-/** The answer to `POST /api/actions`: one result per action, in the order sent. */
-@Serializable
-data class ActionsResponse(
-    val results: List<ActionResult>,
-)
+private val invalidActions = ResultResponse(ResultResponse.INVALID_ACTIONS)
+private val tooLarge = ResultResponse(ResultResponse.TOO_LARGE)
+private val unauthorized = ResultResponse(ResultResponse.UNAUTHORIZED)
 
 /**
  * `POST /api/actions` with `{"actions": [...]}` (AC-13 … AC-16; ADR-0007).

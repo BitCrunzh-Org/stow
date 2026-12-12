@@ -1,5 +1,8 @@
 package app.stow.server.routes
 
+import app.stow.api.ResultResponse
+import app.stow.api.Routes
+import app.stow.api.SessionResponse
 import app.stow.server.auth.SessionCookie
 import app.stow.server.auth.SessionStore
 import app.stow.server.auth.SignIn
@@ -16,10 +19,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
-private val invalidRequest = ResultResponse("invalid_request")
-private val invalidToken = ResultResponse("invalid_token")
-private val nicknameRequired = ResultResponse("nickname_required")
-private val invalidNickname = ResultResponse("invalid_nickname")
+private val invalidRequest = ResultResponse(ResultResponse.INVALID_REQUEST)
+private val invalidToken = ResultResponse(ResultResponse.INVALID_TOKEN)
+private val nicknameRequired = ResultResponse(ResultResponse.NICKNAME_REQUIRED)
+private val invalidNickname = ResultResponse(ResultResponse.INVALID_NICKNAME)
 
 /**
  * `POST /auth/session` with `{"token": "<link token>", "nickname": "..."}`
@@ -45,7 +48,7 @@ fun Route.authSessionRoutes(
     signIn: SignIn,
     sessions: SessionStore,
 ) {
-    post("/auth/session") {
+    post(Routes.AUTH_SESSION) {
         val body = readJsonObject(call)
         val token = body?.string("token")
         if (body == null || token == null) {
@@ -72,7 +75,7 @@ fun Route.authSessionRoutes(
         }
     }
 
-    post("/auth/sign-out") {
+    post(Routes.AUTH_SIGN_OUT) {
         signOut(call, sessions)
     }
 }

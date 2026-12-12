@@ -1,5 +1,6 @@
 package app.stow.server.routes
 
+import app.stow.api.ResultResponse
 import app.stow.server.auth.Nicknames
 import app.stow.server.auth.accountId
 import app.stow.server.store.AccountStore
@@ -11,8 +12,8 @@ import io.ktor.server.routing.patch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val invalidNickname = ResultResponse("invalid_nickname")
-private val unauthorized = ResultResponse("unauthorized")
+private val invalidNickname = ResultResponse(ResultResponse.INVALID_NICKNAME)
+private val unauthorized = ResultResponse(ResultResponse.UNAUTHORIZED)
 
 /**
  * `GET /api/me` and `PATCH /api/me` (AC-10): the signed-in user's own email
