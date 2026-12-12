@@ -15,6 +15,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.longs.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
@@ -466,7 +467,9 @@ class AuthLinkRouteTest {
 
             postStreamed(body).answer() shouldBe invalid
 
-            withClue("bytes the client sent") { body.written.get() shouldBe 64L }
+            // The server answers on the header alone, so the client may not have
+            // finished writing its short start by then: at most 64 bytes went out.
+            withClue("bytes the client sent") { body.written.get() shouldBeLessThanOrEqual 64L }
             mailer.sent.shouldBeEmpty()
             countRows("sign_in_tokens") shouldBe 0
         }
