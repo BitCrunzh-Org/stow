@@ -23,12 +23,20 @@ if (isAndroidEnabled()) {
     val androidTarget = kotlinExtensions.findByName("android") ?: kotlinExtensions.getByName("androidLibrary")
     androidTarget.withGroovyBuilder {
         setProperty("namespace", "app.stow.${project.name}")
-        setProperty("compileSdk", ANDROID_COMPILE_SDK)
         setProperty("minSdk", ANDROID_MIN_SDK)
-    }
-    // The KMP library target in AGP 9.5 has no `compileSdkMinor`; set it only
-    // where the target offers it. The app (stow.android-app) always sets it.
-    if (androidTarget.javaClass.methods.any { it.name == "setCompileSdkMinor" }) {
-        androidTarget.withGroovyBuilder { setProperty("compileSdkMinor", ANDROID_COMPILE_SDK_MINOR) }
+        // The KMP library target has no `compileSdkMinor`; a minor API level is
+        // set with `compileSdk { version = release(37) { minorApiLevel = 1 } }`.
+        "compileSdk"(
+            Action<Any> {
+                withGroovyBuilder {
+                    val release =
+                        "release"(
+                            ANDROID_COMPILE_SDK,
+                            Action<Any> { withGroovyBuilder { setProperty("minorApiLevel", ANDROID_COMPILE_SDK_MINOR) } },
+                        )
+                    setProperty("version", release)
+                }
+            },
+        )
     }
 }
