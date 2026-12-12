@@ -40,3 +40,23 @@ internal fun expiresNow(
     if (task.anchored || doneBy == null || !dayEnded(input, doneBy)) return false
     return occurrence.status == OccurrenceStatus.WAITING || occurrence.status == OccurrenceStatus.PLANNED
 }
+
+/**
+ * True if [occurrence] is waiting because it was taken off today (AC-10 with
+ * the owner's answer to #39, AC-20): it went on the waiting list today from a
+ * slot on today, so it was pushed off today or its fixed time today passed.
+ * Such an occurrence is never placed later the same day, only from tomorrow on.
+ *
+ * The planner keeps no memory between runs, so this is read from the stored
+ * fields alone: the occurrence is Waiting, still dated today, and its
+ * [Occurrence.waitingSince] is today. Nothing else puts an occurrence dated
+ * today on the waiting list today: making room never moves one on today aside
+ * (AC-16), and one due from an earlier day keeps that earlier date.
+ */
+internal fun takenOffToday(
+    now: Now,
+    occurrence: Occurrence,
+): Boolean =
+    occurrence.status == OccurrenceStatus.WAITING &&
+        occurrence.date == now.date &&
+        occurrence.waitingSince?.date == now.date
