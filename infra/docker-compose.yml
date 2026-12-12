@@ -1,0 +1,73 @@
+# Stow self-hosting stack (AC-24; ADR-0010). See README.md in this folder.
+#
+#   cp .env.example .env               # then fill in .env
+#   docker compose up -d               # with your existing MariaDB (STOW_DB_URL)
+#   docker compose --profile mariadb up -d   # with the bundled MariaDB
+#
+# Settings and passwords come from .env; none are written here (design §8.8).
+
+services:
+  stow:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    env_file: .env
+    restart: unless-stopped
+    # Only on this machine, for a reverse proxy that runs on the host (for
+    # example the NAS's own). Everyone else reaches the server through Caddy.
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - stow-logs:/var/log/stow
+    depends_on:
+      mariadb:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health | grep -q '\"databaseReachable\":true'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  mariadb:
+    image: mariadb:11.4
+    profiles:
+      - mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: stow
+      MARIADB_USER: ${STOW_DB_USER}
+      MARIADB_PASSWORD: ${STOW_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    # Only the domain; Caddy never gets the server's passwords.
+    environment:
+      STOW_DOMAIN: ${STOW_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - stow
+
+volumes:
+  stow-logs:
+  mariadb-data:
+  caddy-data:
+  caddy-config:
