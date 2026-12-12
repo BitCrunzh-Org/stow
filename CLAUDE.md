@@ -65,6 +65,7 @@ context, so tests are derived from the spec and not from the implementation.
   same PR.
 - ADRs 0002–0012 were accepted by the owner on 2026-12-09 (PR #6); implementation may start, one task per PR.
 - ADR-0013 (Android app in the first trial) was accepted by the owner on 2026-12-11.
+- ADR-0014 (test-only JVM targets, Android build switch) was accepted by the owner on 2026-12-12.
 
 ## Architecture rules
 
