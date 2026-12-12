@@ -24,7 +24,11 @@ if (isAndroidEnabled()) {
     androidTarget.withGroovyBuilder {
         setProperty("namespace", "app.stow.${project.name}")
         setProperty("compileSdk", ANDROID_COMPILE_SDK)
-        setProperty("compileSdkMinor", ANDROID_COMPILE_SDK_MINOR)
         setProperty("minSdk", ANDROID_MIN_SDK)
+    }
+    // The KMP library target in AGP 9.5 has no `compileSdkMinor`; set it only
+    // where the target offers it. The app (stow.android-app) always sets it.
+    if (androidTarget.javaClass.methods.any { it.name == "setCompileSdkMinor" }) {
+        androidTarget.withGroovyBuilder { setProperty("compileSdkMinor", ANDROID_COMPILE_SDK_MINOR) }
     }
 }
