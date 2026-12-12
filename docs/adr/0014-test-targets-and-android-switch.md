@@ -37,6 +37,7 @@ screens in `shared/ui`.
    given; `-Pstow.android=false` turns it off. GitHub's Linux runners have
    the SDK, so CI always builds and tests Android in the `build` job. The
    sandbox leaves Android out and still runs every other check.
+   *Note 2026-12-12: with AGP 9 the shared modules use the KMP Android library plugin (`com.android.kotlin.multiplatform.library`) instead of `androidTarget`; Compose Multiplatform 1.13 requires AGP 9.1+, Gradle 9.6, compileSdk 37.1.*
 3. iOS stays as it is: compiled and tested on macOS only (a macOS CI job
    added by the owner).
 

@@ -17,6 +17,7 @@ distribution only covered the iPhone.
 - Android is built with the **Android Gradle Plugin** and the Android SDK
   (`androidTarget` in the shared modules, `apps/android` shell). Minimum SDK
   26 (Android 8.0); target the newest stable SDK.
+  *Note 2026-12-12: with AGP 9 the shared modules use the KMP Android library plugin (`com.android.kotlin.multiplatform.library`) instead of `androidTarget`; Compose Multiplatform 1.13 requires AGP 9.1+, Gradle 9.6, compileSdk 37.1.*
 - Reminders use NotificationManager and AlarmManager (ADR-0008). On Android 14
   and later the app asks for the exact-alarm permission, and it asks for the
   notification permission on Android 13 and later.

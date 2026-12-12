@@ -95,7 +95,7 @@ BSD or similar, and must not send data to third parties.
 | Purpose | Library | Licence |
 | --- | --- | --- |
 | Language | Kotlin 2.5 (Multiplatform: JVM, Android, iOS, Wasm) | Apache-2.0 |
-| Build | Gradle with Kotlin DSL and version catalog; JDK 21 | Apache-2.0 |
+| Build | Gradle 9.6 with Kotlin DSL and version catalog; JDK 21 | Apache-2.0 |
 | UI | Compose Multiplatform (Android, iOS stable; web beta) | Apache-2.0 |
 | Navigation, view models | JetBrains Navigation Compose and Lifecycle ViewModel for Multiplatform | Apache-2.0 |
 | Dependency injection | Koin | Apache-2.0 |
@@ -117,4 +117,4 @@ BSD or similar, and must not send data to third parties.
 | Tests | kotlin.test, JUnit 5 (JVM), Kotest assertions, Compose UI tests, Testcontainers (MariaDB), Maestro (phone end-to-end) | Apache-2.0 / EPL-2.0 / MIT |
 | Lint and format | ktlint (via Spotless), detekt | MIT / Apache-2.0 |
 | iPhone builds | Xcode on a macOS runner, fastlane to TestFlight | MIT |
-| Android builds | Android Gradle Plugin and Android SDK on a Linux runner, signed release APK downloaded from the owner's server ([ADR-0013](adr/0013-android-in-trial.md)); Android targets are built only where an Android SDK is present ([ADR-0014](adr/0014-test-targets-and-android-switch.md)) | Apache-2.0 |
+| Android builds | Android Gradle Plugin 9 (KMP Android library plugin in the shared modules, built-in Kotlin in the app) and Android SDK on a Linux runner, signed release APK downloaded from the owner's server ([ADR-0013](adr/0013-android-in-trial.md)); Android targets are built only where an Android SDK is present ([ADR-0014](adr/0014-test-targets-and-android-switch.md)) | Apache-2.0 |

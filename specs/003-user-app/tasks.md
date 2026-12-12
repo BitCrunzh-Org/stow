@@ -6,11 +6,9 @@ then implementer. **Runs in** says where the task's tests can run: *sandbox*
 and Google's Maven repository), *macOS* (a Mac or the macOS CI job). A task
 that runs only in CI or on macOS is done when that check is green.
 
-A task marked **blocked on OQ-n** waits for the owner's answer to that open
-question in `spec.md`; if the answer differs from the recommendation, the
-spec is changed first (`spec-change` PR by the owner) and the task follows
-it. T-31 to T-33 may be done as soon as their question is answered, before
-the screens that use them.
+All open questions were answered on 2026-12-12. A task marked **needs
+T-n** waits for that task to merge. The server tasks T-30, T-31 and T-35
+to T-37 may be done before the screens that use them.
 
 ### Foundations
 
@@ -20,7 +18,7 @@ the screens that use them.
       Ktor client, SQLDelight, kotlinx-coroutines, activity-compose); the
       ADR-0014 JVM test target and Android switch in the convention
       plugins; empty modules that compile; dependency-direction test;
-      `docs/architecture.md` layout line updated. **Blocked on OQ-10.**
+      `docs/architecture.md` layout line updated.
       *(AC-1, AC-4)* — runs in: sandbox (non-Android), CI
 - [x] **T-2 API types for the client** — move the request and response
       types from `app.stow.server.routes` to `shared/api` (`Requests.kt`,
@@ -70,21 +68,25 @@ the screens that use them.
 
 - [ ] **T-11 Next, Postpone choices and view prefs** — which task is next,
       "Then:", done count, "Nothing more today"; postpone choices per task
-      kind and the action each sends (OQ-2, OQ-3 recommended answers);
-      local snooze for tasks open for the day; detail switches with the
-      *Views* table defaults, start view, hidden views. *(AC-21, AC-22,
-      AC-23, AC-24, AC-35 logic)* — runs in: sandbox, CI
+      kind and the action each sends (Another day → `PostponeToAnotherDay`,
+      not for Anchored); local snooze for tasks open for the day; detail
+      switches with the *Views* table defaults, start view, hidden views,
+      read from the synced view settings. **Needs T-31, T-36.** *(AC-21,
+      AC-22, AC-23, AC-24, AC-35 logic)* — runs in: sandbox, CI
 - [ ] **T-12 Today logic** — list groups, calendar items (busy blocks with
       rest, fixed tasks, open strip), day load through `Planner.dayLoad`,
       push button visibility, "Earlier, not marked" candidates. *(AC-25,
       AC-26, AC-27, AC-28 visibility, AC-40)* — runs in: sandbox, CI
 - [ ] **T-13 Week, lists and moves logic** — day rows with counts, load and
       birthdays; hand-move rules with the Anchored ask; waiting list;
-      expired list with reasons and filters; moved marks and history rows.
+      expired list of the last 30 days with reasons and filters; moved
+      marks and history rows.
       *(AC-30 … AC-34, AC-38)* — runs in: sandbox, CI
 - [ ] **T-14 Task form logic** — add/edit form state from type defaults,
-      validation, recent titles, "Only this time" vs series, anchor and
-      private toggles to actions. *(AC-36, AC-37)* — runs in: sandbox, CI
+      validation, recent titles, "Only this time" (`EditOccurrence`, plus
+      `MoveByHand` for a new day or time) vs series, anchor and private
+      toggles to actions. **Needs T-35.** *(AC-36, AC-37, AC-48 client)* —
+      runs in: sandbox, CI
 - [ ] **T-15 Push flow** — preview from the server after flushing the
       queue, local fallback offline or after 3 seconds, preview text parts,
       confirm, same-day undo (cancel pending or `UndoMoves`). *(AC-28,
@@ -122,7 +124,7 @@ the screens that use them.
       with the Anchored ask, waiting line and list. *(AC-30, AC-31, AC-32)*
       — runs in: CI
 - [ ] **T-24 Expired list, moved mark and history** — expired line, list
-      and filters, re-plan and let go, moved mark, history with Undo.
+      and filters, re-plan, moved mark, history with Undo.
       *(AC-33, AC-34, AC-38)* — runs in: CI
 - [ ] **T-25 Add and edit task sheet** — title with keyboard, day chips,
       type icons, Add time, More (all fields but the two helper fields),
@@ -132,31 +134,33 @@ the screens that use them.
       Unanchor, Make private or shared, History, Delete, Undo; "Earlier, not
       marked" group. *(AC-37, AC-39, AC-40)* — runs in: CI
 - [ ] **T-27 View settings** — start view, hidden views, calendar switch,
-      detail switches per view with a live preview. *(AC-21, AC-35)* — runs
-      in: CI
+      detail switches per view with a live preview, saved with
+      `UpdateViewSettings`. *(AC-21, AC-35, AC-49 UI)* — runs in: CI
 - [ ] **T-28 Plan settings and account** — day limits, waking hours, busy
-      time with pauses, planner settings, time zone shown, nickname, sign
-      out. *(AC-9, AC-10, AC-41)* — runs in: CI
+      time with title, Private and pauses, planner settings, time zone
+      shown, nickname, sign out. **Needs T-37.** *(AC-9, AC-10, AC-41,
+      AC-50 UI)* — runs in: CI
 - [ ] **T-29 Privacy, text and accessibility checks** — scan tests: no
       hard-coded user-facing strings in screens, no logging of task text or
       tokens, no analytics or crash SDKs in the dependency list; every
       icon-only control has a label; font scaling test. *(AC-4, AC-42,
       AC-43, AC-45)* — runs in: sandbox (client), CI (ui, apps)
 
-### Server additions (only with the owner's answers)
+### Server, API and planner additions (owner answers 2026-12-12)
 
 - [ ] **T-30 Sign-in link files** — `/.well-known/apple-app-site-association`
       and `/.well-known/assetlinks.json` from optional environment
       variables, `/sign-in` fallback page that never echoes the token,
-      `.env.example` and self-hosting notes. **Blocked on OQ-1.** *(AC-7)* —
+      `.env.example` and self-hosting notes. *(AC-7, AC-51)* —
       runs in: sandbox (with a DB), CI
-- [ ] **T-31 Postpone to another day** — new action in `shared/api`,
-      planner function for one occurrence from tomorrow with its move
-      reason, server action with the Anchored guard. **Blocked on OQ-2.**
-      *(AC-24)* — runs in: sandbox (with a DB), CI
-- [ ] **T-32 Let an expired task go** — new action and occurrence field
-      (with a default), server action, list filter. **Blocked on OQ-5.**
-      *(AC-33)* — runs in: sandbox (with a DB), CI
+- [ ] **T-31 Postpone to another day** — `PostponeToAnotherDay` in
+      `shared/api`, `MoveReasonDto.POSTPONED`, `Planner.postponeToAnotherDay`
+      (one occurrence by the push rules from tomorrow, waiting list when
+      there is no room, Anchored refused), server action with the Anchored
+      and status guards, move with actor USER and Undo. *(AC-24, AC-47)* —
+      runs in: sandbox (with a DB), CI
+- [ ] ~~**T-32 Let an expired task go**~~ — dropped: the owner chose to show
+      only the last 30 days and no "Let it go" (OQ-5 c, AC-33).
 
 ### Owner-only and manual
 
@@ -173,3 +177,22 @@ the screens that use them.
       for it in `e2e/maestro/` (layout updated in `docs/architecture.md`);
       the owner runs it on both phones. Not a tester build: the trial gate
       still holds. *(AC-46)* — *manual*
+
+### Added after the owner's answers (2026-12-12)
+
+- [ ] **T-35 Per-occurrence edits** — `EditOccurrence` in `shared/api`,
+      `OccurrenceOverridesDto` on `OccurrenceDto` (default null),
+      migration `V4__occurrence_overrides.sql`, server action with limits as
+      `AddTask`, overrides in the change feed, a series `EditTask` keeps the
+      overridden fields of that time; the planner uses an override's energy
+      and duration for that day. *(AC-48)* — runs in: sandbox (with a DB),
+      CI
+- [ ] **T-36 View settings on the server** — `ViewSettingsDto` with the
+      *Views* defaults, `UpdateViewSettings`, table `view_settings`
+      (migration `V5__view_settings.sql`), change feed entry, defaults for a
+      new account. *(AC-49)* — runs in: sandbox (with a DB), CI
+- [ ] **T-37 Busy time title and Private** — `BusyBlockDto.title` (≤ 60,
+      optional) and `private` with defaults, validation in `ActionBatch`,
+      stored in the existing busy-blocks JSON; pure `forHelper(busyBlock)`
+      in `shared/domain` that drops a private block's title, with a test;
+      no busy title in logs. *(AC-50)* — runs in: sandbox (with a DB), CI
