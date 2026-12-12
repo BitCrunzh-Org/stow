@@ -3,3 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     id("stow.root-lint")
 }
+
+// The build-logic unit tests (the Android switch, ADR-0014) run in `./gradlew check`.
+tasks.named("check") {
+    dependsOn(gradle.includedBuild("build-logic").task(":test"))
+}
