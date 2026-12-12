@@ -23,14 +23,26 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import kotlinx.datetime.DayOfWeek
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.test.Test
 
 /**
  * T-7 (AC-15, AC-16, AC-17): UpdatePlanSettings stores plan settings, day
  * limits, waking hours, busy time and the time zone.
  * Scenarios and the contract are described on [PlanServerTest].
+ *
+ * T-7a (AC-17, PR #56 review): the time zone is an IANA region name (a
+ * tz database id such as `Europe/Copenhagen`, `UTC` or `Etc/GMT-2`). A
+ * fixed offset or offset-style id that is not in the tz database (`+02:00`,
+ * `Z`, `GMT+1`, `UTC+01:00`, `UT+01:00`) or an unknown name makes the whole
+ * request `400 {"result":"invalid_actions"}`, like any other refused value:
+ * nothing in the request is applied, the stored settings stay and the action
+ * id is not used up.
  */
 class PlanSettingsActionTest : PlanServerTest() {
     // ---- UpdatePlanSettings ----
@@ -124,4 +136,63 @@ class PlanSettingsActionTest : PlanServerTest() {
             }
             plans.settings(alice.id) shouldBe plan
         }
+
+    // ---- T-7a: IANA time zones only ----
+
+    @Test
+    fun `AC-17 a time zone that is not an IANA region name gets 400 invalid_actions and the settings stay`() =
+        withServer {
+            val alice = signedIn(plan)
+            val notIana =
+                listOf("+02:00", "-05:00", "Z", "GMT+1", "UTC+01:00", "UT+01:00", "GMT+01:00", "Mars/Olympus_Mons", "")
+
+            notIana.forEachIndexed { i, zone ->
+                withClue("time zone '$zone'") {
+                    val action = Action.UpdatePlanSettings("z$i", plan.copy(timeZone = zone))
+                    val response = postActions(alice.token, action)
+                    response.status shouldBe HttpStatusCode.BadRequest
+                    Json.parseToJsonElement(response.bodyAsText()) shouldBe invalidActions
+                }
+            }
+            plans.settings(alice.id) shouldBe plan
+        }
+
+    @Test
+    fun `AC-17 a refused time zone uses up no action id and applies nothing else in the request`() =
+        withServer {
+            val alice = signedIn(plan)
+            val moved = settings(timeZone = "Europe/Oslo", tasksPerDay = 3)
+
+            val refused =
+                postActions(
+                    alice.token,
+                    Action.UpdatePlanSettings("c1", moved),
+                    Action.UpdatePlanSettings("c2", plan.copy(timeZone = "+01:00")),
+                )
+            refused.status shouldBe HttpStatusCode.BadRequest
+            plans.settings(alice.id) shouldBe plan
+
+            postActions(alice.token, Action.UpdatePlanSettings("c2", moved)).results() shouldContainExactly
+                listOf(applied("c2"))
+            plans.settings(alice.id) shouldBe moved
+        }
+
+    @Test
+    fun `AC-17 IANA time zone names are accepted and stored exactly as sent`() =
+        withServer {
+            val alice = signedIn(plan)
+            val iana =
+                listOf("UTC", "Etc/GMT-2", "Etc/UTC", "America/Argentina/Buenos_Aires", "Asia/Kolkata", "Europe/Oslo")
+
+            iana.forEachIndexed { i, zone ->
+                withClue("time zone '$zone'") {
+                    val sent = plan.copy(timeZone = zone)
+                    postActions(alice.token, Action.UpdatePlanSettings("z$i", sent)).results() shouldContainExactly
+                        listOf(applied("z$i"))
+                    plans.settings(alice.id) shouldBe sent
+                }
+            }
+        }
+
+    private val invalidActions = buildJsonObject { put("result", "invalid_actions") }
 }

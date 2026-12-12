@@ -54,6 +54,8 @@ import kotlin.test.BeforeTest
  * - Occurrences are named by task id and repeat date. One the account does
  *   not have (no such task, another account's task, or a date the task's rule
  *   never gave) gets `Rejected(TASK_NOT_FOUND)`, for every action that names one.
+ *   Before the account has plan settings, an action naming a task it has gets
+ *   `Rejected(NOT_APPLICABLE)` instead (T-7a, `NoPlanSettingsYetTest`).
  * - `MarkDone` / `MarkSkipped` set the status to Done / Skipped, also for a
  *   Missed or Waiting occurrence and up to 7 days back (the late-marking
  *   limit: today minus 7 days is still allowed). Older gets `TOO_LATE`.
@@ -71,8 +73,11 @@ import kotlin.test.BeforeTest
  *   the occurrence to where it is put back. A move id the account does not
  *   have is rejected, the same way for another account's move.
  * - `ReplanExpired` applies only to an Expired occurrence (else
- *   `NOT_APPLICABLE`) and puts it back in the plan.
- * - `UpdatePlanSettings` stores the settings exactly as sent.
+ *   `NOT_APPLICABLE`) and puts it back in the plan, only this time: that
+ *   occurrence ignores its Done by date and the task keeps it (T-7a,
+ *   `ReplanExpiredOnlyThisTimeTest`).
+ * - `UpdatePlanSettings` stores the settings exactly as sent; a time zone
+ *   that is not an IANA region name gets 400 (T-7a, `PlanSettingsActionTest`).
  * - Each of these actions is recorded for idempotency: sent again with the
  *   same id, it gets its first result and is not applied again.
  */
