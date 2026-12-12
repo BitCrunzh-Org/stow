@@ -3,6 +3,16 @@ rootProject.name = "stow"
 pluginManagement {
     includeBuild("build-logic")
     repositories {
+        // build-logic puts AGP on the build classpath when the Android switch
+        // is on, so plugin resolution needs Google's Maven too (ADR-0014).
+        google {
+            content {
+                includeGroupByRegex("androidx\\..*")
+                includeGroupByRegex("com\\.android(\\..*)?")
+                includeGroupByRegex("com\\.google\\.android(\\..*)?")
+                includeGroupByRegex("com\\.google\\.testing\\.platform")
+            }
+        }
         gradlePluginPortal()
         mavenCentral()
     }
