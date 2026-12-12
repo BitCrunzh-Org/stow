@@ -55,6 +55,9 @@ object Planner {
      * when it cannot otherwise be placed in time (AC-16). One with no slot goes
      * on its Done by day if it has one today or later (AC-18), else it waits
      * (AC-17); one already waiting keeps the time it started waiting.
+     * One taken off today (pushed, or its fixed time passed) that is still
+     * waiting is never placed later the same day, only from tomorrow on
+     * (AC-10 with the owner's answer to #39, AC-20; see [takenOffToday]).
      * A repeating occurrence is never placed onto or past its next repeat, nor
      * within its cancel near next repeat days of it; one that only fits there
      * is cancelled when that setting is on (AC-19).
@@ -115,6 +118,15 @@ private class Replan(
     private val keepsSlidingAsked = input.keepsSlidingAsked.toMutableSet()
     private val isExpiring: (Int) -> Boolean = { expiresNow(input, taskAt(it), working[it]) }
     private val limitAt: (Int) -> RepeatLimit? = { repeatLimit(taskAt(it), working[it], input.settings) }
+
+    /**
+     * The first day the occurrence at an index may be placed on: [firstDay], or
+     * tomorrow if it was taken off today (AC-10, #39, AC-20, see [takenOffToday]).
+     */
+    private val firstDayFor: (Int) -> LocalDate = {
+        val tomorrow = input.now.date.plus(1, DateTimeUnit.DAY)
+        if (takenOffToday(input.now, working[it])) maxOf(firstDay, tomorrow) else firstDay
+    }
 
     /** Indices of fixed-time occurrences due because their time passed (AC-10, #17 and #18). */
     private val missed = mutableSetOf<Int>()
@@ -197,7 +209,7 @@ private class Replan(
     ): Slot? {
         val others = input.copy(occurrences = working.filterIndexed { i, _ -> i != index })
         val missedSlot = if (index in missed) input.occurrences[index].let { Slot(it.date, it.time) } else null
-        return findSlot(others, taskAt(index), firstDay, missedSlot, lastDay)
+        return findSlot(others, taskAt(index), firstDayFor(index), missedSlot, lastDay)
     }
 
     private fun place(index: Int) {
@@ -225,8 +237,8 @@ private class Replan(
      * (AC-19), and records why. With no slot, a repeating occurrence with cancel
      * near next repeat on that fits only too close to, on or after its next
      * occurrence is cancelled instead (owner answer to #25). Otherwise it goes
-     * on its Done by day if that is [firstDay] or later and within its repeat
-     * limit (AC-18), or else to the waiting list (AC-17); one already waiting
+     * on its Done by day if that is its first day ([firstDayFor]) or later
+     * and within its repeat limit (AC-18), or else to the waiting list (AC-17); one already waiting
      * then stays as it is, with no new move. The move's signals (AC-23) are
      * recorded with it.
      */
@@ -237,13 +249,14 @@ private class Replan(
     ) {
         val from = working[index]
         val limit = limitAt(index)
+        val earliest = firstDayFor(index)
         if (slot == null && limit?.cancelNear == true && nearestFor(index, null) != null) {
             cancel(index, MoveReason.NearNextRepeat(limit.nextDate))
             return
         }
         val target =
             slot ?: doneByFallback(input.now, taskAt(index), from)?.takeIf {
-                it.date >= firstDay && (limit == null || it.date <= limit.lastDay)
+                it.date >= earliest && (limit == null || it.date <= limit.lastDay)
             }
         if (target == null && from.status == OccurrenceStatus.WAITING) return
         if (target == null) {
