@@ -12,17 +12,17 @@ plugins {
 }
 
 if (isAndroidEnabled()) {
-    // Applied by id and configured without AGP types, so build-logic compiles
-    // where AGP is not on its classpath (the agent sandbox).
-    pluginManager.apply("com.android.library")
-    extensions.getByName("android").withGroovyBuilder {
+    // AGP 9's Kotlin Multiplatform library plugin; it replaces
+    // `com.android.library` + `androidTarget()`, and its target is configured
+    // in `kotlin { android { } }`. Applied by id and configured without AGP
+    // types, so build-logic compiles where AGP is not on its classpath (the
+    // agent sandbox).
+    pluginManager.apply("com.android.kotlin.multiplatform.library")
+    val kotlinExtensions = (extensions.getByType<KotlinMultiplatformExtension>() as ExtensionAware).extensions
+    val androidTarget = kotlinExtensions.findByName("android") ?: kotlinExtensions.getByName("androidLibrary")
+    androidTarget.withGroovyBuilder {
         setProperty("namespace", "app.stow.${project.name}")
         setProperty("compileSdk", ANDROID_COMPILE_SDK)
-        "defaultConfig" {
-            setProperty("minSdk", ANDROID_MIN_SDK)
-        }
-    }
-    extensions.configure<KotlinMultiplatformExtension> {
-        androidTarget()
+        setProperty("minSdk", ANDROID_MIN_SDK)
     }
 }

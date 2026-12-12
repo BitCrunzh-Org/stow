@@ -13,9 +13,9 @@ plugins {
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
 // Applied by id and configured without AGP types, so build-logic compiles
-// where AGP is not on its classpath (the agent sandbox).
+// where AGP is not on its classpath (the agent sandbox). AGP 9 compiles Kotlin
+// itself (built-in Kotlin), so `org.jetbrains.kotlin.android` is not applied.
 pluginManager.apply("com.android.application")
-pluginManager.apply("org.jetbrains.kotlin.android")
 pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
 extensions.getByName("android").withGroovyBuilder {
     setProperty("namespace", "app.stow.android")

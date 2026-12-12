@@ -17,8 +17,9 @@ junit = "5.14.5"
 kotest = "6.2.7"
 testcontainers = "2.0.5"
 angus-mail = "2.0.5"
-# Slice 003 user app (plan 003 "Libraries"). AGP stays on 8.x: AGP 9 needs Gradle 9.
-agp = "8.13.0"
+# Slice 003 user app (plan 003 "Libraries"). Compose Multiplatform 1.13 needs
+# AGP 9.1+ and compileSdk 37; AGP 9.5 needs Gradle 9.6+.
+agp = "9.5.3"
 compose-multiplatform = "1.13.0"
 androidx-navigation = "2.10.0"
 androidx-lifecycle = "2.11.0"
