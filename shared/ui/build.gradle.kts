@@ -8,6 +8,8 @@ kotlin {
     // Compose's Wasm runtime (Skiko) loads only in a browser, not in Node.js,
     // so this module's Wasm tests run in headless Chrome instead of Node.
     wasmJs {
+        // Compose UI tests need a webpack bundle to load Skiko (CMP-4906).
+        binaries.executable()
         browser {
             testTask {
                 useKarma {
