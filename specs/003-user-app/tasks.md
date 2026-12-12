@@ -22,7 +22,7 @@ the screens that use them.
       plugins; empty modules that compile; dependency-direction test;
       `docs/architecture.md` layout line updated. **Blocked on OQ-10.**
       *(AC-1, AC-4)* — runs in: sandbox (non-Android), CI
-- [ ] **T-2 API types for the client** — move the request and response
+- [x] **T-2 API types for the client** — move the request and response
       types from `app.stow.server.routes` to `shared/api` (`Requests.kt`,
       `Responses.kt`), add `Routes.kt`; server imports them; JSON round
       trips; no behaviour change. *(supports AC-5, AC-6, AC-10, AC-14,

@@ -1,5 +1,6 @@
 package app.stow.server.routes
 
+import app.stow.api.ResultResponse
 import app.stow.server.auth.accountId
 import app.stow.server.sync.ChangeFeedService
 import io.ktor.http.HttpStatusCode
@@ -9,7 +10,7 @@ import io.ktor.server.routing.get
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val invalidCursor = ResultResponse("invalid_cursor")
+private val invalidCursor = ResultResponse(ResultResponse.INVALID_CURSOR)
 
 /**
  * `GET /api/changes` and `GET /api/changes?since=<cursor>` (AC-19,
