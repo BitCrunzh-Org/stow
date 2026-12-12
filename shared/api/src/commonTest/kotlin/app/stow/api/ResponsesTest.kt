@@ -32,7 +32,7 @@ class ResponsesTest {
         )
 
     @Test
-    fun `AC-14 ActionsResponse is written as a results list with one typed result per action, in order`() {
+    fun `AC-14 ActionsResponse is written as a results list with one typed result per action in order`() {
         assertEquals(
             json(
                 """{"results":[
@@ -46,7 +46,7 @@ class ResponsesTest {
     }
 
     @Test
-    fun `AC-14 ActionsResponse survives a JSON round trip, including an empty list`() {
+    fun `AC-14 ActionsResponse survives a JSON round trip including an empty list`() {
         listOf(ActionsResponse(someResults), ActionsResponse(emptyList())).forEach { response ->
             assertEquals(response, roundTrip(ActionsResponse.serializer(), response))
         }
@@ -88,7 +88,7 @@ class ResponsesTest {
         )
 
     @Test
-    fun `AC-28 PushPreviewResponse is written as moves, occurrences and staying in the shared DTO formats`() {
+    fun `AC-28 PushPreviewResponse is written as moves occurrences and staying in the shared DTO formats`() {
         val obj = jsonObjectOf(PushPreviewResponse.serializer(), preview)
         assertEquals(setOf("moves", "occurrences", "staying"), obj.keys)
         assertEquals(StowJson.encodeToJsonElement(moveList, allMoves), obj.getValue("moves"))
@@ -100,7 +100,7 @@ class ResponsesTest {
     }
 
     @Test
-    fun `AC-28 PushPreviewResponse survives a JSON round trip, including an empty preview`() {
+    fun `AC-28 PushPreviewResponse survives a JSON round trip including an empty preview`() {
         listOf(preview, PushPreviewResponse(emptyList(), emptyList(), emptyList())).forEach { response ->
             assertEquals(response, roundTrip(PushPreviewResponse.serializer(), response))
         }
@@ -116,7 +116,7 @@ class ResponsesTest {
     }
 
     @Test
-    fun `AC-38 MovesResponse survives a JSON round trip, including no moves`() {
+    fun `AC-38 MovesResponse survives a JSON round trip including no moves`() {
         listOf(MovesResponse(allMoves), MovesResponse(emptyList())).forEach { response ->
             assertEquals(response, roundTrip(MovesResponse.serializer(), response))
         }

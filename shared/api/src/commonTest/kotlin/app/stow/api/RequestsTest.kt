@@ -99,7 +99,7 @@ class RequestsTest {
         )
 
     @Test
-    fun `AC-14 ActionsRequest is written as an actions list in the shared action format, in order`() {
+    fun `AC-14 ActionsRequest is written as an actions list in the shared action format in order`() {
         val obj = jsonObjectOf(ActionsRequest.serializer(), ActionsRequest(actions = someActions))
         assertEquals(setOf("actions"), obj.keys)
         assertEquals(
@@ -123,7 +123,7 @@ class RequestsTest {
     }
 
     @Test
-    fun `AC-14 ActionsRequest survives a JSON round trip, including an empty list`() {
+    fun `AC-14 ActionsRequest survives a JSON round trip including an empty list`() {
         listOf(ActionsRequest(someActions), ActionsRequest(emptyList())).forEach { request ->
             assertEquals(request, roundTrip(ActionsRequest.serializer(), request))
         }
