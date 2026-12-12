@@ -59,7 +59,8 @@ internal fun findRoom(
 ): Room? {
     val tasksById = input.tasks.associateBy { it.id }
     val taskOf = { occurrence: Occurrence ->
-        tasksById[occurrence.taskId] ?: error("No task for occurrence ${occurrence.taskId.value}")
+        val task = tasksById[occurrence.taskId] ?: error("No task for occurrence ${occurrence.taskId.value}")
+        task.forOccurrence(occurrence)
     }
     val task = taskOf(working[placing])
     val firstDay = input.now.date.plus(1, DateTimeUnit.DAY)

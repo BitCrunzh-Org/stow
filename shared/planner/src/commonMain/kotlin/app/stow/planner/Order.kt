@@ -12,13 +12,15 @@ import app.stow.domain.Task
  * before one without; then the most times moved; then lower energy first;
  * then planned order: the earlier old date, then the earlier old time, with an
  * occurrence open for the day after the fixed-time ones on the same date.
- * Occurrences equal on all of these compare as equal, so a stable sort keeps
- * their input order.
+ * An occurrence that ignores its Done by date counts as one without (see
+ * [forOccurrence]). Occurrences equal on all of these compare as equal, so a
+ * stable sort keeps their input order.
  */
 internal fun placementOrder(tasks: List<Task>): Comparator<Occurrence> {
     val tasksById = tasks.associateBy { it.id }
     val taskOf = { occurrence: Occurrence ->
-        tasksById[occurrence.taskId] ?: error("No task for occurrence ${occurrence.taskId.value}")
+        val task = tasksById[occurrence.taskId] ?: error("No task for occurrence ${occurrence.taskId.value}")
+        task.forOccurrence(occurrence)
     }
     return compareByDescending<Occurrence> { taskOf(it).priority }
         .thenBy(nullsLast()) { taskOf(it).doneBy }

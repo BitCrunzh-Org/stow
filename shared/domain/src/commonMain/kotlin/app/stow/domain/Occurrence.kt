@@ -20,6 +20,10 @@ enum class OccurrenceStatus { PLANNED, DONE, SKIPPED, MOVED, CANCELLED, WAITING,
  * on the waiting list (AC-17); [notMoved] is the "Not moved" mark (AC-14).
  * [postponedTo] is the last time the reminder was postponed to, null if never;
  * the grace period starts there instead of at [time] (AC-11).
+ * [ignoresDoneBy] marks an occurrence the user re-planned by hand after it
+ * expired, "only this time" (spec 002 AC-15, #57): it is planned as if its
+ * task had no Done by date and never expires again; the task and its other
+ * occurrences keep the date.
  */
 data class Occurrence(
     val taskId: TaskId,
@@ -31,6 +35,7 @@ data class Occurrence(
     val waitingSince: LocalDateTime? = null,
     val notMoved: Boolean = false,
     val postponedTo: LocalTime? = null,
+    val ignoresDoneBy: Boolean = false,
 ) {
     init {
         require(moveCount >= 0) { "Move count cannot be negative" }

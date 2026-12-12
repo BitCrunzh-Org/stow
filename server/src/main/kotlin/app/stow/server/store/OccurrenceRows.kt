@@ -124,6 +124,7 @@ internal object OccurrenceRows {
         this[Occurrences.waitingSince] = occurrence.waitingSince
         this[Occurrences.notMoved] = occurrence.notMoved
         this[Occurrences.postponedTo] = occurrence.postponedTo
+        this[Occurrences.ignoresDoneBy] = occurrence.ignoresDoneBy
         this[Occurrences.updatedAt] = now
     }
 
@@ -140,5 +141,6 @@ internal object OccurrenceRows {
             waitingSince = this[Occurrences.waitingSince],
             notMoved = this[Occurrences.notMoved],
             postponedTo = this[Occurrences.postponedTo],
+            ignoresDoneBy = this[Occurrences.ignoresDoneBy],
         )
 }

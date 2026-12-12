@@ -38,6 +38,9 @@ object ActionBatch {
     /** The longest look-ahead the server plans for, in days. */
     private const val MAX_LOOK_AHEAD_DAYS = 366
 
+    /** The tz database region ids the JVM knows, such as `Europe/Copenhagen`, `UTC` and `Etc/GMT-2`. */
+    private val REGION_IDS: Set<String> = ZoneId.getAvailableZoneIds().toSet()
+
     /** Upper bounds keep day and minute arithmetic on these settings from overflowing. */
     private const val MAX_GRACE_MINUTES = 1440
     private const val MAX_SETTING_DAYS = 366
@@ -112,18 +115,19 @@ object ActionBatch {
         }
 
     /**
-     * Whether [settings] are ones the domain accepts, with a time zone the
-     * server knows (AC-17), a look-ahead of at most [MAX_LOOK_AHEAD_DAYS], bounded
-     * day and minute counts,
-     * and whose nested parts fit their `TEXT` columns.
+     * Whether [settings] are ones the domain accepts, with a time zone that
+     * is an IANA region name the server knows (AC-17, PR #56 review; no fixed
+     * offsets such as `+02:00`), a look-ahead of at most [MAX_LOOK_AHEAD_DAYS],
+     * bounded day and minute counts, and whose nested parts fit their `TEXT`
+     * columns.
      */
     private fun isUsable(settings: PlanSettingsDto): Boolean =
         try {
-            ZoneId.of(settings.timeZone)
             settings.toUserSettings()
             settings.toDayLimits()
             settings.toBusyBlocks()
-            settings.lookAheadDays in 0..MAX_LOOK_AHEAD_DAYS &&
+            settings.timeZone in REGION_IDS &&
+                settings.lookAheadDays in 0..MAX_LOOK_AHEAD_DAYS &&
                 settings.gracePeriodMinutes in 0..MAX_GRACE_MINUTES &&
                 settings.lateMarkingDays in 0..MAX_SETTING_DAYS &&
                 settings.askAfterMoves in 0..MAX_SETTING_DAYS &&

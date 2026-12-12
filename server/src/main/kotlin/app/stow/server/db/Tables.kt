@@ -136,6 +136,9 @@ object Occurrences : Table("occurrences") {
     val waitingSince = datetime("waiting_since").nullable()
     val notMoved = bool("not_moved")
     val postponedTo = time("postponed_to").nullable()
+
+    /** Re-planned by hand after it expired: ignores its task's Done by date (V3, AC-15). */
+    val ignoresDoneBy = bool("ignores_done_by").default(false)
     val updatedAt = utcInstant("updated_at")
     override val primaryKey = PrimaryKey(accountId, id)
 }
