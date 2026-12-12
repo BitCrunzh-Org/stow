@@ -3,6 +3,7 @@
 // is on (ADR-0014 decision 2), so this plugin always builds the Android app.
 
 import app.stow.buildlogic.ANDROID_COMPILE_SDK
+import app.stow.buildlogic.ANDROID_COMPILE_SDK_MINOR
 import app.stow.buildlogic.ANDROID_MIN_SDK
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
@@ -20,6 +21,7 @@ pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
 extensions.getByName("android").withGroovyBuilder {
     setProperty("namespace", "app.stow.android")
     setProperty("compileSdk", ANDROID_COMPILE_SDK)
+    setProperty("compileSdkMinor", ANDROID_COMPILE_SDK_MINOR)
     "defaultConfig" {
         setProperty("applicationId", "app.stow.android")
         setProperty("minSdk", ANDROID_MIN_SDK)

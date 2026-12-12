@@ -3,6 +3,7 @@
 // which is added only where the Android switch is on (see AndroidSwitch).
 
 import app.stow.buildlogic.ANDROID_COMPILE_SDK
+import app.stow.buildlogic.ANDROID_COMPILE_SDK_MINOR
 import app.stow.buildlogic.ANDROID_MIN_SDK
 import app.stow.buildlogic.isAndroidEnabled
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -23,6 +24,7 @@ if (isAndroidEnabled()) {
     androidTarget.withGroovyBuilder {
         setProperty("namespace", "app.stow.${project.name}")
         setProperty("compileSdk", ANDROID_COMPILE_SDK)
+        setProperty("compileSdkMinor", ANDROID_COMPILE_SDK_MINOR)
         setProperty("minSdk", ANDROID_MIN_SDK)
     }
 }

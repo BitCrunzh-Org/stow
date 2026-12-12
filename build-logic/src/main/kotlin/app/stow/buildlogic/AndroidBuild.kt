@@ -4,6 +4,9 @@ import org.gradle.api.Project
 
 /** Android SDK levels for the app and the shared libraries (slice 003 AC-2). */
 const val ANDROID_COMPILE_SDK = 37
+
+/** Compose 1.13's AndroidX libraries need compile SDK 37.1 or later. */
+const val ANDROID_COMPILE_SDK_MINOR = 1
 const val ANDROID_MIN_SDK = 26
 
 /** Extra property on [org.gradle.api.invocation.Gradle] that `settings.gradle.kts` sets to the switch result. */
