@@ -1,0 +1,175 @@
+# 003 — Tasks
+
+Each task is one PR (aim for under ~400 changed lines). Test-writer first,
+then implementer. **Runs in** says where the task's tests can run: *sandbox*
+(the agent's Linux machine), *CI* (GitHub Linux runner with the Android SDK
+and Google's Maven repository), *macOS* (a Mac or the macOS CI job). A task
+that runs only in CI or on macOS is done when that check is green.
+
+A task marked **blocked on OQ-n** waits for the owner's answer to that open
+question in `spec.md`; if the answer differs from the recommendation, the
+spec is changed first (`spec-change` PR by the owner) and the task follows
+it. T-31 to T-33 may be done as soon as their question is answered, before
+the screens that use them.
+
+### Foundations
+
+- [ ] **T-1 Build set-up** — modules `:shared:client`, `:shared:ui`,
+      `:apps:android`; version catalog entries (AGP, Compose Multiplatform
+      and compiler plugin, Navigation Compose, Lifecycle ViewModel, Koin,
+      Ktor client, SQLDelight, kotlinx-coroutines, activity-compose); the
+      ADR-0014 JVM test target and Android switch in the convention
+      plugins; empty modules that compile; dependency-direction test;
+      `docs/architecture.md` layout line updated. **Blocked on OQ-10.**
+      *(AC-1, AC-4)* — runs in: sandbox (non-Android), CI
+- [ ] **T-2 API types for the client** — move the request and response
+      types from `app.stow.server.routes` to `shared/api` (`Requests.kt`,
+      `Responses.kt`), add `Routes.kt`; server imports them; JSON round
+      trips; no behaviour change. *(supports AC-5, AC-6, AC-10, AC-14,
+      AC-15, AC-28, AC-38)* — runs in: sandbox, CI
+- [ ] **T-3 Local store** — SQLDelight schema (server copy, sync state,
+      pending actions, notices, view prefs, local snooze), `LocalStore`,
+      `applyFeed` in one transaction, `wipe`, driver factory with the JVM
+      in-memory driver for tests. *(AC-12)* — runs in: sandbox (JVM), CI
+- [ ] **T-4 API client** — `StowApi` over the Ktor client with typed
+      results per route, bearer token from a `TokenStore` interface (JVM
+      in-memory fake), no logging plugin; MockEngine tests per status code.
+      *(AC-8 part, AC-14 part, AC-45 part)* — runs in: sandbox, CI
+- [ ] **T-5 Secure token store** — `actual` token stores: iOS Keychain
+      (this device only, after first unlock), Android Keystore AES-GCM with
+      ciphertext in app-private preferences. *(AC-8, AC-44 part)* — runs in:
+      CI (Android), macOS (iOS)
+
+### Sync engine
+
+- [ ] **T-6 Action queue** — `ActionQueue`: unique ids (`Uuid.random()`),
+      order, persistence across restarts, the 5-second hold for Done, Skip
+      and Delete, cancel for Undo. *(AC-13, AC-39 logic)* — runs in:
+      sandbox, CI
+- [ ] **T-7 Local apply** — `LocalApply`: server copy + unsent actions →
+      the shown plan, for every action type (push through
+      `Planner.pushRestOfDay`); no automatic re-plan on the phone.
+      *(AC-13, AC-16 part, AC-18)* — runs in: sandbox, CI
+- [ ] **T-8 Sync: sending** — send due actions in order in batches of at
+      most 500, split on 413, stop on 401, resend the same ids after errors
+      with backoff up to 5 minutes; results; rejections → notices.
+      *(AC-14, AC-16)* — runs in: sandbox, CI
+- [ ] **T-9 Sync: pulling** — pull with cursor, snapshot without one,
+      `invalid_cursor` → full replace; triggers (start, foreground, after
+      send, network back, 5-minute timer); `SyncStatus` for the quiet line;
+      plan listeners. *(AC-15, AC-16, AC-17 logic, AC-20)* — runs in:
+      sandbox, CI
+- [ ] **T-10 Session, first start and time zone** — `SessionManager` (link
+      request, redeem with the nickname loop, 401, same or other account,
+      sign out, nickname), `SignInLink` parsing, `FirstStart` (first plan
+      settings with the phone zone, no action before it), `TimeZoneWatch`.
+      *(AC-5, AC-6, AC-7 parsing, AC-9, AC-10, AC-11 logic, AC-19)* — runs
+      in: sandbox, CI
+
+### View logic (pure, in `shared/client`)
+
+- [ ] **T-11 Next, Postpone choices and view prefs** — which task is next,
+      "Then:", done count, "Nothing more today"; postpone choices per task
+      kind and the action each sends (OQ-2, OQ-3 recommended answers);
+      local snooze for tasks open for the day; detail switches with the
+      *Views* table defaults, start view, hidden views. *(AC-21, AC-22,
+      AC-23, AC-24, AC-35 logic)* — runs in: sandbox, CI
+- [ ] **T-12 Today logic** — list groups, calendar items (busy blocks with
+      rest, fixed tasks, open strip), day load through `Planner.dayLoad`,
+      push button visibility, "Earlier, not marked" candidates. *(AC-25,
+      AC-26, AC-27, AC-28 visibility, AC-40)* — runs in: sandbox, CI
+- [ ] **T-13 Week, lists and moves logic** — day rows with counts, load and
+      birthdays; hand-move rules with the Anchored ask; waiting list;
+      expired list with reasons and filters; moved marks and history rows.
+      *(AC-30 … AC-34, AC-38)* — runs in: sandbox, CI
+- [ ] **T-14 Task form logic** — add/edit form state from type defaults,
+      validation, recent titles, "Only this time" vs series, anchor and
+      private toggles to actions. *(AC-36, AC-37)* — runs in: sandbox, CI
+- [ ] **T-15 Push flow** — preview from the server after flushing the
+      queue, local fallback offline or after 3 seconds, preview text parts,
+      confirm, same-day undo (cancel pending or `UndoMoves`). *(AC-28,
+      AC-29)* — runs in: sandbox, CI
+
+### Screens and app shells
+
+- [ ] **T-16 UI foundation** — theme (sizes in `sp`), Danish string
+      resources and plain words for reasons and load levels, Koin modules,
+      navigation shell (bottom bar, start view, hidden views, settings
+      button, plus button), quiet sync line, notices. *(AC-16 UI, AC-17,
+      AC-21, AC-42 part, AC-43 part)* — runs in: CI
+- [ ] **T-17 Android shell** — `apps/android` activity and application,
+      manifest (backups off, no cleartext in release, App Links filter for
+      `/sign-in`), base URL in `BuildConfig`, `check` depends on
+      `assembleDebug`; manifest test. *(AC-2, AC-7 Android, AC-44 Android,
+      AC-45 part)* — runs in: CI; *manual* on a real Android phone
+- [ ] **T-18 iOS shell** — `apps/ios` Xcode project around
+      `MainViewController()`, framework build phase, Associated Domains,
+      `onOpenURL`, base URL in `Info.plist`, database file excluded from
+      backup. *(AC-3, AC-7 iOS, AC-44 iOS)* — runs in: macOS; *manual* on a
+      real iPhone
+- [ ] **T-19 Sign-in and setup screens** — email, check mail, paste link,
+      nickname; day limits and school-or-work setup. *(AC-5, AC-6, AC-7,
+      AC-11)* — runs in: CI
+- [ ] **T-20 Next view** — task, Done, Postpone sheet, Undo bar, nothing
+      left. *(AC-22, AC-23, AC-24, AC-39)* — runs in: CI
+- [ ] **T-21 Today list and push** — list groups, tick, swipe to Postpone,
+      push screen with preview, confirm, Undo. *(AC-25, AC-28, AC-29)* —
+      runs in: CI
+- [ ] **T-22 Today calendar and load** — list/calendar switch, timeline,
+      busy blocks, open strip, tap empty slot to add, load bar. *(AC-26,
+      AC-27)* — runs in: CI
+- [ ] **T-23 Week view and waiting list** — rows, tap a day, drag and drop
+      with the Anchored ask, waiting line and list. *(AC-30, AC-31, AC-32)*
+      — runs in: CI
+- [ ] **T-24 Expired list, moved mark and history** — expired line, list
+      and filters, re-plan and let go, moved mark, history with Undo.
+      *(AC-33, AC-34, AC-38)* — runs in: CI
+- [ ] **T-25 Add and edit task sheet** — title with keyboard, day chips,
+      type icons, Add time, More (all fields but the two helper fields),
+      recent titles, edit with "Only this time" / "This and all later
+      times". *(AC-36, AC-37 edit)* — runs in: CI
+- [ ] **T-26 Task sheet and late marking** — Done, Postpone, Anchor or
+      Unanchor, Make private or shared, History, Delete, Undo; "Earlier, not
+      marked" group. *(AC-37, AC-39, AC-40)* — runs in: CI
+- [ ] **T-27 View settings** — start view, hidden views, calendar switch,
+      detail switches per view with a live preview. *(AC-21, AC-35)* — runs
+      in: CI
+- [ ] **T-28 Plan settings and account** — day limits, waking hours, busy
+      time with pauses, planner settings, time zone shown, nickname, sign
+      out. *(AC-9, AC-10, AC-41)* — runs in: CI
+- [ ] **T-29 Privacy, text and accessibility checks** — scan tests: no
+      hard-coded user-facing strings in screens, no logging of task text or
+      tokens, no analytics or crash SDKs in the dependency list; every
+      icon-only control has a label; font scaling test. *(AC-4, AC-42,
+      AC-43, AC-45)* — runs in: sandbox (client), CI (ui, apps)
+
+### Server additions (only with the owner's answers)
+
+- [ ] **T-30 Sign-in link files** — `/.well-known/apple-app-site-association`
+      and `/.well-known/assetlinks.json` from optional environment
+      variables, `/sign-in` fallback page that never echoes the token,
+      `.env.example` and self-hosting notes. **Blocked on OQ-1.** *(AC-7)* —
+      runs in: sandbox (with a DB), CI
+- [ ] **T-31 Postpone to another day** — new action in `shared/api`,
+      planner function for one occurrence from tomorrow with its move
+      reason, server action with the Anchored guard. **Blocked on OQ-2.**
+      *(AC-24)* — runs in: sandbox (with a DB), CI
+- [ ] **T-32 Let an expired task go** — new action and occurrence field
+      (with a default), server action, list filter. **Blocked on OQ-5.**
+      *(AC-33)* — runs in: sandbox (with a DB), CI
+
+### Owner-only and manual
+
+- [ ] **T-33 CI workflows (owner-only, `.github/`)** — in `ci.yml`: raise
+      the `build` job timeout if the Android build needs it and cache the
+      Android build; add a macOS job (pull requests to `main` only,
+      ADR-0002) that runs `./gradlew iosSimulatorArm64Test` and builds
+      `apps/ios` with `xcodebuild` for the simulator; neither job uploads
+      an installable build anywhere testers can reach (trial gate). An agent
+      may draft the change in a PR labelled `spec-change`; only the owner
+      merges it. *(AC-1, AC-3)*
+- [ ] **T-34 Phone walk-through and Maestro flow** — the written AC-46
+      walk-through in `specs/003-user-app/walkthrough.md`, a Maestro flow
+      for it in `e2e/maestro/` (layout updated in `docs/architecture.md`);
+      the owner runs it on both phones. Not a tester build: the trial gate
+      still holds. *(AC-46)* — *manual*

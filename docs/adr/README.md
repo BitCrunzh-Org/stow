@@ -24,5 +24,6 @@ record; PRs that add or change records are labelled `spec-change`.
 | [0011](0011-watch-apps.md) | Thin native watch apps, later | Accepted |
 | [0012](0012-print.md) | Print pages rendered by the server | Accepted |
 | [0013](0013-android-in-trial.md) | Android app in the first trial | Accepted |
+| [0014](0014-test-targets-and-android-switch.md) | Test-only JVM targets and an Android build switch | Proposed |
 
 Template: [`template.md`](template.md).
