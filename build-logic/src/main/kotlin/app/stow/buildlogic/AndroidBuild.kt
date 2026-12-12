@@ -6,20 +6,18 @@ import org.gradle.api.Project
 const val ANDROID_COMPILE_SDK = 36
 const val ANDROID_MIN_SDK = 26
 
-/** Reads the [AndroidSwitch] inputs through Gradle providers (configuration-cache safe). */
+/** Extra property on [org.gradle.api.invocation.Gradle] that `settings.gradle.kts` sets to the switch result. */
+const val ANDROID_ENABLED_EXTRA = "stow.androidEnabled"
+
+/**
+ * The [AndroidSwitch] result for this build. `settings.gradle.kts` computes it
+ * once (it also decides whether `apps/android` is included) and publishes it
+ * as a Gradle extra property; this only reads that value.
+ */
 fun Project.isAndroidEnabled(): Boolean {
-    val localProperties = rootProject.layout.projectDirectory.file("local.properties")
-    return AndroidSwitch.isEnabled(
-        stowAndroid = providers.gradleProperty(AndroidSwitch.PROPERTY).orNull,
-        environment =
-            AndroidSwitch.SDK_VARIABLES
-                .mapNotNull { name -> providers.environmentVariable(name).orNull?.let { name to it } }
-                .toMap(),
-        localProperties =
-            if (localProperties.asFile.isFile) {
-                providers.fileContents(localProperties).asText.get()
-            } else {
-                null
-            },
-    )
+    val extra = gradle.extensions.extraProperties
+    check(extra.has(ANDROID_ENABLED_EXTRA)) {
+        "settings.gradle.kts must publish the Android switch as gradle extra '$ANDROID_ENABLED_EXTRA'"
+    }
+    return extra.get(ANDROID_ENABLED_EXTRA) as Boolean
 }

@@ -6,9 +6,11 @@ plugins {
 
 // The Android Gradle Plugin comes from Google's Maven repository, which the
 // agent sandbox cannot reach. It goes on the classpath only where the Android
-// switch is on (ADR-0014). This repeats the rule of AndroidSwitch, which this
-// script cannot call: -Pstow.android wins, else ANDROID_HOME, ANDROID_SDK_ROOT
-// or sdk.dir in local.properties.
+// switch is on (ADR-0014). This script cannot call build-logic, so it repeats
+// the rule; its specification is AndroidSwitch.kt and AndroidSwitchTest (the
+// only other copy is in settings.gradle.kts, which publishes the result for
+// the convention plugins): -Pstow.android wins, else a non-blank ANDROID_HOME
+// or ANDROID_SDK_ROOT, else a non-blank sdk.dir in local.properties.
 fun sdkPresent(): Boolean {
     val localProperties = rootDir.resolve("../local.properties")
     val sdkDir =
