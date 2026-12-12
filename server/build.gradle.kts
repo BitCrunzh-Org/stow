@@ -12,16 +12,17 @@ application {
 
 // Generates `ServerVersion` from the Gradle project version, so `/health` (AC-4)
 // reports the version that was built.
-val generateServerVersion by tasks.registering {
-    val serverVersion = project.version.toString()
-    val outputDir = layout.buildDirectory.dir("generated/serverVersion/kotlin")
-    inputs.property("version", serverVersion)
-    outputs.dir(outputDir)
-    doLast {
-        val file = outputDir.get().file("app/stow/server/ServerVersion.kt").asFile
-        file.parentFile.mkdirs()
-        file.writeText(
-            """
+val generateServerVersion =
+    tasks.register("generateServerVersion") {
+        val serverVersion = project.version.toString()
+        val outputDir = layout.buildDirectory.dir("generated/serverVersion/kotlin")
+        inputs.property("version", serverVersion)
+        outputs.dir(outputDir)
+        doLast {
+            val file = outputDir.get().file("app/stow/server/ServerVersion.kt").asFile
+            file.parentFile.mkdirs()
+            file.writeText(
+                """
             |package app.stow.server
             |
             |/** The server version, generated from the Gradle project version. */
@@ -29,10 +30,10 @@ val generateServerVersion by tasks.registering {
             |    const val value: String = "$serverVersion"
             |}
             |
-            """.trimMargin(),
-        )
+                """.trimMargin(),
+            )
+        }
     }
-}
 
 kotlin.sourceSets.main {
     kotlin.srcDir(generateServerVersion)

@@ -14,7 +14,7 @@ the screens that use them.
 
 ### Foundations
 
-- [ ] **T-1 Build set-up** — modules `:shared:client`, `:shared:ui`,
+- [x] **T-1 Build set-up** — modules `:shared:client`, `:shared:ui`,
       `:apps:android`; version catalog entries (AGP, Compose Multiplatform
       and compiler plugin, Navigation Compose, Lifecycle ViewModel, Koin,
       Ktor client, SQLDelight, kotlinx-coroutines, activity-compose); the
