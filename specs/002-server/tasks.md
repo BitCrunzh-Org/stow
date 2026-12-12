@@ -27,7 +27,7 @@ Each task is one PR. Test-writer first, then implementer.
       period and end of day. *(AC-22)*
 - [x] **T-11 Private logs** — request log plugin, Logback rolling config,
       log and error tests. *(AC-23)*
-- [ ] **T-12 Image and Compose** — Dockerfile, Compose file, `.env.example`,
+- [x] **T-12 Image and Compose** — Dockerfile, Compose file, `.env.example`,
       self-hosting notes. The notes say the server must only be reachable
       through the reverse proxy: the per-IP sign-in limit (AC-9) trusts the
       rightmost `X-Forwarded-For` entry, which a client could forge if it
