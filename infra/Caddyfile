@@ -1,0 +1,9 @@
+# Caddy reverse proxy for Stow (ADR-0010). Caddy gets and renews the HTTPS
+# certificate for STOW_DOMAIN itself (Let's Encrypt); TLS ends here, on the NAS.
+#
+# Caddy sets X-Forwarded-For to the address the request came from, so the
+# rightmost entry the server sees is the real client (AC-9).
+
+{$STOW_DOMAIN} {
+	reverse_proxy stow:8080
+}
