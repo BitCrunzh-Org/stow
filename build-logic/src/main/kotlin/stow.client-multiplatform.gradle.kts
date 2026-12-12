@@ -38,5 +38,10 @@ if (isAndroidEnabled()) {
                 }
             },
         )
+        // Host (unit) tests are opt-in on the KMP Android target; AC-1 wants
+        // them run by `check` wherever Android is on.
+        "withHostTest"(Action<Any> { })
     }
+    // Fails the build if the Android unit-test task is missing (AC-1).
+    tasks.named("check") { dependsOn("testAndroidHostTest") }
 }
