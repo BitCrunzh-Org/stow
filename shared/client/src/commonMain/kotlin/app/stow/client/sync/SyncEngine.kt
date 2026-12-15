@@ -112,7 +112,11 @@ class SyncEngine(
     /** The plan the views show; null until the store has been read. */
     val plan: StateFlow<ShownPlan?> = shown.plan
 
-    /** Sends every due action; returns when nothing is due any more, or at once on a 401. */
+    /**
+     * Sends every due action; returns when nothing is due any more, or at once on a 401.
+     * It holds the sync lock through its own backoff waits, so a pull-to-refresh
+     * meanwhile waits behind it (accepted for V1).
+     */
     suspend fun sendDue(): SendOutcome = syncLock.withLock { sender.sendDue() }
 
     /** One pull (see the class notes); the shown plan follows a stored answer. */

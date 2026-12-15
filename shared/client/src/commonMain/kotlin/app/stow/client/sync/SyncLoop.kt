@@ -11,6 +11,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /** How often the app syncs while it is open in the foreground (AC-15). */
 val SYNC_INTERVAL: Duration = 5.minutes
@@ -23,6 +24,10 @@ val SYNC_INTERVAL: Duration = 5.minutes
  * [SYNC_INTERVAL] while in the foreground, and for the moment the first
  * queued action may be sent (an Undo hold or a backoff ending). After a 401
  * it does not wait for queued actions, which would only get a 401 again.
+ * After a round that throws, no round starts without a trigger until a wait
+ * of [FIRST_BACKOFF] has passed, doubling up to [MAX_BACKOFF] while rounds
+ * keep throwing and back to [FIRST_BACKOFF] after one that does not; a
+ * trigger still syncs at once.
  */
 internal class SyncLoop(
     private val store: LocalStore,
@@ -32,6 +37,12 @@ internal class SyncLoop(
 ) {
     private val triggers = Channel<Unit>(Channel.CONFLATED)
     private val foreground = MutableStateFlow(true)
+
+    /** The wait after the next round that throws. */
+    private var errorBackoff = FIRST_BACKOFF
+
+    /** No untriggered round before this moment; set by a round that threw. */
+    private var retryAt: Instant? = null
 
     fun start(scope: CoroutineScope): Job {
         foreground.value = true
@@ -50,16 +61,22 @@ internal class SyncLoop(
      * that comes during it is kept. A round that throws (the store or an
      * unexpected answer) is lost and counts as failed: the queue is as the
      * store left it and the next trigger or timer syncs again (AC-14,
-     * AC-15). Nothing is logged (design §8). Cancellation is passed on.
+     * AC-15); a due queued action waits until the error backoff has passed.
+     * Nothing is logged (design §8). Cancellation is passed on.
      */
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private suspend fun syncCoveringTriggers(): PullOutcome {
         triggers.tryReceive()
         return try {
-            sync()
+            sync().also {
+                errorBackoff = FIRST_BACKOFF
+                retryAt = null
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            retryAt = clock.now() + errorBackoff
+            errorBackoff = (errorBackoff * 2).coerceAtMost(MAX_BACKOFF)
             PullOutcome.FAILED
         }
     }
@@ -90,5 +107,10 @@ internal class SyncLoop(
         return next != null && next <= clock.now()
     }
 
-    private suspend fun firstNotBefore() = store.pendingActions().firstOrNull()?.notBefore
+    /** When the first queued action may be sent, but not before [retryAt]. */
+    private suspend fun firstNotBefore(): Instant? {
+        val next = store.pendingActions().firstOrNull()?.notBefore
+        val notBefore = retryAt
+        return if (next == null || notBefore == null) next else maxOf(next, notBefore)
+    }
 }
