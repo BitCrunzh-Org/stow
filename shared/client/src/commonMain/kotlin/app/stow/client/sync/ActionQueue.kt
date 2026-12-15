@@ -3,6 +3,8 @@ package app.stow.client.sync
 import app.stow.api.Action
 import app.stow.client.store.LocalStore
 import app.stow.client.store.PendingAction
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.ExperimentalUuidApi
@@ -17,11 +19,17 @@ val UNDO_HOLD = 5.seconds
  * it (AC-13); actions are due in the order they were made (AC-14); Done,
  * Skip and Delete are held for [UNDO_HOLD] so Undo can cancel them (AC-39).
  * The hold is stored with the action, so it lasts across an app restart.
+ *
+ * [due] and [cancel] take turns (review note on PR 88): Undo reads and then
+ * deletes, so without this the sync engine could read an action Undo is
+ * taking back and send it. Neither holds the lock while talking to the server.
  */
 class ActionQueue(
     private val store: LocalStore,
     private val clock: Clock,
 ) {
+    private val lock = Mutex()
+
     /** Stores [action] under a fresh id (the caller's id is not used) and returns it as stored. */
     @OptIn(ExperimentalUuidApi::class)
     suspend fun enqueue(action: Action): Action {
@@ -33,10 +41,11 @@ class ActionQueue(
     }
 
     /** The actions that may be sent now, in order, stopping at the first one that must still wait. */
-    suspend fun due(): List<PendingAction> {
-        val now = clock.now()
-        return store.pendingActions().takeWhile { it.notBefore <= now }
-    }
+    suspend fun due(): List<PendingAction> =
+        lock.withLock {
+            val now = clock.now()
+            store.pendingActions().takeWhile { it.notBefore <= now }
+        }
 
     /**
      * Undo (AC-39): removes the action and returns true while its hold lasts.
@@ -45,13 +54,14 @@ class ActionQueue(
      * send attempt is never cancelled: held actions are only tried after
      * their hold, and a retry moves `notBefore` without starting a new hold.
      */
-    suspend fun cancel(clientActionId: String): Boolean {
-        val now = clock.now()
-        val pending = store.pendingActions().firstOrNull { it.action.clientActionId == clientActionId }
-        val withinHold = pending != null && pending.attempts == 0 && now < pending.notBefore
-        if (withinHold) store.deletePending(clientActionId)
-        return withinHold
-    }
+    suspend fun cancel(clientActionId: String): Boolean =
+        lock.withLock {
+            val now = clock.now()
+            val pending = store.pendingActions().firstOrNull { it.action.clientActionId == clientActionId }
+            val withinHold = pending != null && pending.attempts == 0 && now < pending.notBefore
+            if (withinHold) store.deletePending(clientActionId)
+            withinHold
+        }
 }
 
 private fun Action.isHeldForUndo(): Boolean =

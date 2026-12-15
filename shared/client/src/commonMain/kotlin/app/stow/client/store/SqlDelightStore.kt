@@ -115,17 +115,24 @@ class SqlDelightStore(
 
     override suspend fun addNotice(
         reason: RejectReason,
-        taskId: String,
+        actionKind: ActionKind,
+        taskId: String?,
         taskTitle: String?,
     ): Long =
         queries.transactionWithResult {
-            queries.addNotice(reason.name, taskId, taskTitle)
+            queries.addNotice(reason.name, actionKind.name, taskId, taskTitle)
             queries.lastNoticeId().executeAsOne()
         }
 
     override suspend fun notices(): List<Notice> =
         queries.notices().executeAsList().map {
-            Notice(id = it.id, reason = RejectReason.valueOf(it.reason), taskId = it.task_id, taskTitle = it.task_title)
+            Notice(
+                id = it.id,
+                reason = RejectReason.valueOf(it.reason),
+                actionKind = ActionKind.valueOf(it.action_kind),
+                taskId = it.task_id,
+                taskTitle = it.task_title,
+            )
         }
 
     override suspend fun dismissNotice(id: Long) {
