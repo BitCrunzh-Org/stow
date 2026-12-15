@@ -135,6 +135,17 @@ sealed class Action {
         override val clientActionId: String,
         val settings: PlanSettingsDto,
     ) : Action()
+
+    /**
+     * Replaces the account's view settings with [settings] (spec 003 AC-49).
+     * Names no task and does not touch the plan, so it needs no plan settings.
+     */
+    @Serializable
+    @SerialName("update_view_settings")
+    data class UpdateViewSettings(
+        override val clientActionId: String,
+        val settings: ViewSettingsDto,
+    ) : Action()
 }
 
 /** The outcome of one action (AC-16). */

@@ -90,6 +90,14 @@ internal fun Action.withClientActionId(id: String): Action =
         is Action.PushRestOfToday -> copy(clientActionId = id)
         is Action.UndoMoves -> copy(clientActionId = id)
         is Action.ReplanExpired -> copy(clientActionId = id)
-        is Action.UpdatePlanSettings -> copy(clientActionId = id)
+        is Action.UpdatePlanSettings, is Action.UpdateViewSettings -> settingsWithClientActionId(id)
         is Action.PostponeToAnotherDay -> copy(clientActionId = id)
+    }
+
+/** A copy of this plan or view settings change with [id] as its client action id; any other action as it is. */
+private fun Action.settingsWithClientActionId(id: String): Action =
+    when (this) {
+        is Action.UpdatePlanSettings -> copy(clientActionId = id)
+        is Action.UpdateViewSettings -> copy(clientActionId = id)
+        else -> this
     }

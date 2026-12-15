@@ -7,18 +7,24 @@ import app.stow.api.OccurrenceDto
 import app.stow.api.PlanSettingsDto
 import app.stow.api.RejectReason
 import app.stow.api.TaskDto
+import app.stow.api.ViewSettingsDto
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /** Whether a change feed is the full plan (no cursor, or after `invalid_cursor`) or the changes since the cursor. */
 enum class FeedKind { SNAPSHOT, CHANGES }
 
-/** The phone's copy of the user's plan as the server last sent it (AC-12). */
+/**
+ * The phone's copy of the user's plan as the server last sent it (AC-12).
+ * [viewSettings] (spec 003 AC-49) are null until a feed has carried them; the
+ * views use the defaults then (T-11).
+ */
 data class ServerCopy(
     val tasks: List<TaskDto>,
     val occurrences: List<OccurrenceDto>,
     val moves: List<MoveDto>,
     val settings: PlanSettingsDto?,
+    val viewSettings: ViewSettingsDto? = null,
 )
 
 /** The feed cursor (null: the next pull asks for the full plan), the last pull time and the signed-in account. */
@@ -74,8 +80,10 @@ interface LocalStore {
 
     /**
      * Stores [feed] in one transaction (AC-15). A [FeedKind.SNAPSHOT] replaces
-     * the whole server copy; [FeedKind.CHANGES] upserts rows, keeps the stored
-     * settings when the feed has none, and applies the tombstones. Both advance
+     * the whole server copy (no view settings when the feed has none);
+     * [FeedKind.CHANGES] upserts rows, keeps the stored plan and view settings
+     * when the feed has none, and applies the tombstones (a `SETTINGS`
+     * tombstone deletes the plan settings only). Both advance
      * the cursor and set the last pull time to [pulledAt]. In the same
      * transaction the applied actions ([appliedActions]) are deleted: the
      * caller makes sure no action is marked applied while a pull is on its

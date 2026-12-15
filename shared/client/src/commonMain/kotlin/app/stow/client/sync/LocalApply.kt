@@ -5,16 +5,23 @@ import app.stow.api.MoveDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PlanSettingsDto
 import app.stow.api.TaskDto
+import app.stow.api.ViewSettingsDto
 import app.stow.client.store.ServerCopy
 import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
 
-/** The plan the views show: the server copy with the still-unsent actions applied on top (AC-13, AC-16). */
+/**
+ * The plan the views show: the server copy with the still-unsent actions
+ * applied on top (AC-13, AC-16). [viewSettings] (spec 003 AC-49) are the
+ * copy's with the last unsent `UpdateViewSettings` on top; null when neither
+ * has any, and the views use the defaults then (T-11).
+ */
 data class ShownPlan(
     val tasks: List<TaskDto>,
     val occurrences: List<OccurrenceDto>,
     val moves: List<MoveDto>,
     val settings: PlanSettingsDto?,
+    val viewSettings: ViewSettingsDto? = null,
 )
 
 /**
@@ -36,7 +43,7 @@ object LocalApply {
         unsent: List<Action>,
         now: Now,
     ): ShownPlan {
-        val start = ShownPlan(copy.tasks, copy.occurrences, copy.moves, copy.settings)
+        val start = ShownPlan(copy.tasks, copy.occurrences, copy.moves, copy.settings, copy.viewSettings)
         return unsent.fold(start) { plan, action -> plan.applied(action, now) ?: plan }
     }
 }
@@ -58,6 +65,18 @@ private fun ShownPlan.applied(
         is Action.ReplanExpired -> replanExpired(action, now)
         is Action.PushRestOfToday -> push(action.date, now)
         is Action.UndoMoves -> undo(action.moveIds, now)
-        is Action.UpdatePlanSettings -> copy(settings = action.settings)
+        is Action.UpdatePlanSettings, is Action.UpdateViewSettings -> withSettings(action)
         is Action.PostponeToAnotherDay -> postponeToAnotherDay(action, now)
+    }
+
+/**
+ * [this] plan with the plan or view settings of [action]; they always apply
+ * and touch nothing else. Any other action is not a settings change and
+ * leaves the plan as it is.
+ */
+private fun ShownPlan.withSettings(action: Action): ShownPlan =
+    when (action) {
+        is Action.UpdatePlanSettings -> copy(settings = action.settings)
+        is Action.UpdateViewSettings -> copy(viewSettings = action.settings)
+        else -> this
     }

@@ -10,6 +10,7 @@ import app.stow.api.PlanSettingsDto
 import app.stow.api.RejectReason
 import app.stow.api.StowJson
 import app.stow.api.TaskDto
+import app.stow.api.ViewSettingsDto
 import app.stow.client.store.db.StowDatabase
 import app.stow.client.store.db.StowQueries
 import kotlinx.datetime.LocalDate
@@ -33,6 +34,7 @@ class SqlDelightStore(
                 occurrences = queries.allOccurrences().executeAsList().map { decode<OccurrenceDto>(it) },
                 moves = queries.allMoves().executeAsList().map { decode<MoveDto>(it) },
                 settings = queries.planSettings().executeAsOneOrNull()?.let { decode<PlanSettingsDto>(it) },
+                viewSettings = queries.viewSettings().executeAsOneOrNull()?.let { decode<ViewSettingsDto>(it) },
             )
         }
 
@@ -56,11 +58,13 @@ class SqlDelightStore(
                 queries.deleteAllOccurrences()
                 queries.deleteAllMoves()
                 queries.deletePlanSettings()
+                queries.deleteViewSettings()
             }
             feed.tasks.forEach { queries.putTask(it.id, StowJson.encodeToString(it)) }
             feed.occurrences.forEach { queries.putOccurrence(it.id, StowJson.encodeToString(it)) }
             feed.moves.forEach { queries.putMove(it.id, StowJson.encodeToString(it)) }
             feed.settings?.let { queries.putPlanSettings(StowJson.encodeToString(it)) }
+            feed.viewSettings?.let { queries.putViewSettings(StowJson.encodeToString(it)) }
             if (kind == FeedKind.CHANGES) applyTombstones(feed)
             queries.deleteAllApplied()
             queries.setPulled(feed.cursor, pulledAt.toString())
@@ -77,6 +81,7 @@ class SqlDelightStore(
                 // Move ids are numbers sent as text; one that is not a number names nothing stored.
                 EntityKind.MOVE -> tombstone.id.toLongOrNull()?.let { queries.deleteMove(it) }
 
+                // Always the plan settings: view settings are never deleted, so they get no tombstone (T-36).
                 EntityKind.SETTINGS -> queries.deletePlanSettings()
             }
         }
@@ -189,6 +194,7 @@ class SqlDelightStore(
             queries.deleteAllOccurrences()
             queries.deleteAllMoves()
             queries.deletePlanSettings()
+            queries.deleteViewSettings()
             queries.clearSyncState()
             queries.deleteAllPending()
             queries.deleteAllNotices()

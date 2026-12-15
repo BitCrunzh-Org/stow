@@ -24,6 +24,13 @@ CREATE TABLE plan_settings (
     json TEXT NOT NULL
 );
 
+-- At most one row: the user's view settings (T-36, AC-49), as the server sent
+-- them. No row until a feed has carried them; the views use the defaults then.
+CREATE TABLE view_settings (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    json TEXT NOT NULL
+);
+
 -- Exactly one row, made with the schema. A null cursor means the next pull
 -- asks for a full plan.
 CREATE TABLE sync_state (
@@ -52,7 +59,7 @@ CREATE TABLE pending_action (
 );
 
 -- A rejected action (AC-16). task_id is null for an action without a task
--- (push rest of today, undo moves, plan settings); OQ-14 #91.
+-- (push rest of today, undo moves, plan or view settings); OQ-14 #91.
 CREATE TABLE notice (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     reason TEXT NOT NULL,
@@ -115,6 +122,15 @@ INSERT OR REPLACE INTO plan_settings (id, json) VALUES (1, ?);
 
 deletePlanSettings:
 DELETE FROM plan_settings;
+
+viewSettings:
+SELECT json FROM view_settings WHERE id = 1;
+
+putViewSettings:
+INSERT OR REPLACE INTO view_settings (id, json) VALUES (1, ?);
+
+deleteViewSettings:
+DELETE FROM view_settings;
 
 -- Sync state
 

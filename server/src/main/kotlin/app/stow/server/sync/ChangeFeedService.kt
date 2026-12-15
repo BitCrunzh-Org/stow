@@ -8,6 +8,7 @@ import app.stow.server.store.MoveRows
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.TaskStore
+import app.stow.server.store.ViewSettingsRows
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.sql.Connection
@@ -27,7 +28,11 @@ class ChangeFeedService(
     private val database: Database,
     private val tasks: TaskStore,
 ) {
-    /** Every stored task, occurrence and move of [accountId], its plan settings and the cursor. */
+    /**
+     * Every stored task, occurrence and move of [accountId], its plan
+     * settings, its view settings (the defaults when it never changed them)
+     * and the cursor.
+     */
     fun snapshot(accountId: Long): ChangeFeed =
         read {
             ChangeFeed(
@@ -37,6 +42,7 @@ class ChangeFeedService(
                 moves = MoveRows.all(accountId),
                 settings = PlanSettingsRows.get(accountId),
                 tombstones = emptyList(),
+                viewSettings = ViewSettingsRows.get(accountId),
             )
         }
 
@@ -57,16 +63,19 @@ class ChangeFeedService(
             val (deleted, current) = changed.partition { it.deleted }
 
             fun idsOf(kind: EntityKind) = current.filter { it.kind == kind }.map { it.id }
+            // Plan and view settings share the kind SETTINGS and differ by id (see ViewSettingsRows).
+            val settingsIds = idsOf(EntityKind.SETTINGS)
             ChangeFeed(
                 cursor = latest,
                 tasks = idsOf(EntityKind.TASK).sorted().mapNotNull { tasks.getInTransaction(accountId, it) },
                 occurrences = OccurrenceRows.byIds(accountId, idsOf(EntityKind.OCCURRENCE)).sortedBy { it.id },
                 moves = MoveRows.byIds(accountId, idsOf(EntityKind.MOVE).map(String::toLong)),
-                settings = if (idsOf(EntityKind.SETTINGS).isEmpty()) null else PlanSettingsRows.get(accountId),
+                settings = if (PlanSettingsRows.ENTITY_ID in settingsIds) PlanSettingsRows.get(accountId) else null,
                 tombstones =
                     deleted
                         .map { Tombstone(it.kind, it.id) }
                         .sortedWith(compareBy({ it.kind }, { it.id })),
+                viewSettings = if (ViewSettingsRows.ENTITY_ID in settingsIds) ViewSettingsRows.get(accountId) else null,
             )
         }
     }

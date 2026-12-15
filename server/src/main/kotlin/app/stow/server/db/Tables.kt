@@ -11,12 +11,12 @@ import org.jetbrains.exposed.v1.datetime.time
 import kotlin.time.Instant
 
 /*
- * Exposed table objects for the schema in `db/migration/V1__create_schema.sql`
+ * Exposed table objects for the schema in `db/migration/` (V1 and later)
  * (AC-3, ADR-0005). They describe that schema exactly; Flyway, not Exposed,
  * creates and changes it. Column comments live in the migration.
  */
 
-/** All Stow tables, in the order the migration creates them. */
+/** All Stow tables, in the order the migrations create them. */
 object Tables {
     val all: List<Table> =
         listOf(
@@ -30,6 +30,7 @@ object Tables {
             Signals,
             AppliedActions,
             ChangeLog,
+            ViewSettings,
         )
 }
 
@@ -204,4 +205,12 @@ object ChangeLog : Table("change_log") {
     val deleted = bool("deleted")
     val changedAt = utcInstant("changed_at")
     override val primaryKey = PrimaryKey(accountId, seq)
+}
+
+/** One row of view settings per account, as `ViewSettingsDto` JSON (V5, spec 003 AC-49). */
+object ViewSettings : Table("view_settings") {
+    val accountId = long("account_id")
+    val settings = text("settings", BIN)
+    val updatedAt = utcInstant("updated_at")
+    override val primaryKey = PrimaryKey(accountId)
 }

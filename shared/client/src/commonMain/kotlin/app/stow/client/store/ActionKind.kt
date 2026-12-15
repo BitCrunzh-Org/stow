@@ -21,6 +21,7 @@ enum class ActionKind {
     REPLAN_EXPIRED,
     UPDATE_PLAN_SETTINGS,
     POSTPONE_TO_ANOTHER_DAY,
+    UPDATE_VIEW_SETTINGS,
 }
 
 /** The [ActionKind] of this action. */
@@ -40,4 +41,5 @@ val Action.kind: ActionKind
             is Action.ReplanExpired -> ActionKind.REPLAN_EXPIRED
             is Action.UpdatePlanSettings -> ActionKind.UPDATE_PLAN_SETTINGS
             is Action.PostponeToAnotherDay -> ActionKind.POSTPONE_TO_ANOTHER_DAY
+            is Action.UpdateViewSettings -> ActionKind.UPDATE_VIEW_SETTINGS
         }
