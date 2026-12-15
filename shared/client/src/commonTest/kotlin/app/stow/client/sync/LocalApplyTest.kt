@@ -246,11 +246,32 @@ class LocalApplyTest {
 
     @Test
     fun `AC-13 shows a task moved by hand on its new day and time`() {
+        val copy =
+            copyOf(
+                tasks = listOf(gym, laundry),
+                occurrences =
+                    listOf(
+                        occurrence("occ-gym-mon", "task-gym").copy(time = LocalTime(9, 0)),
+                        occurrence("occ-laundry-mon", "task-laundry"),
+                    ),
+            )
+
+        val plan = shown(copy, Action.MoveByHand("a1", "task-gym", MONDAY, WEDNESDAY, LocalTime(17, 30)))
+
+        val moved = plan.occurrenceOf("task-gym")
+        assertEquals(WEDNESDAY, moved.date)
+        assertEquals(LocalTime(17, 30), moved.time)
+        assertEquals(OccurrenceStatus.PLANNED, moved.status)
+        assertTrue(moved.handPlaced, "placed by hand")
+    }
+
+    @Test
+    fun `AC-13 shows an open-for-the-day task moved by hand on its new day with no time`() {
         val plan = shown(monday, Action.MoveByHand("a1", "task-laundry", MONDAY, WEDNESDAY, LocalTime(17, 30)))
 
         val moved = plan.occurrenceOf("task-laundry")
         assertEquals(WEDNESDAY, moved.date)
-        assertEquals(LocalTime(17, 30), moved.time)
+        assertNull(moved.time, "open for the day keeps no time")
         assertEquals(OccurrenceStatus.PLANNED, moved.status)
         assertTrue(moved.handPlaced, "placed by hand")
     }
