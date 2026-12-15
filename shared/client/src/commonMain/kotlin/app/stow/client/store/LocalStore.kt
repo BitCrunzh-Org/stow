@@ -1,0 +1,124 @@
+package app.stow.client.store
+
+import app.stow.api.Action
+import app.stow.api.ChangeFeed
+import app.stow.api.MoveDto
+import app.stow.api.OccurrenceDto
+import app.stow.api.PlanSettingsDto
+import app.stow.api.RejectReason
+import app.stow.api.TaskDto
+import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
+
+/** Whether a change feed is the full plan (no cursor, or after `invalid_cursor`) or the changes since the cursor. */
+enum class FeedKind { SNAPSHOT, CHANGES }
+
+/** The phone's copy of the user's plan as the server last sent it (AC-12). */
+data class ServerCopy(
+    val tasks: List<TaskDto>,
+    val occurrences: List<OccurrenceDto>,
+    val moves: List<MoveDto>,
+    val settings: PlanSettingsDto?,
+)
+
+/** The feed cursor (null: the next pull asks for the full plan), the last pull time and the signed-in account. */
+data class SyncState(
+    val cursor: Long?,
+    val lastPullAt: Instant?,
+    val accountEmail: String?,
+)
+
+/** An action stored before it is sent (AC-13): sent in [seq] order, not before [notBefore]. */
+data class PendingAction(
+    val seq: Long,
+    val action: Action,
+    val notBefore: Instant,
+    val attempts: Int,
+)
+
+/** A rejected action the user has not dismissed yet (AC-16), with a copy of the task title. */
+data class Notice(
+    val id: Long,
+    val reason: RejectReason,
+    val taskId: String,
+    val taskTitle: String?,
+)
+
+/** "Later today" on one occurrence, kept only on this phone (AC-24). */
+data class LocalSnooze(
+    val taskId: String,
+    val repeatDate: LocalDate,
+    val until: Instant,
+)
+
+/**
+ * The app's SQLite store (plan 003 "store/LocalStore.kt"): the server copy and
+ * feed cursor (AC-12), the queue of unsent actions, reject notices, local
+ * snoozes and the account email. The session token is never stored here.
+ */
+@Suppress("TooManyFunctions") // one function per thing the store keeps, by design
+interface LocalStore {
+    suspend fun serverCopy(): ServerCopy
+
+    suspend fun syncState(): SyncState
+
+    /**
+     * Stores [feed] in one transaction (AC-15). A [FeedKind.SNAPSHOT] replaces
+     * the whole server copy; [FeedKind.CHANGES] upserts rows, keeps the stored
+     * settings when the feed has none, and applies the tombstones. Both advance
+     * the cursor and set the last pull time to [pulledAt]. Queue, notices,
+     * snoozes and account are never touched. On failure nothing changes and
+     * the error is rethrown.
+     */
+    suspend fun applyFeed(
+        feed: ChangeFeed,
+        kind: FeedKind,
+        pulledAt: Instant,
+    )
+
+    suspend fun setAccountEmail(email: String)
+
+    suspend fun addPending(
+        action: Action,
+        notBefore: Instant,
+    )
+
+    /** The unsent actions in the order they were stored. */
+    suspend fun pendingActions(): List<PendingAction>
+
+    suspend fun deletePending(clientActionId: String)
+
+    /** Counts a failed try and sets when the action may be sent again. */
+    suspend fun recordAttempt(
+        clientActionId: String,
+        nextTry: Instant,
+    )
+
+    /** Stores a notice and returns its id. */
+    suspend fun addNotice(
+        reason: RejectReason,
+        taskId: String,
+        taskTitle: String?,
+    ): Long
+
+    suspend fun notices(): List<Notice>
+
+    suspend fun dismissNotice(id: Long)
+
+    /** Snoozes one occurrence until [until]; a second snooze of it replaces the first. */
+    suspend fun snooze(
+        taskId: String,
+        repeatDate: LocalDate,
+        until: Instant,
+    )
+
+    suspend fun snoozes(): List<LocalSnooze>
+
+    suspend fun clearSnooze(
+        taskId: String,
+        repeatDate: LocalDate,
+    )
+
+    /** Deletes everything on sign-out (AC-9); the next pull is a full plan. */
+    suspend fun wipe()
+}

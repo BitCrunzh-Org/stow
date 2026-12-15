@@ -1,8 +1,13 @@
 plugins {
     id("stow.client-multiplatform")
+    alias(libs.plugins.sqldelight)
 }
 
 kotlin {
+    compilerOptions {
+        // DriverFactory is an expect class (plan 003 "store/DriverFactory.kt").
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
     sourceSets {
         commonMain.dependencies {
             api(project(":shared:domain"))
@@ -12,10 +17,32 @@ kotlin {
             api(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
+            // T-3 local store (`api` for SqlDriver in the SqlDelightStore constructor).
+            api(libs.sqldelight.runtime)
         }
         commonTest.dependencies {
             implementation(libs.ktor.client.mock)
             implementation(libs.kotlinx.coroutines.test)
+        }
+        jvmMain.dependencies {
+            // The JVM target is for tests only (ADR-0014): SQLite over JDBC.
+            implementation(libs.sqldelight.sqlite.driver)
+        }
+        iosMain.dependencies {
+            implementation(libs.sqldelight.native.driver)
+        }
+        // androidMain exists only where the Android switch is on (ADR-0014).
+        findByName("androidMain")?.dependencies {
+            implementation(libs.sqldelight.android.driver)
+        }
+    }
+}
+
+sqldelight {
+    databases {
+        create("StowDatabase") {
+            // A sub-package, so the generated row classes do not clash with the store's own types.
+            packageName.set("app.stow.client.store.db")
         }
     }
 }
