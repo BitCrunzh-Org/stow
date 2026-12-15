@@ -28,12 +28,17 @@ data class SyncState(
     val accountEmail: String?,
 )
 
-/** An action stored before it is sent (AC-13): sent in [seq] order, not before [notBefore]. */
+/**
+ * An action stored before it is sent (AC-13): sent in [seq] order, not before
+ * [notBefore]. [madeAt] is when the user made it; the sync line measures how
+ * long it has waited from then (AC-17).
+ */
 data class PendingAction(
     val seq: Long,
     val action: Action,
     val notBefore: Instant,
     val attempts: Int,
+    val madeAt: Instant,
 )
 
 /**
@@ -83,9 +88,11 @@ interface LocalStore {
 
     suspend fun setAccountEmail(email: String)
 
+    /** Stores [action] at the end of the queue; [madeAt] is when the user made it (by default [notBefore]). */
     suspend fun addPending(
         action: Action,
         notBefore: Instant,
+        madeAt: Instant = notBefore,
     )
 
     /** The unsent actions in the order they were stored. */
@@ -97,6 +104,21 @@ interface LocalStore {
     suspend fun recordAttempt(
         clientActionId: String,
         nextTry: Instant,
+    )
+
+    /**
+     * Records that the server rejected the pending action [clientActionId]
+     * (AC-16): in one transaction it takes the action off the queue and stores
+     * one notice for it, so a crash can never leave one without the other.
+     * When no pending action has that id it changes nothing and adds no
+     * notice. On failure nothing changes and the error is rethrown.
+     */
+    suspend fun rejectPending(
+        clientActionId: String,
+        reason: RejectReason,
+        actionKind: ActionKind,
+        taskId: String?,
+        taskTitle: String?,
     )
 
     /** Stores a notice and returns its id; [taskId] is null for an action without a task. */

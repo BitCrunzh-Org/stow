@@ -88,8 +88,14 @@ class SqlDelightStore(
     override suspend fun addPending(
         action: Action,
         notBefore: Instant,
+        madeAt: Instant,
     ) {
-        queries.addPending(action.clientActionId, StowJson.encodeToString(action), notBefore.toString())
+        queries.addPending(
+            action.clientActionId,
+            StowJson.encodeToString(action),
+            notBefore.toString(),
+            madeAt.toString(),
+        )
     }
 
     override suspend fun pendingActions(): List<PendingAction> =
@@ -99,6 +105,7 @@ class SqlDelightStore(
                 action = decode<Action>(it.action_json),
                 notBefore = Instant.parse(it.not_before),
                 attempts = it.attempts.toInt(),
+                madeAt = Instant.parse(it.made_at),
             )
         }
 
@@ -111,6 +118,21 @@ class SqlDelightStore(
         nextTry: Instant,
     ) {
         queries.recordAttempt(nextTry.toString(), clientActionId)
+    }
+
+    override suspend fun rejectPending(
+        clientActionId: String,
+        reason: RejectReason,
+        actionKind: ActionKind,
+        taskId: String?,
+        taskTitle: String?,
+    ) {
+        queries.transaction {
+            if (queries.countPending(clientActionId).executeAsOne() > 0) {
+                queries.addNotice(reason.name, actionKind.name, taskId, taskTitle)
+                queries.deletePending(clientActionId)
+            }
+        }
     }
 
     override suspend fun addNotice(
