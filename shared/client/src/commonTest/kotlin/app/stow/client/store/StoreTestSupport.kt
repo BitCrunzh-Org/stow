@@ -73,3 +73,39 @@ class FailingDriver(
         return delegate.execute(identifier, sql, parameters, binders)
     }
 }
+
+/**
+ * A driver that works like [delegate] and, once [armed], throws
+ * [InjectedFailure] on the [failOn]-th write that records a rejection: an
+ * insert into `notice` or a delete from `pending_action`, in whatever order
+ * the store makes them. Used to stop the store between writing a notice and
+ * taking the action off the queue, as a crash would.
+ */
+class CrashOnRejectDriver(
+    private val delegate: SqlDriver,
+    private val failOn: Int = 2,
+) : SqlDriver by delegate {
+    var armed = false
+    private var seen = 0
+
+    override fun execute(
+        identifier: Int?,
+        sql: String,
+        parameters: Int,
+        binders: (SqlPreparedStatement.() -> Unit)?,
+    ): QueryResult<Long> {
+        if (armed && sql.recordsRejection()) {
+            seen++
+            if (seen == failOn) {
+                armed = false
+                throw InjectedFailure()
+            }
+        }
+        return delegate.execute(identifier, sql, parameters, binders)
+    }
+
+    private fun String.recordsRejection(): Boolean {
+        val words = lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        return words.startsWith("insert into notice") || words.startsWith("delete from pending_action")
+    }
+}
