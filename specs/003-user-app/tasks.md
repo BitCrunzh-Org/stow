@@ -40,7 +40,7 @@ to T-37 may be done before the screens that use them.
 
 ### Sync engine
 
-- [ ] **T-6 Action queue** — `ActionQueue`: unique ids (`Uuid.random()`),
+- [x] **T-6 Action queue** — `ActionQueue`: unique ids (`Uuid.random()`),
       order, persistence across restarts, the 5-second hold for Done, Skip
       and Delete, cancel for Undo. *(AC-13, AC-39 logic)* — runs in:
       sandbox, CI

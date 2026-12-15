@@ -1,0 +1,78 @@
+package app.stow.client.sync
+
+import app.stow.api.Action
+import app.stow.client.store.LocalStore
+import app.stow.client.store.PendingAction
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+/** How long Done, Skip and Delete wait in the queue so Undo can take them back (AC-39). */
+val UNDO_HOLD = 5.seconds
+
+/**
+ * The persistent queue of unsent actions (plan 003 "sync/ActionQueue.kt").
+ * Every change gets a new unique id and is stored before anything else sees
+ * it (AC-13); actions are due in the order they were made (AC-14); Done,
+ * Skip and Delete are held for [UNDO_HOLD] so Undo can cancel them (AC-39).
+ * The hold is stored with the action, so it lasts across an app restart.
+ */
+class ActionQueue(
+    private val store: LocalStore,
+    private val clock: Clock,
+) {
+    /** Stores [action] under a fresh id (the caller's id is not used) and returns it as stored. */
+    @OptIn(ExperimentalUuidApi::class)
+    suspend fun enqueue(action: Action): Action {
+        val queued = action.withClientActionId(Uuid.random().toString())
+        val now = clock.now()
+        val notBefore = if (queued.isHeldForUndo()) now + UNDO_HOLD else now
+        store.addPending(queued, notBefore)
+        return queued
+    }
+
+    /** The actions that may be sent now, in order, stopping at the first one that must still wait. */
+    suspend fun due(): List<PendingAction> {
+        val now = clock.now()
+        return store.pendingActions().takeWhile { it.notBefore <= now }
+    }
+
+    /**
+     * Undo (AC-39): removes the action and returns true while its hold lasts.
+     * Returns false for an unknown action, one already cancelled, one whose
+     * hold has passed, or one that was not held. An action with a recorded
+     * send attempt is never cancelled: held actions are only tried after
+     * their hold, and a retry moves `notBefore` without starting a new hold.
+     */
+    suspend fun cancel(clientActionId: String): Boolean {
+        val now = clock.now()
+        val pending = store.pendingActions().firstOrNull { it.action.clientActionId == clientActionId }
+        val withinHold = pending != null && pending.attempts == 0 && now < pending.notBefore
+        if (withinHold) store.deletePending(clientActionId)
+        return withinHold
+    }
+}
+
+private fun Action.isHeldForUndo(): Boolean =
+    when (this) {
+        is Action.MarkDone, is Action.MarkSkipped, is Action.DeleteTask -> true
+        else -> false
+    }
+
+/** A copy of this action with [id] as its client action id. */
+internal fun Action.withClientActionId(id: String): Action =
+    when (this) {
+        is Action.AddTask -> copy(clientActionId = id)
+        is Action.EditTask -> copy(clientActionId = id)
+        is Action.DeleteTask -> copy(clientActionId = id)
+        is Action.MarkDone -> copy(clientActionId = id)
+        is Action.MarkSkipped -> copy(clientActionId = id)
+        is Action.PostponeReminder -> copy(clientActionId = id)
+        is Action.MoveByHand -> copy(clientActionId = id)
+        is Action.Unanchor -> copy(clientActionId = id)
+        is Action.PushRestOfToday -> copy(clientActionId = id)
+        is Action.UndoMoves -> copy(clientActionId = id)
+        is Action.ReplanExpired -> copy(clientActionId = id)
+        is Action.UpdatePlanSettings -> copy(clientActionId = id)
+    }
