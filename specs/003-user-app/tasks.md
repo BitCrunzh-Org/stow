@@ -29,7 +29,7 @@ to T-37 may be done before the screens that use them.
       pending actions, notices, view prefs, local snooze), `LocalStore`,
       `applyFeed` in one transaction, `wipe`, driver factory with the JVM
       in-memory driver for tests. *(AC-12)* — runs in: sandbox (JVM), CI
-- [ ] **T-4 API client** — `StowApi` over the Ktor client with typed
+- [x] **T-4 API client** — `StowApi` over the Ktor client with typed
       results per route, bearer token from a `TokenStore` interface (JVM
       in-memory fake), no logging plugin; MockEngine tests per status code.
       *(AC-8 part, AC-14 part, AC-45 part)* — runs in: sandbox, CI
