@@ -123,6 +123,7 @@ internal object MoveRows {
             "UNDO" to MoveReasonDto.Undo,
             "NEXT_REPEAT_ARRIVED" to MoveReasonDto.NextRepeatArrived,
             "DONE_BY_PASSED" to MoveReasonDto.DoneByPassed,
+            "POSTPONED" to MoveReasonDto.Postponed,
         )
 
     private fun toKindOf(to: MoveTargetDto): String =

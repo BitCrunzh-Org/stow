@@ -13,6 +13,7 @@ import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.TimeMode
 import app.stow.domain.movedTo
+import app.stow.planner.Planner
 import app.stow.server.store.MoveRows
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
@@ -25,8 +26,9 @@ import kotlinx.datetime.minus
 import kotlin.time.Instant
 
 /**
- * The nine plan actions of AC-15: mark done or skipped, postpone, move by
- * hand, unanchor, push, undo, re-plan an expired task and the plan settings.
+ * The plan actions of AC-15: mark done or skipped, postpone, move by
+ * hand, unanchor, push, undo, re-plan an expired task and the plan settings,
+ * and postpone to another day (spec 003 AC-47).
  * Every function must run inside the caller's transaction, after the account
  * row is locked. A rejected action changes nothing (AC-16), and no action
  * moves an occurrence of a task that is Anchored (AC-18).
@@ -49,6 +51,7 @@ internal class PlanActions(
                 is Action.MoveByHand -> moveByHand(accountId, action, at)
                 is Action.Unanchor -> unanchor(accountId, action.taskId, at)
                 is Action.ReplanExpired -> replanExpired(accountId, action, at)
+                is Action.PostponeToAnotherDay -> postponeToAnotherDay(accountId, action, at)
                 is Action.UpdatePlanSettings -> PlanSettingsRows.put(accountId, action.settings, at).let { null }
                 is Action.PushRestOfToday -> runs.push(accountId, action.date, at)
                 is Action.UndoMoves -> runs.undo(accountId, action.moveIds, at)
@@ -171,6 +174,44 @@ internal class PlanActions(
                     val after = before.movedTo(action.toDate, time).copy(handPlaced = true)
                     MoveRows.insert(accountId, listOf(userMove(before, after, MoveReasonDto.ByHand, at)))
                     update(accountId, after.toDto(stored.id, stored.repeatDate), at)
+                }
+            }
+        }
+
+    /**
+     * Postpones one occurrence to another day (spec 003 AC-24, AC-47): the
+     * planner places it again by the push rules from tomorrow, on the first
+     * day with room or the waiting list. `ANCHORED` for a task that is
+     * Anchored now (allowed after an Unanchor earlier in the batch).
+     * `NOT_APPLICABLE` for any occurrence that is not Planned: Done, Skipped
+     * and Expired ones (AC-47), and also Waiting and Missed ones, which the
+     * spec leaves open (#96); a Waiting one is already being placed by the
+     * planner. The postpone move is stored with actor USER, as the user
+     * asked for it; moves made to make room stay the planner's.
+     */
+    private fun postponeToAnotherDay(
+        accountId: Long,
+        action: Action.PostponeToAnotherDay,
+        at: Instant,
+    ): RejectReason? =
+        withTarget(accountId, action.taskId, action.repeatDate, at) { target ->
+            when {
+                target.task.anchored -> {
+                    RejectReason.ANCHORED
+                }
+
+                target.occurrence.status != OccurrenceStatus.PLANNED -> {
+                    RejectReason.NOT_APPLICABLE
+                }
+
+                else -> {
+                    // withTarget found the plan settings and stored the occurrence, so both are in the plan.
+                    val plan = checkNotNull(runs.load(accountId, at))
+                    val index = plan.occurrences.indexOfFirst { it.id == target.occurrence.id }
+                    val occurrence = plan.input.occurrences[index]
+                    val result = Planner.postponeToAnotherDay(plan.input, occurrence, plan.input.now)
+                    runs.store(accountId, plan, result, at)
+                    null
                 }
             }
         }

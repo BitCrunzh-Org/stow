@@ -43,6 +43,9 @@ sealed interface MoveReason {
     /** Its Done by day ended before it was done, so it expired (AC-18a). */
     data object DoneByPassed : MoveReason
 
+    /** The user postponed it to another day ("Udsat", spec 003 AC-47). */
+    data object Postponed : MoveReason
+
     /** It was moved aside to make room for an occurrence of [taskId] (AC-16). */
     data class MadeRoomFor(
         val taskId: TaskId,

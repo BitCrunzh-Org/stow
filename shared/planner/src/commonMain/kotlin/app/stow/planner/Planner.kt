@@ -87,6 +87,28 @@ object Planner {
     fun pushRestOfDay(input: PlanInput): PlanResult =
         Replan(input, input.now.date.plus(1, DateTimeUnit.DAY), MoveReason.Push).run(pushIndices(input))
 
+    /**
+     * Postpones [occurrence], one of `input.occurrences`, to another day (spec
+     * 003 AC-24 "Another day", AC-47): only that occurrence is placed again
+     * by the push rules ([pushRestOfDay]) at [now], searching from tomorrow,
+     * or from the day after its own day if that is later; never later today.
+     * It lands on the first day with room, else on its Done by day (AC-18),
+     * else on the waiting list (AC-17), waiting since [now]. Auto-move off makes
+     * no difference, as the user asked for it. Its move has reason
+     * [MoveReason.Postponed]; occurrences moved aside to make room keep reason
+     * [MoveReason.MadeRoomFor]. Undo goes through [undoMoves].
+     *
+     * Only a Planned occurrence of a movable task is postponed (decision for
+     * #96: Waiting and Missed ones are not); for any other occurrence,
+     * including every Anchored one, the input comes back unchanged with no
+     * moves (CLAUDE.md "Anchored tasks never move").
+     */
+    fun postponeToAnotherDay(
+        input: PlanInput,
+        occurrence: Occurrence,
+        now: Now,
+    ): PlanResult = postpone(input.copy(now = now), occurrence)
+
     /** Undoes [moves] on the occurrences in [input], which are the state after them (AC-20, AC-21). See [undo]. */
     fun undoMoves(
         input: PlanInput,
@@ -98,6 +120,21 @@ object Planner {
         input: PlanInput,
         date: LocalDate,
     ): DayLoad = app.stow.planner.dayLoad(input, date)
+}
+
+private fun postpone(
+    input: PlanInput,
+    occurrence: Occurrence,
+): PlanResult {
+    val index = input.occurrences.indexOf(occurrence)
+    require(index >= 0) { "The occurrence to postpone is not in the plan" }
+    val task = input.tasks.firstOrNull { it.id == occurrence.taskId }
+    if (task == null || task.anchored || occurrence.status != OccurrenceStatus.PLANNED) {
+        return PlanResult(input.occurrences, emptyList(), emptyList())
+    }
+    val tomorrow = input.now.date.plus(1, DateTimeUnit.DAY)
+    val firstDay = maxOf(tomorrow, occurrence.date.plus(1, DateTimeUnit.DAY))
+    return Replan(input, firstDay, MoveReason.Postponed).run(listOf(index))
 }
 
 /**

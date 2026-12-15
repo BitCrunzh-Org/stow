@@ -153,7 +153,7 @@ to T-37 may be done before the screens that use them.
       variables, `/sign-in` fallback page that never echoes the token,
       `.env.example` and self-hosting notes. *(AC-7, AC-51)* —
       runs in: sandbox (with a DB), CI
-- [ ] **T-31 Postpone to another day** — `PostponeToAnotherDay` in
+- [x] **T-31 Postpone to another day** — `PostponeToAnotherDay` in
       `shared/api`, `MoveReasonDto.POSTPONED`, `Planner.postponeToAnotherDay`
       (one occurrence by the push rules from tomorrow, waiting list when
       there is no room, Anchored refused), server action with the Anchored
