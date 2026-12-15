@@ -80,24 +80,40 @@ private fun Action.isHeldForUndo(): Boolean =
 internal fun Action.withClientActionId(id: String): Action =
     when (this) {
         is Action.AddTask -> copy(clientActionId = id)
+
         is Action.EditTask -> copy(clientActionId = id)
+
         is Action.DeleteTask -> copy(clientActionId = id)
+
+        is Action.Unanchor -> copy(clientActionId = id)
+
+        is Action.PushRestOfToday -> copy(clientActionId = id)
+
+        is Action.UndoMoves -> copy(clientActionId = id)
+
+        is Action.UpdatePlanSettings -> copy(clientActionId = id)
+
+        is Action.UpdateViewSettings -> copy(clientActionId = id)
+
+        is Action.MarkDone,
+        is Action.MarkSkipped,
+        is Action.PostponeReminder,
+        is Action.MoveByHand,
+        is Action.ReplanExpired,
+        is Action.PostponeToAnotherDay,
+        is Action.EditOccurrence,
+        -> occurrenceActionWithId(id)
+    }
+
+/** [withClientActionId] for the actions that name a single occurrence. */
+private fun Action.occurrenceActionWithId(id: String): Action =
+    when (this) {
         is Action.MarkDone -> copy(clientActionId = id)
         is Action.MarkSkipped -> copy(clientActionId = id)
         is Action.PostponeReminder -> copy(clientActionId = id)
         is Action.MoveByHand -> copy(clientActionId = id)
-        is Action.Unanchor -> copy(clientActionId = id)
-        is Action.PushRestOfToday -> copy(clientActionId = id)
-        is Action.UndoMoves -> copy(clientActionId = id)
         is Action.ReplanExpired -> copy(clientActionId = id)
-        is Action.UpdatePlanSettings, is Action.UpdateViewSettings -> settingsWithClientActionId(id)
         is Action.PostponeToAnotherDay -> copy(clientActionId = id)
-    }
-
-/** A copy of this plan or view settings change with [id] as its client action id; any other action as it is. */
-private fun Action.settingsWithClientActionId(id: String): Action =
-    when (this) {
-        is Action.UpdatePlanSettings -> copy(clientActionId = id)
-        is Action.UpdateViewSettings -> copy(clientActionId = id)
-        else -> this
+        is Action.EditOccurrence -> copy(clientActionId = id)
+        else -> error("Not an action on one occurrence")
     }

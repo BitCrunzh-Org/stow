@@ -180,7 +180,7 @@ to T-37 may be done before the screens that use them.
 
 ### Added after the owner's answers (2026-12-12)
 
-- [ ] **T-35 Per-occurrence edits** — `EditOccurrence` in `shared/api`,
+- [x] **T-35 Per-occurrence edits** — `EditOccurrence` in `shared/api`,
       `OccurrenceOverridesDto` on `OccurrenceDto` (default null),
       migration `V4__occurrence_overrides.sql`, server action with limits as
       `AddTask`, overrides in the change feed, a series `EditTask` keeps the

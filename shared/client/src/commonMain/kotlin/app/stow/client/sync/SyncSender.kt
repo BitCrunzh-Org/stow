@@ -121,7 +121,11 @@ internal class SyncSender(
     }
 }
 
-/** Reads the stored task titles once, the first time a rejected action needs one. */
+/**
+ * Reads the stored task titles once, the first time a rejected action needs one.
+ * A rejected `EditOccurrence` is named by the stored series title, not by the
+ * title it tried to set for that one time (spec 003 AC-48).
+ */
 private class TitleLookup(
     private val store: LocalStore,
 ) {
@@ -157,6 +161,7 @@ private fun Action.taskId(): String? =
         is Action.Unanchor -> taskId
         is Action.ReplanExpired -> taskId
         is Action.PostponeToAnotherDay -> taskId
+        is Action.EditOccurrence -> taskId
         is Action.PushRestOfToday, is Action.UndoMoves -> null
         is Action.UpdatePlanSettings, is Action.UpdateViewSettings -> null
     }

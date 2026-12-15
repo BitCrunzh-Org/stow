@@ -45,9 +45,6 @@ object ActionBatch {
     private const val MAX_GRACE_MINUTES = 1440
     private const val MAX_SETTING_DAYS = 366
 
-    /** The most UTF-8 bytes a `TEXT` column (title, note) holds. */
-    private const val MAX_TEXT_BYTES = 65_535
-
     /** The outcome of reading a batch. */
     sealed interface Parsed {
         data class Valid(
@@ -93,6 +90,7 @@ object ActionBatch {
                 is Action.AddTask -> isStorable(action.task)
                 is Action.EditTask -> isStorable(action.task)
                 is Action.UpdatePlanSettings -> isUsable(action.settings)
+                is Action.EditOccurrence -> isUsable(action)
                 else -> true
             }
 
@@ -139,7 +137,19 @@ object ActionBatch {
             false
         }
 
-    private fun fitsText(text: String): Boolean = text.encodeToByteArray().size <= MAX_TEXT_BYTES
+    /**
+     * Whether the values changed for one time (spec 003 AC-48) follow the
+     * limits of `AddTask`: a title that is not blank, energy 1 to 3, a
+     * duration of more than zero minutes, and text that fits its `TEXT`
+     * column. Null fields ("same as the series") are always usable.
+     */
+    private fun isUsable(edit: Action.EditOccurrence): Boolean =
+        try {
+            edit.overrides?.toDomain()
+            edit.title?.let(::fitsText) != false && edit.note?.let(::fitsText) != false
+        } catch (ignored: IllegalArgumentException) {
+            false
+        }
 
     /** `repeat_n` is a `SMALLINT`, and `repeat_weekdays` holds each weekday once. */
     private fun fitsRepeat(repeat: RepeatRuleDto): Boolean =
@@ -149,3 +159,8 @@ object ActionBatch {
             else -> true
         }
 }
+
+/** The most UTF-8 bytes a `TEXT` column (title, note) holds. */
+private const val MAX_TEXT_BYTES = 65_535
+
+private fun fitsText(text: String): Boolean = text.encodeToByteArray().size <= MAX_TEXT_BYTES

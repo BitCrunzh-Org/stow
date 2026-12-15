@@ -3,6 +3,7 @@ package app.stow.domain
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlin.time.Duration
 
 /**
  * The status of one occurrence (*Tasks*: Task status and repetition). [EXPIRED]
@@ -24,6 +25,8 @@ enum class OccurrenceStatus { PLANNED, DONE, SKIPPED, MOVED, CANCELLED, WAITING,
  * expired, "only this time" (spec 002 AC-15, #57): it is planned as if its
  * task had no Done by date and never expires again; the task and its other
  * occurrences keep the date.
+ * [overrides] are the values the user changed for this one time only (spec
+ * 003 AC-48), null when it is the same as its series.
  */
 data class Occurrence(
     val taskId: TaskId,
@@ -36,10 +39,31 @@ data class Occurrence(
     val notMoved: Boolean = false,
     val postponedTo: LocalTime? = null,
     val ignoresDoneBy: Boolean = false,
+    val overrides: OccurrenceOverrides? = null,
 ) {
     init {
         require(moveCount >= 0) { "Move count cannot be negative" }
     }
+}
+
+/**
+ * The values changed for one time of a task, "only this time" (spec 003
+ * AC-48). A null field means "same as the series". The planner uses [energy]
+ * and [duration] for that occurrence; [title] and [note] are task text.
+ */
+data class OccurrenceOverrides(
+    val title: String? = null,
+    val energy: Energy? = null,
+    val duration: Duration? = null,
+    val note: String? = null,
+) {
+    init {
+        require(title == null || title.isNotBlank()) { "A changed title cannot be blank" }
+        require(duration == null || duration.isPositive()) { "A changed duration must be longer than zero" }
+    }
+
+    /** True when every field is "same as the series". */
+    val isEmpty: Boolean get() = title == null && energy == null && duration == null && note == null
 }
 
 /** True once the occurrence has been moved at least once; shows the moved mark. */

@@ -66,6 +66,7 @@ class ActionQueueTest {
             Action.UndoMoves(placeholder, listOf(1L, 2L)),
             Action.ReplanExpired(placeholder, "task-gym", MONDAY),
             Action.UpdatePlanSettings(placeholder, settings(timeZone = "Europe/Oslo")),
+            Action.EditOccurrence(placeholder, "task-laundry", MONDAY, title = "Vasketøj og håndklæder", energy = 3),
         )
 
     private val uuidPattern = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")

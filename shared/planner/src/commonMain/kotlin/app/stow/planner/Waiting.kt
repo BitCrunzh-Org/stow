@@ -9,11 +9,17 @@ import app.stow.domain.Task
  * [this] task as it is planned for [occurrence]: without its Done by date when
  * the occurrence ignores it, as one re-planned by hand after it expired does
  * (spec 002 AC-15, #57), so it is placed after that date and never expires
- * again. Every other occurrence of the task keeps the Done by rules.
+ * again; and with the energy and duration changed for that one time (spec 003
+ * AC-48). Every other occurrence of the task keeps the task's values.
  */
 internal fun Task.forOccurrence(occurrence: Occurrence): Task {
     val ignored = occurrence.ignoresDoneBy && doneBy != null
-    return if (ignored) copy(doneBy = null) else this
+    val withoutDoneBy = if (ignored) copy(doneBy = null) else this
+    val overrides = occurrence.overrides ?: return withoutDoneBy
+    return withoutDoneBy.copy(
+        energy = overrides.energy ?: energy,
+        duration = overrides.duration ?: duration,
+    )
 }
 
 /**

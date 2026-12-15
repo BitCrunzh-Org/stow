@@ -140,6 +140,12 @@ object Occurrences : Table("occurrences") {
 
     /** Re-planned by hand after it expired: ignores its task's Done by date (V3, AC-15). */
     val ignoresDoneBy = bool("ignores_done_by").default(false)
+
+    /** The values changed for this one time (V4, spec 003 AC-48); null is "same as the series". Task text. */
+    val overrideTitle = text("override_title").nullable()
+    val overrideEnergy = byte("override_energy").nullable()
+    val overrideDurationMinutes = integer("override_duration_minutes").nullable()
+    val overrideNote = text("override_note").nullable()
     val updatedAt = utcInstant("updated_at")
     override val primaryKey = PrimaryKey(accountId, id)
 }

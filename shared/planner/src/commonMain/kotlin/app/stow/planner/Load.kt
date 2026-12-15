@@ -20,16 +20,21 @@ private const val FULL_DENOMINATOR = 5
 
 /**
  * The load on [date]: the energy and number of all Planned occurrences on it,
- * Anchored included, plus the energy (not the count) of busy time that takes
+ * Anchored included, each with the energy changed for that one time if any
+ * (spec 003 AC-48), plus the energy (not the count) of busy time that takes
  * place that day and is not paused (AC-7).
  */
 internal fun dayLoad(
     input: PlanInput,
     date: LocalDate,
 ): DayLoad {
-    val energyById = input.tasks.associate { it.id to it.energy.value }
+    val tasksById = input.tasks.associateBy { it.id }
     val planned = input.occurrences.filter { it.date == date && it.status == OccurrenceStatus.PLANNED }
-    val taskEnergy = planned.sumOf { energyById[it.taskId] ?: error("No task for occurrence ${it.taskId.value}") }
+    val taskEnergy =
+        planned.sumOf { occurrence ->
+            val task = tasksById[occurrence.taskId] ?: error("No task for occurrence ${occurrence.taskId.value}")
+            task.forOccurrence(occurrence).energy.value
+        }
     val busyEnergy = input.busy.filter { it.isOn(date) }.sumOf { it.energy }
     val energy = taskEnergy + busyEnergy
     val count = planned.size

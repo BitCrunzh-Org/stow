@@ -55,28 +55,43 @@ private fun ShownPlan.applied(
 ): ShownPlan? =
     when (action) {
         is Action.AddTask -> addTask(action.task, now)
+
         is Action.EditTask -> editTask(action.task, now)
+
         is Action.DeleteTask -> deleteTask(action.taskId)
+
         is Action.Unanchor -> unanchor(action.taskId)
+
+        is Action.PushRestOfToday -> push(action.date, now)
+
+        is Action.UndoMoves -> undo(action.moveIds, now)
+
+        is Action.UpdatePlanSettings -> copy(settings = action.settings)
+
+        is Action.UpdateViewSettings -> copy(viewSettings = action.settings)
+
+        is Action.MarkDone,
+        is Action.MarkSkipped,
+        is Action.PostponeReminder,
+        is Action.MoveByHand,
+        is Action.ReplanExpired,
+        is Action.PostponeToAnotherDay,
+        is Action.EditOccurrence,
+        -> appliedToOccurrence(action, now)
+    }
+
+/** [this] plan with [action], one that names a single occurrence, applied; null when it does not apply. */
+private fun ShownPlan.appliedToOccurrence(
+    action: Action,
+    now: Now,
+): ShownPlan? =
+    when (action) {
         is Action.MarkDone -> mark(action.taskId, action.repeatDate, OccurrenceStatus.DONE, now)
         is Action.MarkSkipped -> mark(action.taskId, action.repeatDate, OccurrenceStatus.SKIPPED, now)
         is Action.PostponeReminder -> postpone(action, now)
         is Action.MoveByHand -> moveByHand(action, now)
         is Action.ReplanExpired -> replanExpired(action, now)
-        is Action.PushRestOfToday -> push(action.date, now)
-        is Action.UndoMoves -> undo(action.moveIds, now)
-        is Action.UpdatePlanSettings, is Action.UpdateViewSettings -> withSettings(action)
         is Action.PostponeToAnotherDay -> postponeToAnotherDay(action, now)
-    }
-
-/**
- * [this] plan with the plan or view settings of [action]; they always apply
- * and touch nothing else. Any other action is not a settings change and
- * leaves the plan as it is.
- */
-private fun ShownPlan.withSettings(action: Action): ShownPlan =
-    when (action) {
-        is Action.UpdatePlanSettings -> copy(settings = action.settings)
-        is Action.UpdateViewSettings -> copy(viewSettings = action.settings)
-        else -> this
+        is Action.EditOccurrence -> editOccurrence(action)
+        else -> null
     }

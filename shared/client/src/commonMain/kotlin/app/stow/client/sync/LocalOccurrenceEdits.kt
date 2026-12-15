@@ -138,3 +138,23 @@ internal fun ShownPlan.replanExpired(
             occurrence.copy(status = OccurrenceStatus.WAITING, waitingSince = since, ignoresDoneBy = true)
         }
     }
+
+/**
+ * Keeps the values changed for this one time (spec 003 AC-48), replacing any
+ * earlier ones; an edit with every field empty makes the time the same as its
+ * series again. The task and its other times stay as they are, and nothing
+ * moves, also for an Anchored task. Not applied when the values are ones the
+ * server refuses (such as energy 4), as the server refuses them too.
+ */
+internal fun ShownPlan.editOccurrence(action: Action.EditOccurrence): ShownPlan? =
+    changeOccurrence(action.taskId, action.repeatDate) { target ->
+        val overrides = action.overrides
+        val usable =
+            try {
+                overrides?.toDomain()
+                true
+            } catch (ignored: IllegalArgumentException) {
+                false
+            }
+        if (usable) target.occurrence.copy(overrides = overrides) else null
+    }
