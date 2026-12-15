@@ -1,0 +1,135 @@
+// Local apply of push and undo, the only planner runs on the phone (AC-18; plan 003 "sync/LocalApply.kt").
+@file:Suppress("ktlint:standard:filename")
+
+package app.stow.client.sync
+
+import app.stow.api.MoveDto
+import app.stow.api.MoveTargetDto
+import app.stow.api.toBusyBlocks
+import app.stow.api.toDayLimits
+import app.stow.api.toDomain
+import app.stow.api.toDto
+import app.stow.api.toUserSettings
+import app.stow.domain.Now
+import app.stow.domain.Occurrence
+import app.stow.domain.TaskId
+import app.stow.planner.Actor
+import app.stow.planner.Move
+import app.stow.planner.MoveReason
+import app.stow.planner.MoveTarget
+import app.stow.planner.PlanInput
+import app.stow.planner.Planner
+import app.stow.planner.Slot
+import kotlinx.datetime.LocalDate
+
+/**
+ * The plan ready for the planner: [input] holds the occurrences at [indices]
+ * of the shown plan, in the order the server plans them (task id, then
+ * repeat date). Occurrences without a known task are left out.
+ */
+private class Loaded(
+    val indices: List<Int>,
+    val input: PlanInput,
+) {
+    val anchored: Set<TaskId> =
+        input.tasks
+            .filter { it.anchored }
+            .map { it.id }
+            .toSet()
+}
+
+/** The plan ready for the planner at [now], or null without plan settings or with ones the domain refuses. */
+private fun ShownPlan.load(now: Now): Loaded? {
+    val settings = settings ?: return null
+    val known = tasks.mapNotNull { it.toDomainOrNull() }.associateBy { it.id.value }
+    val indices =
+        occurrences.indices
+            .filter { occurrences[it].taskId in known }
+            .sortedWith(compareBy({ occurrences[it].taskId }, { occurrences[it].repeatDate }))
+    val planned = indices.map { occurrences[it] }
+    return try {
+        val user = settings.toUserSettings()
+        val input =
+            PlanInput(
+                now = now,
+                tasks = planned.map { it.taskId }.distinct().map { known.getValue(it) },
+                occurrences = planned.map { it.toDomain() },
+                limits = settings.toDayLimits(),
+                waking = user.wakingHours,
+                busy = settings.toBusyBlocks(),
+                settings = user,
+            )
+        Loaded(indices, input)
+    } catch (ignored: IllegalArgumentException) {
+        null
+    }
+}
+
+/**
+ * The plan with the planner's [after] (in the order of [loaded]) in place of
+ * the planned occurrences, ids kept. The Anchored guard (AC-18): an
+ * occurrence of an Anchored task keeps its day and time whatever it is given.
+ */
+private fun ShownPlan.withPlanned(
+    loaded: Loaded,
+    after: List<Occurrence>,
+): ShownPlan {
+    val updated = occurrences.toMutableList()
+    loaded.indices.forEachIndexed { position, index ->
+        val before = updated[index]
+        val given = after[position]
+        val kept = if (given.taskId in loaded.anchored) given.copy(date = before.date, time = before.time) else given
+        updated[index] = kept.toDto(before.id, before.repeatDate)
+    }
+    return copy(occurrences = updated)
+}
+
+/**
+ * Pushes the rest of today with `Planner.pushRestOfDay` (AC-18, AC-28): only
+ * on the user's today, so a push left over from another day pushes nothing.
+ * Anchored tasks stay.
+ */
+internal fun ShownPlan.push(
+    date: LocalDate,
+    now: Now,
+): ShownPlan? {
+    val loaded = load(now)?.takeIf { date == now.date } ?: return null
+    return withPlanned(loaded, Planner.pushRestOfDay(loaded.input).occurrences)
+}
+
+/**
+ * Undoes the moves with [moveIds] as the server does: one at a time, last
+ * first, with `Planner.undoMoves`. Not applied if the plan lacks one of the
+ * moves, if a move's task is Anchored now (AC-18), or if none can be undone.
+ */
+internal fun ShownPlan.undo(
+    moveIds: List<Long>,
+    now: Now,
+): ShownPlan? {
+    val ids = moveIds.distinct()
+    val named = moves.filter { it.id in ids }.sortedBy { it.id }
+    val anchored = tasks.filter { it.anchored }.map { it.id }.toSet()
+    val applies = named.size == ids.size && named.none { it.taskId in anchored }
+    val loaded = load(now)?.takeIf { applies } ?: return null
+    var current = loaded.input.occurrences
+    named.asReversed().forEach { move ->
+        val input = loaded.input.copy(occurrences = current)
+        current = Planner.undoMoves(input, listOf(move.toPlannerMove())).occurrences
+    }
+    return if (current == loaded.input.occurrences) null else withPlanned(loaded, current)
+}
+
+/**
+ * The stored move as the planner's [Move], for `Planner.undoMoves`, which
+ * looks only at its task, old slot and target; its reason is not used there.
+ */
+private fun MoveDto.toPlannerMove(): Move {
+    val target =
+        when (val to = to) {
+            is MoveTargetDto.Slot -> Slot(to.date, to.time)
+            MoveTargetDto.Waiting -> MoveTarget.Waiting
+            MoveTargetDto.Cancelled -> MoveTarget.Cancelled
+            MoveTargetDto.Expired -> MoveTarget.Expired
+        }
+    return Move(TaskId(taskId), Slot(fromDate, fromTime), target, MoveReason.Automatic, Actor.PLANNER)
+}

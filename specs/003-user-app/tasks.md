@@ -44,7 +44,7 @@ to T-37 may be done before the screens that use them.
       order, persistence across restarts, the 5-second hold for Done, Skip
       and Delete, cancel for Undo. *(AC-13, AC-39 logic)* — runs in:
       sandbox, CI
-- [ ] **T-7 Local apply** — `LocalApply`: server copy + unsent actions →
+- [x] **T-7 Local apply** — `LocalApply`: server copy + unsent actions →
       the shown plan, for every action type (push through
       `Planner.pushRestOfDay`); no automatic re-plan on the phone.
       *(AC-13, AC-16 part, AC-18)* — runs in: sandbox, CI
