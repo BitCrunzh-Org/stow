@@ -34,6 +34,15 @@ class ActionsTest {
             Action.ReplanExpired("a-11", taskId = "task-laundry", repeatDate = MONDAY),
             Action.UpdatePlanSettings("a-12", settings = ApiFixtures.settingsDto),
             Action.PostponeToAnotherDay("a-13", taskId = "task-laundry", repeatDate = MONDAY),
+            Action.EditOccurrence(
+                "a-14",
+                taskId = "task-dentist",
+                repeatDate = TUESDAY,
+                title = "Tandlæge – tag bussen",
+                energy = 3,
+                durationMinutes = 90,
+                note = "Husk kortet",
+            ),
         )
 
     private val actionList = ListSerializer(Action.serializer())
@@ -55,7 +64,7 @@ class ActionsTest {
     fun `AC-12 every action carries the id the client chose`() {
         val back = roundTrip(actionList, allActions)
 
-        assertEquals((1..13).map { "a-$it" }, back.map { it.clientActionId })
+        assertEquals((1..14).map { "a-$it" }, back.map { it.clientActionId })
     }
 
     @Test
@@ -153,6 +162,60 @@ class ActionsTest {
     }
 
     @Test
+    fun `AC-48 an edit of one time is written in the pinned wire format`() {
+        val action =
+            Action.EditOccurrence(
+                "a-14",
+                taskId = "task-dentist",
+                repeatDate = TUESDAY,
+                title = "Tandlæge – tag bussen",
+                energy = 3,
+                durationMinutes = 90,
+                note = "Husk kortet",
+            )
+
+        val json = ApiFixtures.jsonObjectOf(Action.serializer(), action)
+
+        val expected =
+            StowJson.parseToJsonElement(
+                """{"type":"edit_occurrence","clientActionId":"a-14","taskId":"task-dentist",""" +
+                    """"repeatDate":"2026-12-15","title":"Tandlæge – tag bussen","energy":3,""" +
+                    """"durationMinutes":90,"note":"Husk kortet"}""",
+            )
+        assertEquals(expected, json)
+    }
+
+    @Test
+    fun `AC-48 an edit of one time that changes only the energy keeps the other fields empty on the trip`() {
+        val action: Action = Action.EditOccurrence("e-1", taskId = "task-laundry", repeatDate = MONDAY, energy = 1)
+
+        val back = roundTrip(Action.serializer(), action) as Action.EditOccurrence
+
+        assertEquals(action, back)
+        assertEquals(listOf(null, 1, null, null), listOf(back.title, back.energy, back.durationMinutes, back.note))
+    }
+
+    @Test
+    fun `AC-48 an edit of one time written by a client with only some fields is read back with the rest empty`() {
+        val text =
+            """{"type":"edit_occurrence","clientActionId":"x-3","taskId":"t-1","repeatDate":"2026-12-15",""" +
+                """"title":"Kun i dag"}"""
+
+        val action = StowJson.decodeFromString(Action.serializer(), text)
+
+        assertEquals(Action.EditOccurrence("x-3", "t-1", LocalDate(2026, 12, 15), title = "Kun i dag"), action)
+    }
+
+    @Test
+    fun `AC-48 an edit of one time with every field empty means all the same as the series`() {
+        val action = Action.EditOccurrence("e-2", taskId = "task-laundry", repeatDate = MONDAY)
+
+        val fields = listOf(action.title, action.energy, action.durationMinutes, action.note)
+        assertEquals(listOf(null, null, null, null), fields)
+        assertEquals(action, roundTrip(Action.serializer(), action))
+    }
+
+    @Test
     fun `AC-15 changing plan settings carries the time zone day limits waking hours and busy time`() {
         val action = Action.UpdatePlanSettings("s", ApiFixtures.settingsDto)
 
@@ -205,6 +268,7 @@ class ActionsTest {
     }
 
     /** Exhaustive, so a new action fails to compile here until its wire name is pinned. */
+    @Suppress("CyclomaticComplexMethod") // one branch per action kind
     private fun wireName(action: Action): String =
         when (action) {
             is Action.AddTask -> "add_task"
@@ -220,5 +284,6 @@ class ActionsTest {
             is Action.ReplanExpired -> "replan_expired"
             is Action.UpdatePlanSettings -> "update_plan_settings"
             is Action.PostponeToAnotherDay -> "postpone_to_another_day"
+            is Action.EditOccurrence -> "edit_occurrence"
         }
 }

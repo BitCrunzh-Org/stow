@@ -9,6 +9,7 @@ import app.stow.api.MoveDto
 import app.stow.api.MoveReasonDto
 import app.stow.api.MoveTargetDto
 import app.stow.api.OccurrenceDto
+import app.stow.api.OccurrenceOverridesDto
 import app.stow.api.PauseDto
 import app.stow.api.PlanSettingsDto
 import app.stow.api.RepeatRuleDto
@@ -129,7 +130,7 @@ object StoreFixtures {
             postponedTo = null,
         )
 
-    /** A waiting occurrence with every optional field filled. */
+    /** A waiting occurrence with every optional field filled, also the values changed for this time (AC-48). */
     val fullOccurrence: OccurrenceDto =
         OccurrenceDto(
             id = "occ-full",
@@ -144,6 +145,13 @@ object StoreFixtures {
             notMoved = true,
             postponedTo = LocalTime(9, 30),
             ignoresDoneBy = true,
+            overrides =
+                OccurrenceOverridesDto(
+                    title = "Tandlæge – tag bussen",
+                    energy = 2,
+                    durationMinutes = 90,
+                    note = "Husk kortet",
+                ),
         )
 
     fun move(
