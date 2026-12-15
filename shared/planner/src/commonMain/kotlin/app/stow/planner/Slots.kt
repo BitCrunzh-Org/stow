@@ -77,7 +77,10 @@ private fun isTimeFree(
     return inWakingHours && blockedSpans(input, date).none { it.overlaps(withRest) }
 }
 
-/** Busy time and planned fixed-time tasks on [date], each with its rest after. */
+/**
+ * Busy time and planned fixed-time tasks on [date], each with its rest after;
+ * a task with the duration changed for that one time (spec 003 AC-48).
+ */
 private fun blockedSpans(
     input: PlanInput,
     date: LocalDate,
@@ -92,7 +95,8 @@ private fun blockedSpans(
             .filter { it.date == date && it.status == OccurrenceStatus.PLANNED }
             .mapNotNull { occurrence ->
                 val start = occurrence.time ?: return@mapNotNull null
-                val other = tasksById[occurrence.taskId] ?: error("No task for occurrence ${occurrence.taskId.value}")
+                val task = tasksById[occurrence.taskId] ?: error("No task for occurrence ${occurrence.taskId.value}")
+                val other = task.forOccurrence(occurrence)
                 Span(start.minuteOfDay, start.minuteOfDay + (other.duration + other.restAfter).inWholeMinutes.toInt())
             }
     return busy + fixed

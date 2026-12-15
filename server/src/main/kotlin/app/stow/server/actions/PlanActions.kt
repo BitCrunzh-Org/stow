@@ -28,7 +28,7 @@ import kotlin.time.Instant
 /**
  * The plan actions of AC-15: mark done or skipped, postpone, move by
  * hand, unanchor, push, undo, re-plan an expired task and the plan settings,
- * and postpone to another day (spec 003 AC-47).
+ * postpone to another day (spec 003 AC-47) and edit one time (spec 003 AC-48).
  * Every function must run inside the caller's transaction, after the account
  * row is locked. A rejected action changes nothing (AC-16), and no action
  * moves an occurrence of a task that is Anchored (AC-18).
@@ -45,23 +45,33 @@ internal class PlanActions(
     ): ActionResult? {
         val reason =
             when (action) {
+                is Action.Unanchor -> unanchor(accountId, action.taskId, at)
+                is Action.UpdatePlanSettings -> PlanSettingsRows.put(accountId, action.settings, at).let { null }
+                is Action.PushRestOfToday -> runs.push(accountId, action.date, at)
+                is Action.UndoMoves -> runs.undo(accountId, action.moveIds, at)
+                else -> return applyToOccurrence(accountId, action, at)
+            }
+        return resultOf(action, reason)
+    }
+
+    /** The result of an action on one occurrence, or null for any other action. */
+    private fun applyToOccurrence(
+        accountId: Long,
+        action: Action,
+        at: Instant,
+    ): ActionResult? {
+        val reason =
+            when (action) {
                 is Action.MarkDone -> mark(accountId, action.taskId, action.repeatDate, OccurrenceStatus.DONE, at)
                 is Action.MarkSkipped -> mark(accountId, action.taskId, action.repeatDate, OccurrenceStatus.SKIPPED, at)
                 is Action.PostponeReminder -> postpone(accountId, action, at)
                 is Action.MoveByHand -> moveByHand(accountId, action, at)
-                is Action.Unanchor -> unanchor(accountId, action.taskId, at)
                 is Action.ReplanExpired -> replanExpired(accountId, action, at)
                 is Action.PostponeToAnotherDay -> postponeToAnotherDay(accountId, action, at)
-                is Action.UpdatePlanSettings -> PlanSettingsRows.put(accountId, action.settings, at).let { null }
-                is Action.PushRestOfToday -> runs.push(accountId, action.date, at)
-                is Action.UndoMoves -> runs.undo(accountId, action.moveIds, at)
+                is Action.EditOccurrence -> editOccurrence(accountId, action, at)
                 else -> return null
             }
-        return if (reason == null) {
-            ActionResult.Applied(action.clientActionId)
-        } else {
-            ActionResult.Rejected(action.clientActionId, reason)
-        }
+        return resultOf(action, reason)
     }
 
     /** An occurrence an action names, with its task and the user's settings and "now". */
@@ -216,6 +226,23 @@ internal class PlanActions(
             }
         }
 
+    /**
+     * Keeps the values changed for one time of a task (spec 003 AC-48),
+     * replacing any earlier ones; with every field empty the time is the same
+     * as its series again. The task and its other times stay as they are.
+     * Allowed for every status (also Done, Skipped and Expired) and for a task
+     * that does not repeat. It is not a move, so it also applies to an
+     * Anchored task, and nothing moves.
+     */
+    private fun editOccurrence(
+        accountId: Long,
+        action: Action.EditOccurrence,
+        at: Instant,
+    ): RejectReason? =
+        withTarget(accountId, action.taskId, action.repeatDate, at) { target ->
+            update(accountId, target.occurrence.copy(overrides = action.overrides), at)
+        }
+
     /** Makes an Anchored task an ordinary one; nothing else about it changes. */
     private fun unanchor(
         accountId: Long,
@@ -262,16 +289,6 @@ internal class PlanActions(
             }
         }
 
-    /** Stores [occurrence]; null, as the action is applied. */
-    private fun update(
-        accountId: Long,
-        occurrence: OccurrenceDto,
-        at: Instant,
-    ): RejectReason? {
-        OccurrenceRows.update(accountId, occurrence, at)
-        return null
-    }
-
     private companion object {
         const val MINUTES_PER_HOUR = 60
         const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
@@ -290,4 +307,25 @@ internal class PlanActions(
         val MOVABLE_BY_HAND =
             setOf(OccurrenceStatus.PLANNED, OccurrenceStatus.WAITING, OccurrenceStatus.MISSED, OccurrenceStatus.MOVED)
     }
+}
+
+/** The result of [action]: applied when there is no [reason] to reject it. */
+private fun resultOf(
+    action: Action,
+    reason: RejectReason?,
+): ActionResult =
+    if (reason == null) {
+        ActionResult.Applied(action.clientActionId)
+    } else {
+        ActionResult.Rejected(action.clientActionId, reason)
+    }
+
+/** Stores [occurrence]; null, as the action is applied. */
+private fun update(
+    accountId: Long,
+    occurrence: OccurrenceDto,
+    at: Instant,
+): RejectReason? {
+    OccurrenceRows.update(accountId, occurrence, at)
+    return null
 }

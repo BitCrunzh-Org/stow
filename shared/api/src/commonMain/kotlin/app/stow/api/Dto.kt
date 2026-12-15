@@ -196,6 +196,8 @@ fun CancelNearNextRepeatDto.toDomain(): CancelNearNextRepeat =
 /**
  * One occurrence, named by [id] and by its task and the [repeatDate] the rule
  * gave it. [ignoresDoneBy] is false when left out (older clients).
+ * [overrides] are the values changed for this one time (spec 003 AC-48),
+ * null when left out or when it is the same as its series.
  */
 @Serializable
 data class OccurrenceDto(
@@ -211,6 +213,7 @@ data class OccurrenceDto(
     val notMoved: Boolean,
     val postponedTo: LocalTime?,
     val ignoresDoneBy: Boolean = false,
+    val overrides: OccurrenceOverridesDto? = null,
 )
 
 fun Occurrence.toDto(
@@ -230,8 +233,10 @@ fun Occurrence.toDto(
         notMoved = notMoved,
         postponedTo = postponedTo,
         ignoresDoneBy = ignoresDoneBy,
+        overrides = overrides?.toDto(),
     )
 
+/** The domain occurrence; throws [IllegalArgumentException] for overrides the domain refuses. */
 fun OccurrenceDto.toDomain(): Occurrence =
     Occurrence(
         taskId = TaskId(taskId),
@@ -244,6 +249,7 @@ fun OccurrenceDto.toDomain(): Occurrence =
         notMoved = notMoved,
         postponedTo = postponedTo,
         ignoresDoneBy = ignoresDoneBy,
+        overrides = overrides?.toDomain(),
     )
 
 /** Whole minutes; the API counts durations in minutes. */
