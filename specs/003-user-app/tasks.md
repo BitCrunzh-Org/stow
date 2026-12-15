@@ -77,7 +77,7 @@ to T-37 may be done before the screens that use them.
       rest, fixed tasks, open strip), day load through `Planner.dayLoad`,
       push button visibility, "Earlier, not marked" candidates. *(AC-25,
       AC-26, AC-27, AC-28 visibility, AC-40)* — runs in: sandbox, CI
-- [ ] **T-13 Week, lists and moves logic** — day rows with counts, load and
+- [x] **T-13 Week, lists and moves logic** — day rows with counts, load and
       birthdays; hand-move rules with the Anchored ask; waiting list;
       expired list of the last 30 days with reasons and filters; moved
       marks and history rows.
