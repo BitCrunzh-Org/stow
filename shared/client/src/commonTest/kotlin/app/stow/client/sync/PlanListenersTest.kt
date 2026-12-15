@@ -1,7 +1,9 @@
 package app.stow.client.sync
 
 import app.stow.api.Action
+import app.stow.api.AppViewDto
 import app.stow.api.RejectReason
+import app.stow.api.ViewSettingsDto
 import app.stow.client.store.FeedKind
 import app.stow.client.store.LocalStore
 import app.stow.client.store.StoreFixtures.FIRST_PULL
@@ -163,6 +165,36 @@ class PlanListenersTest {
                     .title,
             )
             assertEquals(phone.engine.plan.value, listener.plans.last())
+        }
+
+    // T-36 (AC-49): view settings are part of the shown plan, so changing them reaches the views.
+
+    @Test
+    fun `AC-49 a pull that changed only the view settings tells the listener with them`() =
+        storeTest { harness ->
+            val (phone, listener) = listenedPhone(harness.openStore())
+            val weekFirst = ViewSettingsDto(startView = AppViewDto.WEEK)
+            phone.server.thenPull(answerFeed(feed(cursor = 11, viewSettings = weekFirst)))
+
+            phone.engine.pull()
+
+            assertEquals(listOf(weekFirst), listener.plans.map { it.viewSettings })
+        }
+
+    @Test
+    fun `AC-49 an unsent view settings change tells the listener with the changed view settings`() =
+        storeTest { harness ->
+            val (phone, listener) = listenedPhone(harness.openStore())
+            val noCalendar = ViewSettingsDto(calendarOn = false)
+
+            phone.engine.enqueue(Action.UpdateViewSettings("", noCalendar))
+
+            assertEquals(listOf(noCalendar), listener.plans.map { it.viewSettings })
+            assertEquals(
+                noCalendar,
+                phone.engine.plan.value
+                    ?.viewSettings,
+            )
         }
 
     @Test

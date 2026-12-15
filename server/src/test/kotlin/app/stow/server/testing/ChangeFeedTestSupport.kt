@@ -65,9 +65,14 @@ object ChangeFeedTestSupport {
         return Pull(StowJson.decodeFromString(ChangeFeed.serializer(), body), cursor)
     }
 
-    /** True when the feed holds no change at all. */
+    /** True when the feed holds no change at all (T-36: also no view settings). */
     fun ChangeFeed.isEmpty(): Boolean =
-        tasks.isEmpty() && occurrences.isEmpty() && moves.isEmpty() && settings == null && tombstones.isEmpty()
+        tasks.isEmpty() &&
+            occurrences.isEmpty() &&
+            moves.isEmpty() &&
+            settings == null &&
+            viewSettings == null &&
+            tombstones.isEmpty()
 
     /** The change-log sequence numbers of [accountId], lowest first. */
     fun changeLogSeqs(accountId: Long): List<Long> =

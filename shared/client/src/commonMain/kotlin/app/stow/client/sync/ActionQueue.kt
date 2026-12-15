@@ -93,6 +93,8 @@ internal fun Action.withClientActionId(id: String): Action =
 
         is Action.UpdatePlanSettings -> copy(clientActionId = id)
 
+        is Action.UpdateViewSettings -> copy(clientActionId = id)
+
         is Action.MarkDone,
         is Action.MarkSkipped,
         is Action.PostponeReminder,

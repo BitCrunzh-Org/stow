@@ -187,7 +187,7 @@ to T-37 may be done before the screens that use them.
       overridden fields of that time; the planner uses an override's energy
       and duration for that day. *(AC-48)* — runs in: sandbox (with a DB),
       CI
-- [ ] **T-36 View settings on the server** — `ViewSettingsDto` with the
+- [x] **T-36 View settings on the server** — `ViewSettingsDto` with the
       *Views* defaults, `UpdateViewSettings`, table `view_settings`
       (migration `V5__view_settings.sql`), change feed entry, defaults for a
       new account. *(AC-49)* — runs in: sandbox (with a DB), CI

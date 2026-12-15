@@ -22,6 +22,7 @@ enum class ActionKind {
     UPDATE_PLAN_SETTINGS,
     POSTPONE_TO_ANOTHER_DAY,
     EDIT_OCCURRENCE,
+    UPDATE_VIEW_SETTINGS,
 }
 
 /** The [ActionKind] of this action. */
@@ -42,4 +43,5 @@ val Action.kind: ActionKind
             is Action.UpdatePlanSettings -> ActionKind.UPDATE_PLAN_SETTINGS
             is Action.PostponeToAnotherDay -> ActionKind.POSTPONE_TO_ANOTHER_DAY
             is Action.EditOccurrence -> ActionKind.EDIT_OCCURRENCE
+            is Action.UpdateViewSettings -> ActionKind.UPDATE_VIEW_SETTINGS
         }

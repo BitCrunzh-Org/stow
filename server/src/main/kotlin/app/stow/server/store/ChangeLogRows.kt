@@ -22,8 +22,8 @@ internal data class ChangedEntity(
 
 /**
  * The change log of one account (AC-19, ADR-0007): one row per change to a
- * task, occurrence, move or the plan settings, numbered by a sequence per
- * account. Every function must run inside the caller's transaction.
+ * task, occurrence, move, the plan settings or the view settings, numbered
+ * by a sequence per account. Every function must run inside the caller's transaction.
  *
  * [record] must run after the account row is locked (as every writing
  * transaction does first), so the numbers of one account are given out one

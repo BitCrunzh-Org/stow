@@ -2,6 +2,7 @@ package app.stow.client.store
 
 import app.stow.api.Action
 import app.stow.api.RejectReason
+import app.stow.api.ViewSettingsDto
 import app.stow.client.store.StoreFixtures.FIRST_PULL
 import app.stow.client.store.StoreFixtures.MONDAY
 import app.stow.client.store.StoreFixtures.SECOND_PULL
@@ -321,7 +322,9 @@ class LocalStoreLocalDataTest {
         }
 
     private suspend fun fillEverything(store: LocalStore) {
-        store.applyFeed(mondaySnapshot, FeedKind.SNAPSHOT, FIRST_PULL)
+        // T-36 (AC-49): the copy holds view settings too, and wipe deletes them.
+        val withViewSettings = mondaySnapshot.copy(viewSettings = ViewSettingsDto(calendarOn = false))
+        store.applyFeed(withViewSettings, FeedKind.SNAPSHOT, FIRST_PULL)
         store.applyFeed(feed(cursor = 12), FeedKind.CHANGES, SECOND_PULL)
         store.setAccountEmail("mia@example.org")
         store.addPending(done, now)

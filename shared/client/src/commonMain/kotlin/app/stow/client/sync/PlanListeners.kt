@@ -86,6 +86,7 @@ internal class ShownPlanState(
 
 private fun ShownPlan.sameAs(other: ShownPlan): Boolean =
     settings == other.settings &&
+        viewSettings == other.viewSettings &&
         tasks.toSet() == other.tasks.toSet() &&
         occurrences.toSet() == other.occurrences.toSet() &&
         moves.toSet() == other.moves.toSet()

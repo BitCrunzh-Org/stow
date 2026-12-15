@@ -7,6 +7,7 @@ import app.stow.api.TaskDto
 import app.stow.server.store.AccountStore
 import app.stow.server.store.AppliedActionStore
 import app.stow.server.store.TaskStore
+import app.stow.server.store.ViewSettingsRows
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.time.Clock
@@ -23,7 +24,8 @@ import kotlin.time.Instant
  * that result and not applied again, also when the same id arrives in two
  * requests at once.
  *
- * After a batch in which at least one action was newly applied, the planner
+ * After a batch in which at least one action that touches the plan (any but
+ * `UpdateViewSettings`) was newly applied, the planner
  * runs for the account at the server clock's "now" in the user's time zone,
  * in one more transaction (AC-17), and then [onReplanned] is called with the
  * account id, so its scheduled re-plan follows the new plan (AC-22).
@@ -49,7 +51,7 @@ class ActionService(
         for (action in actions) {
             val (result, fresh) = applyOne(accountId, action) ?: return null
             results += result
-            changed = changed || (fresh && result is ActionResult.Applied)
+            changed = changed || (fresh && result is ActionResult.Applied && action.touchesPlan())
         }
         if (changed) {
             replan(accountId)
@@ -68,6 +70,7 @@ class ActionService(
             applied.findInTransaction(accountId, action.clientActionId)?.let { return@transaction it to false }
             val result =
                 taskAction(accountId, action)
+                    ?: viewSettingsAction(accountId, action)
                     ?: checkNotNull(planActions.applyInTransaction(accountId, action, now()))
             applied.recordInTransaction(accountId, result, now())
             result to true
@@ -90,6 +93,23 @@ class ActionService(
             is Action.DeleteTask -> found(action, tasks.deleteInTransaction(accountId, action.taskId, now()))
             else -> null
         }
+
+    /**
+     * Stores the view settings of `UpdateViewSettings` (spec 003 AC-49), or
+     * null for any other action. They do not touch the plan, so they need no
+     * plan settings and never reject.
+     */
+    private fun viewSettingsAction(
+        accountId: Long,
+        action: Action,
+    ): ActionResult? =
+        (action as? Action.UpdateViewSettings)?.let {
+            ViewSettingsRows.put(accountId, it.settings, now())
+            ActionResult.Applied(it.clientActionId)
+        }
+
+    /** Whether applying this action can change the plan, so the planner must run after it. */
+    private fun Action.touchesPlan(): Boolean = this !is Action.UpdateViewSettings
 
     /** Replaces the task; its occurrences nothing has touched yet follow the edit. */
     private fun editTask(

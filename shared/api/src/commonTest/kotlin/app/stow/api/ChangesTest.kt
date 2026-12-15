@@ -31,6 +31,7 @@ class ChangesTest {
                 moves = ApiFixtures.allMoves,
                 settings = ApiFixtures.settingsDto,
                 tombstones = EntityKind.entries.mapIndexed { i, kind -> Tombstone(kind = kind, id = "gone-$i") },
+                viewSettings = ViewSettingsDto(startView = AppViewDto.TODAY, calendarOn = false),
             )
 
         assertEquals(feed, roundTrip(ChangeFeed.serializer(), feed))
