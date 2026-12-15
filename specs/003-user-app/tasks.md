@@ -191,7 +191,7 @@ to T-37 may be done before the screens that use them.
       *Views* defaults, `UpdateViewSettings`, table `view_settings`
       (migration `V5__view_settings.sql`), change feed entry, defaults for a
       new account. *(AC-49)* — runs in: sandbox (with a DB), CI
-- [ ] **T-37 Busy time title and Private** — `BusyBlockDto.title` (≤ 60,
+- [x] **T-37 Busy time title and Private** — `BusyBlockDto.title` (≤ 60,
       optional) and `private` with defaults, validation in `ActionBatch`,
       stored in the existing busy-blocks JSON; pure `forHelper(busyBlock)`
       in `shared/domain` that drops a private block's title, with a test;
