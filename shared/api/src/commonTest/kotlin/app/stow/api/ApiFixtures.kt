@@ -198,6 +198,8 @@ internal object ApiFixtures {
             move(7, MoveTargetDto.Cancelled, MoveReasonDto.NextRepeatArrived),
             move(8, MoveTargetDto.Cancelled, MoveReasonDto.NearNextRepeat(LocalDate(2026, 12, 21))),
             move(9, MoveTargetDto.Expired, MoveReasonDto.DoneByPassed),
+            move(10, MoveTargetDto.Slot(TUESDAY, null), MoveReasonDto.Postponed, ActorDto.USER),
+            move(11, MoveTargetDto.Waiting, MoveReasonDto.Postponed, ActorDto.USER),
         )
 
     val allSignals: List<SignalDto> =

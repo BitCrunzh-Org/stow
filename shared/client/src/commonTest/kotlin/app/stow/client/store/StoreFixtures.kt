@@ -176,6 +176,8 @@ object StoreFixtures {
             move(107, to = MoveTargetDto.Cancelled, reason = MoveReasonDto.NextRepeatArrived),
             move(108, to = MoveTargetDto.Cancelled, reason = MoveReasonDto.NearNextRepeat(LocalDate(2026, 12, 21))),
             move(109, to = MoveTargetDto.Expired, reason = MoveReasonDto.DoneByPassed),
+            move(110, reason = MoveReasonDto.Postponed, actor = ActorDto.USER),
+            move(111, to = MoveTargetDto.Waiting, reason = MoveReasonDto.Postponed, actor = ActorDto.USER),
         )
 
     private fun range(

@@ -33,6 +33,7 @@ class ActionsTest {
             Action.UndoMoves("a-10", moveIds = listOf(7L, 8L)),
             Action.ReplanExpired("a-11", taskId = "task-laundry", repeatDate = MONDAY),
             Action.UpdatePlanSettings("a-12", settings = ApiFixtures.settingsDto),
+            Action.PostponeToAnotherDay("a-13", taskId = "task-laundry", repeatDate = MONDAY),
         )
 
     private val actionList = ListSerializer(Action.serializer())
@@ -54,7 +55,7 @@ class ActionsTest {
     fun `AC-12 every action carries the id the client chose`() {
         val back = roundTrip(actionList, allActions)
 
-        assertEquals((1..12).map { "a-$it" }, back.map { it.clientActionId })
+        assertEquals((1..13).map { "a-$it" }, back.map { it.clientActionId })
     }
 
     @Test
@@ -128,6 +129,30 @@ class ActionsTest {
     }
 
     @Test
+    fun `AC-47 postpone to another day is written in the pinned wire format`() {
+        val action = Action.PostponeToAnotherDay("a-13", taskId = "task-laundry", repeatDate = MONDAY)
+
+        val json = ApiFixtures.jsonObjectOf(Action.serializer(), action)
+
+        val expected =
+            StowJson.parseToJsonElement(
+                """{"type":"postpone_to_another_day","clientActionId":"a-13","taskId":"task-laundry",""" +
+                    """"repeatDate":"2026-12-14"}""",
+            )
+        assertEquals(expected, json)
+    }
+
+    @Test
+    fun `AC-47 a postpone to another day written by a client is read back with its task and repeat date`() {
+        val text =
+            """{"type":"postpone_to_another_day","clientActionId":"x-2","taskId":"t-1","repeatDate":"2026-12-15"}"""
+
+        val action = StowJson.decodeFromString(Action.serializer(), text)
+
+        assertEquals(Action.PostponeToAnotherDay("x-2", "t-1", LocalDate(2026, 12, 15)), action)
+    }
+
+    @Test
     fun `AC-15 changing plan settings carries the time zone day limits waking hours and busy time`() {
         val action = Action.UpdatePlanSettings("s", ApiFixtures.settingsDto)
 
@@ -194,5 +219,6 @@ class ActionsTest {
             is Action.UndoMoves -> "undo_moves"
             is Action.ReplanExpired -> "replan_expired"
             is Action.UpdatePlanSettings -> "update_plan_settings"
+            is Action.PostponeToAnotherDay -> "postpone_to_another_day"
         }
 }
