@@ -1,0 +1,169 @@
+-- T-3 local store (plan 003 "store/Stow.sq", AC-12). The server copy keeps
+-- each DTO as StowJson text; ids are columns so changes and tombstones can
+-- replace and delete rows. Instants are ISO-8601 text, dates ISO text.
+-- The session token is never stored here (AC-8).
+
+CREATE TABLE task (
+    id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL
+);
+
+CREATE TABLE occurrence (
+    id TEXT NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL
+);
+
+CREATE TABLE move (
+    id INTEGER NOT NULL PRIMARY KEY,
+    json TEXT NOT NULL
+);
+
+-- At most one row: the user's plan settings.
+CREATE TABLE plan_settings (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    json TEXT NOT NULL
+);
+
+-- Exactly one row, made with the schema. A null cursor means the next pull
+-- asks for a full plan.
+CREATE TABLE sync_state (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    feed_cursor INTEGER,
+    last_pull_at TEXT,
+    account_email TEXT
+);
+
+INSERT INTO sync_state (id) VALUES (1);
+
+-- AUTOINCREMENT, so a new action never reuses the seq of a sent one (AC-13).
+CREATE TABLE pending_action (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_action_id TEXT NOT NULL UNIQUE,
+    action_json TEXT NOT NULL,
+    not_before TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE notice (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reason TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    task_title TEXT
+);
+
+-- "Later today" on one occurrence, only on this phone (AC-24).
+CREATE TABLE local_snooze (
+    task_id TEXT NOT NULL,
+    repeat_date TEXT NOT NULL,
+    snoozed_until TEXT NOT NULL,
+    PRIMARY KEY (task_id, repeat_date)
+);
+
+-- Server copy
+
+allTasks:
+SELECT json FROM task;
+
+putTask:
+INSERT OR REPLACE INTO task (id, json) VALUES (?, ?);
+
+deleteTask:
+DELETE FROM task WHERE id = ?;
+
+deleteAllTasks:
+DELETE FROM task;
+
+allOccurrences:
+SELECT json FROM occurrence;
+
+putOccurrence:
+INSERT OR REPLACE INTO occurrence (id, json) VALUES (?, ?);
+
+deleteOccurrence:
+DELETE FROM occurrence WHERE id = ?;
+
+deleteAllOccurrences:
+DELETE FROM occurrence;
+
+allMoves:
+SELECT json FROM move;
+
+putMove:
+INSERT OR REPLACE INTO move (id, json) VALUES (?, ?);
+
+deleteMove:
+DELETE FROM move WHERE id = ?;
+
+deleteAllMoves:
+DELETE FROM move;
+
+planSettings:
+SELECT json FROM plan_settings WHERE id = 1;
+
+putPlanSettings:
+INSERT OR REPLACE INTO plan_settings (id, json) VALUES (1, ?);
+
+deletePlanSettings:
+DELETE FROM plan_settings;
+
+-- Sync state
+
+syncState:
+SELECT feed_cursor, last_pull_at, account_email FROM sync_state WHERE id = 1;
+
+setPulled:
+UPDATE sync_state SET feed_cursor = ?, last_pull_at = ? WHERE id = 1;
+
+setAccountEmail:
+UPDATE sync_state SET account_email = ? WHERE id = 1;
+
+clearSyncState:
+UPDATE sync_state SET feed_cursor = NULL, last_pull_at = NULL, account_email = NULL WHERE id = 1;
+
+-- Pending actions
+
+addPending:
+INSERT INTO pending_action (client_action_id, action_json, not_before) VALUES (?, ?, ?);
+
+pendingActions:
+SELECT seq, action_json, not_before, attempts FROM pending_action ORDER BY seq;
+
+deletePending:
+DELETE FROM pending_action WHERE client_action_id = ?;
+
+recordAttempt:
+UPDATE pending_action SET attempts = attempts + 1, not_before = ? WHERE client_action_id = ?;
+
+deleteAllPending:
+DELETE FROM pending_action;
+
+-- Notices
+
+addNotice:
+INSERT INTO notice (reason, task_id, task_title) VALUES (?, ?, ?);
+
+lastNoticeId:
+SELECT last_insert_rowid();
+
+notices:
+SELECT id, reason, task_id, task_title FROM notice ORDER BY id;
+
+dismissNotice:
+DELETE FROM notice WHERE id = ?;
+
+deleteAllNotices:
+DELETE FROM notice;
+
+-- Local snooze
+
+putSnooze:
+INSERT OR REPLACE INTO local_snooze (task_id, repeat_date, snoozed_until) VALUES (?, ?, ?);
+
+snoozes:
+SELECT task_id, repeat_date, snoozed_until FROM local_snooze ORDER BY task_id, repeat_date;
+
+clearSnooze:
+DELETE FROM local_snooze WHERE task_id = ? AND repeat_date = ?;
+
+deleteAllSnoozes:
+DELETE FROM local_snooze;

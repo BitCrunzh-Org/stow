@@ -25,7 +25,7 @@ to T-37 may be done before the screens that use them.
       `Responses.kt`), add `Routes.kt`; server imports them; JSON round
       trips; no behaviour change. *(supports AC-5, AC-6, AC-10, AC-14,
       AC-15, AC-28, AC-38)* — runs in: sandbox, CI
-- [ ] **T-3 Local store** — SQLDelight schema (server copy, sync state,
+- [x] **T-3 Local store** — SQLDelight schema (server copy, sync state,
       pending actions, notices, view prefs, local snooze), `LocalStore`,
       `applyFeed` in one transaction, `wipe`, driver factory with the JVM
       in-memory driver for tests. *(AC-12)* — runs in: sandbox (JVM), CI

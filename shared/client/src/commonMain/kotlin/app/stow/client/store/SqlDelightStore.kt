@@ -1,0 +1,173 @@
+package app.stow.client.store
+
+import app.cash.sqldelight.db.SqlDriver
+import app.stow.api.Action
+import app.stow.api.ChangeFeed
+import app.stow.api.EntityKind
+import app.stow.api.MoveDto
+import app.stow.api.OccurrenceDto
+import app.stow.api.PlanSettingsDto
+import app.stow.api.RejectReason
+import app.stow.api.StowJson
+import app.stow.api.TaskDto
+import app.stow.client.store.db.StowDatabase
+import app.stow.client.store.db.StowQueries
+import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
+
+/**
+ * [LocalStore] on SQLDelight. The server copy keeps each DTO as [StowJson]
+ * text. The driver must have the schema made (see [DriverFactory]). Nothing
+ * here logs: task text never goes to logs (design §8).
+ */
+@Suppress("TooManyFunctions") // implements LocalStore
+class SqlDelightStore(
+    driver: SqlDriver,
+) : LocalStore {
+    private val queries: StowQueries = StowDatabase(driver).stowQueries
+
+    override suspend fun serverCopy(): ServerCopy =
+        queries.transactionWithResult {
+            ServerCopy(
+                tasks = queries.allTasks().executeAsList().map { decode<TaskDto>(it) },
+                occurrences = queries.allOccurrences().executeAsList().map { decode<OccurrenceDto>(it) },
+                moves = queries.allMoves().executeAsList().map { decode<MoveDto>(it) },
+                settings = queries.planSettings().executeAsOneOrNull()?.let { decode<PlanSettingsDto>(it) },
+            )
+        }
+
+    override suspend fun syncState(): SyncState {
+        val row = queries.syncState().executeAsOneOrNull() ?: return SyncState(null, null, null)
+        return SyncState(
+            cursor = row.feed_cursor,
+            lastPullAt = row.last_pull_at?.let { Instant.parse(it) },
+            accountEmail = row.account_email,
+        )
+    }
+
+    override suspend fun applyFeed(
+        feed: ChangeFeed,
+        kind: FeedKind,
+        pulledAt: Instant,
+    ) {
+        queries.transaction {
+            if (kind == FeedKind.SNAPSHOT) {
+                queries.deleteAllTasks()
+                queries.deleteAllOccurrences()
+                queries.deleteAllMoves()
+                queries.deletePlanSettings()
+            }
+            feed.tasks.forEach { queries.putTask(it.id, StowJson.encodeToString(it)) }
+            feed.occurrences.forEach { queries.putOccurrence(it.id, StowJson.encodeToString(it)) }
+            feed.moves.forEach { queries.putMove(it.id, StowJson.encodeToString(it)) }
+            feed.settings?.let { queries.putPlanSettings(StowJson.encodeToString(it)) }
+            if (kind == FeedKind.CHANGES) applyTombstones(feed)
+            queries.setPulled(feed.cursor, pulledAt.toString())
+        }
+    }
+
+    private fun applyTombstones(feed: ChangeFeed) {
+        feed.tombstones.forEach { tombstone ->
+            when (tombstone.kind) {
+                EntityKind.TASK -> queries.deleteTask(tombstone.id)
+
+                EntityKind.OCCURRENCE -> queries.deleteOccurrence(tombstone.id)
+
+                // Move ids are numbers sent as text; one that is not a number names nothing stored.
+                EntityKind.MOVE -> tombstone.id.toLongOrNull()?.let { queries.deleteMove(it) }
+
+                EntityKind.SETTINGS -> queries.deletePlanSettings()
+            }
+        }
+    }
+
+    override suspend fun setAccountEmail(email: String) {
+        queries.setAccountEmail(email)
+    }
+
+    override suspend fun addPending(
+        action: Action,
+        notBefore: Instant,
+    ) {
+        queries.addPending(action.clientActionId, StowJson.encodeToString(action), notBefore.toString())
+    }
+
+    override suspend fun pendingActions(): List<PendingAction> =
+        queries.pendingActions().executeAsList().map {
+            PendingAction(
+                seq = it.seq,
+                action = decode<Action>(it.action_json),
+                notBefore = Instant.parse(it.not_before),
+                attempts = it.attempts.toInt(),
+            )
+        }
+
+    override suspend fun deletePending(clientActionId: String) {
+        queries.deletePending(clientActionId)
+    }
+
+    override suspend fun recordAttempt(
+        clientActionId: String,
+        nextTry: Instant,
+    ) {
+        queries.recordAttempt(nextTry.toString(), clientActionId)
+    }
+
+    override suspend fun addNotice(
+        reason: RejectReason,
+        taskId: String,
+        taskTitle: String?,
+    ): Long =
+        queries.transactionWithResult {
+            queries.addNotice(reason.name, taskId, taskTitle)
+            queries.lastNoticeId().executeAsOne()
+        }
+
+    override suspend fun notices(): List<Notice> =
+        queries.notices().executeAsList().map {
+            Notice(id = it.id, reason = RejectReason.valueOf(it.reason), taskId = it.task_id, taskTitle = it.task_title)
+        }
+
+    override suspend fun dismissNotice(id: Long) {
+        queries.dismissNotice(id)
+    }
+
+    override suspend fun snooze(
+        taskId: String,
+        repeatDate: LocalDate,
+        until: Instant,
+    ) {
+        queries.putSnooze(taskId, repeatDate.toString(), until.toString())
+    }
+
+    override suspend fun snoozes(): List<LocalSnooze> =
+        queries.snoozes().executeAsList().map {
+            LocalSnooze(
+                taskId = it.task_id,
+                repeatDate = LocalDate.parse(it.repeat_date),
+                until = Instant.parse(it.snoozed_until),
+            )
+        }
+
+    override suspend fun clearSnooze(
+        taskId: String,
+        repeatDate: LocalDate,
+    ) {
+        queries.clearSnooze(taskId, repeatDate.toString())
+    }
+
+    override suspend fun wipe() {
+        queries.transaction {
+            queries.deleteAllTasks()
+            queries.deleteAllOccurrences()
+            queries.deleteAllMoves()
+            queries.deletePlanSettings()
+            queries.clearSyncState()
+            queries.deleteAllPending()
+            queries.deleteAllNotices()
+            queries.deleteAllSnoozes()
+        }
+    }
+}
+
+private inline fun <reified T> decode(json: String): T = StowJson.decodeFromString<T>(json)
