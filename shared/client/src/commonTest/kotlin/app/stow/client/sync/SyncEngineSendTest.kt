@@ -41,9 +41,12 @@ import kotlin.time.Duration.Companion.seconds
  *   sends the same actions with the same ids again. A 413 splits the batch
  *   and sends the halves at once. Applied and rejected actions leave the
  *   queue; each rejected one becomes one notice (`LocalStore.addNotice`) with
- *   its `RejectReason`, the task id and the task title (from the server copy,
- *   or from the action for a task added on the phone). Returns when nothing
- *   is due any more, or at once on a 401.
+ *   its `RejectReason`, its `ActionKind`, the task id (null for an action
+ *   without a task) and the task title (from the server copy, or from the
+ *   action for a task added on the phone). Returns when nothing is due any
+ *   more, or at once on a 401. Edge cases (413 on one action, other 4xx,
+ *   missing results, taskless rejections, rejected edits) follow the OQ-14
+ *   defaults in issue #91; see `SyncEngineSendEdgeCaseTest`.
  * - `enum class SendOutcome { NOTHING_DUE, UNAUTHORIZED }`.
  * - The engine and `ActionQueue.cancel` (Undo) never run at the same time
  *   (review note on PR 88: cancel reads, then deletes), but Undo does not

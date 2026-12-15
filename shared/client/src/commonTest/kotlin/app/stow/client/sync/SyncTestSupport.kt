@@ -86,6 +86,19 @@ fun tooLargeAbove(limit: Int): Reply =
         if (actions.size > limit) status(HttpStatusCode.PayloadTooLarge, "too_large")(actions) else applyAll(actions)
     }
 
+/** 413 for every batch that holds the action [id], even when it is the only action; else every action applied. */
+fun tooLargeWhenHolding(id: String): Reply =
+    { actions ->
+        if (actions.any { it.clientActionId == id }) {
+            status(HttpStatusCode.PayloadTooLarge, "too_large")(actions)
+        } else {
+            applyAll(actions)
+        }
+    }
+
+/** A 200 whose results are [results] of the actions sent, whatever they are (fewer, or other ids). */
+fun answering(results: (List<Action>) -> List<ActionResult>): Reply = { actions -> respondResults(results(actions)) }
+
 private fun MockRequestHandleScope.respondResults(results: List<ActionResult>): HttpResponseData =
     respondJson(HttpStatusCode.OK, StowJson.encodeToString(ActionsResponse.serializer(), ActionsResponse(results)))
 
