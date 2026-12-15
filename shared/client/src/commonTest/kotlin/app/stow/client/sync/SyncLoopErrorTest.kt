@@ -14,7 +14,11 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
@@ -44,6 +48,25 @@ class SyncLoopErrorTest {
                 error("disk full")
             }
             inner.applyFeed(feed, kind, pulledAt)
+        }
+    }
+
+    /**
+     * A store that cannot record that the server applied an action: the
+     * first [failures] calls of [LocalStore.markApplied] throw, so the action
+     * stays queued and due. The limit only keeps a looping engine from
+     * running forever in the test.
+     */
+    private class StoreFailingToMarkApplied(
+        private val inner: LocalStore,
+        private var failures: Int,
+    ) : LocalStore by inner {
+        override suspend fun markApplied(clientActionId: String) {
+            if (failures > 0) {
+                failures--
+                error("disk full")
+            }
+            inner.markApplied(clientActionId)
         }
     }
 
@@ -121,5 +144,121 @@ class SyncLoopErrorTest {
 
             assertEquals(listOf(made.clientActionId, made.clientActionId), phone.server.sentIds)
             assertEquals(emptyList(), phone.queuedIds())
+        }
+
+    // Reviewer finding on PR 93: a round that throws while a queued action is
+    // already due must not be followed by the next round at once (a spin).
+
+    /** Sends that throw before the phone gives up looping in the test: far more than 10 minutes of backoff. */
+    private val manyFailures = 40
+
+    private val laundry get() = Action.EditTask("", task("task-laundry", title = "Tøjvask"))
+
+    /** Started at virtual time 0 with every send blowing up [manyFailures] times; one change queued and tried. */
+    private suspend fun TestScope.phoneWhoseSendsKeepThrowing(store: LocalStore): Phone {
+        val phone = phone(store)
+        phone.server.thenReply(*Array(manyFailures) { sendBlowsUp })
+        phone.engine.start(backgroundScope)
+        runCurrent()
+        phone.engine.enqueue(laundry)
+        runCurrent()
+        return phone
+    }
+
+    /** Started at virtual time 0 with a store that cannot record applied actions; one change queued and tried. */
+    private suspend fun TestScope.phoneWhoseStoreKeepsThrowing(store: LocalStore): Phone {
+        store.applyFeed(mondaySnapshot, FeedKind.SNAPSHOT, FIRST_PULL)
+        val failing = StoreFailingToMarkApplied(store, manyFailures)
+        val phone = Phone(failing, FakeActionsServer(testScheduler), testScheduler)
+        phone.engine.start(backgroundScope)
+        runCurrent()
+        phone.engine.enqueue(laundry)
+        runCurrent()
+        return phone
+    }
+
+    private fun Phone.sendTimes(): List<Long> = server.batches.map { it.atMillis }
+
+    private fun List<Long>.gaps(): List<Duration> = zipWithNext { a, b -> (b - a).milliseconds }
+
+    @Test
+    fun `AC-15 after a send round that threw the loop waits at least the first backoff before trying again`() =
+        storeTest { harness ->
+            val phone = phoneWhoseSendsKeepThrowing(harness.openStore())
+
+            assertEquals(listOf(0L), phone.sendTimes(), "no round may follow the thrown one at once")
+            advanceTimeBy(FIRST_BACKOFF - 1.milliseconds)
+            runCurrent()
+            assertEquals(listOf(0L), phone.sendTimes(), "no round before the first backoff of $FIRST_BACKOFF")
+            advanceTimeBy(1.milliseconds)
+            runCurrent()
+
+            assertEquals(listOf(0L, FIRST_BACKOFF.inWholeMilliseconds), phone.sendTimes())
+        }
+
+    @Test
+    fun `AC-15 after a round where the store threw the loop waits at least the first backoff before trying again`() =
+        storeTest { harness ->
+            val phone = phoneWhoseStoreKeepsThrowing(harness.openStore())
+
+            assertEquals(listOf(0L), phone.sendTimes(), "no round may follow the thrown one at once")
+            advanceTimeBy(FIRST_BACKOFF - 1.milliseconds)
+            runCurrent()
+
+            assertEquals(listOf(0L), phone.sendTimes(), "no round before the first backoff of $FIRST_BACKOFF")
+        }
+
+    @Test
+    fun `AC-15 rounds that keep throwing are retried with a growing wait of at most 5 minutes`() =
+        storeTest { harness ->
+            val phone = phoneWhoseSendsKeepThrowing(harness.openStore())
+
+            advanceTimeBy(10.minutes)
+            runCurrent()
+
+            val times = phone.sendTimes()
+            val gaps = times.gaps()
+            // 2 s doubling to 5 min: rounds at 0, 2, 6, 14, 30, 62, 126, 254 and 510 seconds.
+            assertTrue(times.size in 2..12, "rounds in 10 minutes: ${times.size} at $times")
+            assertTrue(gaps.all { it >= FIRST_BACKOFF }, "every wait at least $FIRST_BACKOFF: $gaps")
+            assertTrue(gaps.all { it <= MAX_BACKOFF }, "every wait at most $MAX_BACKOFF: $gaps")
+            assertEquals(gaps.sorted(), gaps, "the wait never gets shorter while rounds keep throwing")
+        }
+
+    @Test
+    fun `AC-15 rounds where the store keeps throwing are bounded in 10 minutes`() =
+        storeTest { harness ->
+            val phone = phoneWhoseStoreKeepsThrowing(harness.openStore())
+
+            advanceTimeBy(10.minutes)
+            runCurrent()
+
+            val times = phone.sendTimes()
+            assertTrue(times.size in 2..12, "rounds in 10 minutes: ${times.size} at $times")
+            assertTrue(times.gaps().all { it >= FIRST_BACKOFF }, "every wait at least $FIRST_BACKOFF: ${times.gaps()}")
+        }
+
+    @Test
+    fun `AC-15 pull-to-refresh starts a round at once while the loop waits after a thrown round`() =
+        storeTest { harness ->
+            val phone = phoneWhoseSendsKeepThrowing(harness.openStore())
+            advanceTimeBy(1.seconds)
+
+            phone.engine.refresh()
+            runCurrent()
+
+            assertEquals(listOf(0L, 1.seconds.inWholeMilliseconds), phone.sendTimes())
+        }
+
+    @Test
+    fun `AC-15 the network coming back starts a round at once while the loop waits after a thrown round`() =
+        storeTest { harness ->
+            val phone = phoneWhoseSendsKeepThrowing(harness.openStore())
+            advanceTimeBy(1.seconds)
+
+            phone.engine.onNetworkBack()
+            runCurrent()
+
+            assertEquals(listOf(0L, 1.seconds.inWholeMilliseconds), phone.sendTimes())
         }
 }
