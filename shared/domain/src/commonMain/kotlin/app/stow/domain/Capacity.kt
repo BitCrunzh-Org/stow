@@ -53,6 +53,8 @@ data class WakingHours(
  * place on [days] from [start] to [end], costs [energy] points (but is not a
  * task), and needs [restAfter] before the next task. While a date is inside one
  * of the [pauses] (both ends included), the block does not take place.
+ * An optional [title] names it; when [private] is set, the title is private
+ * content that a helper never sees (spec 003 AC-50, design §8 rule 2).
  */
 data class BusyBlock(
     val days: Set<DayOfWeek>,
@@ -61,6 +63,8 @@ data class BusyBlock(
     val energy: Int,
     val restAfter: Duration = Duration.ZERO,
     val pauses: List<ClosedRange<LocalDate>> = emptyList(),
+    val title: String? = null,
+    val private: Boolean = false,
 ) {
     init {
         require(days.isNotEmpty()) { "Busy time needs at least one weekday" }
@@ -72,3 +76,11 @@ data class BusyBlock(
     /** True if the block takes place on [date]: on one of its weekdays and not paused. */
     fun isOn(date: LocalDate): Boolean = date.dayOfWeek in days && pauses.none { date in it }
 }
+
+/**
+ * What a helper may see of [busyBlock] (spec 003 AC-50, design §8 rule 2): a
+ * private block without its title, so the helper sees only that the time is
+ * busy; a block that is not private is unchanged. Phase 6's helper serializer
+ * must use this.
+ */
+fun forHelper(busyBlock: BusyBlock): BusyBlock = if (busyBlock.private) busyBlock.copy(title = null) else busyBlock

@@ -51,6 +51,11 @@ data class DayLimitDto(
     val tasks: Int,
 )
 
+/**
+ * Busy time on the wire. [title] (optional) and [private] have defaults so busy
+ * time written before they existed still reads (spec 003 AC-50); the server
+ * checks the title's length.
+ */
 @Serializable
 data class BusyBlockDto(
     val days: List<DayOfWeek>,
@@ -59,6 +64,8 @@ data class BusyBlockDto(
     val energy: Int,
     val restAfterMinutes: Int,
     val pauses: List<PauseDto>,
+    val title: String? = null,
+    val private: Boolean = false,
 )
 
 /** A pause in busy time from [first] to [last], both included. */
@@ -123,6 +130,8 @@ fun PlanSettingsDto.toBusyBlocks(): List<BusyBlock> =
             energy = block.energy,
             restAfter = block.restAfterMinutes.minutes,
             pauses = block.pauses.map { it.first..it.last },
+            title = block.title,
+            private = block.private,
         )
     }
 
@@ -138,4 +147,6 @@ private fun BusyBlock.toDto(): BusyBlockDto =
         energy = energy,
         restAfterMinutes = restAfter.toMinutes(),
         pauses = pauses.map { PauseDto(it.start, it.endInclusive) },
+        title = title,
+        private = private,
     )

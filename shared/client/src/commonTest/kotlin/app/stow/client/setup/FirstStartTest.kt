@@ -20,7 +20,9 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -212,6 +214,19 @@ class FirstStartTest {
             val settings = FirstStart.planSettings(SetupAnswers(schoolOrWork = listOf(school)), copenhagen)
 
             assertEquals(listOf(school), settings.toBusyBlocks())
+        }
+
+    // T-37 (AC-50): first start asks for no busy title, so school or work is sent untitled and not private.
+    @Test
+    fun `AC-50 first start sends school or work busy time without a title and not private`() =
+        zoneTest(COPENHAGEN) {
+            val settings = FirstStart.planSettings(SetupAnswers(schoolOrWork = listOf(school)), copenhagen)
+
+            val busy = settings.busy.single()
+            assertNull(busy.title)
+            assertFalse(busy.private)
+            assertNull(settings.toBusyBlocks().single().title)
+            assertFalse(settings.toBusyBlocks().single().private)
         }
 
     private companion object {

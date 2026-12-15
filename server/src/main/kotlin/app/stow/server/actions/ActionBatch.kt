@@ -116,8 +116,9 @@ object ActionBatch {
      * Whether [settings] are ones the domain accepts, with a time zone that
      * is an IANA region name the server knows (AC-17, PR #56 review; no fixed
      * offsets such as `+02:00`), a look-ahead of at most [MAX_LOOK_AHEAD_DAYS],
-     * bounded day and minute counts, and whose nested parts fit their `TEXT`
-     * columns.
+     * bounded day and minute counts, busy titles that are null or not blank
+     * and at most 60 code points (spec 003 AC-50), and
+     * whose nested parts fit their `TEXT` columns.
      */
     private fun isUsable(settings: PlanSettingsDto): Boolean =
         try {
@@ -130,6 +131,7 @@ object ActionBatch {
                 settings.lateMarkingDays in 0..MAX_SETTING_DAYS &&
                 settings.askAfterMoves in 0..MAX_SETTING_DAYS &&
                 settings.cancelNearNextRepeatDays.let { it == null || it in 0..MAX_SETTING_DAYS } &&
+                settings.busy.all { block -> block.title?.let(::isBusyTitle) != false } &&
                 fitsText(StowJson.encodeToString(settings.busy))
         } catch (ignored: IllegalArgumentException) {
             false
@@ -164,3 +166,11 @@ object ActionBatch {
 private const val MAX_TEXT_BYTES = 65_535
 
 private fun fitsText(text: String): Boolean = text.encodeToByteArray().size <= MAX_TEXT_BYTES
+
+/** The longest busy time title, in Unicode code points (spec 003 AC-50), counted like a nickname. */
+private const val MAX_BUSY_TITLE_LENGTH = 60
+
+private fun isBusyTitle(title: String): Boolean {
+    val length = title.codePointCount(0, title.length)
+    return title.isNotBlank() && length <= MAX_BUSY_TITLE_LENGTH
+}
