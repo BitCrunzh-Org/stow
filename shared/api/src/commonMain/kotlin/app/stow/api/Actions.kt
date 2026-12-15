@@ -129,6 +129,34 @@ sealed class Action {
         val repeatDate: LocalDate,
     ) : Action()
 
+    /**
+     * Changes one time of a task, "only this time" (spec 003 AC-48): the
+     * fields given replace the series' values for the occurrence of [taskId]
+     * on [repeatDate]; a null field means "same as the series". Each edit
+     * states the whole set of changes for that time, so it replaces any
+     * earlier one, and one with every field null makes the time the same as
+     * the series again. Limits as for `AddTask`; the duration must be more
+     * than zero. Allowed for any status and also for a task that does not
+     * repeat (harmless: it then simply changes that one time).
+     */
+    @Serializable
+    @SerialName("edit_occurrence")
+    data class EditOccurrence(
+        override val clientActionId: String,
+        val taskId: String,
+        val repeatDate: LocalDate,
+        val title: String? = null,
+        val energy: Int? = null,
+        val durationMinutes: Int? = null,
+        val note: String? = null,
+    ) : Action() {
+        /** The changes as they are kept on the occurrence; null when every field is empty. */
+        val overrides: OccurrenceOverridesDto?
+            get() =
+                OccurrenceOverridesDto(title, energy, durationMinutes, note)
+                    .takeUnless { it == OccurrenceOverridesDto() }
+    }
+
     @Serializable
     @SerialName("update_plan_settings")
     data class UpdatePlanSettings(

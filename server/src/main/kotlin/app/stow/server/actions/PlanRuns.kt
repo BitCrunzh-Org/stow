@@ -143,7 +143,10 @@ internal class PlanRuns(
     /**
      * After an edit of [taskId]: occurrences from today on that nothing has
      * touched yet (still Planned on their own day, never moved, postponed or
-     * marked) are made again from the edited task; all others stay as they are.
+     * marked or changed for that one time) are made again from the edited
+     * task; all others stay as they are, so the values changed for one time
+     * are kept (spec 003 AC-48). One the edit leaves exactly as it was is not
+     * written again, so the change feed carries only what changed.
      */
     fun refreshAfterEdit(
         accountId: Long,
@@ -152,12 +155,14 @@ internal class PlanRuns(
     ) {
         val settings = PlanSettingsRows.get(accountId) ?: return
         val today = nowIn(settings, at).date
+        val stored = OccurrenceRows.all(accountId)
         val untouched =
-            OccurrenceRows.all(accountId).filter {
+            stored.filter {
                 it.taskId == taskId && it.repeatDate >= today &&
                     it == fresh(it.id, it.taskId, it.repeatDate, it.time)
             }
-        OccurrenceRows.delete(accountId, untouched.map { it.id }, at)
+        val remade = window(accountId, at, stored - untouched.toSet()).toSet()
+        OccurrenceRows.delete(accountId, untouched.filter { it !in remade }.map { it.id }, at)
         fillWindow(accountId, at)
     }
 

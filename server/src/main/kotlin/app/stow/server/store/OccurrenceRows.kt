@@ -2,6 +2,7 @@ package app.stow.server.store
 
 import app.stow.api.EntityKind
 import app.stow.api.OccurrenceDto
+import app.stow.api.OccurrenceOverridesDto
 import app.stow.domain.OccurrenceStatus
 import app.stow.server.db.Occurrences
 import kotlinx.datetime.LocalDate
@@ -125,6 +126,11 @@ internal object OccurrenceRows {
         this[Occurrences.notMoved] = occurrence.notMoved
         this[Occurrences.postponedTo] = occurrence.postponedTo
         this[Occurrences.ignoresDoneBy] = occurrence.ignoresDoneBy
+        val overrides = occurrence.overrides
+        this[Occurrences.overrideTitle] = overrides?.title
+        this[Occurrences.overrideEnergy] = overrides?.energy?.toByte()
+        this[Occurrences.overrideDurationMinutes] = overrides?.durationMinutes
+        this[Occurrences.overrideNote] = overrides?.note
         this[Occurrences.updatedAt] = now
     }
 
@@ -142,5 +148,15 @@ internal object OccurrenceRows {
             notMoved = this[Occurrences.notMoved],
             postponedTo = this[Occurrences.postponedTo],
             ignoresDoneBy = this[Occurrences.ignoresDoneBy],
+            overrides = toOverridesDto(),
         )
 }
+
+/** The values changed for this one time, or null when every column is "same as the series". */
+private fun ResultRow.toOverridesDto(): OccurrenceOverridesDto? =
+    OccurrenceOverridesDto(
+        title = this[Occurrences.overrideTitle],
+        energy = this[Occurrences.overrideEnergy]?.toInt(),
+        durationMinutes = this[Occurrences.overrideDurationMinutes],
+        note = this[Occurrences.overrideNote],
+    ).takeUnless { it == OccurrenceOverridesDto() }
