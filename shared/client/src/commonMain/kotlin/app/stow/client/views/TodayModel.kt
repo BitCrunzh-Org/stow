@@ -1,0 +1,96 @@
+package app.stow.client.views
+
+import app.stow.api.OccurrenceDto
+import app.stow.api.TaskDto
+import app.stow.client.sync.ShownPlan
+import app.stow.domain.Now
+import app.stow.domain.OccurrenceStatus
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+
+/** The late-marking limit before there are plan settings (Tasks "Task status and repetition" rule 4). */
+private const val DEFAULT_LATE_MARKING_DAYS = 7
+
+/**
+ * Today logic (plan 003 "views/TodayModel.kt"; spec 003 AC-25 … AC-28
+ * visibility, AC-40): pure, no I/O, time passed in. See [Today] for the
+ * groups and their order.
+ */
+object TodayModel {
+    /**
+     * Today's view of [plan] at [now] (the local date and time in the plan's
+     * zone). [nowOccurrenceId] is the occurrence the Next view shows (AC-22),
+     * or null; it goes in the Now group only when it is Planned on [day].
+     *
+     * [day] is the day to show, today by default; the Week view opens other
+     * days in the Today layout (AC-30). On a day other than today there is no
+     * Now group, no "Earlier, not marked" group and no push button.
+     */
+    fun of(
+        plan: ShownPlan,
+        now: Now,
+        nowOccurrenceId: String?,
+        day: LocalDate = now.date,
+    ): Today {
+        val isToday = day == now.date
+        val tasksById = plan.tasks.associateBy { it.id }
+        val onDay = plan.occurrences.filter { it.date == day }
+        val planned = onDay.filter { it.status == OccurrenceStatus.PLANNED }.mapNotNull { rowOf(it, tasksById) }
+        val nowRow = if (isToday) planned.firstOrNull { it.occurrenceId == nowOccurrenceId } else null
+        val fixed = planned.filter { it.time != null }.sortedWith(TodayOrder.atSetTimes)
+        val open = planned.filter { it.time == null }.sortedWith(TodayOrder.anyTime(tasksById))
+        val viewSettings = plan.viewSettings
+        return Today(
+            now = nowRow,
+            atSetTimes = fixed - listOfNotNull(nowRow).toSet(),
+            anyTime = open - listOfNotNull(nowRow).toSet(),
+            done =
+                onDay
+                    .filter { it.status == OccurrenceStatus.DONE }
+                    .mapNotNull { rowOf(it, tasksById) }
+                    .sortedWith(TodayOrder.byDateTimeTitle),
+            earlierNotMarked = if (isToday) earlierNotMarked(plan, day, tasksById) else emptyList(),
+            calendarOn = viewSettings?.calendarOn ?: true,
+            calendar = TodayCalendars.of(plan, day, fixed, open),
+            load = if (viewSettings?.today?.dayLoad == true) TodayLoad.of(plan, now, day) else null,
+            showPush = isToday && planned.any { !it.anchored },
+        )
+    }
+
+    private fun earlierNotMarked(
+        plan: ShownPlan,
+        today: LocalDate,
+        tasksById: Map<String, TaskDto>,
+    ): List<TodayRow> {
+        val days = plan.settings?.lateMarkingDays ?: DEFAULT_LATE_MARKING_DAYS
+        val window = today.minus(days, DateTimeUnit.DAY)..today.minus(1, DateTimeUnit.DAY)
+        return plan.occurrences
+            .filter { it.date in window }
+            .filter { it.status == OccurrenceStatus.PLANNED || it.status == OccurrenceStatus.MISSED }
+            .mapNotNull { rowOf(it, tasksById) }
+            .sortedWith(TodayOrder.byDateTimeTitle)
+    }
+
+    /** The row of [occurrence] with its changed values (AC-48), or null when its task is not in the plan. */
+    private fun rowOf(
+        occurrence: OccurrenceDto,
+        tasksById: Map<String, TaskDto>,
+    ): TodayRow? {
+        val task = tasksById[occurrence.taskId] ?: return null
+        val changed = occurrence.overrides
+        return TodayRow(
+            occurrenceId = occurrence.id,
+            taskId = task.id,
+            repeatDate = occurrence.repeatDate,
+            date = occurrence.date,
+            time = occurrence.time,
+            title = changed?.title ?: task.title,
+            energy = changed?.energy ?: task.energy,
+            durationMinutes = changed?.durationMinutes ?: task.durationMinutes,
+            note = changed?.note ?: task.note,
+            priority = task.priority,
+            anchored = task.anchored,
+        )
+    }
+}
