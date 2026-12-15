@@ -36,11 +36,16 @@ data class PendingAction(
     val attempts: Int,
 )
 
-/** A rejected action the user has not dismissed yet (AC-16), with a copy of the task title. */
+/**
+ * A rejected action the user has not dismissed yet (AC-16), with the kind of
+ * action and a copy of the task title. [taskId] and [taskTitle] are null for
+ * an action without a task (spec question OQ-14, issue #91, suggested default).
+ */
 data class Notice(
     val id: Long,
     val reason: RejectReason,
-    val taskId: String,
+    val actionKind: ActionKind,
+    val taskId: String?,
     val taskTitle: String?,
 )
 
@@ -94,10 +99,11 @@ interface LocalStore {
         nextTry: Instant,
     )
 
-    /** Stores a notice and returns its id. */
+    /** Stores a notice and returns its id; [taskId] is null for an action without a task. */
     suspend fun addNotice(
         reason: RejectReason,
-        taskId: String,
+        actionKind: ActionKind,
+        taskId: String?,
         taskTitle: String?,
     ): Long
 

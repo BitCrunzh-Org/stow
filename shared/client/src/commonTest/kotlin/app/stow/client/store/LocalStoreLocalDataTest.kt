@@ -134,22 +134,38 @@ class LocalStoreLocalDataTest {
         storeTest { harness ->
             val store = harness.openStore()
 
-            store.addNotice(RejectReason.ANCHORED, "task-dentist", "Tandlæge")
-            store.addNotice(RejectReason.TASK_NOT_FOUND, "task-gone", null)
+            store.addNotice(RejectReason.ANCHORED, ActionKind.EDIT_TASK, "task-dentist", "Tandlæge")
+            store.addNotice(RejectReason.TASK_NOT_FOUND, ActionKind.MARK_DONE, "task-gone", null)
 
             val notices = store.notices()
             assertEquals(listOf(RejectReason.ANCHORED, RejectReason.TASK_NOT_FOUND), notices.map { it.reason })
+            assertEquals(listOf(ActionKind.EDIT_TASK, ActionKind.MARK_DONE), notices.map { it.actionKind })
             assertEquals(listOf("task-dentist", "task-gone"), notices.map { it.taskId })
             assertEquals(listOf("Tandlæge", null), notices.map { it.taskTitle })
             assertNotEquals(notices[0].id, notices[1].id)
         }
 
     @Test
+    fun `AC-16 a notice for an action without a task keeps its kind and no task`() =
+        storeTest { harness ->
+            // OQ-14 #91 default: taskless actions (push rest of today, undo moves, plan settings) get a notice too.
+            val store = harness.openStore()
+
+            store.addNotice(RejectReason.NOT_APPLICABLE, ActionKind.PUSH_REST_OF_TODAY, taskId = null, taskTitle = null)
+
+            val notice = store.notices().single()
+            assertEquals(RejectReason.NOT_APPLICABLE, notice.reason)
+            assertEquals(ActionKind.PUSH_REST_OF_TODAY, notice.actionKind)
+            assertNull(notice.taskId)
+            assertNull(notice.taskTitle)
+        }
+
+    @Test
     fun `AC-16 dismissing a notice removes only that notice`() =
         storeTest { harness ->
             val store = harness.openStore()
-            val first = store.addNotice(RejectReason.TOO_LATE, "task-laundry", "Vasketøj")
-            store.addNotice(RejectReason.NOT_APPLICABLE, "task-dentist", "Tandlæge")
+            val first = store.addNotice(RejectReason.TOO_LATE, ActionKind.EDIT_TASK, "task-laundry", "Vasketøj")
+            store.addNotice(RejectReason.NOT_APPLICABLE, ActionKind.EDIT_TASK, "task-dentist", "Tandlæge")
 
             store.dismissNotice(first)
 
@@ -251,7 +267,7 @@ class LocalStoreLocalDataTest {
         storeTest { harness ->
             val driver = harness.openDriver()
             val before = SqlDelightStore(driver)
-            before.addNotice(RejectReason.ANCHORED, "task-dentist", "Tandlæge")
+            before.addNotice(RejectReason.ANCHORED, ActionKind.EDIT_TASK, "task-dentist", "Tandlæge")
             before.snooze("task-laundry", MONDAY, until = now + 900.seconds)
             before.setAccountEmail("mia@example.org")
             driver.close()
@@ -310,7 +326,7 @@ class LocalStoreLocalDataTest {
         store.setAccountEmail("mia@example.org")
         store.addPending(done, now)
         store.addPending(later, now)
-        store.addNotice(RejectReason.ANCHORED, "task-dentist", "Tandlæge")
+        store.addNotice(RejectReason.ANCHORED, ActionKind.EDIT_TASK, "task-dentist", "Tandlæge")
         store.snooze("task-laundry", MONDAY, until = now + 900.seconds)
     }
 

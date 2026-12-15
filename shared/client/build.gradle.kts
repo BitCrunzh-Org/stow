@@ -19,6 +19,8 @@ kotlin {
             implementation(libs.ktor.serialization.kotlinx.json)
             // T-3 local store (`api` for SqlDriver in the SqlDelightStore constructor).
             api(libs.sqldelight.runtime)
+            // T-8: Mutex so Undo and the sync engine take turns on the queue.
+            implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(libs.ktor.client.mock)

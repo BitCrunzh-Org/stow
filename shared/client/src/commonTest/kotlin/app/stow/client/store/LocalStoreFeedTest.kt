@@ -111,7 +111,7 @@ class LocalStoreFeedTest {
             val done = Action.MarkDone("action-1", "task-laundry", MONDAY)
             store.setAccountEmail("mia@example.org")
             store.addPending(done, notBefore = FIRST_PULL)
-            store.addNotice(RejectReason.ANCHORED, "task-dentist", "Tandlæge")
+            store.addNotice(RejectReason.ANCHORED, ActionKind.EDIT_TASK, "task-dentist", "Tandlæge")
             store.snooze("task-laundry", MONDAY, until = SECOND_PULL)
 
             store.applyFeed(mondaySnapshot, FeedKind.SNAPSHOT, FIRST_PULL)

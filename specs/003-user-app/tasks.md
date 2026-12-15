@@ -48,7 +48,7 @@ to T-37 may be done before the screens that use them.
       the shown plan, for every action type (push through
       `Planner.pushRestOfDay`); no automatic re-plan on the phone.
       *(AC-13, AC-16 part, AC-18)* — runs in: sandbox, CI
-- [ ] **T-8 Sync: sending** — send due actions in order in batches of at
+- [x] **T-8 Sync: sending** — send due actions in order in batches of at
       most 500, split on 413, stop on 401, resend the same ids after errors
       with backoff up to 5 minutes; results; rejections → notices.
       *(AC-14, AC-16)* — runs in: sandbox, CI
