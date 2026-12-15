@@ -57,7 +57,7 @@ to T-37 may be done before the screens that use them.
       send, network back, 5-minute timer); `SyncStatus` for the quiet line;
       plan listeners. *(AC-15, AC-16, AC-17 logic, AC-20)* — runs in:
       sandbox, CI
-- [ ] **T-10 Session, first start and time zone** — `SessionManager` (link
+- [x] **T-10 Session, first start and time zone** — `SessionManager` (link
       request, redeem with the nickname loop, 401, same or other account,
       sign out, nickname), `SignInLink` parsing, `FirstStart` (first plan
       settings with the phone zone, no action before it), `TimeZoneWatch`.

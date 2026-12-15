@@ -1,7 +1,6 @@
 package app.stow.client.sync
 
 import app.stow.client.store.LocalStore
-import app.stow.domain.Now
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,7 +8,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
 /** Told about every new shown plan (AC-20); phase 5 hangs the reminder scheduler on it. */
@@ -81,9 +79,8 @@ internal class ShownPlanState(
         val copy = store.serverCopy()
         // Applied-not-pulled and unsent, merged by seq: the order the user made them in (AC-16).
         val unsent = (store.appliedActions() + store.pendingActions()).sortedBy { it.seq }.map { it.action }
-        val zone = copy.settings?.let { runCatching { TimeZone.of(it.timeZone) }.getOrNull() }
-        val local = clock.now().toLocalDateTime(zone ?: TimeZone.currentSystemDefault())
-        return LocalApply.shownPlan(copy, unsent, Now(local.date, local.time))
+        val now = planNow(clock.now(), copy.settings, TimeZone.currentSystemDefault())
+        return LocalApply.shownPlan(copy, unsent, now)
     }
 }
 
