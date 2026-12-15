@@ -52,7 +52,7 @@ to T-37 may be done before the screens that use them.
       most 500, split on 413, stop on 401, resend the same ids after errors
       with backoff up to 5 minutes; results; rejections → notices.
       *(AC-14, AC-16)* — runs in: sandbox, CI
-- [ ] **T-9 Sync: pulling** — pull with cursor, snapshot without one,
+- [x] **T-9 Sync: pulling** — pull with cursor, snapshot without one,
       `invalid_cursor` → full replace; triggers (start, foreground, after
       send, network back, 5-minute timer); `SyncStatus` for the quiet line;
       plan listeners. *(AC-15, AC-16, AC-17 logic, AC-20)* — runs in:

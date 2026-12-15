@@ -217,6 +217,60 @@ class ActionQueueTest {
             assertEquals(listOf(first, second), queue.due().map { it.action })
         }
 
+    // AC-14 and AC-15: the network comes back during a backoff
+
+    @Test
+    fun `AC-15 when the network comes back an action that failed to send is due at once before its next try`() =
+        storeTest { harness ->
+            val store = harness.openStore()
+            val queue = ActionQueue(store, TestClock(start))
+            val first = queue.enqueue(edited)
+            val second = queue.enqueue(postponed)
+            store.recordAttempt(first.clientActionId, nextTry = start + 4.seconds)
+
+            val due = queue.due(retryNow = true)
+
+            assertEquals(listOf(first, second), due.map { it.action })
+        }
+
+    @Test
+    fun `AC-14 without the network coming back an action that failed to send waits for its next try`() =
+        storeTest { harness ->
+            val store = harness.openStore()
+            val queue = ActionQueue(store, TestClock(start))
+            val first = queue.enqueue(edited)
+            queue.enqueue(postponed)
+            store.recordAttempt(first.clientActionId, nextTry = start + 4.seconds)
+
+            assertEquals(emptyList(), queue.due(retryNow = false))
+            assertEquals(emptyList(), queue.due())
+        }
+
+    @Test
+    fun `AC-39 when the network comes back a Done still held for Undo is not due`() =
+        storeTest { harness ->
+            val queue = ActionQueue(harness.openStore(), TestClock(start))
+            queue.enqueue(done)
+
+            assertEquals(emptyList(), queue.due(retryNow = true))
+        }
+
+    @Test
+    fun `AC-39 when the network comes back the failed actions are due but not a Done held for Undo after them`() =
+        storeTest { harness ->
+            val store = harness.openStore()
+            val queue = ActionQueue(store, TestClock(start))
+            val failed = queue.enqueue(edited)
+            store.recordAttempt(failed.clientActionId, nextTry = start + 4.seconds)
+            queue.enqueue(done)
+            val afterDone = queue.enqueue(postponed)
+
+            val due = queue.due(retryNow = true).map { it.action }
+
+            assertEquals(listOf(failed), due)
+            assertFalse(afterDone in due, "nothing made after the held Done is sent before it")
+        }
+
     // AC-39: the 5-second hold
 
     @Test

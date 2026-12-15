@@ -62,6 +62,7 @@ class SqlDelightStore(
             feed.moves.forEach { queries.putMove(it.id, StowJson.encodeToString(it)) }
             feed.settings?.let { queries.putPlanSettings(StowJson.encodeToString(it)) }
             if (kind == FeedKind.CHANGES) applyTombstones(feed)
+            queries.deleteAllApplied()
             queries.setPulled(feed.cursor, pulledAt.toString())
         }
     }
@@ -88,29 +89,48 @@ class SqlDelightStore(
     override suspend fun addPending(
         action: Action,
         notBefore: Instant,
+        madeAt: Instant,
     ) {
-        queries.addPending(action.clientActionId, StowJson.encodeToString(action), notBefore.toString())
+        queries.addPending(
+            action.clientActionId,
+            StowJson.encodeToString(action),
+            notBefore.toString(),
+            madeAt.toString(),
+        )
     }
 
-    override suspend fun pendingActions(): List<PendingAction> =
-        queries.pendingActions().executeAsList().map {
-            PendingAction(
-                seq = it.seq,
-                action = decode<Action>(it.action_json),
-                notBefore = Instant.parse(it.not_before),
-                attempts = it.attempts.toInt(),
-            )
-        }
+    override suspend fun pendingActions(): List<PendingAction> = queries.pendingActions(::pendingAction).executeAsList()
 
     override suspend fun deletePending(clientActionId: String) {
         queries.deletePending(clientActionId)
     }
+
+    override suspend fun markApplied(clientActionId: String) {
+        queries.markApplied(clientActionId)
+    }
+
+    override suspend fun appliedActions(): List<PendingAction> = queries.appliedActions(::pendingAction).executeAsList()
 
     override suspend fun recordAttempt(
         clientActionId: String,
         nextTry: Instant,
     ) {
         queries.recordAttempt(nextTry.toString(), clientActionId)
+    }
+
+    override suspend fun rejectPending(
+        clientActionId: String,
+        reason: RejectReason,
+        actionKind: ActionKind,
+        taskId: String?,
+        taskTitle: String?,
+    ) {
+        queries.transaction {
+            if (queries.countPending(clientActionId).executeAsOne() > 0) {
+                queries.addNotice(reason.name, actionKind.name, taskId, taskTitle)
+                queries.deletePending(clientActionId)
+            }
+        }
     }
 
     override suspend fun addNotice(
@@ -176,5 +196,19 @@ class SqlDelightStore(
         }
     }
 }
+
+private fun pendingAction(
+    seq: Long,
+    actionJson: String,
+    notBefore: String,
+    madeAt: String,
+    attempts: Long,
+) = PendingAction(
+    seq = seq,
+    action = decode<Action>(actionJson),
+    notBefore = Instant.parse(notBefore),
+    attempts = attempts.toInt(),
+    madeAt = Instant.parse(madeAt),
+)
 
 private inline fun <reified T> decode(json: String): T = StowJson.decodeFromString<T>(json)

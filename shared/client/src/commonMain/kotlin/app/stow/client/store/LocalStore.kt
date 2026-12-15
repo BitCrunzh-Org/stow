@@ -28,12 +28,17 @@ data class SyncState(
     val accountEmail: String?,
 )
 
-/** An action stored before it is sent (AC-13): sent in [seq] order, not before [notBefore]. */
+/**
+ * An action stored before it is sent (AC-13): sent in [seq] order, not before
+ * [notBefore]. [madeAt] is when the user made it; the sync line measures how
+ * long it has waited from then (AC-17).
+ */
 data class PendingAction(
     val seq: Long,
     val action: Action,
     val notBefore: Instant,
     val attempts: Int,
+    val madeAt: Instant,
 )
 
 /**
@@ -71,9 +76,12 @@ interface LocalStore {
      * Stores [feed] in one transaction (AC-15). A [FeedKind.SNAPSHOT] replaces
      * the whole server copy; [FeedKind.CHANGES] upserts rows, keeps the stored
      * settings when the feed has none, and applies the tombstones. Both advance
-     * the cursor and set the last pull time to [pulledAt]. Queue, notices,
-     * snoozes and account are never touched. On failure nothing changes and
-     * the error is rethrown.
+     * the cursor and set the last pull time to [pulledAt]. In the same
+     * transaction the applied actions ([appliedActions]) are deleted: the
+     * caller makes sure no action is marked applied while a pull is on its
+     * way, so every one of them was applied before this pull started and the
+     * feed covers it. Unsent actions, notices, snoozes and account are never
+     * touched. On failure nothing changes and the error is rethrown.
      */
     suspend fun applyFeed(
         feed: ChangeFeed,
@@ -83,20 +91,48 @@ interface LocalStore {
 
     suspend fun setAccountEmail(email: String)
 
+    /** Stores [action] at the end of the queue; [madeAt] is when the user made it (by default [notBefore]). */
     suspend fun addPending(
         action: Action,
         notBefore: Instant,
+        madeAt: Instant = notBefore,
     )
 
-    /** The unsent actions in the order they were stored. */
+    /** The unsent actions in the order they were stored; applied ones are not among them. */
     suspend fun pendingActions(): List<PendingAction>
 
+    /** Deletes the unsent action [clientActionId]; an applied one is left alone. */
     suspend fun deletePending(clientActionId: String)
+
+    /**
+     * The server applied the unsent action [clientActionId]: it leaves the
+     * queue but is kept, still shown on top of the server copy, until the
+     * next stored pull ([applyFeed]) brings the change back (AC-16, AC-12).
+     */
+    suspend fun markApplied(clientActionId: String)
+
+    /** The actions the server applied that no stored pull has covered yet, in the order they were stored. */
+    suspend fun appliedActions(): List<PendingAction>
 
     /** Counts a failed try and sets when the action may be sent again. */
     suspend fun recordAttempt(
         clientActionId: String,
         nextTry: Instant,
+    )
+
+    /**
+     * Records that the server rejected the pending action [clientActionId]
+     * (AC-16): in one transaction it takes the action off the queue and stores
+     * one notice for it, so a crash can never leave one without the other.
+     * When no pending action has that id it changes nothing and adds no
+     * notice. On failure nothing changes and the error is rethrown.
+     */
+    suspend fun rejectPending(
+        clientActionId: String,
+        reason: RejectReason,
+        actionKind: ActionKind,
+        taskId: String?,
+        taskTitle: String?,
     )
 
     /** Stores a notice and returns its id; [taskId] is null for an action without a task. */

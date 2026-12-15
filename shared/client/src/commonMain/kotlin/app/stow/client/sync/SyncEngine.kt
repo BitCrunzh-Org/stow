@@ -1,14 +1,18 @@
 package app.stow.client.sync
 
 import app.stow.api.Action
-import app.stow.api.ActionResult
+import app.stow.api.ChangeFeed
+import app.stow.api.ResultResponse
 import app.stow.client.net.ApiResult
 import app.stow.client.net.StowApi
+import app.stow.client.store.FeedKind
 import app.stow.client.store.LocalStore
-import app.stow.client.store.kind
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -30,17 +34,30 @@ enum class SendOutcome {
     UNAUTHORIZED,
 }
 
+/** How [SyncEngine.pull] or [SyncEngine.syncNow] ended. */
+enum class PullOutcome {
+    /** The answer is stored; the shown plan is up to date with the server. */
+    PULLED,
+
+    /** The server answered 401 (to sending or pulling); nothing more was asked. */
+    UNAUTHORIZED,
+
+    /** No usable answer; the store is unchanged and the next trigger tries again. */
+    FAILED,
+}
+
 /**
- * Sync with the server (plan 003 "sync/SyncEngine.kt"). T-8 is the sending
- * half; pulling, triggers and the sync status follow in T-9.
+ * Sync with the server (plan 003 "sync/SyncEngine.kt").
  *
  * Sending (AC-14, AC-16): the due actions go to `POST /api/actions` in queue
  * order, at most [MAX_ACTIONS_PER_REQUEST] per request. Applied and rejected
- * actions leave the queue; each rejected one becomes one notice. A batch that
- * gets no answer, a timeout, a 5xx or a 4xx other than 401 and 413 stays
- * queued: the try is stored with each action, and the same actions are sent
- * again with the same ids after a backoff of [FIRST_BACKOFF], doubling up to
- * [MAX_BACKOFF], back to [FIRST_BACKOFF] after a batch goes through. A 413
+ * actions leave the queue; each rejected one becomes one notice, written in
+ * the same store transaction that takes it off the queue. A batch that gets
+ * no answer, a timeout, a 5xx or a 4xx other than 401 and 413 stays queued:
+ * the try is stored with each action, and the same actions are sent again
+ * with the same ids after a backoff of [FIRST_BACKOFF], doubling up to
+ * [MAX_BACKOFF], back to [FIRST_BACKOFF] after a batch goes through; when
+ * the network comes back ([onNetworkBack]) the wait ends at once. A 413
  * splits the batch into halves sent one after the other at once. A 401 stops.
  * Nothing made after an action that is held back is sent before it.
  *
@@ -52,128 +69,138 @@ enum class SendOutcome {
  * notice names the task by its stored title, except for an added task, which
  * is named by the title it was added with.
  *
+ * Pulling (AC-15): `GET /api/changes` with the stored cursor, or without one
+ * for the full plan; the answer is stored in one transaction with the
+ * clock's now as the last pull time. On `400 invalid_cursor` the full plan is
+ * pulled at once and replaces the copy (the queue is kept). Any other
+ * failure leaves the store as it was.
+ *
+ * The shown plan (AC-16, AC-20): [plan] is the server copy with the unsent
+ * actions on top, read again after every stored pull, local change, Undo and
+ * [syncNow]; the [listeners] are told before the call returns, only when the
+ * plan differs from the one shown before. An applied action stays in the
+ * store as applied and on top of the plan until the next stored pull
+ * deletes it in the same transaction (also across a restart, AC-12), so a
+ * change never vanishes between "Applied" and the pull. Sends and pulls take
+ * turns under one lock, so nothing is marked applied while a pull is on its
+ * way and every applied action a stored pull deletes is covered by it.
+ * [syncNow] updates the plan once, after its pull.
+ *
+ * Triggers (AC-15): [start] (app start), [onForeground], [refresh]
+ * (pull-to-refresh), [onNetworkBack], every [enqueue], and every
+ * [SYNC_INTERVAL] while in the foreground; see [SyncLoop]. [sendDue], [pull]
+ * and [syncNow] take turns, so syncs never overlap.
+ *
  * The engine reads the queue through [ActionQueue.due], which takes turns
- * with Undo, and holds no lock while it waits for the server. Nothing here
- * logs: task text never goes to logs (design §8).
+ * with Undo, and holds no queue lock while it waits for the server. Nothing
+ * here logs: task text never goes to logs (design §8).
  */
+@Suppress("TooManyFunctions") // one entry point per trigger and per sync step, by design
 class SyncEngine(
     private val store: LocalStore,
     private val queue: ActionQueue,
     private val api: StowApi,
     private val clock: Clock,
+    listeners: PlanListeners = PlanListeners(),
 ) {
-    private var backoff = FIRST_BACKOFF
+    private val createdAt = clock.now()
+    private val syncLock = Mutex()
+    private val sender = SyncSender(store, queue, api, clock)
+    private val shown = ShownPlanState(store, clock, listeners)
+    private val loop = SyncLoop(store, clock, load = shown::load, sync = ::syncNow)
+
+    /** The plan the views show; null until the store has been read. */
+    val plan: StateFlow<ShownPlan?> = shown.plan
 
     /** Sends every due action; returns when nothing is due any more, or at once on a 401. */
-    suspend fun sendDue(): SendOutcome {
-        while (true) {
-            val due = queue.due()
-            if (due.isEmpty()) return SendOutcome.NOTHING_DUE
-            when (send(due.take(MAX_ACTIONS_PER_REQUEST).map { it.action })) {
-                Round.SENT -> {
-                    backoff = FIRST_BACKOFF
-                }
+    suspend fun sendDue(): SendOutcome = syncLock.withLock { sender.sendDue() }
 
-                Round.UNAUTHORIZED -> {
-                    return SendOutcome.UNAUTHORIZED
-                }
+    /** One pull (see the class notes); the shown plan follows a stored answer. */
+    suspend fun pull(): PullOutcome {
+        shown.load()
+        val outcome = syncLock.withLock { pullOnce() }
+        if (outcome == PullOutcome.PULLED) shown.refresh()
+        return outcome
+    }
 
-                Round.HELD -> {
-                    delay(backoff)
-                    backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF)
-                }
+    /** Sends the due actions, then pulls; after a 401 from sending it does not pull. */
+    suspend fun syncNow(): PullOutcome {
+        shown.load()
+        val outcome =
+            syncLock.withLock {
+                if (sender.sendDue() == SendOutcome.UNAUTHORIZED) PullOutcome.UNAUTHORIZED else pullOnce()
             }
+        shown.refresh()
+        return outcome
+    }
+
+    /** A local change (AC-13): queued, shown at once, and (once started) sent by the next sync. */
+    suspend fun enqueue(action: Action): Action {
+        shown.load()
+        val queued = queue.enqueue(action)
+        shown.refresh()
+        loop.trigger()
+        return queued
+    }
+
+    /** Undo (AC-39) through [ActionQueue.cancel]; when it took the action back, the plan drops it at once. */
+    suspend fun cancel(clientActionId: String): Boolean {
+        shown.load()
+        val cancelled = queue.cancel(clientActionId)
+        if (cancelled) shown.refresh()
+        return cancelled
+    }
+
+    /** What the quiet sync line shows now (AC-17); see [syncStatus]. */
+    suspend fun status(): SyncStatus = store.syncStatus(clock.now(), since = createdAt)
+
+    /** App start: reads the shown plan, syncs at once and keeps syncing in [scope] until the job is cancelled. */
+    fun start(scope: CoroutineScope): Job = loop.start(scope)
+
+    /** Coming to the foreground: syncs at once and runs the [SYNC_INTERVAL] timer again. */
+    fun onForeground() = loop.onForeground()
+
+    /** Going to the background: the timer stops. */
+    fun onBackground() = loop.onBackground()
+
+    /** The network came back: syncs at once and ends a running send backoff. */
+    fun onNetworkBack() {
+        sender.networkBack()
+        loop.trigger()
+    }
+
+    /** Pull-to-refresh: syncs at once. */
+    fun refresh() = loop.trigger()
+
+    private suspend fun pullOnce(): PullOutcome {
+        val cursor = store.syncState().cursor
+        return when (val answer = api.changes(cursor)) {
+            is ApiResult.Ok -> stored(answer.value, if (cursor == null) FeedKind.SNAPSHOT else FeedKind.CHANGES)
+            is ApiResult.Rejected -> if (answer.isInvalidCursor(cursor)) pullFullPlan() else PullOutcome.FAILED
+            ApiResult.Unauthorized -> PullOutcome.UNAUTHORIZED
+            ApiResult.TooLarge, ApiResult.NetworkError, ApiResult.ServerError -> PullOutcome.FAILED
         }
     }
 
-    /** What happened to one batch: all answered, stopped by a 401, or (partly) held back for a resend. */
-    private enum class Round { SENT, UNAUTHORIZED, HELD }
-
-    private suspend fun send(actions: List<Action>): Round =
-        when (val answer = api.sendActions(actions)) {
-            is ApiResult.Ok -> record(actions, answer.value.results)
-            ApiResult.Unauthorized -> Round.UNAUTHORIZED
-            ApiResult.TooLarge -> if (actions.size > 1) sendHalves(actions) else holdBack(actions)
-            is ApiResult.Rejected, ApiResult.NetworkError, ApiResult.ServerError -> holdBack(actions)
+    /** After `invalid_cursor`: the full plan, replacing the copy. */
+    private suspend fun pullFullPlan(): PullOutcome =
+        when (val answer = api.changes(since = null)) {
+            is ApiResult.Ok -> stored(answer.value, FeedKind.SNAPSHOT)
+            ApiResult.Unauthorized -> PullOutcome.UNAUTHORIZED
+            else -> PullOutcome.FAILED
         }
 
-    /** After a 413: the first half, then (only if it went through) the second, without waiting. */
-    private suspend fun sendHalves(actions: List<Action>): Round {
-        val firstSize = (actions.size + 1) / 2
-        val first = send(actions.take(firstSize))
-        return if (first == Round.SENT) send(actions.drop(firstSize)) else first
-    }
-
-    /** Stores a failed try with each action, with the next try after the current backoff. */
-    private suspend fun holdBack(actions: List<Action>): Round {
-        val nextTry = clock.now() + backoff
-        actions.forEach { store.recordAttempt(it.clientActionId, nextTry) }
-        return Round.HELD
-    }
-
-    /** Takes applied and rejected actions off the queue; holds back those the answer has no result for. */
-    private suspend fun record(
-        sent: List<Action>,
-        results: List<ActionResult>,
-    ): Round {
-        val resultById = results.associateBy { it.clientActionId }
-        val unanswered = mutableListOf<Action>()
-        val titles = TitleLookup(store)
-        sent.forEach { action ->
-            when (val result = resultById[action.clientActionId]) {
-                null -> {
-                    unanswered += action
-                }
-
-                is ActionResult.Applied -> {
-                    store.deletePending(action.clientActionId)
-                }
-
-                is ActionResult.Rejected -> {
-                    val taskId = action.taskId()
-                    store.addNotice(result.reason, action.kind, taskId, titles.titleFor(action, taskId))
-                    store.deletePending(action.clientActionId)
-                }
-            }
-        }
-        return if (unanswered.isEmpty()) Round.SENT else holdBack(unanswered)
+    private suspend fun stored(
+        feed: ChangeFeed,
+        kind: FeedKind,
+    ): PullOutcome {
+        store.applyFeed(feed, kind, pulledAt = clock.now())
+        return PullOutcome.PULLED
     }
 }
 
-/** Reads the stored task titles once, the first time a rejected action needs one. */
-private class TitleLookup(
-    private val store: LocalStore,
-) {
-    private var stored: Map<String, String>? = null
-
-    suspend fun titleFor(
-        action: Action,
-        taskId: String?,
-    ): String? =
-        when {
-            action is Action.AddTask -> action.task.title
-            taskId == null -> null
-            else -> storedTitles()[taskId]
-        }
-
-    private suspend fun storedTitles(): Map<String, String> {
-        val titles = stored ?: store.serverCopy().tasks.associate { it.id to it.title }
-        stored = titles
-        return titles
-    }
+/** `400 invalid_cursor` to a pull that sent a cursor; without one there is nothing to start over from. */
+private fun ApiResult.Rejected.isInvalidCursor(cursor: Long?): Boolean {
+    val sentCursor = cursor != null
+    return sentCursor && code == ResultResponse.INVALID_CURSOR
 }
-
-/** The task this action is about, or null for an action without a task. */
-private fun Action.taskId(): String? =
-    when (this) {
-        is Action.AddTask -> task.id
-        is Action.EditTask -> task.id
-        is Action.DeleteTask -> taskId
-        is Action.MarkDone -> taskId
-        is Action.MarkSkipped -> taskId
-        is Action.PostponeReminder -> taskId
-        is Action.MoveByHand -> taskId
-        is Action.Unanchor -> taskId
-        is Action.ReplanExpired -> taskId
-        is Action.PushRestOfToday, is Action.UndoMoves, is Action.UpdatePlanSettings -> null
-    }

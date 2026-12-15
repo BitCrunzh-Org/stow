@@ -36,15 +36,21 @@ class ActionQueue(
         val queued = action.withClientActionId(Uuid.random().toString())
         val now = clock.now()
         val notBefore = if (queued.isHeldForUndo()) now + UNDO_HOLD else now
-        store.addPending(queued, notBefore)
+        store.addPending(queued, notBefore, madeAt = now)
         return queued
     }
 
-    /** The actions that may be sent now, in order, stopping at the first one that must still wait. */
-    suspend fun due(): List<PendingAction> =
+    /**
+     * The actions that may be sent now, in order, stopping at the first one
+     * that must still wait. With [retryNow] an action that already failed to
+     * send is due at once, without waiting out its backoff (the network came
+     * back). Such an action is past any Undo hold, so this never sends one
+     * that Undo could still take back.
+     */
+    suspend fun due(retryNow: Boolean = false): List<PendingAction> =
         lock.withLock {
             val now = clock.now()
-            store.pendingActions().takeWhile { it.notBefore <= now }
+            store.pendingActions().takeWhile { it.notBefore <= now || (retryNow && it.attempts > 0) }
         }
 
     /**
