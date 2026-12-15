@@ -3,6 +3,7 @@ package app.stow.client.sync
 import app.stow.api.Action
 import app.stow.api.ActionResult
 import app.stow.api.RejectReason
+import app.stow.api.ViewSettingsDto
 import app.stow.client.store.ActionKind
 import app.stow.client.store.FeedKind
 import app.stow.client.store.LocalStore
@@ -318,6 +319,7 @@ class SyncEngineSendEdgeCaseTest {
                     Action.ReplanExpired(placeholder, laundry, MONDAY) to ActionKind.REPLAN_EXPIRED,
                     Action.UpdatePlanSettings(placeholder, settings()) to ActionKind.UPDATE_PLAN_SETTINGS,
                     Action.PostponeToAnotherDay(placeholder, laundry, MONDAY) to ActionKind.POSTPONE_TO_ANOTHER_DAY,
+                    Action.UpdateViewSettings(placeholder, ViewSettingsDto()) to ActionKind.UPDATE_VIEW_SETTINGS,
                 )
             assertEquals(ActionKind.entries.toSet(), everyKind.map { it.second }.toSet(), "one action of every kind")
             val made = phone.make(everyKind.map { it.first })
@@ -326,7 +328,13 @@ class SyncEngineSendEdgeCaseTest {
 
             phone.engine.sendDue()
 
-            val taskless = setOf(ActionKind.PUSH_REST_OF_TODAY, ActionKind.UNDO_MOVES, ActionKind.UPDATE_PLAN_SETTINGS)
+            val taskless =
+                setOf(
+                    ActionKind.PUSH_REST_OF_TODAY,
+                    ActionKind.UNDO_MOVES,
+                    ActionKind.UPDATE_PLAN_SETTINGS,
+                    ActionKind.UPDATE_VIEW_SETTINGS,
+                )
             val expected =
                 everyKind.map { (_, kind) ->
                     when {

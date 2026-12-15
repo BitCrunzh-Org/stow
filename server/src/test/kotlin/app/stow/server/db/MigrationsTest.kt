@@ -6,6 +6,7 @@ import app.stow.server.testing.TestDatabase
 import app.stow.server.testing.TestEnv
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeGreaterThan
@@ -52,6 +53,8 @@ class MigrationsTest {
                 "signals",
                 "applied_actions",
                 "change_log",
+                // T-36 (spec 003 AC-49): one row of view settings per account.
+                "view_settings",
             )
 
         const val FLYWAY_HISTORY_TABLE = "flyway_schema_history"
@@ -181,6 +184,18 @@ class MigrationsTest {
 
             schemaSnapshot() shouldBe before
         }
+    }
+
+    @Test
+    fun `AC-49 migration V5 creates the view settings table`() {
+        migrate()
+
+        val scripts =
+            query("SELECT version, script FROM `$FLYWAY_HISTORY_TABLE` WHERE success = 1") {
+                it.getString(1) to it.getString(2)
+            }
+        scripts shouldContain ("5" to "V5__view_settings.sql")
+        tableNames() shouldContain "view_settings"
     }
 
     // --- Reading the schema from information_schema --------------------------------------------

@@ -16,6 +16,7 @@ import app.stow.api.TaskDto
 import app.stow.api.TimeRangeDto
 import app.stow.api.TimesOfDayDto
 import app.stow.api.Tombstone
+import app.stow.api.ViewSettingsDto
 import app.stow.domain.IfNotDone
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.PreferredTime
@@ -222,7 +223,8 @@ object StoreFixtures {
         moves: List<MoveDto> = emptyList(),
         settings: PlanSettingsDto? = null,
         tombstones: List<Tombstone> = emptyList(),
-    ): ChangeFeed = ChangeFeed(cursor, tasks, occurrences, moves, settings, tombstones)
+        viewSettings: ViewSettingsDto? = null,
+    ): ChangeFeed = ChangeFeed(cursor, tasks, occurrences, moves, settings, tombstones, viewSettings)
 
     /**
      * Monday's plan: laundry and the dentist, three occurrences, two moves and
@@ -252,4 +254,5 @@ fun assertCopyEquals(
     assertEquals(expected.occurrences.sortedBy { it.id }, actual.occurrences.sortedBy { it.id }, "occurrences")
     assertEquals(expected.moves.sortedBy { it.id }, actual.moves.sortedBy { it.id }, "moves")
     assertEquals(expected.settings, actual.settings, "plan settings")
+    assertEquals(expected.viewSettings, actual.viewSettings, "view settings")
 }

@@ -1,10 +1,12 @@
 package app.stow.client.store
 
 import app.stow.api.Action
+import app.stow.api.AppViewDto
 import app.stow.api.EntityKind
 import app.stow.api.MoveTargetDto
 import app.stow.api.RejectReason
 import app.stow.api.Tombstone
+import app.stow.api.ViewSettingsDto
 import app.stow.client.store.StoreFixtures.FIRST_PULL
 import app.stow.client.store.StoreFixtures.MONDAY
 import app.stow.client.store.StoreFixtures.SECOND_PULL
@@ -332,5 +334,6 @@ class LocalStoreFeedTest {
             moves = (201L..204L).map { move(it, taskId = "task-big-1") },
             settings = settings(energyPerDay = 6),
             tombstones = listOf(Tombstone(EntityKind.TASK, "task-laundry")),
+            viewSettings = ViewSettingsDto(startView = AppViewDto.WEEK),
         )
 }

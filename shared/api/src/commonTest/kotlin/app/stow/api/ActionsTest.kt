@@ -34,6 +34,7 @@ class ActionsTest {
             Action.ReplanExpired("a-11", taskId = "task-laundry", repeatDate = MONDAY),
             Action.UpdatePlanSettings("a-12", settings = ApiFixtures.settingsDto),
             Action.PostponeToAnotherDay("a-13", taskId = "task-laundry", repeatDate = MONDAY),
+            Action.UpdateViewSettings("a-14", settings = ViewSettingsDto()),
         )
 
     private val actionList = ListSerializer(Action.serializer())
@@ -55,7 +56,7 @@ class ActionsTest {
     fun `AC-12 every action carries the id the client chose`() {
         val back = roundTrip(actionList, allActions)
 
-        assertEquals((1..13).map { "a-$it" }, back.map { it.clientActionId })
+        assertEquals((1..14).map { "a-$it" }, back.map { it.clientActionId })
     }
 
     @Test
@@ -205,6 +206,7 @@ class ActionsTest {
     }
 
     /** Exhaustive, so a new action fails to compile here until its wire name is pinned. */
+    @Suppress("CyclomaticComplexMethod") // one branch per action kind, by design
     private fun wireName(action: Action): String =
         when (action) {
             is Action.AddTask -> "add_task"
@@ -220,5 +222,6 @@ class ActionsTest {
             is Action.ReplanExpired -> "replan_expired"
             is Action.UpdatePlanSettings -> "update_plan_settings"
             is Action.PostponeToAnotherDay -> "postpone_to_another_day"
+            is Action.UpdateViewSettings -> "update_view_settings"
         }
 }

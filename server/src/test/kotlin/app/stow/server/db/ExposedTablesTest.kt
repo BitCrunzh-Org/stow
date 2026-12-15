@@ -70,7 +70,7 @@ class ExposedTablesTest {
     }
 
     @Test
-    fun `AC-3 the Exposed tables cover exactly the ten Stow tables`() {
+    fun `AC-3 the Exposed tables cover exactly the Stow tables`() {
         Tables.all.map { it.sqlName() } shouldContainExactlyInAnyOrder MigrationsTest.STOW_TABLES
     }
 
