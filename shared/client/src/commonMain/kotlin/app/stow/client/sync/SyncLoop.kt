@@ -1,6 +1,7 @@
 package app.stow.client.sync
 
 import app.stow.client.store.LocalStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -44,10 +45,23 @@ internal class SyncLoop(
         }
     }
 
-    /** A sync that starts now covers every trigger that came before it; one that comes during it is kept. */
+    /**
+     * A sync that starts now covers every trigger that came before it; one
+     * that comes during it is kept. A round that throws (the store or an
+     * unexpected answer) is lost and counts as failed: the queue is as the
+     * store left it and the next trigger or timer syncs again (AC-14,
+     * AC-15). Nothing is logged (design §8). Cancellation is passed on.
+     */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private suspend fun syncCoveringTriggers(): PullOutcome {
         triggers.tryReceive()
-        return sync()
+        return try {
+            sync()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PullOutcome.FAILED
+        }
     }
 
     /** Asks for a sync as soon as the running one (if any) is done. */

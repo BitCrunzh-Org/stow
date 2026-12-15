@@ -38,13 +38,17 @@ INSERT INTO sync_state (id) VALUES (1);
 -- AUTOINCREMENT, so a new action never reuses the seq of a sent one (AC-13).
 -- made_at is when the user made the change; the sync line counts how long
 -- it has waited from then (AC-17), also across a restart.
+-- applied = 1: the server applied it but no pull has brought it back yet;
+-- it is no longer sent or counted, only shown on top of the copy (AC-16)
+-- until the next stored pull deletes it.
 CREATE TABLE pending_action (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     client_action_id TEXT NOT NULL UNIQUE,
     action_json TEXT NOT NULL,
     not_before TEXT NOT NULL,
     made_at TEXT NOT NULL,
-    attempts INTEGER NOT NULL DEFAULT 0
+    attempts INTEGER NOT NULL DEFAULT 0,
+    applied INTEGER NOT NULL DEFAULT 0
 );
 
 -- A rejected action (AC-16). task_id is null for an action without a task
@@ -132,13 +136,22 @@ addPending:
 INSERT INTO pending_action (client_action_id, action_json, not_before, made_at) VALUES (?, ?, ?, ?);
 
 pendingActions:
-SELECT seq, action_json, not_before, made_at, attempts FROM pending_action ORDER BY seq;
+SELECT seq, action_json, not_before, made_at, attempts FROM pending_action WHERE applied = 0 ORDER BY seq;
+
+appliedActions:
+SELECT seq, action_json, not_before, made_at, attempts FROM pending_action WHERE applied = 1 ORDER BY seq;
 
 countPending:
-SELECT count(*) FROM pending_action WHERE client_action_id = ?;
+SELECT count(*) FROM pending_action WHERE client_action_id = ? AND applied = 0;
 
 deletePending:
-DELETE FROM pending_action WHERE client_action_id = ?;
+DELETE FROM pending_action WHERE client_action_id = ? AND applied = 0;
+
+markApplied:
+UPDATE pending_action SET applied = 1 WHERE client_action_id = ?;
+
+deleteAllApplied:
+DELETE FROM pending_action WHERE applied = 1;
 
 recordAttempt:
 UPDATE pending_action SET attempts = attempts + 1, not_before = ? WHERE client_action_id = ?;

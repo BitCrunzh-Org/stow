@@ -88,7 +88,8 @@ internal class SyncSender(
 
     /**
      * Takes applied and rejected actions off the queue; holds back those the
-     * answer has no result for. A rejection is recorded with
+     * answer has no result for. An applied action is kept as applied, shown
+     * until the next stored pull ([LocalStore.markApplied]). A rejection is recorded with
      * [LocalStore.rejectPending], one transaction for the notice and the
      * removal (review note on PR 92).
      */
@@ -106,7 +107,7 @@ internal class SyncSender(
                 }
 
                 is ActionResult.Applied -> {
-                    store.deletePending(action.clientActionId)
+                    store.markApplied(action.clientActionId)
                 }
 
                 is ActionResult.Rejected -> {

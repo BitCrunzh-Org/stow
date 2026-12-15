@@ -78,9 +78,13 @@ enum class PullOutcome {
  * The shown plan (AC-16, AC-20): [plan] is the server copy with the unsent
  * actions on top, read again after every stored pull, local change, Undo and
  * [syncNow]; the [listeners] are told before the call returns, only when the
- * plan differs from the one shown before. A plain [sendDue] does not change
- * the shown plan: an applied action would vanish until the pull brings it
- * back, so [syncNow] updates the plan once, after its pull.
+ * plan differs from the one shown before. An applied action stays in the
+ * store as applied and on top of the plan until the next stored pull
+ * deletes it in the same transaction (also across a restart, AC-12), so a
+ * change never vanishes between "Applied" and the pull. Sends and pulls take
+ * turns under one lock, so nothing is marked applied while a pull is on its
+ * way and every applied action a stored pull deletes is covered by it.
+ * [syncNow] updates the plan once, after its pull.
  *
  * Triggers (AC-15): [start] (app start), [onForeground], [refresh]
  * (pull-to-refresh), [onNetworkBack], every [enqueue], and every

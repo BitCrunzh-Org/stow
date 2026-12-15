@@ -40,7 +40,7 @@ class PlanListeners {
 
 /**
  * The shown plan behind [SyncEngine.plan] (AC-16, AC-20): the server copy
- * with the unsent actions on top ([LocalApply.shownPlan]) for the clock's
+ * with the unsent actions, and those applied but not yet pulled, on top ([LocalApply.shownPlan]) for the clock's
  * now in the plan's time zone (the phone's zone before the first settings
  * arrive). [refresh] reads the store again and tells the listeners only when
  * the result differs from the plan shown before. Order of rows does not
@@ -79,7 +79,8 @@ internal class ShownPlanState(
 
     private suspend fun read(): ShownPlan {
         val copy = store.serverCopy()
-        val unsent = store.pendingActions().map { it.action }
+        // Applied-not-pulled and unsent, merged by seq: the order the user made them in (AC-16).
+        val unsent = (store.appliedActions() + store.pendingActions()).sortedBy { it.seq }.map { it.action }
         val zone = copy.settings?.let { runCatching { TimeZone.of(it.timeZone) }.getOrNull() }
         val local = clock.now().toLocalDateTime(zone ?: TimeZone.currentSystemDefault())
         return LocalApply.shownPlan(copy, unsent, Now(local.date, local.time))

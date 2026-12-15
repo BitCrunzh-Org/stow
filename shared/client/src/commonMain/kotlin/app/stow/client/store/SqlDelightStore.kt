@@ -62,6 +62,7 @@ class SqlDelightStore(
             feed.moves.forEach { queries.putMove(it.id, StowJson.encodeToString(it)) }
             feed.settings?.let { queries.putPlanSettings(StowJson.encodeToString(it)) }
             if (kind == FeedKind.CHANGES) applyTombstones(feed)
+            queries.deleteAllApplied()
             queries.setPulled(feed.cursor, pulledAt.toString())
         }
     }
@@ -98,20 +99,17 @@ class SqlDelightStore(
         )
     }
 
-    override suspend fun pendingActions(): List<PendingAction> =
-        queries.pendingActions().executeAsList().map {
-            PendingAction(
-                seq = it.seq,
-                action = decode<Action>(it.action_json),
-                notBefore = Instant.parse(it.not_before),
-                attempts = it.attempts.toInt(),
-                madeAt = Instant.parse(it.made_at),
-            )
-        }
+    override suspend fun pendingActions(): List<PendingAction> = queries.pendingActions(::pendingAction).executeAsList()
 
     override suspend fun deletePending(clientActionId: String) {
         queries.deletePending(clientActionId)
     }
+
+    override suspend fun markApplied(clientActionId: String) {
+        queries.markApplied(clientActionId)
+    }
+
+    override suspend fun appliedActions(): List<PendingAction> = queries.appliedActions(::pendingAction).executeAsList()
 
     override suspend fun recordAttempt(
         clientActionId: String,
@@ -198,5 +196,19 @@ class SqlDelightStore(
         }
     }
 }
+
+private fun pendingAction(
+    seq: Long,
+    actionJson: String,
+    notBefore: String,
+    madeAt: String,
+    attempts: Long,
+) = PendingAction(
+    seq = seq,
+    action = decode<Action>(actionJson),
+    notBefore = Instant.parse(notBefore),
+    attempts = attempts.toInt(),
+    madeAt = Instant.parse(madeAt),
+)
 
 private inline fun <reified T> decode(json: String): T = StowJson.decodeFromString<T>(json)

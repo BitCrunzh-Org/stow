@@ -76,9 +76,12 @@ interface LocalStore {
      * Stores [feed] in one transaction (AC-15). A [FeedKind.SNAPSHOT] replaces
      * the whole server copy; [FeedKind.CHANGES] upserts rows, keeps the stored
      * settings when the feed has none, and applies the tombstones. Both advance
-     * the cursor and set the last pull time to [pulledAt]. Queue, notices,
-     * snoozes and account are never touched. On failure nothing changes and
-     * the error is rethrown.
+     * the cursor and set the last pull time to [pulledAt]. In the same
+     * transaction the applied actions ([appliedActions]) are deleted: the
+     * caller makes sure no action is marked applied while a pull is on its
+     * way, so every one of them was applied before this pull started and the
+     * feed covers it. Unsent actions, notices, snoozes and account are never
+     * touched. On failure nothing changes and the error is rethrown.
      */
     suspend fun applyFeed(
         feed: ChangeFeed,
@@ -95,10 +98,21 @@ interface LocalStore {
         madeAt: Instant = notBefore,
     )
 
-    /** The unsent actions in the order they were stored. */
+    /** The unsent actions in the order they were stored; applied ones are not among them. */
     suspend fun pendingActions(): List<PendingAction>
 
+    /** Deletes the unsent action [clientActionId]; an applied one is left alone. */
     suspend fun deletePending(clientActionId: String)
+
+    /**
+     * The server applied the unsent action [clientActionId]: it leaves the
+     * queue but is kept, still shown on top of the server copy, until the
+     * next stored pull ([applyFeed]) brings the change back (AC-16, AC-12).
+     */
+    suspend fun markApplied(clientActionId: String)
+
+    /** The actions the server applied that no stored pull has covered yet, in the order they were stored. */
+    suspend fun appliedActions(): List<PendingAction>
 
     /** Counts a failed try and sets when the action may be sent again. */
     suspend fun recordAttempt(
