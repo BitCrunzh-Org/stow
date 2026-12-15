@@ -82,7 +82,7 @@ to T-37 may be done before the screens that use them.
       expired list of the last 30 days with reasons and filters; moved
       marks and history rows.
       *(AC-30 … AC-34, AC-38)* — runs in: sandbox, CI
-- [ ] **T-14 Task form logic** — add/edit form state from type defaults,
+- [x] **T-14 Task form logic** — add/edit form state from type defaults,
       validation, recent titles, "Only this time" (`EditOccurrence`, plus
       `MoveByHand` for a new day or time) vs series, anchor and private
       toggles to actions. **Needs T-35.** *(AC-36, AC-37, AC-48 client)* —
