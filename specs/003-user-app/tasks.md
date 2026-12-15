@@ -159,6 +159,12 @@ to T-37 may be done before the screens that use them.
       there is no room, Anchored refused), server action with the Anchored
       and status guards, move with actor USER and Undo. *(AC-24, AC-47)* —
       runs in: sandbox (with a DB), CI
+- [ ] **T-31a Another day for daily tasks** — a `PostponeToAnotherDay` for
+      a task that repeats every day is applied as a skip of that occurrence
+      on the server and in `LocalApply`; Waiting and Missed are refused;
+      later-day search starts the day after the occurrence's own day.
+      The sheet's "Skip today" wording is in T-11. *(AC-24, AC-47;
+      OQ-15 (b) #96)* — runs in: sandbox (with a DB), CI
 - [ ] ~~**T-32 Let an expired task go**~~ — dropped: the owner chose to show
       only the last 30 days and no "Let it go" (OQ-5 c, AC-33).
 
