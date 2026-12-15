@@ -8,6 +8,7 @@ import app.stow.client.store.LocalStore
 import app.stow.client.store.StoreFixtures
 import app.stow.client.store.openStore
 import app.stow.client.store.storeTest
+import app.stow.client.zoneTest
 import app.stow.domain.Now
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -36,11 +37,13 @@ import kotlin.time.Instant
  *   the local date and time at [at] in the settings' zone; the phone's zone
  *   while there are no plan settings
  *
- * Store tests run on the JVM target only (see `storeTest`).
+ * Store tests run on the JVM target only (see `storeTest`); tests with named
+ * zones skip where there is no zone database (see `zoneTest`).
  */
 class TimeZoneWatchTest {
-    private val copenhagen = TimeZone.of("Europe/Copenhagen")
-    private val newYork = TimeZone.of("America/New_York")
+    // Made on first use: Wasm has no named zones (see `zoneTest`).
+    private val copenhagen: TimeZone by lazy { TimeZone.of(COPENHAGEN) }
+    private val newYork: TimeZone by lazy { TimeZone.of(NEW_YORK) }
 
     /** Monday 14 December 2026, 10:00 in Copenhagen, 04:00 in New York. */
     private val start: Instant = Instant.parse("2026-12-14T09:00:00Z")
@@ -180,28 +183,36 @@ class TimeZoneWatchTest {
     // ---- now in the plan's zone --------------------------------------------------
 
     @Test
-    fun `AC-19 works out now in the plan settings zone and not the phone zone`() {
-        val now = planNow(start, StoreFixtures.settings(timeZone = "Europe/Copenhagen"), phoneZone = newYork)
+    fun `AC-19 works out now in the plan settings zone and not the phone zone`() =
+        zoneTest(COPENHAGEN, NEW_YORK) {
+            val now = planNow(start, StoreFixtures.settings(timeZone = "Europe/Copenhagen"), phoneZone = newYork)
 
-        assertEquals(Now(LocalDate(2026, 12, 14), LocalTime(10, 0)), now)
-    }
-
-    @Test
-    fun `AC-19 works out the date in the plan settings zone across midnight`() {
-        val lateEvening = Instant.parse("2026-12-14T23:30:00Z")
-
-        val now = planNow(lateEvening, StoreFixtures.settings(timeZone = "Europe/Copenhagen"), phoneZone = newYork)
-
-        assertEquals(Now(LocalDate(2026, 12, 15), LocalTime(0, 30)), now)
-    }
+            assertEquals(Now(LocalDate(2026, 12, 14), LocalTime(10, 0)), now)
+        }
 
     @Test
-    fun `AC-19 works out now in the phone zone while there are no plan settings`() {
-        val now = planNow(start, settings = null, phoneZone = newYork)
+    fun `AC-19 works out the date in the plan settings zone across midnight`() =
+        zoneTest(COPENHAGEN, NEW_YORK) {
+            val lateEvening = Instant.parse("2026-12-14T23:30:00Z")
 
-        assertEquals(Now(LocalDate(2026, 12, 14), LocalTime(4, 0)), now)
-    }
+            val now = planNow(lateEvening, StoreFixtures.settings(timeZone = "Europe/Copenhagen"), phoneZone = newYork)
+
+            assertEquals(Now(LocalDate(2026, 12, 15), LocalTime(0, 30)), now)
+        }
+
+    @Test
+    fun `AC-19 works out now in the phone zone while there are no plan settings`() =
+        zoneTest(NEW_YORK) {
+            val now = planNow(start, settings = null, phoneZone = newYork)
+
+            assertEquals(Now(LocalDate(2026, 12, 14), LocalTime(4, 0)), now)
+        }
 
     private fun lowerMondayLimit(settings: PlanSettingsDto): PlanSettingsDto =
         settings.copy(dayLimits = settings.dayLimits + (DayOfWeek.MONDAY to DayLimitDto(energy = 4, tasks = 3)))
+
+    private companion object {
+        const val COPENHAGEN = "Europe/Copenhagen"
+        const val NEW_YORK = "America/New_York"
+    }
 }
