@@ -17,6 +17,7 @@ import app.stow.client.auth.TokenStore
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
@@ -29,6 +30,9 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 
+private const val REQUEST_TIMEOUT_MILLIS = 30_000L
+private const val CONNECT_TIMEOUT_MILLIS = 10_000L
+
 /**
  * The Stow server's HTTP API, one suspend function per route the app uses
  * (plan 003 `net/StowApi.kt`). Every call gives an [ApiResult] instead of
@@ -38,18 +42,29 @@ import kotlinx.io.IOException
  *
  * @param baseUrl the configured Stow server from the app shell, such as `https://stow.example.org`.
  */
+@Suppress("TooManyFunctions") // one function per route, by design
 class StowApi(
     baseUrl: String,
     private val tokenStore: TokenStore,
     engine: HttpClientEngine,
-) {
+    requestTimeoutMillis: Long = REQUEST_TIMEOUT_MILLIS,
+) : AutoCloseable {
     private val base = baseUrl.trimEnd('/')
 
     private val client =
         HttpClient(engine) {
             expectSuccess = false
             install(ContentNegotiation) { json(StowJson) }
+            // Without this a hung connection never returns and the send queue stalls (AC-14, AC-15).
+            install(HttpTimeout) {
+                this.requestTimeoutMillis = requestTimeoutMillis
+                connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
+                socketTimeoutMillis = requestTimeoutMillis
+            }
         }
+
+    /** Releases the HTTP client, for example when the server URL changes. */
+    override fun close() = client.close()
 
     /** `POST /auth/link` (AC-5): asks for a sign-in link to [email]. */
     suspend fun requestLink(email: String): ApiResult<Unit> =

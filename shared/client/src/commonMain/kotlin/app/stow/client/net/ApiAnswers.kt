@@ -10,7 +10,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import kotlinx.io.IOException
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 
@@ -55,8 +54,6 @@ private suspend fun <T> readBody(
     } catch (_: SerializationException) {
         null
     } catch (_: IllegalArgumentException) {
-        null
-    } catch (_: IOException) {
         null
     }
 

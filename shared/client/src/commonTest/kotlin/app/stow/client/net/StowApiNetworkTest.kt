@@ -3,7 +3,9 @@ package app.stow.client.net
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlin.test.Test
@@ -50,6 +52,22 @@ class StowApiNetworkTest {
     fun `AC-14 gives NetworkError on every route when reading the answer times out`() =
         runTest {
             assertNetworkErrorOnEveryRoute(SocketTimeoutException("socket timeout"))
+        }
+
+    @Test
+    fun `AC-14 gives NetworkError when the server never answers within the request timeout`() =
+        runTest {
+            val server = ScriptedServer()
+            server.answer = {
+                delay(60_000)
+                respondJson(HttpStatusCode.OK, "{}")
+            }
+            val api = stowApi(server, requestTimeoutMillis = 50)
+
+            allRoutes.forEach { route ->
+                val answer = route.call(api)
+                assertTrue(answer is ApiResult.NetworkError, "${route.name} gave $answer for a hung server")
+            }
         }
 
     @Test

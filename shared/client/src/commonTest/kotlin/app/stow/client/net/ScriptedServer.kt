@@ -79,7 +79,14 @@ fun stowApi(
     server: ScriptedServer,
     tokens: TokenStore = FakeTokenStore(SESSION_TOKEN),
     baseUrl: String = BASE_URL,
-): StowApi = StowApi(baseUrl = baseUrl, tokenStore = tokens, engine = server.engine)
+    requestTimeoutMillis: Long = 30_000L,
+): StowApi =
+    StowApi(
+        baseUrl = baseUrl,
+        tokenStore = tokens,
+        engine = server.engine,
+        requestTimeoutMillis = requestTimeoutMillis,
+    )
 
 val TODAY = LocalDate(2026, 12, 12)
 
