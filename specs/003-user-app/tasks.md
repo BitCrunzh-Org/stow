@@ -73,7 +73,7 @@ to T-37 may be done before the screens that use them.
       switches with the *Views* table defaults, start view, hidden views,
       read from the synced view settings. **Needs T-31, T-36.** *(AC-21,
       AC-22, AC-23, AC-24, AC-35 logic)* — runs in: sandbox, CI
-- [ ] **T-12 Today logic** — list groups, calendar items (busy blocks with
+- [x] **T-12 Today logic** — list groups, calendar items (busy blocks with
       rest, fixed tasks, open strip), day load through `Planner.dayLoad`,
       push button visibility, "Earlier, not marked" candidates. *(AC-25,
       AC-26, AC-27, AC-28 visibility, AC-40)* — runs in: sandbox, CI
