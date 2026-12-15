@@ -317,6 +317,7 @@ class SyncEngineSendEdgeCaseTest {
                     Action.UndoMoves(placeholder, listOf(7L)) to ActionKind.UNDO_MOVES,
                     Action.ReplanExpired(placeholder, laundry, MONDAY) to ActionKind.REPLAN_EXPIRED,
                     Action.UpdatePlanSettings(placeholder, settings()) to ActionKind.UPDATE_PLAN_SETTINGS,
+                    Action.PostponeToAnotherDay(placeholder, laundry, MONDAY) to ActionKind.POSTPONE_TO_ANOTHER_DAY,
                 )
             assertEquals(ActionKind.entries.toSet(), everyKind.map { it.second }.toSet(), "one action of every kind")
             val made = phone.make(everyKind.map { it.first })

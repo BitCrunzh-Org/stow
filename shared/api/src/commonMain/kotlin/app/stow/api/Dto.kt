@@ -320,6 +320,11 @@ sealed class MoveReasonDto {
         val nextDate: LocalDate,
     ) : MoveReasonDto()
 
+    /** The user postponed it to another day ("Udsat", spec 003 AC-47). */
+    @Serializable
+    @SerialName("postponed")
+    data object Postponed : MoveReasonDto()
+
     @Serializable
     @SerialName("made_room_for")
     data class MadeRoomFor(

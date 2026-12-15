@@ -1,8 +1,10 @@
-// Local apply of push and undo, the only planner runs on the phone (AC-18; plan 003 "sync/LocalApply.kt").
+// Local apply of push, postpone to another day and undo, the only planner runs on the phone
+// (AC-18; plan 003 "sync/LocalApply.kt").
 @file:Suppress("ktlint:standard:filename")
 
 package app.stow.client.sync
 
+import app.stow.api.Action
 import app.stow.api.MoveDto
 import app.stow.api.MoveTargetDto
 import app.stow.api.toBusyBlocks
@@ -12,6 +14,7 @@ import app.stow.api.toDto
 import app.stow.api.toUserSettings
 import app.stow.domain.Now
 import app.stow.domain.Occurrence
+import app.stow.domain.OccurrenceStatus
 import app.stow.domain.TaskId
 import app.stow.planner.Actor
 import app.stow.planner.Move
@@ -95,6 +98,24 @@ internal fun ShownPlan.push(
 ): ShownPlan? {
     val loaded = load(now)?.takeIf { date == now.date } ?: return null
     return withPlanned(loaded, Planner.pushRestOfDay(loaded.input).occurrences)
+}
+
+/**
+ * Postpones one occurrence to another day with `Planner.postponeToAnotherDay`
+ * (spec 003 AC-24, AC-47), with the server's guards: not applied when the
+ * task or occurrence is unknown, the task is Anchored now, or the occurrence
+ * is not Planned (Done, Skipped, Expired, and also Waiting or Missed, #96).
+ */
+internal fun ShownPlan.postponeToAnotherDay(
+    action: Action.PostponeToAnotherDay,
+    now: Now,
+): ShownPlan? {
+    val task = tasks.firstOrNull { it.id == action.taskId }
+    val stored = occurrences.firstOrNull { it.taskId == action.taskId && it.repeatDate == action.repeatDate }
+    val applies = task != null && !task.anchored && stored?.status == OccurrenceStatus.PLANNED
+    val loaded = load(now)?.takeIf { applies } ?: return null
+    val occurrence = loaded.indices.indexOfFirst { occurrences[it] == stored }.let(loaded.input.occurrences::getOrNull)
+    return occurrence?.let { withPlanned(loaded, Planner.postponeToAnotherDay(loaded.input, it, now).occurrences) }
 }
 
 /**

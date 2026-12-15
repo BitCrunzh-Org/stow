@@ -20,6 +20,7 @@ enum class ActionKind {
     UNDO_MOVES,
     REPLAN_EXPIRED,
     UPDATE_PLAN_SETTINGS,
+    POSTPONE_TO_ANOTHER_DAY,
 }
 
 /** The [ActionKind] of this action. */
@@ -38,4 +39,5 @@ val Action.kind: ActionKind
             is Action.UndoMoves -> ActionKind.UNDO_MOVES
             is Action.ReplanExpired -> ActionKind.REPLAN_EXPIRED
             is Action.UpdatePlanSettings -> ActionKind.UPDATE_PLAN_SETTINGS
+            is Action.PostponeToAnotherDay -> ActionKind.POSTPONE_TO_ANOTHER_DAY
         }

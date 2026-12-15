@@ -304,8 +304,11 @@ internal class PlanRuns(
         return current to undone
     }
 
-    /** Stores the planner's [result] for [plan]: changed occurrences, its moves (actor PLANNER) and signals. */
-    private fun store(
+    /**
+     * Stores the planner's [result] for [plan]: changed occurrences, its moves
+     * (actor PLANNER, or USER for a postpone to another day) and signals.
+     */
+    fun store(
         accountId: Long,
         plan: LoadedPlan,
         result: PlanResult,
@@ -323,6 +326,20 @@ private fun plannerMoves(
     result: PlanResult,
     at: Instant,
 ): List<MoveDto> = result.moves.filter { it.taskId !in plan.anchored }.map { it.toDto(at) }
+
+/** Who a stored move is by: a postpone to another day is the user's own move (spec 003 AC-47). */
+private fun Move.actorDto(): ActorDto =
+    when {
+        reason == MoveReason.Postponed -> {
+            ActorDto.USER
+        }
+
+        else -> {
+            when (actor) {
+                Actor.PLANNER -> ActorDto.PLANNER
+            }
+        }
+    }
 
 /** A fresh occurrence as the repeat rule makes it, to tell whether a stored one was ever touched. */
 private fun fresh(
@@ -386,11 +403,9 @@ private fun Move.toDto(at: Instant): MoveDto =
                 MoveReason.DoneByPassed -> MoveReasonDto.DoneByPassed
                 is MoveReason.NearNextRepeat -> MoveReasonDto.NearNextRepeat(reason.nextDate)
                 is MoveReason.MadeRoomFor -> MoveReasonDto.MadeRoomFor(reason.taskId.value)
+                MoveReason.Postponed -> MoveReasonDto.Postponed
             },
-        actor =
-            when (actor) {
-                Actor.PLANNER -> ActorDto.PLANNER
-            },
+        actor = actorDto(),
         madeAt = at,
     )
 

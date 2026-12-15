@@ -116,6 +116,19 @@ sealed class Action {
         val repeatDate: LocalDate,
     ) : Action()
 
+    /**
+     * Re-plans one occurrence at once by the push rules, starting tomorrow, on
+     * the first day with room or the waiting list (spec 003 AC-24 "Another
+     * day", AC-47). Refused for Anchored tasks.
+     */
+    @Serializable
+    @SerialName("postpone_to_another_day")
+    data class PostponeToAnotherDay(
+        override val clientActionId: String,
+        val taskId: String,
+        val repeatDate: LocalDate,
+    ) : Action()
+
     @Serializable
     @SerialName("update_plan_settings")
     data class UpdatePlanSettings(

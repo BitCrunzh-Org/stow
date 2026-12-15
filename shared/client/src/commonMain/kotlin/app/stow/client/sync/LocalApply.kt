@@ -24,7 +24,8 @@ data class ShownPlan(
  * made, by the same rules the server uses. An action that no longer applies
  * (the server would reject it) is left out, and the actions after it still
  * apply (AC-16). The phone never re-plans on its own (AC-18): the only
- * planner runs here are the push and the undo of moves the user asked for.
+ * planner runs here are the push, the postpone to another day and the undo
+ * of moves the user asked for.
  * Moves are shown as the server stored them; local changes add none, as only
  * the server gives moves the ids Undo needs.
  */
@@ -58,4 +59,5 @@ private fun ShownPlan.applied(
         is Action.PushRestOfToday -> push(action.date, now)
         is Action.UndoMoves -> undo(action.moveIds, now)
         is Action.UpdatePlanSettings -> copy(settings = action.settings)
+        is Action.PostponeToAnotherDay -> postponeToAnotherDay(action, now)
     }

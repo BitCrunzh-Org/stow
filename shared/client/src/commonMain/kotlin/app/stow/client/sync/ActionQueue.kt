@@ -91,4 +91,5 @@ internal fun Action.withClientActionId(id: String): Action =
         is Action.UndoMoves -> copy(clientActionId = id)
         is Action.ReplanExpired -> copy(clientActionId = id)
         is Action.UpdatePlanSettings -> copy(clientActionId = id)
+        is Action.PostponeToAnotherDay -> copy(clientActionId = id)
     }

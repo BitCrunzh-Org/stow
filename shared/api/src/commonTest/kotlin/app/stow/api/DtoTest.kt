@@ -261,6 +261,23 @@ class DtoTest {
     }
 
     @Test
+    fun `AC-47 a move postponed to another day by the user is written with reason postponed`() {
+        val postponed = ApiFixtures.allMoves.single { it.id == 10L }
+
+        val json = ApiFixtures.jsonObjectOf(MoveDto.serializer(), postponed)
+
+        val expected =
+            StowJson.parseToJsonElement(
+                """
+                {"id":10,"taskId":"task-laundry","fromDate":"2026-12-14","fromTime":"10:00",
+                 "to":{"type":"slot","date":"2026-12-15","time":null},
+                 "reason":{"type":"postponed"},"actor":"USER","madeAt":"2026-12-15T07:30:00Z"}
+                """.trimIndent(),
+            )
+        assertEquals(expected, json)
+    }
+
+    @Test
     fun `AC-12 a signal of every kind survives the trip`() {
         val signals = ApiFixtures.allSignals
 
@@ -289,6 +306,7 @@ class DtoTest {
             is MoveReasonDto.NearNextRepeat -> "near_next_repeat"
             MoveReasonDto.DoneByPassed -> "done_by_passed"
             is MoveReasonDto.MadeRoomFor -> "made_room_for"
+            MoveReasonDto.Postponed -> "postponed"
         }
 
     /** Busy block fields compared by value; pauses as (first day, last day) so any range type compares equal. */
