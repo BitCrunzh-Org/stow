@@ -155,7 +155,9 @@ class WeekScreenTest {
 
     private val waitingList = listOf(mowing, windows)
 
-    private fun ComposeUiTest.show(state: WeekState = WeekState(week(), waiting = waitingList)) = setContent { WeekScreen(state, recorder) }
+    private fun ComposeUiTest.show(state: WeekState = WeekState(week(), waiting = waitingList)) {
+        setContent { WeekScreen(state, recorder) }
+    }
 
     private val dayNames =
         listOf(

@@ -65,7 +65,9 @@ class OpenDayScreenTest {
             day = THURSDAY,
         )
 
-    private fun ComposeUiTest.show() = setContent { OpenDayScreen(TodayState(thursday), PushScreenState(), actions) { backs++ } }
+    private fun ComposeUiTest.show() {
+        setContent { OpenDayScreen(TodayState(thursday), PushScreenState(), actions) { backs++ } }
+    }
 
     @Test
     fun `AC-30 an opened day shows its name and its tasks in the Today layout`() =
