@@ -168,6 +168,7 @@ class FakeQueue(
         return true
     }
 
+    @Suppress("CyclomaticComplexMethod") // one branch per kind of action the views send
     private fun Action.withId(id: String): Action =
         when (this) {
             is Action.MarkDone -> copy(clientActionId = id)
@@ -182,6 +183,7 @@ class FakeQueue(
             is Action.AddTask -> copy(clientActionId = id)
             is Action.EditTask -> copy(clientActionId = id)
             is Action.EditOccurrence -> copy(clientActionId = id)
+            is Action.DeleteTask -> copy(clientActionId = id)
             else -> error("The Next, Today and Week views and the task sheets do not send $this")
         }
 }

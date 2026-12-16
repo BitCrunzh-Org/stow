@@ -46,6 +46,8 @@ import kotlin.time.Instant
  * - `data class HistoryState(taskId: String? = null, title: String = "", rows: List<HistoryRow> = emptyList())`:
  *   `taskId` is null while the history is closed; `title` the task's title from the plan; `rows` from
  *   `Moves.history`, newest first.
+ * - T-26 (carried over from the review of PR #117): after `undo(row)` that move drops out of `rows`, and
+ *   `undo` on a move that is no longer in `rows` sends nothing, so `UndoMoves` cannot be sent twice.
  * - `class HistoryFlow(plan: StateFlow<ShownPlan?>, loadMoves: suspend (taskId: String) ->
  *    ApiResult<MovesResponse>, enqueue: suspend (Action) -> Action)` with `val state: StateFlow<HistoryState>`,
  *   `suspend fun open(taskId: String)` (asks `loadMoves`; an `Ok` answer gives the server's moves, a
@@ -225,6 +227,35 @@ class HistoryFlowTest {
                     Action.UndoMoves("action-2", listOf(1L)),
                 )
             assertEquals(expected, queue.enqueued)
+        }
+
+    @Test
+    fun `AC-38 an undone move drops out of the history so its Undo cannot be tapped again`() =
+        runBlocking<Unit> {
+            val flow = flowWith(online)
+            flow.open(laundry.id)
+
+            flow.undo(
+                flow.state.value.rows
+                    .single { it.moveId == 4L },
+            )
+
+            assertEquals(listOf(2L, 1L), flow.moveIds())
+        }
+
+    @Test
+    fun `AC-38 Undo on a move already undone sends UndoMoves only once`() =
+        runBlocking<Unit> {
+            val flow = flowWith(ApiResult.NetworkError)
+            flow.open(laundry.id)
+            val newest =
+                flow.state.value.rows
+                    .first()
+
+            flow.undo(newest)
+            flow.undo(newest)
+
+            assertEquals(listOf<Action>(Action.UndoMoves("action-1", listOf(2L))), queue.enqueued)
         }
 
     @Test
