@@ -7,6 +7,7 @@ package app.stow.client.sync
 import app.stow.api.Action
 import app.stow.api.MoveDto
 import app.stow.api.MoveTargetDto
+import app.stow.api.OccurrenceDto
 import app.stow.api.toBusyBlocks
 import app.stow.api.toDayLimits
 import app.stow.api.toDomain
@@ -98,6 +99,33 @@ internal fun ShownPlan.push(
 ): ShownPlan? {
     val loaded = load(now)?.takeIf { date == now.date } ?: return null
     return withPlanned(loaded, Planner.pushRestOfDay(loaded.input).occurrences)
+}
+
+/**
+ * The push preview of the shown plan at [now] with `Planner.previewPushRestOfDay`
+ * (AC-28): the occurrences that would move and those that stay, each in the
+ * shown plan's order. Null without usable plan settings. Nothing is changed.
+ */
+internal fun ShownPlan.pushPreview(now: Now): Pair<List<OccurrenceDto>, List<OccurrenceDto>>? {
+    val loaded = load(now) ?: return null
+    val preview = Planner.previewPushRestOfDay(loaded.input)
+
+    fun shown(picked: List<Occurrence>): List<OccurrenceDto> =
+        positionsOf(picked, loaded.input.occurrences).map(loaded.indices::get).sorted().map(occurrences::get)
+    return shown(preview.moving) to shown(preview.staying)
+}
+
+/** Positions in [all] of [picked], a sub-list of [all] in the same order (equal occurrences matched in turn). */
+private fun positionsOf(
+    picked: List<Occurrence>,
+    all: List<Occurrence>,
+): List<Int> {
+    var from = 0
+    return picked.map { occurrence ->
+        val position = (from until all.size).first { all[it] == occurrence }
+        from = position + 1
+        position
+    }
 }
 
 /**
