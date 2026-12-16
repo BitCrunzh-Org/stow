@@ -185,6 +185,6 @@ class FakeQueue(
             is Action.EditOccurrence -> copy(clientActionId = id)
             is Action.DeleteTask -> copy(clientActionId = id)
             is Action.UpdateViewSettings -> copy(clientActionId = id)
-            else -> error("The views, the task sheets and the view settings do not send $this")
+            is Action.UpdatePlanSettings -> copy(clientActionId = id)
         }
 }
