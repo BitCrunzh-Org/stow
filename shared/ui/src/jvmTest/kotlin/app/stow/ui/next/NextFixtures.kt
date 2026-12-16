@@ -177,6 +177,7 @@ class FakeQueue(
             is Action.PostponeToAnotherDay -> copy(clientActionId = id)
             is Action.PushRestOfToday -> copy(clientActionId = id)
             is Action.UndoMoves -> copy(clientActionId = id)
-            else -> error("The Next and Today views do not send $this")
+            is Action.Unanchor -> copy(clientActionId = id)
+            else -> error("The Next, Today and Week views do not send $this")
         }
 }
