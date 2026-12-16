@@ -178,6 +178,7 @@ class FakeQueue(
             is Action.PushRestOfToday -> copy(clientActionId = id)
             is Action.UndoMoves -> copy(clientActionId = id)
             is Action.Unanchor -> copy(clientActionId = id)
+            is Action.ReplanExpired -> copy(clientActionId = id)
             else -> error("The Next, Today and Week views do not send $this")
         }
 }
