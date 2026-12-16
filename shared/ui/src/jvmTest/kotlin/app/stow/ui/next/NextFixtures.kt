@@ -7,9 +7,12 @@ import app.stow.api.OccurrenceDto
 import app.stow.api.RepeatRuleDto
 import app.stow.api.TaskDto
 import app.stow.api.ViewSettingsDto
+import app.stow.api.planSettingsDto
 import app.stow.client.store.ServerCopy
 import app.stow.client.sync.LocalApply
 import app.stow.client.sync.ShownPlan
+import app.stow.domain.DayLimit
+import app.stow.domain.DayLimits
 import app.stow.domain.IfNotDone
 import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
@@ -17,6 +20,7 @@ import app.stow.domain.PreferredTime
 import app.stow.domain.Priority
 import app.stow.domain.TaskType
 import app.stow.domain.TimeMode
+import app.stow.domain.UserSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.LocalDate
@@ -24,11 +28,15 @@ import kotlinx.datetime.LocalTime
 
 /**
  * Plans for the Next view tests (T-20): today is Tuesday 15 December 2026,
- * no plan settings (grace period 60 minutes). Occurrence ids are
+ * default plan settings in Europe/Copenhagen (grace period 60 minutes). Occurrence ids are
  * `occ-<name>`, task ids `task-<name>`.
  */
 object NextFixtures {
     val TODAY: LocalDate = LocalDate(2026, 12, 15)
+
+    /** Default settings: the grace period is 60 minutes. Without plan settings occurrence actions do not apply. */
+    private val SETTINGS =
+        planSettingsDto("Europe/Copenhagen", UserSettings.DEFAULT, DayLimits.everyDay(DayLimit(6, 5)), emptyList())
 
     fun at(
         hour: Int,
@@ -75,7 +83,7 @@ object NextFixtures {
         details: NextDetailsDto = NextDetailsDto(),
     ): ServerCopy {
         val occurrences = tasks.map { occurrenceOf(it) }
-        return ServerCopy(tasks.toList(), occurrences, emptyList(), null, ViewSettingsDto(next = details))
+        return ServerCopy(tasks.toList(), occurrences, emptyList(), SETTINGS, ViewSettingsDto(next = details))
     }
 
     private fun task(
@@ -141,12 +149,14 @@ class FakeQueue(
     }
 
     suspend fun cancel(clientActionId: String): Boolean {
-        val action = unsent.firstOrNull { it.clientActionId == clientActionId } ?: return false
+        val action = unsent.firstOrNull { it.clientActionId == clientActionId }
         val held = action is Action.MarkDone || action is Action.MarkSkipped || action is Action.DeleteTask
-        if (!held || holdOver) return false
-        unsent -= action
-        shown.value = LocalApply.shownPlan(copy, unsent, now())
-        return true
+        val canTakeBack = held && !holdOver
+        if (action != null && canTakeBack) {
+            unsent -= action
+            shown.value = LocalApply.shownPlan(copy, unsent, now())
+        }
+        return canTakeBack
     }
 
     private fun Action.withId(id: String): Action =
