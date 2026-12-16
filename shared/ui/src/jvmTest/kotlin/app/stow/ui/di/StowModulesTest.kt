@@ -95,6 +95,8 @@ class StowModulesTest {
 
     @Test
     fun `AC-21 the API talks to the base URL the app shell passes`() {
+        // StowApi sends nothing without a session token (AC-8), so give it one.
+        tokens.token = "t"
         runBlocking { app.koin.get<StowApi>().me() }
 
         assertEquals("stow.example.org", requests.single().host)
