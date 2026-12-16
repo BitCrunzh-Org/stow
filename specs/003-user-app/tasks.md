@@ -205,7 +205,7 @@ to T-37 may be done before the screens that use them.
 
 ### Added after the owner's answers (2026-12-16)
 
-- [ ] **T-19a Ask energy and rest for school or work in setup** — when the
+- [x] **T-19a Ask energy and rest for school or work in setup** — when the
       user gives school-or-work days and hours, setup shows one more step:
       how tiring it is (1 to 6 points, prefilled 4) and rest after (none,
       30, 60 or 90 minutes, prefilled 60); the busy blocks it sends use the

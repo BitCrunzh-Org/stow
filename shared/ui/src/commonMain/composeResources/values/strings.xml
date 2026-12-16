@@ -57,6 +57,10 @@
     <string name="setup_skip">Spring over</string>
     <string name="setup_problem_no_days">Vælg mindst én dag, eller spring over.</string>
     <string name="setup_problem_end_not_after_start">Sluttidspunktet skal ligge efter starttidspunktet.</string>
+    <string name="setup_busy_energy_question">Hvor hårdt er skole eller arbejde?</string>
+    <string name="setup_rest_after_question">Hvor meget hvile har du brug for bagefter?</string>
+    <string name="setup_rest_none">Ingen hvile</string>
+    <string name="setup_rest_minutes">%1$d min.</string>
 
     <!-- Weekdays -->
     <string name="day_monday">Mandag</string>
