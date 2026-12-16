@@ -8,6 +8,12 @@ object Routes {
 
     /** The page a sign-in link opens, with `?token=…`. */
     const val SIGN_IN = "/sign-in"
+
+    /** iOS universal links file for the sign-in link (served only when configured). */
+    const val APPLE_APP_SITE_ASSOCIATION = "/.well-known/apple-app-site-association"
+
+    /** Android App Links file for the sign-in link (served only when configured). */
+    const val ASSET_LINKS = "/.well-known/assetlinks.json"
     const val ME = "/api/me"
     const val ACTIONS = "/api/actions"
     const val CHANGES = "/api/changes"
