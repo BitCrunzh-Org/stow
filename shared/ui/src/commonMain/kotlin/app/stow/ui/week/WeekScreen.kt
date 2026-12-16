@@ -1,0 +1,300 @@
+package app.stow.ui.week
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import app.stow.client.views.TodayRow
+import app.stow.client.views.WaitingEntry
+import app.stow.client.views.Week
+import app.stow.client.views.WeekDay
+import app.stow.ui.next.UndoBar
+import app.stow.ui.resources.Res
+import app.stow.ui.resources.ic_anchor
+import app.stow.ui.resources.next_anchored
+import app.stow.ui.resources.week_move_to
+import app.stow.ui.resources.week_task_count
+import app.stow.ui.resources.week_waiting
+import app.stow.ui.text.dayName
+import app.stow.ui.text.plainWords
+import app.stow.ui.today.hourMinute
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.format
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** How much a dragged task is lifted above the rows. */
+private val DRAG_LIFT = 8.dp
+
+/** What the day choice and the Anchored ask report (AC-31, AC-32). */
+interface DayChoiceActions {
+    /** "Flyt til …" on [row]: choose another day of the week. */
+    fun moveChoice(row: TodayRow)
+
+    /** "Sæt på en dag" on the waiting [entry]. */
+    fun placeChoice(entry: WaitingEntry)
+
+    fun chooseDay(date: LocalDate)
+
+    fun closeDayChoice()
+
+    /** The answer to "unanchor it first?": yes moves it, no leaves it. */
+    fun answerUnanchor(yes: Boolean)
+}
+
+/** What the waiting list and its Undo bar report (AC-32, AC-39). */
+interface WaitingActions {
+    fun openWaiting()
+
+    fun closeWaiting()
+
+    fun letGo(entry: WaitingEntry)
+
+    fun undo()
+
+    fun undoGone()
+}
+
+/** What the Week view reports; [WeekFlow] does the work. */
+interface WeekActions :
+    DayChoiceActions,
+    WaitingActions {
+    /** A tap on a day's heading: open it in the Today layout (AC-30). */
+    fun openDay(date: LocalDate)
+
+    /** A task dropped on another day (AC-31). */
+    fun drag(
+        occurrenceId: String,
+        toDate: LocalDate,
+    )
+}
+
+/**
+ * The Week view (AC-30, AC-31, AC-32): one row per day from today, each with
+ * a heading (the day's name, number of tasks, load in words and birthdays; a
+ * tap opens the day) and its tasks, which move to another day by a long press
+ * and a drag, or by "Flyt til …" for a screen reader; the "Venter (n)" line at
+ * the bottom while something waits. The waiting list, the day choice, the
+ * Anchored ask and the Undo bar go over it. Stateless; shows [state] and
+ * reports taps to [actions].
+ */
+@Composable
+fun WeekScreen(
+    state: WeekState,
+    actions: WeekActions,
+) {
+    Box(Modifier.fillMaxSize()) {
+        state.week?.let { week -> Days(week, actions) }
+        if (state.waitingOpen) WaitingListView(state.waiting, actions)
+        state.dayChoice?.let { choice -> DayChoiceView(choice, actions) }
+        state.ask?.let { ask -> AskView(ask, actions) }
+        state.undo?.let { offer ->
+            UndoBar(offer, WeekTags.UNDO, actions::undo, actions::undoGone, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+@Composable
+private fun Days(
+    week: Week,
+    actions: WeekActions,
+) {
+    // Where each day's row is on the screen, so a dragged task knows which day it is dropped on.
+    val dayBounds = remember { mutableStateMapOf<LocalDate, Rect>() }
+    var dragFrom by remember { mutableStateOf<LocalDate?>(null) }
+    val dropOn = { point: Offset -> dayBounds.entries.firstOrNull { point in it.value }?.key }
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            week.days.forEach { day ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .zIndex(if (dragFrom == day.date) 1f else 0f)
+                        .onGloballyPositioned { dayBounds[day.date] = it.boundsInRoot() }
+                        .testTag(WeekTags.day(day.date)),
+                ) {
+                    DayHeading(day, actions)
+                    day.rows.forEach { row ->
+                        TaskItem(row, dropOn, { dragging -> dragFrom = if (dragging) day.date else null }, actions)
+                    }
+                    HorizontalDivider(Modifier.padding(top = 8.dp))
+                }
+            }
+        }
+        // At the bottom of the screen, below the days, so it shows without scrolling (Views "Week view").
+        if (week.waitingCount > 0) WaitingLine(week.waitingCount, actions)
+    }
+}
+
+/** The day's name, count, load and birthdays, read as one item; a tap opens the day. */
+@Composable
+private fun DayHeading(
+    day: WeekDay,
+    actions: WeekActions,
+) {
+    val date = day.date
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag(WeekTags.dayHeading(date))
+            .clickable { actions.openDay(date) }
+            .semantics(mergeDescendants = true) { heading() }
+            .padding(vertical = 4.dp),
+    ) {
+        Text(stringResource(day.dayOfWeek.dayName()), style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            day.taskCount?.let { count ->
+                Text(
+                    pluralStringResource(Res.plurals.week_task_count, count, count),
+                    Modifier.testTag(WeekTags.count(date)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            day.load?.let { load ->
+                Text(
+                    stringResource(load.plainWords()),
+                    Modifier.testTag(WeekTags.load(date)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        if (day.birthdays.isNotEmpty()) {
+            Text(
+                day.birthdays.joinToString(", "),
+                Modifier.testTag(WeekTags.birthdays(date)),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+/**
+ * A task in its day's row: after a long press it follows the finger, and dropped on another day's row
+ * ([dropOn] finds it) it reports the move; [onDragging] lifts its row above the others meanwhile.
+ */
+@Composable
+private fun TaskItem(
+    row: TodayRow,
+    dropOn: (Offset) -> LocalDate?,
+    onDragging: (Boolean) -> Unit,
+    actions: WeekActions,
+) {
+    val moveLabel = stringResource(Res.string.week_move_to)
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var start by remember(row) { mutableStateOf(Offset.Zero) }
+    var dragged by remember(row) { mutableStateOf(Offset.Zero) }
+    var dragging by remember(row) { mutableStateOf(false) }
+    val stop = {
+        dragging = false
+        dragged = Offset.Zero
+        onDragging(false)
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { origin = it.positionInRoot() }
+            .pointerInput(row) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { at ->
+                        start = at
+                        dragging = true
+                        onDragging(true)
+                    },
+                    onDragEnd = {
+                        val target = dropOn(origin + start + dragged)
+                        stop()
+                        if (target != null && target != row.date) actions.drag(row.occurrenceId, target)
+                    },
+                    onDragCancel = stop,
+                ) { change, amount ->
+                    change.consume()
+                    dragged += amount
+                }
+            }.zIndex(if (dragging) 1f else 0f)
+            .graphicsLayer {
+                translationX = dragged.x
+                translationY = dragged.y
+            }.shadow(if (dragging) DRAG_LIFT else 0.dp)
+            .testTag(WeekTags.task(row.occurrenceId))
+            .semantics(mergeDescendants = true) {
+                customActions =
+                    listOf(
+                        CustomAccessibilityAction(moveLabel) {
+                            actions.moveChoice(row)
+                            true
+                        },
+                    )
+            }.heightIn(min = 48.dp)
+            .padding(start = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        row.time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
+        if (row.anchored) {
+            Icon(painterResource(Res.drawable.ic_anchor), contentDescription = stringResource(Res.string.next_anchored))
+        }
+    }
+}
+
+/** "Venter (n)" below the days; a tap opens the waiting list (AC-32). */
+@Composable
+private fun WaitingLine(
+    count: Int,
+    actions: WeekActions,
+) {
+    Text(
+        pluralStringResource(Res.plurals.week_waiting, count, count),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag(WeekTags.WAITING_LINE)
+            .clickable(onClick = actions::openWaiting)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        style = MaterialTheme.typography.titleMedium,
+    )
+}

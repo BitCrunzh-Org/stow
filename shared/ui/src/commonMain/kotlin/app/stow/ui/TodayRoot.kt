@@ -21,6 +21,7 @@ import app.stow.ui.today.PushScreenFlow
 import app.stow.ui.today.TodayActions
 import app.stow.ui.today.TodayFlow
 import app.stow.ui.today.TodayScreen
+import app.stow.ui.week.OpenDayScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -59,20 +60,23 @@ internal fun rememberPushScreenFlow(engine: SyncEngine): PushScreenFlow {
 /**
  * The Today view (AC-25 … AC-29, with AC-24 and AC-39) over the engine's plan and this phone's snoozes.
  * A tapped empty calendar slot goes to [onAddAt] with its day and time (the add sheet, AC-26).
+ * With a [day], that day opened from the Week view shows in the Today layout, with [onBack] to the week (AC-30).
  */
 @Composable
 internal fun TodayRoot(
     engine: SyncEngine,
     store: LocalStore,
     push: PushScreenFlow,
+    day: LocalDate? = null,
+    onBack: () -> Unit = {},
     onAddAt: (LocalDate, LocalTime) -> Unit,
 ) {
     val clock = koinInject<Clock>()
     val scope = rememberCoroutineScope()
     val flow =
-        remember(engine, store, clock) {
+        remember(engine, store, clock, day) {
             val snoozes = StoredSnoozes(store, TimeZone.currentSystemDefault())
-            TodayFlow(engine.plan, phoneNow(clock), engine::enqueue, engine::cancel, snoozes)
+            TodayFlow(engine.plan, phoneNow(clock), engine::enqueue, engine::cancel, snoozes, day)
         }
     LaunchedEffect(flow) { engine.plan.collect { flow.refresh() } }
     LaunchedEffect(flow, push) {
@@ -87,7 +91,7 @@ internal fun TodayRoot(
     val addAt by rememberUpdatedState(onAddAt)
     val actions =
         remember(flow, push) { TodayActionsOf(flow, push, { day, time -> addAt(day, time) }) { scope.launch { it() } } }
-    TodayScreen(state, pushState, actions)
+    if (day == null) TodayScreen(state, pushState, actions) else OpenDayScreen(state, pushState, actions, onBack)
 }
 
 /** [TodayActions] onto [flow] and [push], an empty calendar slot to [onAddAt]; suspending work goes to [launch]. */

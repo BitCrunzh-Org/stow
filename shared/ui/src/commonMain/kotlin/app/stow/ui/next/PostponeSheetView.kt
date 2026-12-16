@@ -60,7 +60,7 @@ import kotlin.time.Duration.Companion.seconds
 val UNDO_HOLD = 5.seconds
 
 private const val MINUTES_PER_HOUR = 60
-private const val SCRIM_ALPHA = 0.32f
+internal const val SCRIM_ALPHA = 0.32f
 private const val PICKER_START_HOUR = 12
 
 /** What the Postpone sheet reports (AC-24); [Postponer] holds the rules. */

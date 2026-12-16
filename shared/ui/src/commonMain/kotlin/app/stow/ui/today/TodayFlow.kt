@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 /**
@@ -45,6 +46,9 @@ data class TodayState(
  * Now; actions go to [enqueue] and Undo to [cancel]. The tick sends Done
  * with an Undo bar; the Postpone sheet follows the [Postponer] rules, as in
  * the Next view. Every action works out the state again itself.
+ *
+ * [day] is the day shown: null follows today; a date shows that day in the
+ * Today layout, as the Week view opens it (AC-30).
  */
 @Suppress("TooManyFunctions") // one entry point per user action on the view, by design
 class TodayFlow(
@@ -53,6 +57,7 @@ class TodayFlow(
     private val enqueue: suspend (Action) -> Action,
     private val cancel: suspend (String) -> Boolean,
     private val snoozes: SnoozeKeeper,
+    private val day: LocalDate? = null,
 ) {
     private val shown = MutableStateFlow(TodayState())
     private val lock = Mutex()
@@ -146,7 +151,7 @@ class TodayFlow(
             current?.let {
                 val at = now()
                 val next = NextTask.of(it, at, snoozes.snoozes(it))
-                TodayModel.of(it, at, next.task?.occurrenceId)
+                TodayModel.of(it, at, next.task?.occurrenceId, day = day ?: at.date)
             }
         shown.update { it.copy(today = today) }
     }
