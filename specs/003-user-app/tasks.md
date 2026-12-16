@@ -99,7 +99,7 @@ to T-37 may be done before the screens that use them.
       navigation shell (bottom bar, start view, hidden views, settings
       button, plus button), quiet sync line, notices. *(AC-16 UI, AC-17,
       AC-21, AC-42 part, AC-43 part)* — runs in: CI
-- [ ] **T-17 Android shell** — `apps/android` activity and application,
+- [x] **T-17 Android shell** — `apps/android` activity and application,
       manifest (backups off, no cleartext in release, App Links filter for
       `/sign-in`), base URL in `BuildConfig`, `check` depends on
       `assembleDebug`; manifest test. *(AC-2, AC-7 Android, AC-44 Android,

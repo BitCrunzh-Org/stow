@@ -13,6 +13,13 @@ plugins {
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
+// The Stow server the app talks to (AC-2), from the Gradle property
+// `stow.baseUrl` (default in the root `gradle.properties`). Sign-in links
+// (AC-7, AC-51) are opened for the same host.
+val baseUrl: String = providers.gradleProperty("stow.baseUrl").get().trim()
+val signInHost: String =
+    requireNotNull(java.net.URI(baseUrl).host) { "stow.baseUrl must be an absolute URL with a host, was $baseUrl" }
+
 // Applied by id and configured without AGP types, so build-logic compiles
 // where AGP is not on its classpath (the agent sandbox). AGP 9 compiles Kotlin
 // itself (built-in Kotlin), so `org.jetbrains.kotlin.android` is not applied.
@@ -28,6 +35,12 @@ extensions.getByName("android").withGroovyBuilder {
         setProperty("targetSdk", ANDROID_COMPILE_SDK)
         setProperty("versionCode", 1)
         setProperty("versionName", "0.1.0")
+        "buildConfigField"("String", "BASE_URL", "\"$baseUrl\"")
+        @Suppress("UNCHECKED_CAST")
+        (getProperty("manifestPlaceholders") as MutableMap<String, Any>)["signInHost"] = signInHost
+    }
+    "buildFeatures" {
+        setProperty("buildConfig", true)
     }
 }
 extensions.configure<KotlinAndroidProjectExtension> {
@@ -36,6 +49,9 @@ extensions.configure<KotlinAndroidProjectExtension> {
 dependencies {
     "implementation"(project(":shared:ui"))
     "implementation"(libs.findLibrary("androidx-activity-compose").get())
+    "implementation"(libs.findLibrary("koin-core").get())
+    "implementation"(libs.findLibrary("ktor-client-android").get())
+    "testImplementation"(kotlin("test"))
 }
 // CI proves the debug app builds (plan 003, "App shells"; AC-1, AC-2).
 tasks.named("check") {

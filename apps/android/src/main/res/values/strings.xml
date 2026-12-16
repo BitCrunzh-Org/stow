@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher name only; the app's own texts are Compose resources in shared/ui (AC-42). -->
+<resources>
+    <string name="app_name">Stow</string>
+</resources>

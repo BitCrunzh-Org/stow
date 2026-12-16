@@ -7,6 +7,7 @@ import app.stow.client.store.LocalStore
 import app.stow.client.store.SqlDelightStore
 import app.stow.client.sync.ActionQueue
 import app.stow.client.sync.SyncEngine
+import app.stow.ui.OpenedLinks
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import org.koin.dsl.onClose
@@ -29,4 +30,5 @@ private fun clientModule(baseUrl: String): Module =
         single { ActionQueue(get(), get()) }
         single { SyncEngine(get(), get(), get(), get()) }
         single { SessionManager(get(), get(), get()) }
+        single { OpenedLinks() }
     }
