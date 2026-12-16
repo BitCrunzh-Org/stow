@@ -98,7 +98,7 @@ private fun Timeline(
         for (minute in scale.start until scale.end step MINUTES_PER_HOUR) HourLabel(minute, scale)
         emptySlots(calendar, scale).forEach { EmptySlot(day, it, scale, actions) }
         calendar.busy.forEach { BusyBlock(it, scale) }
-        calendar.fixed.forEach { CalendarTask(it, scale) }
+        calendar.fixed.forEach { CalendarTask(it, scale, actions) }
     }
 }
 
@@ -175,10 +175,12 @@ private fun BusyBlock(
     }
 }
 
+/** A fixed-time task at its time; a tap opens the task sheet (AC-37). */
 @Composable
 private fun CalendarTask(
     row: TodayRow,
     scale: TimelineScale,
+    actions: TodayActions,
 ) {
     val span = row.span() ?: return
     val shown = scale.visible(span)?.let { it.to - it.from } ?: 0
@@ -193,6 +195,7 @@ private fun CalendarTask(
             .testTag(TodayTags.calendarTask(row.occurrenceId))
             .semantics(mergeDescendants = true) {}
             .clip(RoundedCornerShape(8.dp))
+            .clickable { actions.openTask(row) }
             .background(MaterialTheme.colorScheme.primaryContainer)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

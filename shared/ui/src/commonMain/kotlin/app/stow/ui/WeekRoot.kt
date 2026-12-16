@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import app.stow.client.store.LocalStore
 import app.stow.client.sync.SyncEngine
 import app.stow.client.views.ExpiredEntry
@@ -33,7 +34,8 @@ private val WEEK_TICK = 1.minutes
 
 /**
  * The Week view (AC-30 to AC-34) over the engine's plan; a tapped day opens in the Today layout
- * ([TodayRoot] with that day) until the user goes back; an empty slot there goes to [onAddAt] (AC-26).
+ * ([TodayRoot] with that day) until the user goes back; an empty slot there goes to [onAddAt] (AC-26), and a
+ * tapped task, there or in the week, to [onOpenTask] (AC-37).
  */
 @Composable
 internal fun WeekRoot(
@@ -41,6 +43,7 @@ internal fun WeekRoot(
     store: LocalStore,
     push: PushScreenFlow,
     onAddAt: (LocalDate, LocalTime) -> Unit,
+    onOpenTask: (TodayRow) -> Unit,
 ) {
     val clock = koinInject<Clock>()
     val scope = rememberCoroutineScope()
@@ -53,18 +56,20 @@ internal fun WeekRoot(
         }
     }
     val state by flow.state.collectAsState()
-    val actions = remember(flow) { WeekActionsOf(flow) { scope.launch { it() } } }
+    val openTask by rememberUpdatedState(onOpenTask)
+    val actions = remember(flow) { WeekActionsOf(flow, { openTask(it) }) { scope.launch { it() } } }
     val openDay = state.openDay
     if (openDay == null) {
         WeekScreen(state, actions)
     } else {
-        TodayRoot(engine, store, push, day = openDay, onBack = flow::closeDay, onAddAt = onAddAt)
+        TodayRoot(engine, store, push, openDay, flow::closeDay, onAddAt, onOpenTask)
     }
 }
 
-/** [WeekActions] onto [flow]; suspending work goes to [launch]. */
+/** [WeekActions] onto [flow], a tapped task to [onOpenTask]; suspending work goes to [launch]. */
 private class WeekActionsOf(
     private val flow: WeekFlow,
+    private val onOpenTask: (TodayRow) -> Unit,
     private val launch: (suspend () -> Unit) -> Unit,
 ) : WeekActions,
     DayChoiceActions by DayChoiceActionsOf(flow, launch),
@@ -72,6 +77,8 @@ private class WeekActionsOf(
     ExpiredActions by ExpiredActionsOf(flow, launch),
     MarkActions by MarkActionsOf(flow, launch) {
     override fun openDay(date: LocalDate) = flow.openDay(date)
+
+    override fun openTask(row: TodayRow) = onOpenTask(row)
 
     override fun drag(
         occurrenceId: String,

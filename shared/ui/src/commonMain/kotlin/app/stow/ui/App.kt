@@ -44,6 +44,7 @@ import app.stow.ui.setup.SetupFlow
 import app.stow.ui.setup.SetupScreen
 import app.stow.ui.signin.SignInFlow
 import app.stow.ui.signin.SignInScreen
+import app.stow.ui.task.HistoryFlow
 import app.stow.ui.theme.StowTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -159,7 +160,10 @@ private fun QuietScreen(text: StringResource) {
     }
 }
 
-/** The main screen: the shell around the views (AC-21), with the add and edit sheet over it (AC-36). */
+/**
+ * The main screen: the shell around the views (AC-21), with the task sheet over the views (AC-37, AC-39) and
+ * the add and edit sheet (AC-36) and the move history (AC-38) over it all.
+ */
 @Composable
 private fun MainScreen(
     engine: SyncEngine,
@@ -169,6 +173,8 @@ private fun MainScreen(
     val scope = rememberCoroutineScope()
     val push = rememberPushScreenFlow(engine)
     val taskForm = rememberTaskFormFlow(engine)
+    val history = koinInject<HistoryFlow>()
+    val taskSheet = rememberTaskSheetFlow(engine, store, taskForm, history)
     var dismissed by remember { mutableIntStateOf(0) }
     val status by produceState<SyncStatus>(SyncStatus.Quiet, plan) { value = engine.status() }
     val notices by produceState(emptyList<Notice>(), plan, dismissed) { value = store.notices() }
@@ -197,14 +203,26 @@ private fun MainScreen(
                 }
             },
             content = { view ->
-                when (view) {
-                    AppViewDto.NEXT -> NextRoot(engine, store)
-                    AppViewDto.TODAY -> TodayRoot(engine, store, push, onAddAt = taskForm::openAddAt)
-                    AppViewDto.WEEK -> WeekRoot(engine, store, push, onAddAt = taskForm::openAddAt)
+                Box(Modifier.fillMaxSize()) {
+                    when (view) {
+                        AppViewDto.NEXT -> {
+                            NextRoot(engine, store)
+                        }
+
+                        AppViewDto.TODAY -> {
+                            TodayRoot(engine, store, push, onAddAt = taskForm::openAddAt, onOpenTask = taskSheet::open)
+                        }
+
+                        AppViewDto.WEEK -> {
+                            WeekRoot(engine, store, push, onAddAt = taskForm::openAddAt, onOpenTask = taskSheet::open)
+                        }
+                    }
+                    TaskSheetRoot(taskSheet)
                 }
             },
         )
         TaskFormRoot(taskForm)
+        HistoryRoot(history)
     }
 }
 

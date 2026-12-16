@@ -34,6 +34,9 @@ object TodayTags {
     /** The round tick of occurrence [occurrenceId]'s row. */
     fun tick(occurrenceId: String): String = "today-tick-$occurrenceId"
 
+    /** Skip on occurrence [occurrenceId]'s row in "Earlier, not marked". */
+    fun skip(occurrenceId: String): String = "today-skip-$occurrenceId"
+
     /** The empty calendar slot starting at [time]. */
     fun slot(time: LocalTime): String = "today-slot-$time"
 

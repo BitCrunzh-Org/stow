@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -127,6 +128,9 @@ interface WeekActions :
     /** A tap on a day's heading: open it in the Today layout (AC-30). */
     fun openDay(date: LocalDate)
 
+    /** A tap on a task: the app opens the task sheet (AC-37). */
+    fun openTask(row: TodayRow)
+
     /** A task dropped on another day (AC-31). */
     fun drag(
         occurrenceId: String,
@@ -137,7 +141,8 @@ interface WeekActions :
 /**
  * The Week view (AC-30, AC-31, AC-32): one row per day from today, each with
  * a heading (the day's name, number of tasks, load in words and birthdays; a
- * tap opens the day) and its tasks, which move to another day by a long press
+ * tap opens the day) and its tasks, which open the task sheet on a tap
+ * (AC-37) and move to another day by a long press
  * and a drag, or by "Flyt til …" for a screen reader; the "Venter (n)" line at
  * the bottom while something waits, and the "Udløbet (n)" line below it while
  * something expired (AC-33). A task the planner moved carries its mark while
@@ -256,9 +261,9 @@ private fun DayHeading(
 }
 
 /**
- * A task in its day's row: after a long press it follows the finger, and dropped on another day's row
- * ([dropOn] finds it) it reports the move; [onDragging] lifts its row above the others meanwhile. When the
- * planner [moved] it, it carries the moved mark (AC-34).
+ * A task in its day's row: a tap opens the task sheet (AC-37); after a long press it follows the finger,
+ * and dropped on another day's row ([dropOn] finds it) it reports the move; [onDragging] lifts its row
+ * above the others meanwhile. When the planner [moved] it, it carries the moved mark (AC-34).
  */
 @Composable
 private fun TaskItem(
@@ -305,6 +310,7 @@ private fun TaskItem(
                 translationY = dragged.y
             }.shadow(if (dragging) DRAG_LIFT else 0.dp)
             .testTag(WeekTags.task(row.occurrenceId))
+            .clickable { actions.openTask(row) }
             .semantics(mergeDescendants = true) {
                 customActions =
                     listOf(
@@ -318,13 +324,23 @@ private fun TaskItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        row.time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
-        if (row.anchored) {
-            Icon(painterResource(Res.drawable.ic_anchor), contentDescription = stringResource(Res.string.next_anchored))
-        }
-        if (moved) MovedMarkIcon(row.occurrenceId, actions)
+        TaskItemContent(row, moved, actions)
     }
+}
+
+/** A task's title, time, anchor and moved mark in its row. */
+@Composable
+private fun RowScope.TaskItemContent(
+    row: TodayRow,
+    moved: Boolean,
+    actions: WeekActions,
+) {
+    Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    row.time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
+    if (row.anchored) {
+        Icon(painterResource(Res.drawable.ic_anchor), contentDescription = stringResource(Res.string.next_anchored))
+    }
+    if (moved) MovedMarkIcon(row.occurrenceId, actions)
 }
 
 /** "Venter (n)" below the days; a tap opens the waiting list (AC-32). */
