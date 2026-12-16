@@ -1,15 +1,13 @@
 package app.stow.ui.signin
 
 import app.stow.client.auth.LinkResult
+import app.stow.client.auth.Nicknames
 import app.stow.client.auth.RedeemResult
 import app.stow.client.auth.SignInLink
 import app.stow.ui.OpenedLinks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-/** The server takes nicknames of at most 40 characters (AC-6). */
-private const val MAX_NICKNAME_LENGTH = 40
 
 /** Which sign-in screen is shown (AC-5, AC-6). */
 enum class SignInStep { EMAIL, CHECK_MAIL, NICKNAME, LINK_EXPIRED }
@@ -78,10 +76,10 @@ class SignInFlow(
         show(redeemToken(token, nickname = null))
     }
 
-    /** Sends [nickname] with the same token again (AC-6); blank or over 40 characters is not sent. */
+    /** Sends [nickname] with the same token again (AC-6); one the server would refuse ([Nicknames]) is not sent. */
     suspend fun sendNickname(nickname: String) {
-        val name = nickname.trim()
-        if (name.isEmpty() || name.length > MAX_NICKNAME_LENGTH) {
+        val name = Nicknames.normalise(nickname)
+        if (name == null) {
             showProblem(SignInProblem.INVALID_NICKNAME)
             return
         }

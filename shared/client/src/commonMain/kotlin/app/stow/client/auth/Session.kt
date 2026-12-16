@@ -62,7 +62,8 @@ private const val TOO_MANY_REQUESTS = "too_many_requests"
  *   stored before the token is kept and the state says signed in.
  * - Sign out tries `POST /auth/sign-out` and then deletes the token and the
  *   whole store whatever the answer, so it also works offline.
- * - Nicknames are not checked here; the server decides (at most 40 characters).
+ * - A 401 on any `/api` call made through [api], by whoever made it, ends the session the same way.
+ * - A nickname change is checked against the server's rule ([Nicknames]) before it is sent.
  *
  * Tokens, emails and nicknames are never logged.
  */
@@ -73,6 +74,10 @@ class SessionManager(
 ) {
     private val mutableState = MutableStateFlow(SessionState.SIGNED_OUT)
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
+
+    init {
+        api.onUnauthorized(::onUnauthorized)
+    }
 
     /** Reads the token store at app start: signed in when a session token is stored (AC-2, AC-9). */
     suspend fun restore(): SessionState {
@@ -150,8 +155,11 @@ class SessionManager(
     /** `GET /api/me` (AC-10). */
     suspend fun account(): AccountResult = accountResult(api.me())
 
-    /** `PATCH /api/me` (AC-10). */
-    suspend fun changeNickname(nickname: String): AccountResult = accountResult(api.changeNickname(nickname))
+    /** `PATCH /api/me` (AC-10) with the trimmed [nickname]; one the server would refuse is not sent. */
+    suspend fun changeNickname(nickname: String): AccountResult {
+        val name = Nicknames.normalise(nickname) ?: return AccountResult.InvalidNickname
+        return accountResult(api.changeNickname(name))
+    }
 
     private suspend fun accountResult(result: ApiResult<AccountDto>): AccountResult =
         when (result) {
@@ -168,7 +176,7 @@ class SessionManager(
             }
 
             ApiResult.Unauthorized -> {
-                onUnauthorized()
+                // The api has already told onUnauthorized (AC-9).
                 AccountResult.Unauthorized
             }
 

@@ -8,8 +8,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import app.stow.api.AppViewDto
 import app.stow.api.BusyBlockDto
+import app.stow.client.auth.SessionManager
 import app.stow.client.sync.SyncEngine
 import app.stow.domain.PreferredTime
+import app.stow.ui.settings.AccountActions
+import app.stow.ui.settings.AccountFlow
 import app.stow.ui.settings.BusyTimeActions
 import app.stow.ui.settings.PlanSettingsActions
 import app.stow.ui.settings.PlanSettingsFlow
@@ -18,13 +21,17 @@ import app.stow.ui.settings.SettingsScreen
 import app.stow.ui.settings.ViewDetail
 import app.stow.ui.settings.ViewSettingsActions
 import app.stow.ui.settings.ViewSettingsFlow
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
+import org.koin.compose.koinInject
 
 /**
  * The settings over the main screen (AC-21, AC-35, AC-41, AC-49): the view and plan settings change through the
- * engine's queue, so the views and the bottom bar show each change at once; [onClose] closes them.
+ * engine's queue, so the views and the bottom bar show each change at once; the account and Sign out go through
+ * the session (AC-9, AC-10); [onClose] closes them.
  */
 @Composable
 internal fun SettingsRoot(
@@ -40,7 +47,23 @@ internal fun SettingsRoot(
     LaunchedEffect(planFlow) { engine.plan.collect { planFlow.refresh() } }
     val planState by planFlow.state.collectAsState()
     val planActions = remember(planFlow) { PlanSettingsActionsOf(planFlow) { scope.launch { it() } } }
-    SettingsScreen(state, actions, planState, planActions, onClose)
+    val session = koinInject<SessionManager>()
+    val accountFlow = remember(session) { AccountFlow(session::account, session::changeNickname, session::signOut) }
+    LaunchedEffect(accountFlow) { accountFlow.load() }
+    val account by accountFlow.state.collectAsState()
+    val accountActions = remember(accountFlow) { AccountActionsOf(accountFlow) { scope.launch { it() } } }
+    SettingsScreen(state, actions, planState, planActions, onClose, account, accountActions)
+}
+
+/** [AccountActions] onto [flow]; suspending work goes to [launch]. */
+private class AccountActionsOf(
+    private val flow: AccountFlow,
+    private val launch: (suspend () -> Unit) -> Unit,
+) : AccountActions {
+    override fun changeNickname(nickname: String) = launch { flow.changeNickname(nickname) }
+
+    // The settings close as soon as the session ends; the wipe after that must still finish (AC-9).
+    override fun signOut() = launch { withContext(NonCancellable) { flow.signOut() } }
 }
 
 /** [PlanSettingsActions] onto [flow]; suspending work goes to [launch]. */

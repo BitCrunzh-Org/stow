@@ -136,7 +136,7 @@ to T-37 may be done before the screens that use them.
 - [x] **T-27 View settings** — start view, hidden views, calendar switch,
       detail switches per view with a live preview, saved with
       `UpdateViewSettings`. *(AC-21, AC-35, AC-49 UI)* — runs in: CI
-- [ ] **T-28 Plan settings and account** — day limits, waking hours, busy
+- [x] **T-28 Plan settings and account** — day limits, waking hours, busy
       time with title, Private and pauses, planner settings, time zone
       shown, nickname, sign out. **Needs T-37.** *(AC-9, AC-10, AC-41,
       AC-50 UI)* — runs in: CI

@@ -36,8 +36,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The settings the shell's settings button opens (AC-21, AC-35, AC-41): a heading, a close button, and one tab
  * per [SettingsPage]; it opens on the view settings ([ViewSettingsSection]) and keeps the chosen page itself.
- * Otherwise stateless; shows [views] and [planSettings], reports their changes to [viewActions] and
- * [planActions] and the close button to [onClose].
+ * Otherwise stateless; shows [views], [planSettings] and [account], reports their changes to [viewActions],
+ * [planActions] and [accountActions] and the close button to [onClose].
  */
 @Composable
 fun SettingsScreen(
@@ -46,6 +46,8 @@ fun SettingsScreen(
     planSettings: PlanSettingsState,
     planActions: PlanSettingsActions,
     onClose: () -> Unit,
+    account: AccountState,
+    accountActions: AccountActions,
 ) {
     var page by rememberSaveable(stateSaver = pageSaver) { mutableStateOf(SettingsPage.VIEWS) }
     Surface(Modifier.fillMaxSize()) {
@@ -73,7 +75,13 @@ fun SettingsScreen(
                     )
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) { Page(page, views, viewActions, planSettings, planActions) }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (page == SettingsPage.ACCOUNT) {
+                    AccountPage(account, accountActions)
+                } else {
+                    Page(page, views, viewActions, planSettings, planActions)
+                }
+            }
         }
     }
 }
@@ -93,7 +101,7 @@ private fun Page(
         return
     }
     when (page) {
-        SettingsPage.VIEWS -> Unit
+        SettingsPage.VIEWS, SettingsPage.ACCOUNT -> Unit
         SettingsPage.DAYS -> DaysPage(settings, plan.problem, planActions)
         SettingsPage.BUSY -> BusyPage(settings, plan.busyDraft, plan.problem, planActions)
         SettingsPage.PLANNING -> PlanningPage(settings, plan.problem, planActions)
