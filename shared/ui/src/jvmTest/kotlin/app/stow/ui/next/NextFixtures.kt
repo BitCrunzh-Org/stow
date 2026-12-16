@@ -184,6 +184,7 @@ class FakeQueue(
             is Action.EditTask -> copy(clientActionId = id)
             is Action.EditOccurrence -> copy(clientActionId = id)
             is Action.DeleteTask -> copy(clientActionId = id)
-            else -> error("The Next, Today and Week views and the task sheets do not send $this")
+            is Action.UpdateViewSettings -> copy(clientActionId = id)
+            else -> error("The views, the task sheets and the view settings do not send $this")
         }
 }
