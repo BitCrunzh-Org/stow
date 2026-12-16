@@ -51,7 +51,16 @@ dependencies {
     "implementation"(libs.findLibrary("androidx-activity-compose").get())
     "implementation"(libs.findLibrary("koin-core").get())
     "implementation"(libs.findLibrary("ktor-client-android").get())
-    "testImplementation"(kotlin("test"))
+    // AGP 9 built-in Kotlin does not pick a kotlin-test variant itself, so the
+    // JUnit 5 one is named, as in `server` (kotlin.test.Test comes from it).
+    "testImplementation"(kotlin("test-junit5"))
+    "testImplementation"(platform(libs.findLibrary("junit-bom").get()))
+    "testImplementation"(libs.findLibrary("junit-jupiter").get())
+    "testRuntimeOnly"(libs.findLibrary("junit-platform-launcher").get())
+}
+// Android unit tests (`test<Variant>UnitTest`) run on the JUnit Platform.
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
 // CI proves the debug app builds (plan 003, "App shells"; AC-1, AC-2).
 tasks.named("check") {
