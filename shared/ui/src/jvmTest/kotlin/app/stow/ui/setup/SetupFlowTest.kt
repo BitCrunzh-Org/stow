@@ -38,7 +38,8 @@ class SetupFlowTest {
 
     private fun state() = flow.state.value
 
-    private val weekdays = listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
+    private val weekdays =
+        listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
 
     @Test
     fun `AC-11 setup starts with the day limits prefilled with 8 energy and 6 tasks`() {

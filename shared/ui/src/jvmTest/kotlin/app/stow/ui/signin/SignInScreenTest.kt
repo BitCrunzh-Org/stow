@@ -54,7 +54,9 @@ class SignInScreenTest {
             )
         }
 
-    private fun ComposeUiTest.assertLabelled(tag: String) = assertTrue(onNodeWithTag(tag).shownText().isNotBlank(), "$tag has no label")
+    private fun ComposeUiTest.assertLabelled(tag: String) {
+        assertTrue(onNodeWithTag(tag).shownText().isNotBlank(), "$tag has no label")
+    }
 
     @Test
     fun `AC-5 every sign-in problem has its own plain sentence`() {
@@ -88,7 +90,11 @@ class SignInScreenTest {
 
     @Test
     fun `AC-5 wrong address, too many tries and try later each show their sentence`() {
-        listOf(SignInProblem.INVALID_ADDRESS, SignInProblem.TOO_MANY_TRIES, SignInProblem.TRY_LATER).forEach { problem ->
+        listOf(
+            SignInProblem.INVALID_ADDRESS,
+            SignInProblem.TOO_MANY_TRIES,
+            SignInProblem.TRY_LATER,
+        ).forEach { problem ->
             runComposeUiTest {
                 show(SignInState(step = SignInStep.EMAIL, problem = problem))
 
@@ -143,7 +149,10 @@ class SignInScreenTest {
         runComposeUiTest {
             show(SignInState(step = SignInStep.NICKNAME, problem = SignInProblem.INVALID_NICKNAME))
 
-            assertEquals(text(SignInProblem.INVALID_NICKNAME.plainWords()), onNodeWithTag(SignInTags.PROBLEM).shownText())
+            assertEquals(
+                text(SignInProblem.INVALID_NICKNAME.plainWords()),
+                onNodeWithTag(SignInTags.PROBLEM).shownText(),
+            )
             onNodeWithTag(SignInTags.NICKNAME_FIELD).assertExists()
         }
 
