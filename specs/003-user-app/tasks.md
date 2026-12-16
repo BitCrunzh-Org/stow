@@ -87,7 +87,7 @@ to T-37 may be done before the screens that use them.
       `MoveByHand` for a new day or time) vs series, anchor and private
       toggles to actions. **Needs T-35.** *(AC-36, AC-37, AC-48 client)* —
       runs in: sandbox, CI
-- [ ] **T-15 Push flow** — preview from the server after flushing the
+- [x] **T-15 Push flow** — preview from the server after flushing the
       queue, local fallback offline or after 3 seconds, preview text parts,
       confirm, same-day undo (cancel pending or `UndoMoves`). *(AC-28,
       AC-29)* — runs in: sandbox, CI
