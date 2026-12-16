@@ -151,7 +151,11 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   the app runs a short setup before any other screen: the day limits
   (energy points and number of tasks, prefilled with the *Tasks* example of
   8 and 6, the same for every weekday), then "Do you go to school or work?
-  Which days and hours?", which can be skipped. It then sends one
+  Which days and hours?", which can be skipped. If the user gives days and
+  hours, one more step asks how tiring it is (1 to 6 energy points,
+  prefilled with 4) and how much rest is needed after it (none, 30, 60 or
+  90 minutes, prefilled with 60); both can be changed later in plan
+  settings. It then sends one
   `UpdatePlanSettings` with those answers, the domain defaults
   (`UserSettings.DEFAULT`) and the phone's IANA time zone. The app sends no
   other action before it. *(Tasks: "Daily capacity and day load" — Setting
@@ -299,9 +303,10 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   the next repeat arrived) and its date. The list can be filtered by type,
   priority, reason and date. It holds only entries from the last 30 days;
   older ones drop off by themselves and keep their status for history.
-  From there the user can re-plan a task by hand (`ReplanExpired`); there
-  is no "Let it go". *(Views: "Week view" — Expired list; Tasks "Expired
-  tasks"; OQ-5 (c) #74)*
+  From there the user can re-plan an Expired entry by hand
+  (`ReplanExpired`); a Cancelled repeat is shown for information only,
+  since the next repeat covers it. There is no "Let it go". *(Views: "Week view" — Expired list; Tasks "Expired
+  tasks"; OQ-5 (c) #74; OQ-16 #116)*
 - **AC-34** When the Moved mark detail is on, tasks the planner moved carry
   a small mark. Tapping it shows where the task came from and why, and
   offers Undo (`UndoMoves`). *(Views: "Week view" — Moved tasks; Tasks
@@ -586,3 +591,15 @@ on the issues). OQ-13 is an environment setting, not a spec question.
   (a) keep the push rules; (b) skip today, since tomorrow's repeat covers
   it; (c) move it anyway. **Recommended: (b).**
   **Answered 2026-12-15: (b)** — AC-24 and AC-47 updated, task T-31a.
+- **OQ-16 Can a cancelled repeat be re-planned from the expired list?**
+  (#116) `ReplanExpired` only accepts Expired occurrences. Options: (a) no,
+  only Expired entries get "Planlæg igen", and cancelled repeats are shown
+  for information; (b) yes, with a server change. **Recommended: (a).**
+  **Answered 2026-12-16: (a)** — AC-33 updated; T-24 already built it.
+- **OQ-17 Energy and rest after school or work in first-time setup.** The
+  *Tasks* spec gives busy time an energy cost and rest after, but AC-11
+  asked only days and hours. Options: (a) use the spec's examples (4
+  points, 60 minutes) without asking; (b) ask both in one more setup step
+  (1 to 6 points; none, 30, 60 or 90 minutes); (c) count nothing until set.
+  **Recommended: (a).** **Answered 2026-12-16: (b)** — AC-11 updated, task
+  T-19a.
