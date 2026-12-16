@@ -66,6 +66,8 @@ class SettingsScreenTest {
                 planSettings = PlanSettingsState(settings = PlanSettingsFixtures.SETTINGS),
                 planActions = RecordingPlanActions(),
                 onClose = { closed++ },
+                account = AccountState(),
+                accountActions = NoAccountActions,
             )
         }
 

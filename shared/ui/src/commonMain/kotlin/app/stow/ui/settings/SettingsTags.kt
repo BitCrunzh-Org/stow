@@ -46,4 +46,11 @@ object SettingsTags {
     const val BUSY_CANCEL = "settings-busy-cancel"
     const val BUSY_REMOVE = "settings-busy-remove"
     const val PROBLEM = "settings-problem"
+
+    // Account (T-28)
+
+    const val ACCOUNT_EMAIL = "settings-account-email"
+    const val ACCOUNT_NICKNAME = "settings-account-nickname"
+    const val ACCOUNT_SAVE = "settings-account-save"
+    const val SIGN_OUT = "settings-sign-out"
 }

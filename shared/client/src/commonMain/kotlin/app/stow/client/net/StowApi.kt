@@ -33,6 +33,9 @@ import kotlinx.io.IOException
 private const val REQUEST_TIMEOUT_MILLIS = 30_000L
 private const val CONNECT_TIMEOUT_MILLIS = 10_000L
 
+/** The routes that need a session; a 401 on one ends it (AC-9). */
+private const val API_PREFIX = "/api/"
+
 /**
  * The Stow server's HTTP API, one suspend function per route the app uses
  * (plan 003 `net/StowApi.kt`). Every call gives an [ApiResult] instead of
@@ -62,6 +65,16 @@ class StowApi(
                 socketTimeoutMillis = requestTimeoutMillis
             }
         }
+
+    private var unauthorizedListener: (suspend () -> Unit)? = null
+
+    /**
+     * Calls [listener] after every `/api` call that ends unauthorized (a 401, or no session token), whoever made
+     * it, so the session can end in one place (AC-9). A later listener replaces an earlier one.
+     */
+    fun onUnauthorized(listener: suspend () -> Unit) {
+        unauthorizedListener = listener
+    }
 
     /** Releases the HTTP client, for example when the server URL changes. */
     override fun close() = client.close()
@@ -123,6 +136,18 @@ class StowApi(
         withSession: Boolean = true,
         read: BodyReader<T>,
         configure: HttpRequestBuilder.() -> Unit = {},
+    ): ApiResult<T> {
+        val result = send(method, path, withSession, read, configure)
+        if (result == ApiResult.Unauthorized && path.startsWith(API_PREFIX)) unauthorizedListener?.invoke()
+        return result
+    }
+
+    private suspend fun <T> send(
+        method: HttpMethod,
+        path: String,
+        withSession: Boolean,
+        read: BodyReader<T>,
+        configure: HttpRequestBuilder.() -> Unit,
     ): ApiResult<T> {
         val token = if (withSession) tokenStore.get() else null
         if (withSession && token == null) return ApiResult.Unauthorized

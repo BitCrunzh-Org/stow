@@ -348,6 +348,13 @@
     <string name="settings_page_days">Dage</string>
     <string name="settings_page_busy">Optaget tid</string>
     <string name="settings_page_planning">Planlægning</string>
+    <!-- Account (T-28; AC-9, AC-10, AC-41) -->
+    <string name="settings_page_account">Konto</string>
+    <string name="settings_account_nickname">Kaldenavn</string>
+    <string name="settings_account_save">Gem kaldenavn</string>
+    <string name="settings_sign_out">Log ud</string>
+    <string name="settings_account_offline">Kontoen kan ikke hentes eller ændres uden net. Prøv igen senere.</string>
+    <string name="settings_account_invalid_nickname">Kaldenavnet skal have 1 til 40 tegn.</string>
     <string name="settings_energy_less">%1$s: færre energipoint</string>
     <string name="settings_energy_more">%1$s: flere energipoint</string>
     <string name="settings_tasks_less">%1$s: færre opgaver</string>
