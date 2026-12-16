@@ -178,6 +178,12 @@
     </plurals>
     <string name="today_mark_done">Markér %1$s som færdig</string>
 
+    <!-- Today calendar (AC-26): %1$s is a time such as 17:00 -->
+    <string name="today_show_list">Liste</string>
+    <string name="today_show_calendar">Kalender</string>
+    <string name="today_busy">Optaget</string>
+    <string name="today_add_at">Tilføj en opgave kl. %1$s</string>
+
     <!-- Push the rest of today (AC-28, AC-29): %1$d is a number, %1$s a task title or a list of them, %2$s a time -->
     <string name="today_push">Skub resten af dagen</string>
     <plurals name="push_moving">

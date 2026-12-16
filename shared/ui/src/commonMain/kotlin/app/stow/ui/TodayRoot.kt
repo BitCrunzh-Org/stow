@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import app.stow.client.net.StowApi
 import app.stow.client.store.LocalStore
 import app.stow.client.sync.SyncEngine
@@ -22,6 +23,7 @@ import app.stow.ui.today.TodayFlow
 import app.stow.ui.today.TodayScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -54,12 +56,16 @@ internal fun rememberPushScreenFlow(engine: SyncEngine): PushScreenFlow {
     }
 }
 
-/** The Today view (AC-25, AC-28, AC-29, with AC-24 and AC-39) over the engine's plan and this phone's snoozes. */
+/**
+ * The Today view (AC-25 … AC-29, with AC-24 and AC-39) over the engine's plan and this phone's snoozes.
+ * A tapped empty calendar slot goes to [onAddAt] with its day and time (the add sheet, AC-26).
+ */
 @Composable
 internal fun TodayRoot(
     engine: SyncEngine,
     store: LocalStore,
     push: PushScreenFlow,
+    onAddAt: (LocalDate, LocalTime) -> Unit,
 ) {
     val clock = koinInject<Clock>()
     val scope = rememberCoroutineScope()
@@ -78,14 +84,17 @@ internal fun TodayRoot(
     }
     val state by flow.state.collectAsState()
     val pushState by push.state.collectAsState()
-    val actions = remember(flow, push) { TodayActionsOf(flow, push) { scope.launch { it() } } }
+    val addAt by rememberUpdatedState(onAddAt)
+    val actions =
+        remember(flow, push) { TodayActionsOf(flow, push, { day, time -> addAt(day, time) }) { scope.launch { it() } } }
     TodayScreen(state, pushState, actions)
 }
 
-/** [TodayActions] onto [flow] and [push]; suspending work goes to [launch]. */
+/** [TodayActions] onto [flow] and [push], an empty calendar slot to [onAddAt]; suspending work goes to [launch]. */
 private class TodayActionsOf(
     private val flow: TodayFlow,
     push: PushScreenFlow,
+    private val onAddAt: (LocalDate, LocalTime) -> Unit,
     private val launch: (suspend () -> Unit) -> Unit,
 ) : TodayActions,
     PostponeActions by PostponeActionsOf(flow, launch),
@@ -101,6 +110,13 @@ private class TodayActionsOf(
     override fun toggleDone() = flow.toggleDone()
 
     override fun toggleEarlier() = flow.toggleEarlier()
+
+    override fun showCalendar(shown: Boolean) = flow.showCalendar(shown)
+
+    override fun addAt(
+        day: LocalDate,
+        time: LocalTime,
+    ) = onAddAt(day, time)
 }
 
 /** The Postpone sheet's choices onto [flow]. */

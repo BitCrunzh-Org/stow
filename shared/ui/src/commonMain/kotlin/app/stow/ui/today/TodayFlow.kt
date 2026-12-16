@@ -22,10 +22,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalTime
 
 /**
- * What the Today list shows (AC-25): [today] is null until the plan is
+ * What the Today view shows (AC-25, AC-26): [today] is null until the plan is
  * loaded; whether Done and "Earlier, not marked" are unfolded (both start
  * folded); the open Postpone sheet, the Undo bar and a refused choice's
- * [problem], as in the Next view.
+ * [problem], as in the Next view; [calendarShown] is the list/calendar
+ * switch (the list by default), kept while the app runs.
  */
 data class TodayState(
     val today: Today? = null,
@@ -34,6 +35,7 @@ data class TodayState(
     val postpone: PostponeSheet? = null,
     val undo: UndoOffer? = null,
     val problem: NextProblem? = null,
+    val calendarShown: Boolean = false,
 )
 
 /**
@@ -91,6 +93,11 @@ class TodayFlow(
     /** Folds or unfolds "Earlier, not marked". */
     fun toggleEarlier() {
         shown.update { it.copy(earlierOpen = !it.earlierOpen) }
+    }
+
+    /** The switch at the top (AC-26): true shows the calendar, false the list. */
+    fun showCalendar(shown: Boolean) {
+        this.shown.update { it.copy(calendarShown = shown) }
     }
 
     /** Opens the Postpone sheet for [row] (a swipe, AC-25). */

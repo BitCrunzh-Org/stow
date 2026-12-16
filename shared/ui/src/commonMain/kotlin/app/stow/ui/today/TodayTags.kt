@@ -1,5 +1,7 @@
 package app.stow.ui.today
 
+import kotlinx.datetime.LocalTime
+
 /**
  * Test tags of the Today view and the push screen; never shown to the user.
  * The Postpone sheet keeps the Next view's tags.
@@ -20,10 +22,27 @@ object TodayTags {
     const val PUSH_CANCEL = "push-cancel"
     const val PUSH_UNDO = "push-undo"
     const val PUSH_MESSAGE = "push-message"
+    const val SHOW_LIST = "today-show-list"
+    const val SHOW_CALENDAR = "today-show-calendar"
+    const val CALENDAR = "today-calendar"
+    const val OPEN_STRIP = "today-open-strip"
+    const val LOAD = "today-load"
 
     /** The row of occurrence [occurrenceId]. */
     fun row(occurrenceId: String): String = "today-row-$occurrenceId"
 
     /** The round tick of occurrence [occurrenceId]'s row. */
     fun tick(occurrenceId: String): String = "today-tick-$occurrenceId"
+
+    /** The empty calendar slot starting at [time]. */
+    fun slot(time: LocalTime): String = "today-slot-$time"
+
+    /** The busy block starting at [start]. */
+    fun busy(start: LocalTime): String = "today-busy-$start"
+
+    /** The shaded rest after the busy block starting at [start]. */
+    fun rest(start: LocalTime): String = "today-rest-$start"
+
+    /** Occurrence [occurrenceId] on the calendar timeline. */
+    fun calendarTask(occurrenceId: String): String = "today-calendar-task-$occurrenceId"
 }

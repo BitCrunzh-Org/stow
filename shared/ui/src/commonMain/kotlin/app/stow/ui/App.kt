@@ -197,7 +197,7 @@ private fun MainScreen(
         content = { view ->
             when (view) {
                 AppViewDto.NEXT -> NextRoot(engine, store)
-                AppViewDto.TODAY -> TodayRoot(engine, store, push)
+                AppViewDto.TODAY -> TodayRoot(engine, store, push) { _, _ -> }
                 AppViewDto.WEEK -> Unit
             }
         },
