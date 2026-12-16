@@ -17,6 +17,7 @@ import app.stow.domain.Now
 import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.TaskId
+import app.stow.domain.coversEveryDay
 import app.stow.planner.Actor
 import app.stow.planner.Move
 import app.stow.planner.MoveReason
@@ -133,6 +134,8 @@ private fun positionsOf(
  * (spec 003 AC-24, AC-47), with the server's guards: not applied when the
  * task or occurrence is unknown, the task is Anchored now, or the occurrence
  * is not Planned (Done, Skipped, Expired, and also Waiting or Missed, #96).
+ * For a task that repeats every day it is applied as `MarkSkipped` of that
+ * time instead (OQ-15 (b) #96).
  */
 internal fun ShownPlan.postponeToAnotherDay(
     action: Action.PostponeToAnotherDay,
@@ -141,7 +144,19 @@ internal fun ShownPlan.postponeToAnotherDay(
     val task = tasks.firstOrNull { it.id == action.taskId }
     val stored = occurrences.firstOrNull { it.taskId == action.taskId && it.repeatDate == action.repeatDate }
     val applies = task != null && !task.anchored && stored?.status == OccurrenceStatus.PLANNED
-    val loaded = load(now)?.takeIf { applies } ?: return null
+    return when {
+        !applies -> null
+        task.repeat.toDomain().coversEveryDay -> mark(action.taskId, action.repeatDate, OccurrenceStatus.SKIPPED, now)
+        else -> postponeByPushRules(stored, now)
+    }
+}
+
+/** Places [stored] again by the push rules with `Planner.postponeToAnotherDay`; null when it is not in the plan. */
+private fun ShownPlan.postponeByPushRules(
+    stored: OccurrenceDto?,
+    now: Now,
+): ShownPlan? {
+    val loaded = load(now) ?: return null
     val occurrence = loaded.indices.indexOfFirst { occurrences[it] == stored }.let(loaded.input.occurrences::getOrNull)
     return occurrence?.let { withPlanned(loaded, Planner.postponeToAnotherDay(loaded.input, it, now).occurrences) }
 }
