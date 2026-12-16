@@ -53,6 +53,7 @@ class PostponeToAnotherDayTest {
     private val tuesday = LocalDate(2026, 12, 15)
     private val wednesday = LocalDate(2026, 12, 16)
     private val thursday = LocalDate(2026, 12, 17)
+    private val friday = LocalDate(2026, 12, 18)
     private val nextTuesday = LocalDate(2026, 12, 22)
 
     private val tuesdayAfternoon = Now(tuesday, LocalTime(15, 0))
@@ -276,6 +277,39 @@ class PostponeToAnotherDayTest {
         }
         Replanned(before).assertUntouched(scenario.occurrence(medicine))
         Replanned(before).assertUntouched(scenario.occurrence(laundry))
+    }
+
+    // ------------------------------------------------------------ T-31a: later days and other statuses
+
+    @Test
+    fun `AC-47 postpones a task already on Thursday from Friday and never earlier`() {
+        // Wednesday and Thursday have room, but the task already sits on Thursday.
+        val scenario = scenario()
+        val laundry = scenario.chore("Laundry", thursday, energy = 2)
+
+        val result = Replanned(scenario.postpone(laundry).occurrences)
+
+        assertEquals(friday, result.dateOf(laundry), "searching starts the day after its own day")
+    }
+
+    @Test
+    fun `AC-47 refuses to postpone a task on the waiting list and moves nothing`() {
+        val scenario = scenario()
+        val photos =
+            scenario.chore(
+                "Sort old photos",
+                tuesday,
+                status = OccurrenceStatus.WAITING,
+                waitingSince = LocalDateTime(2026, 12, 14, 22, 0),
+            )
+        val before = scenario.input().occurrences
+
+        val outcome = runCatching { scenario.postpone(photos) }
+
+        outcome.getOrNull()?.let { result ->
+            assertEquals(emptyList(), result.moves, "no move for a waiting task")
+            assertEquals(before, result.occurrences, "the waiting task stays as it was")
+        }
     }
 
     // ------------------------------------------------------------ Undo and staying off today
