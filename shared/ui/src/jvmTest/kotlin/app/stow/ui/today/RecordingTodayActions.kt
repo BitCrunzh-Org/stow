@@ -6,8 +6,8 @@ import kotlinx.datetime.LocalTime
 
 /**
  * [TodayActions] that write down every tap in [taps] as a short line, such as
- * `tick occ-laundry`, `calendar true` or `add 2026-12-15 17:00`, for the
- * Today screen tests (T-21, T-22).
+ * `tick occ-laundry`, `calendar true`, `add 2026-12-15 17:00` or
+ * `open task occ-laundry`, for the Today screen tests (T-21, T-22, T-26).
  */
 class RecordingTodayActions : TodayActions {
     val taps = mutableListOf<String>()
@@ -17,6 +17,10 @@ class RecordingTodayActions : TodayActions {
     }
 
     override fun tick(row: TodayRow) = tap("tick ${row.occurrenceId}")
+
+    override fun openTask(row: TodayRow) = tap("open task ${row.occurrenceId}")
+
+    override fun skipEarlier(row: TodayRow) = tap("skip earlier ${row.occurrenceId}")
 
     override fun postpone(row: TodayRow) = tap("postpone ${row.occurrenceId}")
 

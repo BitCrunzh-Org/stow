@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import app.stow.ui.resources.today_done
 import app.stow.ui.resources.today_earlier_not_marked
 import app.stow.ui.resources.today_mark_done
 import app.stow.ui.resources.today_now
+import app.stow.ui.resources.today_skip_earlier
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.format
@@ -76,14 +78,25 @@ interface PushActions {
     fun pushMessageShown()
 }
 
-/** What the Today view reports; [TodayFlow] and [PushScreenFlow] do the work. */
-interface TodayActions :
-    PostponeActions,
-    PushActions {
+/** What a task's row in the Today view reports. */
+interface TodayRowActions {
+    /** The round tick: Done, also late on a row of "Earlier, not marked" (AC-40). */
     fun tick(row: TodayRow)
+
+    /** A tap on the task: the app opens the task sheet (AC-37). */
+    fun openTask(row: TodayRow)
 
     fun postpone(row: TodayRow)
 
+    /** Skip on a row of "Earlier, not marked" (AC-40). */
+    fun skipEarlier(row: TodayRow)
+}
+
+/** What the Today view reports; [TodayFlow] and [PushScreenFlow] do the work. */
+interface TodayActions :
+    PostponeActions,
+    PushActions,
+    TodayRowActions {
     fun undo()
 
     fun undoGone()
@@ -107,8 +120,9 @@ interface TodayActions :
  * top (see [DayContent] and [TodayCalendarView]); the list has the groups Now,
  * At set times, Any time today, Done and "Earlier, not marked" (the last two
  * folded with a count; an empty group has no heading), each open row with a
- * round tick and Postpone on a swipe from the end or as a screen reader
- * action; "Push the rest of today" at the bottom with the push's Undo; the
+ * round tick, the task sheet on a tap (AC-37) and Postpone on a swipe from
+ * the end or as a screen reader action, each earlier row with the tick and
+ * Skip (AC-40); "Push the rest of today" at the bottom with the push's Undo; the
  * Postpone sheet, the push screen and the Undo bar over it. Stateless; shows
  * [state] and [push] and reports taps to [actions].
  */
@@ -188,7 +202,7 @@ private fun Groups(
             TodayTags.GROUP_EARLIER,
             actions::toggleEarlier,
         )
-        if (state.earlierOpen) today.earlierNotMarked.forEach { PlainRow(it) }
+        if (state.earlierOpen) today.earlierNotMarked.forEach { EarlierRow(it, actions) }
     }
 }
 
@@ -224,7 +238,10 @@ private fun FoldHeading(
     )
 }
 
-/** A Planned row of today: the round tick, the title and its time; Postpone on a swipe or as an action. */
+/**
+ * A Planned row of today: the round tick, the title and its time; a tap opens the task sheet (AC-37);
+ * Postpone on a swipe or as an action.
+ */
 @Composable
 private fun OpenRow(
     row: TodayRow,
@@ -255,7 +272,7 @@ private fun OpenRow(
                     dragged += amount
                     change.consume()
                 }
-            },
+            }.clickable { actions.openTask(row) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -264,7 +281,7 @@ private fun OpenRow(
     }
 }
 
-/** A row in Done or "Earlier, not marked": shown only. */
+/** A row in Done: shown only. */
 @Composable
 private fun PlainRow(row: TodayRow) {
     Row(
@@ -277,6 +294,31 @@ private fun PlainRow(row: TodayRow) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RowText(row, Modifier.weight(1f))
+    }
+}
+
+/** A row of "Earlier, not marked" (AC-40): the round tick marks it done late, Skip skips it. */
+@Composable
+private fun EarlierRow(
+    row: TodayRow,
+    actions: TodayActions,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag(TodayTags.row(row.occurrenceId))
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Tick(row, actions)
+        RowText(row, Modifier.weight(1f))
+        TextButton(
+            onClick = { actions.skipEarlier(row) },
+            modifier = Modifier.testTag(TodayTags.skip(row.occurrenceId)),
+        ) {
+            Text(stringResource(Res.string.today_skip_earlier))
+        }
     }
 }
 

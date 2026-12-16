@@ -9,6 +9,7 @@ import app.stow.client.views.Moves
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * A task's move history (AC-38): [taskId] is null while it is closed; [title] the task's title from the plan;
@@ -54,8 +55,10 @@ class HistoryFlow(
         shown.value = HistoryState(taskId, title, Moves.history(current, taskId, serverMoves))
     }
 
-    /** Undoes the move of [row] (`UndoMoves`). */
+    /** Undoes the move of [row] (`UndoMoves`) and drops it from the history; a move no longer shown sends nothing. */
     suspend fun undo(row: HistoryRow) {
+        if (row !in shown.value.rows) return
+        shown.update { it.copy(rows = it.rows - row) }
         enqueue(row.undo)
     }
 

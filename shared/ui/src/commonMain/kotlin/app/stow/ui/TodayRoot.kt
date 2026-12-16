@@ -59,7 +59,8 @@ internal fun rememberPushScreenFlow(engine: SyncEngine): PushScreenFlow {
 
 /**
  * The Today view (AC-25 … AC-29, with AC-24 and AC-39) over the engine's plan and this phone's snoozes.
- * A tapped empty calendar slot goes to [onAddAt] with its day and time (the add sheet, AC-26).
+ * A tapped empty calendar slot goes to [onAddAt] with its day and time (the add sheet, AC-26); a tapped task
+ * goes to [onOpenTask] (the task sheet, AC-37).
  * With a [day], that day opened from the Week view shows in the Today layout, with [onBack] to the week (AC-30).
  */
 @Composable
@@ -70,6 +71,7 @@ internal fun TodayRoot(
     day: LocalDate? = null,
     onBack: () -> Unit = {},
     onAddAt: (LocalDate, LocalTime) -> Unit,
+    onOpenTask: (TodayRow) -> Unit,
 ) {
     val clock = koinInject<Clock>()
     val scope = rememberCoroutineScope()
@@ -89,21 +91,32 @@ internal fun TodayRoot(
     val state by flow.state.collectAsState()
     val pushState by push.state.collectAsState()
     val addAt by rememberUpdatedState(onAddAt)
+    val openTask by rememberUpdatedState(onOpenTask)
     val actions =
-        remember(flow, push) { TodayActionsOf(flow, push, { day, time -> addAt(day, time) }) { scope.launch { it() } } }
+        remember(flow, push) {
+            TodayActionsOf(flow, push, { day, time -> addAt(day, time) }, { openTask(it) }) { scope.launch { it() } }
+        }
     if (day == null) TodayScreen(state, pushState, actions) else OpenDayScreen(state, pushState, actions, onBack)
 }
 
-/** [TodayActions] onto [flow] and [push], an empty calendar slot to [onAddAt]; suspending work goes to [launch]. */
+/**
+ * [TodayActions] onto [flow] and [push], an empty calendar slot to [onAddAt], a tapped task to [onOpenTask];
+ * suspending work goes to [launch].
+ */
 private class TodayActionsOf(
     private val flow: TodayFlow,
     push: PushScreenFlow,
     private val onAddAt: (LocalDate, LocalTime) -> Unit,
+    private val onOpenTask: (TodayRow) -> Unit,
     private val launch: (suspend () -> Unit) -> Unit,
 ) : TodayActions,
     PostponeActions by PostponeActionsOf(flow, launch),
     PushActions by PushActionsOf(push, launch) {
     override fun tick(row: TodayRow) = launch { flow.tick(row) }
+
+    override fun openTask(row: TodayRow) = onOpenTask(row)
+
+    override fun skipEarlier(row: TodayRow) = launch { flow.skipEarlier(row) }
 
     override fun postpone(row: TodayRow) = flow.openPostpone(row)
 

@@ -177,6 +177,7 @@
         <item quantity="other">Tidligere, ikke markeret (%1$d)</item>
     </plurals>
     <string name="today_mark_done">Markér %1$s som færdig</string>
+    <string name="today_skip_earlier">Spring over</string>
 
     <!-- Today calendar (AC-26): %1$s is a time such as 17:00 -->
     <string name="today_show_list">Liste</string>
@@ -317,4 +318,14 @@
     <string name="task_form_scope_question">Vil du ændre kun denne gang eller også alle senere gange?</string>
     <string name="task_form_only_this_time">Kun denne gang</string>
     <string name="task_form_all_later_times">Denne og alle senere gange</string>
+
+    <!-- Task sheet (AC-37): Done and Postpone reuse next_done and next_postpone, Undo reuses undo -->
+    <string name="task_sheet_edit">Ret</string>
+    <string name="task_sheet_anchor">Forankr</string>
+    <string name="task_sheet_unanchor">Fjern forankring</string>
+    <string name="task_sheet_make_private">Gør privat</string>
+    <string name="task_sheet_make_shared">Gør delt</string>
+    <string name="task_sheet_history">Historik</string>
+    <string name="task_sheet_delete">Slet</string>
+    <string name="task_sheet_close">Luk</string>
 </resources>

@@ -68,13 +68,11 @@ class TodayFlow(
     /** Works out the list again (a new plan, or time has passed). */
     suspend fun refresh() = lock.withLock { recompute() }
 
-    /** The round tick: Done on [row] (AC-25), with Undo (AC-39). */
-    suspend fun tick(row: TodayRow) =
-        lock.withLock {
-            val queued = enqueue(NextTask.done(row))
-            shown.update { it.copy(postpone = null, undo = UndoOffer(queued.clientActionId), problem = null) }
-            recompute()
-        }
+    /** The round tick: Done on [row] (AC-25, also late in "Earlier, not marked", AC-40), with Undo (AC-39). */
+    suspend fun tick(row: TodayRow) = lock.withLock { held(NextTask.done(row)) }
+
+    /** Skip on a row of "Earlier, not marked" (AC-40), for its repeat date, with Undo (AC-39). */
+    suspend fun skipEarlier(row: TodayRow) = lock.withLock { held(Action.MarkSkipped("", row.taskId, row.repeatDate)) }
 
     /** Takes the offered action back while its hold lasts; the bar goes either way. */
     suspend fun undo() =
@@ -127,6 +125,13 @@ class TodayFlow(
 
     /** Skip this time, with Undo. */
     suspend fun skip() = lock.withLock { settle(postponer.skip(shown.value.postpone)) }
+
+    /** Sends a held [action] (Done, Skip) with the Undo bar. */
+    private suspend fun held(action: Action) {
+        val queued = enqueue(action)
+        shown.update { it.copy(postpone = null, undo = UndoOffer(queued.clientActionId), problem = null) }
+        recompute()
+    }
 
     private suspend fun settle(outcome: PostponeOutcome) {
         when (outcome) {

@@ -130,7 +130,7 @@ to T-37 may be done before the screens that use them.
       type icons, Add time, More (all fields but the two helper fields),
       recent titles, edit with "Only this time" / "This and all later
       times". *(AC-36, AC-37 edit)* — runs in: CI
-- [ ] **T-26 Task sheet and late marking** — Done, Postpone, Anchor or
+- [x] **T-26 Task sheet and late marking** — Done, Postpone, Anchor or
       Unanchor, Make private or shared, History, Delete, Undo; "Earlier, not
       marked" group. *(AC-37, AC-39, AC-40)* — runs in: CI
 - [ ] **T-27 View settings** — start view, hidden views, calendar switch,
