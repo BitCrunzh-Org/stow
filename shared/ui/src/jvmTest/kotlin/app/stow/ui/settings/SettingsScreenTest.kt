@@ -25,7 +25,9 @@ import kotlin.test.assertEquals
  *
  * API (plan 003 `shared/ui` `settings`; names chosen by these tests), package `app.stow.ui.settings`:
  * - `@Composable fun SettingsScreen(views: ViewSettingsState, viewActions: ViewSettingsActions,
- *    onClose: () -> Unit)`: a heading, a close button with only an icon, and the [ViewSettingsSection]
+ *    planSettings: PlanSettingsState, planActions: PlanSettingsActions, onClose: () -> Unit)`: a heading, a
+ *   close button with only an icon, and the [ViewSettingsSection] on the page it opens on (T-28 added the plan
+ *   settings parameters and pages, see `PlanSettingsScreenTest`)
  * - `SettingsTags.TITLE` (the heading) and `SettingsTags.CLOSE` (the close button)
  * - Danish strings `settings_title` ("Indstillinger") and `settings_close` ("Luk indstillinger", the close
  *   button's screen reader label)
@@ -57,7 +59,15 @@ class SettingsScreenTest {
     private fun text(resource: StringResource): String = runBlocking { getString(resource) }
 
     private fun ComposeUiTest.show() =
-        setContent { SettingsScreen(views = ViewSettingsState(), viewActions = noActions, onClose = { closed++ }) }
+        setContent {
+            SettingsScreen(
+                views = ViewSettingsState(),
+                viewActions = noActions,
+                planSettings = PlanSettingsState(settings = PlanSettingsFixtures.SETTINGS),
+                planActions = RecordingPlanActions(),
+                onClose = { closed++ },
+            )
+        }
 
     @Test
     fun `AC-21 settings show their heading from resources`() =

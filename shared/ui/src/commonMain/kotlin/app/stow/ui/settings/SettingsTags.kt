@@ -23,4 +23,27 @@ object SettingsTags {
         view: AppViewDto,
         detail: ViewDetail,
     ): String = "settings-detail-$view-$detail"
+
+    // Plan settings (T-28)
+
+    const val GRACE = "settings-grace"
+    const val LOOK_AHEAD = "settings-look-ahead"
+    const val CANCEL_NEAR = "settings-cancel-near"
+    const val ASK_AFTER = "settings-ask-after"
+    const val LATE_MARKING = "settings-late-marking"
+    const val AUTO_MOVE = "settings-auto-move"
+    const val CANCEL_NEAR_ON = "settings-cancel-near-on"
+    const val TIME_ZONE = "settings-time-zone"
+    const val BUSY_ADD = "settings-busy-add"
+    const val BUSY_TITLE = "settings-busy-title"
+    const val BUSY_PRIVATE = "settings-busy-private"
+    const val BUSY_START = "settings-busy-start"
+    const val BUSY_END = "settings-busy-end"
+    const val BUSY_ENERGY = "settings-busy-energy"
+    const val BUSY_REST = "settings-busy-rest"
+    const val BUSY_ADD_PAUSE = "settings-busy-add-pause"
+    const val BUSY_SAVE = "settings-busy-save"
+    const val BUSY_CANCEL = "settings-busy-cancel"
+    const val BUSY_REMOVE = "settings-busy-remove"
+    const val PROBLEM = "settings-problem"
 }

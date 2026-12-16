@@ -1,0 +1,189 @@
+package app.stow.ui.settings
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import app.stow.api.PlanSettingsDto
+import app.stow.api.TimeRangeDto
+import app.stow.domain.PreferredTime
+import app.stow.domain.UserSettings
+import app.stow.ui.resources.Res
+import app.stow.ui.resources.settings_ask_after
+import app.stow.ui.resources.settings_ask_after_less
+import app.stow.ui.resources.settings_ask_after_more
+import app.stow.ui.resources.settings_auto_move
+import app.stow.ui.resources.settings_cancel_near
+import app.stow.ui.resources.settings_cancel_near_less
+import app.stow.ui.resources.settings_cancel_near_more
+import app.stow.ui.resources.settings_cancel_near_on
+import app.stow.ui.resources.settings_grace
+import app.stow.ui.resources.settings_grace_less
+import app.stow.ui.resources.settings_grace_more
+import app.stow.ui.resources.settings_late_marking
+import app.stow.ui.resources.settings_late_marking_less
+import app.stow.ui.resources.settings_late_marking_more
+import app.stow.ui.resources.settings_look_ahead
+import app.stow.ui.resources.settings_look_ahead_less
+import app.stow.ui.resources.settings_look_ahead_more
+import app.stow.ui.resources.settings_time_zone
+import app.stow.ui.resources.settings_times_of_day
+import app.stow.ui.resources.setup_end
+import app.stow.ui.resources.setup_start
+import app.stow.ui.task.words
+import org.jetbrains.compose.resources.PluralStringResource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** The grace period buttons move it by a quarter of an hour. */
+private const val GRACE_STEP_MINUTES = 15
+
+/**
+ * The planner settings (AC-41): grace period, look-ahead days, the auto-move default, cancel near next repeat
+ * (days or off), ask after this many moves, late-marking days, the times of day, and the time zone, which
+ * follows the phone and is only shown (AC-19).
+ */
+@Composable
+internal fun PlanningPage(
+    settings: PlanSettingsDto,
+    problem: PlanSettingsProblem?,
+    actions: PlanSettingsActions,
+) = PlanPage(problem) {
+    val grace = settings.gracePeriodMinutes
+    Stepper(
+        value = stringResource(Res.string.settings_grace, grace),
+        tag = SettingsTags.GRACE,
+        less = Step(stringResource(Res.string.settings_grace_less)) { actions.gracePeriod(grace - GRACE_STEP_MINUTES) },
+        more = Step(stringResource(Res.string.settings_grace_more)) { actions.gracePeriod(grace + GRACE_STEP_MINUTES) },
+    )
+    CountStepper(
+        lookAheadWords,
+        settings.lookAheadDays,
+        SettingsTags.LOOK_AHEAD,
+        actions::lookAheadDays,
+    )
+    SwitchRow(stringResource(Res.string.settings_auto_move), SettingsTags.AUTO_MOVE, settings.autoMove) {
+        actions.autoMove(it)
+    }
+    CancelNear(settings.cancelNearNextRepeatDays, actions)
+    CountStepper(
+        askAfterWords,
+        settings.askAfterMoves,
+        SettingsTags.ASK_AFTER,
+        actions::askAfterMoves,
+    )
+    CountStepper(
+        lateMarkingWords,
+        settings.lateMarkingDays,
+        SettingsTags.LATE_MARKING,
+        actions::lateMarkingDays,
+    )
+    TimesOfDay(settings, actions)
+    Text(
+        stringResource(Res.string.settings_time_zone, settings.timeZone),
+        Modifier.padding(vertical = 16.dp).testTag(SettingsTags.TIME_ZONE),
+    )
+}
+
+/** The words of a counted setting: the value with its count, and the two button labels. */
+private class Count(
+    val value: PluralStringResource,
+    val less: StringResource,
+    val more: StringResource,
+)
+
+private val lookAheadWords =
+    Count(
+        Res.plurals.settings_look_ahead,
+        Res.string.settings_look_ahead_less,
+        Res.string.settings_look_ahead_more,
+    )
+
+private val askAfterWords =
+    Count(
+        Res.plurals.settings_ask_after,
+        Res.string.settings_ask_after_less,
+        Res.string.settings_ask_after_more,
+    )
+
+private val lateMarkingWords =
+    Count(
+        Res.plurals.settings_late_marking,
+        Res.string.settings_late_marking_less,
+        Res.string.settings_late_marking_more,
+    )
+
+private val cancelNearWords =
+    Count(
+        Res.plurals.settings_cancel_near,
+        Res.string.settings_cancel_near_less,
+        Res.string.settings_cancel_near_more,
+    )
+
+@Composable
+private fun CountStepper(
+    words: Count,
+    count: Int,
+    tag: String,
+    report: (Int) -> Unit,
+) {
+    Stepper(
+        value = pluralStringResource(words.value, count, count),
+        tag = tag,
+        less = Step(stringResource(words.less)) { report(count - 1) },
+        more = Step(stringResource(words.more)) { report(count + 1) },
+    )
+}
+
+/** The on/off switch and, while on, the number of days; switched on again it starts at the default days. */
+@Composable
+private fun CancelNear(
+    days: Int?,
+    actions: PlanSettingsActions,
+) {
+    SwitchRow(stringResource(Res.string.settings_cancel_near_on), SettingsTags.CANCEL_NEAR_ON, days != null) { on ->
+        actions.cancelNearNextRepeat(if (on) UserSettings.DEFAULT.cancelNearNextRepeatDays ?: 1 else null)
+    }
+    days ?: return
+    CountStepper(
+        cancelNearWords,
+        days,
+        SettingsTags.CANCEL_NEAR,
+        actions::cancelNearNextRepeat,
+    )
+}
+
+@Composable
+private fun TimesOfDay(
+    settings: PlanSettingsDto,
+    actions: PlanSettingsActions,
+) {
+    Heading(Res.string.settings_times_of_day)
+    val times = settings.timesOfDay
+    listOf(
+        PreferredTime.MORNING to times.morning,
+        PreferredTime.AFTERNOON to times.afternoon,
+        PreferredTime.EVENING to times.evening,
+    ).forEach { (part, range) -> TimeOfDay(part, range, actions) }
+}
+
+@Composable
+private fun TimeOfDay(
+    part: PreferredTime,
+    range: TimeRangeDto,
+    actions: PlanSettingsActions,
+) {
+    val name = stringResource(part.words())
+    Text(name, Modifier.padding(top = 8.dp))
+    val look =
+        RangeLook(
+            Res.string.setup_start,
+            Res.string.setup_end,
+            SettingsTags.timeOfDayStart(part),
+            SettingsTags.timeOfDayEnd(part),
+        )
+    RangeSteppers(range.start, range.end, name, look) { start, end -> actions.timeOfDay(part, start, end) }
+}

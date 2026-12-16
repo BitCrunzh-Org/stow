@@ -10,9 +10,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -21,22 +27,27 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.ic_close
+import app.stow.ui.resources.root_waiting
 import app.stow.ui.resources.settings_close
 import app.stow.ui.resources.settings_title
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The settings the shell's settings button opens (AC-21, AC-35): a heading, a close button, and the view
- * settings ([ViewSettingsSection]). Stateless; shows [views], reports their changes to [viewActions] and the
- * close button to [onClose].
+ * The settings the shell's settings button opens (AC-21, AC-35, AC-41): a heading, a close button, and one tab
+ * per [SettingsPage]; it opens on the view settings ([ViewSettingsSection]) and keeps the chosen page itself.
+ * Otherwise stateless; shows [views] and [planSettings], reports their changes to [viewActions] and
+ * [planActions] and the close button to [onClose].
  */
 @Composable
 fun SettingsScreen(
     views: ViewSettingsState,
     viewActions: ViewSettingsActions,
+    planSettings: PlanSettingsState,
+    planActions: PlanSettingsActions,
     onClose: () -> Unit,
 ) {
+    var page by rememberSaveable(stateSaver = pageSaver) { mutableStateOf(SettingsPage.VIEWS) }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -52,7 +63,39 @@ fun SettingsScreen(
                     )
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) { ViewSettingsSection(views, viewActions) }
+            PrimaryScrollableTabRow(selectedTabIndex = page.ordinal) {
+                SettingsPage.entries.forEach { choice ->
+                    Tab(
+                        selected = choice == page,
+                        onClick = { page = choice },
+                        text = { Text(stringResource(choice.label())) },
+                        modifier = Modifier.testTag(SettingsTags.page(choice)),
+                    )
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) { Page(page, views, viewActions, planSettings, planActions) }
         }
+    }
+}
+
+@Composable
+private fun Page(
+    page: SettingsPage,
+    views: ViewSettingsState,
+    viewActions: ViewSettingsActions,
+    plan: PlanSettingsState,
+    planActions: PlanSettingsActions,
+) {
+    if (page == SettingsPage.VIEWS) return ViewSettingsSection(views, viewActions)
+    val settings = plan.settings
+    if (settings == null) {
+        Text(stringResource(Res.string.root_waiting), Modifier.padding(16.dp))
+        return
+    }
+    when (page) {
+        SettingsPage.VIEWS -> Unit
+        SettingsPage.DAYS -> DaysPage(settings, plan.problem, planActions)
+        SettingsPage.BUSY -> BusyPage(settings, plan.busyDraft, plan.problem, planActions)
+        SettingsPage.PLANNING -> PlanningPage(settings, plan.problem, planActions)
     }
 }

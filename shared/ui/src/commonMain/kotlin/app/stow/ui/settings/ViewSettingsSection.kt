@@ -107,7 +107,7 @@ private fun DetailSwitches(
 }
 
 @Composable
-private fun Heading(text: StringResource) {
+internal fun Heading(text: StringResource) {
     Text(
         stringResource(text),
         Modifier.padding(top = 16.dp).semantics { heading() },
@@ -139,7 +139,7 @@ private fun ChoiceRow(
 
 /** A switch with its words, tapped as one row. */
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     text: String,
     tag: String,
     on: Boolean,
