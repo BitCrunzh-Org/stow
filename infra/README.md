@@ -95,6 +95,36 @@ Compose health check calls it every 30 seconds; `docker compose ps` shows the
 `stow` container as `healthy` when the database is reachable. From outside,
 `https://<your domain>/health` should give the same answer.
 
+## Sign-in links that open the app
+
+The sign-in email holds a link `<STOW_PUBLIC_BASE_URL>/sign-in?token=…`. On a
+phone with Stow installed, the link can open the app directly. For that the
+server serves two small files, built from four optional settings in `.env`.
+They are your own app settings, not part of the repository: without them the
+files answer 404, the link opens a short page that says to open it on the
+phone or paste it into the app, and pasting the link into the app always
+works.
+
+- `STOW_APPLE_TEAM_ID`: your Apple Developer Team ID (10 characters), shown
+  under *Membership details* at developer.apple.com/account.
+- `STOW_IOS_BUNDLE_ID`: the bundle identifier of your iOS build, as set in
+  Xcode and App Store Connect.
+- `STOW_ANDROID_PACKAGE_NAME`: the application id of your Android build.
+- `STOW_ANDROID_CERT_SHA256`: the SHA-256 fingerprint of the certificate the
+  Android app is signed with, as `AB:CD:…`. Get it with
+  `keytool -list -v -keystore <your keystore>`, or, when Google Play signs
+  the app, from *App signing* in Play Console.
+
+With both Apple settings set, `https://<your domain>/.well-known/apple-app-site-association`
+is served (iOS universal links); with both Android settings set,
+`https://<your domain>/.well-known/assetlinks.json` is served (Android App
+Links). Both must be reachable over HTTPS on the domain in
+`STOW_PUBLIC_BASE_URL`, without a redirect. Restart the server after changing
+them: `docker compose up -d stow`.
+
+The `/sign-in` page shows nothing about any account, never shows the token
+and loads nothing from other sites. The server does not log the token.
+
 ## Logs
 
 The server writes its logs to the folder in `STOW_LOG_DIR`. The image sets it

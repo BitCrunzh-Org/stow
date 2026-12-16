@@ -19,12 +19,22 @@ data class ServerConfig(
     val linkLimitPerAddress: Int = DEFAULT_LINK_LIMIT_PER_ADDRESS,
     /** Sign-in link requests allowed per client IP address per hour (AC-9). */
     val linkLimitPerIp: Int = DEFAULT_LINK_LIMIT_PER_IP,
+    /** Apple Developer Team ID for `apple-app-site-association` (AC-51); null = not served. */
+    val appleTeamId: String? = null,
+    /** iOS app bundle id for `apple-app-site-association` (AC-51); null = not served. */
+    val iosBundleId: String? = null,
+    /** Android application id for `assetlinks.json` (AC-51); null = not served. */
+    val androidPackageName: String? = null,
+    /** SHA-256 fingerprint of the Android signing certificate (`AB:CD:…`) for `assetlinks.json` (AC-51). */
+    val androidCertSha256: String? = null,
 ) {
     override fun toString(): String =
         "ServerConfig(databaseUrl=$databaseUrl, databaseUser=$databaseUser, databasePassword=$MASK, " +
             "smtpHost=$smtpHost, smtpPort=$smtpPort, smtpUser=$smtpUser, smtpPassword=$MASK, " +
             "smtpSecurity=$smtpSecurity, mailFrom=$mailFrom, publicBaseUrl=$publicBaseUrl, " +
-            "linkLimitPerAddress=$linkLimitPerAddress, linkLimitPerIp=$linkLimitPerIp)"
+            "linkLimitPerAddress=$linkLimitPerAddress, linkLimitPerIp=$linkLimitPerIp, " +
+            "appleTeamId=$appleTeamId, iosBundleId=$iosBundleId, androidPackageName=$androidPackageName, " +
+            "androidCertSha256=$androidCertSha256)"
 
     companion object {
         const val DB_URL = "STOW_DB_URL"
@@ -39,6 +49,10 @@ data class ServerConfig(
         const val SMTP_SECURITY = "STOW_SMTP_SECURITY"
         const val LINK_LIMIT_PER_ADDRESS = "STOW_LINK_LIMIT_PER_ADDRESS"
         const val LINK_LIMIT_PER_IP = "STOW_LINK_LIMIT_PER_IP"
+        const val APPLE_TEAM_ID = "STOW_APPLE_TEAM_ID"
+        const val IOS_BUNDLE_ID = "STOW_IOS_BUNDLE_ID"
+        const val ANDROID_PACKAGE_NAME = "STOW_ANDROID_PACKAGE_NAME"
+        const val ANDROID_CERT_SHA256 = "STOW_ANDROID_CERT_SHA256"
 
         const val DEFAULT_LINK_LIMIT_PER_ADDRESS = 5
         const val DEFAULT_LINK_LIMIT_PER_IP = 20
@@ -54,6 +68,8 @@ data class ServerConfig(
             fun required(name: String): String =
                 env[name]?.takeIf { it.isNotBlank() }
                     ?: throw ConfigException("Missing required environment variable $name")
+
+            fun optional(name: String): String? = env[name]?.trim()?.takeIf { it.isNotEmpty() }
 
             fun limit(
                 name: String,
@@ -85,6 +101,10 @@ data class ServerConfig(
                 smtpSecurity = smtpSecurity(),
                 linkLimitPerAddress = limit(LINK_LIMIT_PER_ADDRESS, DEFAULT_LINK_LIMIT_PER_ADDRESS),
                 linkLimitPerIp = limit(LINK_LIMIT_PER_IP, DEFAULT_LINK_LIMIT_PER_IP),
+                appleTeamId = optional(APPLE_TEAM_ID),
+                iosBundleId = optional(IOS_BUNDLE_ID),
+                androidPackageName = optional(ANDROID_PACKAGE_NAME),
+                androidCertSha256 = optional(ANDROID_CERT_SHA256),
             )
         }
     }

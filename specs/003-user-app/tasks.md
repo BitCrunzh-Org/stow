@@ -148,7 +148,7 @@ to T-37 may be done before the screens that use them.
 
 ### Server, API and planner additions (owner answers 2026-12-12)
 
-- [ ] **T-30 Sign-in link files** — `/.well-known/apple-app-site-association`
+- [x] **T-30 Sign-in link files** — `/.well-known/apple-app-site-association`
       and `/.well-known/assetlinks.json` from optional environment
       variables, `/sign-in` fallback page that never echoes the token,
       `.env.example` and self-hosting notes. *(AC-7, AC-51)* —

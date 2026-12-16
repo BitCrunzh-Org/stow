@@ -58,6 +58,7 @@ dependencies {
     runtimeOnly(libs.flyway.mysql)
     implementation(libs.db.scheduler)
     implementation(libs.angus.mail)
+    implementation(libs.kotlinx.html)
     implementation(libs.slf4j.api)
     runtimeOnly(libs.mariadb.client)
     runtimeOnly(libs.logback.classic)

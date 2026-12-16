@@ -17,6 +17,7 @@ junit = "5.14.5"
 kotest = "6.2.7"
 testcontainers = "2.0.5"
 angus-mail = "2.0.5"
+kotlinx-html = "0.12.0"
 # Slice 003 user app (plan 003 "Libraries"). Compose Multiplatform 1.13 needs
 # AGP 9.1+ and compileSdk 37; AGP 9.5 needs Gradle 9.6+.
 agp = "9.5.3"
@@ -29,6 +30,7 @@ sqldelight = "2.4.1"
 kotlinx-coroutines = "1.11.0"
 
 [libraries]
+kotlinx-html = { module = "org.jetbrains.kotlinx:kotlinx-html-jvm", version.ref = "kotlinx-html" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }

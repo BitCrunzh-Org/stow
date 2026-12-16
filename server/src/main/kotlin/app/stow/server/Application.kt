@@ -24,6 +24,7 @@ import app.stow.server.routes.changesRoute
 import app.stow.server.routes.healthRoute
 import app.stow.server.routes.meRoutes
 import app.stow.server.routes.planReadRoutes
+import app.stow.server.routes.signInLinkFilesRoutes
 import app.stow.server.store.AccountStore
 import app.stow.server.store.AppliedActionStore
 import app.stow.server.store.TaskStore
@@ -101,6 +102,7 @@ fun Application.module(
             mail = SignInMail.load(),
         )
         authSessionRoutes(SignIn(db.database, links, sessions, clock), sessions)
+        signInLinkFilesRoutes(config)
 
         val accounts = AccountStore(db.database)
         val tasks = TaskStore(db.database)
