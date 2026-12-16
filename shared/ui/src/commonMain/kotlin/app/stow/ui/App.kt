@@ -72,7 +72,9 @@ fun StowApp() {
         session.restore()
         restored = true
     }
-    LaunchedEffect(openedToken) {
+    LaunchedEffect(openedToken, restored) {
+        // Redeem only after restore, so restore cannot overwrite the redeemed session.
+        if (!restored) return@LaunchedEffect
         // The answers that need the user (nickname, expired link) get their screens in T-19.
         openedToken?.let { token ->
             session.redeem(token)
