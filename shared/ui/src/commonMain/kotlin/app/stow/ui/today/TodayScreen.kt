@@ -46,6 +46,7 @@ import app.stow.ui.resources.today_done
 import app.stow.ui.resources.today_earlier_not_marked
 import app.stow.ui.resources.today_mark_done
 import app.stow.ui.resources.today_now
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.format
 import kotlinx.datetime.format.char
@@ -90,10 +91,20 @@ interface TodayActions :
     fun toggleDone()
 
     fun toggleEarlier()
+
+    /** The list/calendar switch: true asks for the calendar, false for the list. */
+    fun showCalendar(shown: Boolean)
+
+    /** An empty calendar slot: add a task on [day] at [time]. */
+    fun addAt(
+        day: LocalDate,
+        time: LocalTime,
+    )
 }
 
 /**
- * The Today list (AC-25, AC-28, AC-29, with AC-24 and AC-39): the groups Now,
+ * The Today view (AC-25 … AC-29, with AC-24 and AC-39): the list/calendar switch and the load bar at the
+ * top (see [DayContent] and [TodayCalendarView]); the list has the groups Now,
  * At set times, Any time today, Done and "Earlier, not marked" (the last two
  * folded with a count; an empty group has no heading), each open row with a
  * round tick and Postpone on a swipe from the end or as a screen reader
@@ -112,7 +123,7 @@ fun TodayScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            state.today?.let { today -> Groups(today, state, actions) }
+            state.today?.let { today -> DayContent(today, state, actions) }
             PushControls(state.today?.showPush == true, push, actions)
         }
         state.undo?.let { offer ->
@@ -120,6 +131,26 @@ fun TodayScreen(
         }
         state.postpone?.let { sheet -> PostponeSheetView(sheet, state.problem, actions) }
         if (push.open) PushOverlay(push, actions)
+    }
+}
+
+/**
+ * The switch (only when the calendar can show), the load bar while Day load is on, then the calendar when
+ * it is chosen, on in settings and has waking hours to draw (AC-26, AC-27), else the list.
+ */
+@Composable
+private fun DayContent(
+    today: Today,
+    state: TodayState,
+    actions: TodayActions,
+) {
+    val calendar = today.calendar?.takeIf { today.calendarOn }
+    if (calendar != null) ListCalendarSwitch(state.calendarShown, actions)
+    today.load?.let { LoadBar(it) }
+    if (calendar != null && state.calendarShown) {
+        TodayCalendarView(today.day, calendar, actions)
+    } else {
+        Groups(today, state, actions)
     }
 }
 

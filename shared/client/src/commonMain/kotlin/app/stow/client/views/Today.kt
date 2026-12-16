@@ -24,6 +24,7 @@ import kotlinx.datetime.LocalTime
  * - [load]: the day load from `Planner.dayLoad`, null while the Day load
  *   detail is off or without plan settings.
  * - [showPush]: whether "Push the rest of today" shows.
+ * - [day]: the day shown, so a tapped calendar slot adds on that day.
  */
 data class Today(
     val now: TodayRow?,
@@ -35,6 +36,7 @@ data class Today(
     val calendar: TodayCalendar?,
     val load: LoadLevel?,
     val showPush: Boolean,
+    val day: LocalDate,
 )
 
 /**

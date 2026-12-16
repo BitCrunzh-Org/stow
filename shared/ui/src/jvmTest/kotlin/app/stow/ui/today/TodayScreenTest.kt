@@ -82,46 +82,9 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class TodayScreenTest {
-    private val taps = mutableListOf<String>()
-
-    private val actions =
-        object : TodayActions {
-            override fun tick(row: TodayRow) = tap("tick ${row.occurrenceId}")
-
-            override fun postpone(row: TodayRow) = tap("postpone ${row.occurrenceId}")
-
-            override fun closePostpone() = tap("close")
-
-            override fun later(minutes: Int) = tap("later $minutes")
-
-            override fun pickTime(time: LocalTime) = tap("pick $time")
-
-            override fun anotherDay() = tap("another day")
-
-            override fun skip() = tap("skip")
-
-            override fun undo() = tap("undo")
-
-            override fun undoGone() = tap("undo gone")
-
-            override fun toggleDone() = tap("toggle done")
-
-            override fun toggleEarlier() = tap("toggle earlier")
-
-            override fun openPush() = tap("open push")
-
-            override fun cancelPush() = tap("cancel push")
-
-            override fun confirmPush() = tap("confirm push")
-
-            override fun undoPush() = tap("undo push")
-
-            override fun pushMessageShown() = tap("message shown")
-        }
-
-    private fun tap(name: String) {
-        taps += name
-    }
+    private val recorder = RecordingTodayActions()
+    private val actions: TodayActions = recorder
+    private val taps: List<String> get() = recorder.taps
 
     private fun text(resource: StringResource): String = runBlocking { getString(resource) }
 
@@ -144,7 +107,18 @@ class TodayScreenTest {
         done: List<TodayRow> = doneRows,
         earlierNotMarked: List<TodayRow> = listOf(earlier),
         showPush: Boolean = true,
-    ) = Today(now, listOf(medicine), listOf(laundry, dishes), done, earlierNotMarked, true, null, null, showPush)
+    ) = Today(
+        now = now,
+        atSetTimes = listOf(medicine),
+        anyTime = listOf(laundry, dishes),
+        done = done,
+        earlierNotMarked = earlierNotMarked,
+        calendarOn = true,
+        calendar = null,
+        load = null,
+        showPush = showPush,
+        day = TODAY,
+    )
 
     private fun ComposeUiTest.show(
         state: TodayState = TodayState(today()),

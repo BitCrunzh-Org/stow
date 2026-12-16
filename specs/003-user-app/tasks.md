@@ -117,7 +117,7 @@ to T-37 may be done before the screens that use them.
 - [x] **T-21 Today list and push** — list groups, tick, swipe to Postpone,
       push screen with preview, confirm, Undo. *(AC-25, AC-28, AC-29)* —
       runs in: CI
-- [ ] **T-22 Today calendar and load** — list/calendar switch, timeline,
+- [x] **T-22 Today calendar and load** — list/calendar switch, timeline,
       busy blocks, open strip, tap empty slot to add, load bar. *(AC-26,
       AC-27)* — runs in: CI
 - [ ] **T-23 Week view and waiting list** — rows, tap a day, drag and drop
