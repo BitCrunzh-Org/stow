@@ -117,6 +117,8 @@ class PlanSettingsScreenTest {
                 planSettings = state,
                 planActions = actions,
                 onClose = {},
+                account = AccountState(),
+                accountActions = NoAccountActions,
             )
         }
         onNodeWithTag(SettingsTags.page(page)).performClick()

@@ -48,4 +48,12 @@ class SettingsWiringTest {
             "the app makes ViewSettingsFlow(engine.plan, engine::enqueue)",
         )
     }
+
+    @Test
+    fun `AC-9 Sign out and the account in settings go through the session manager`() {
+        assertFound(
+            """\bAccountFlow\s*\([^)]*::account\b[^)]*::changeNickname\b[^)]*::signOut\b""",
+            "the app makes AccountFlow(session::account, session::changeNickname, session::signOut)",
+        )
+    }
 }

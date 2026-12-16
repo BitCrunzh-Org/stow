@@ -43,6 +43,10 @@ import kotlin.test.assertTrue
  *   `sealed interface AccountResult` with `data class Ok(val account: AccountDto)`
  *   and the objects `InvalidNickname`, `Unauthorized`, `Unavailable`
  *
+ * T-28 adds the server's nickname rule on the phone (AC-10): trimmed, 1 to 40
+ * characters counted as code points (an emoji is one), no control
+ * characters; a nickname that breaks it gets `InvalidNickname` and is not sent.
+ *
  * Store tests run on the JVM target only (see `storeTest`).
  */
 class SessionAccountTest {
@@ -321,6 +325,44 @@ class SessionAccountTest {
             assertEquals(AccountResult.Unauthorized, result)
             assertEquals(SessionState.SIGNED_OUT, phone.session.state.value)
             assertKimsPlanKept(phone.store)
+        }
+
+    // ---- AC-10 the nickname rule (T-28) ---------------------------------------------
+
+    @Test
+    fun `AC-10 does not send a nickname of more than 40 characters`() =
+        storeTest { harness ->
+            val phone = SignInPhone(harness.openStore(), storedToken = SESSION_TOKEN)
+            phone.server.reply(Routes.ME, HttpStatusCode.OK, accountBody(KIM))
+
+            val result = phone.session.changeNickname("\uD83C\uDF3B".repeat(41))
+
+            assertEquals(AccountResult.InvalidNickname, result)
+            assertTrue(phone.server.requestsTo(Routes.ME).isEmpty(), "a refused nickname is not sent")
+        }
+
+    @Test
+    fun `AC-10 counts characters as the server does so 40 emoji are one nickname`() =
+        storeTest { harness ->
+            val phone = SignInPhone(harness.openStore(), storedToken = SESSION_TOKEN)
+            val flowers = "\uD83C\uDF3B".repeat(40)
+            phone.server.reply(Routes.ME, HttpStatusCode.OK, accountBody(KIM.copy(nickname = flowers)))
+
+            val result = phone.session.changeNickname("  $flowers ")
+
+            assertEquals(AccountResult.Ok(KIM.copy(nickname = flowers)), result)
+            val sent = phone.server.requestsTo(Routes.ME).single()
+            assertEquals(NicknameRequest(flowers), StowJson.decodeFromString(NicknameRequest.serializer(), sent.body))
+        }
+
+    @Test
+    fun `AC-10 does not send a nickname with a control character`() =
+        storeTest { harness ->
+            val phone = SignInPhone(harness.openStore(), storedToken = SESSION_TOKEN)
+            phone.server.reply(Routes.ME, HttpStatusCode.OK, accountBody(KIM))
+
+            assertEquals(AccountResult.InvalidNickname, phone.session.changeNickname("Kim\u0007"))
+            assertTrue(phone.server.requestsTo(Routes.ME).isEmpty(), "a refused nickname is not sent")
         }
 }
 
