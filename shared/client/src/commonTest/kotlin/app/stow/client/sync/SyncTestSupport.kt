@@ -5,6 +5,7 @@ import app.stow.api.ActionResult
 import app.stow.api.ActionsRequest
 import app.stow.api.ActionsResponse
 import app.stow.api.ChangeFeed
+import app.stow.api.PushPreviewResponse
 import app.stow.api.RejectReason
 import app.stow.api.ResultResponse
 import app.stow.api.Routes
@@ -159,14 +160,28 @@ const val SENT = "actions"
 /** What the fake server's request log says for a `GET /api/changes`. */
 const val PULLED = "changes"
 
+/** What the fake server's request log says for a `GET /api/push-preview` (AC-28). */
+const val PREVIEWED = "push-preview"
+
+/** How the fake server answers one `GET /api/push-preview`. */
+typealias PreviewReply = suspend MockRequestHandleScope.() -> HttpResponseData
+
+/** Answers the push preview with [response]. */
+fun answerPreview(response: PushPreviewResponse): PreviewReply {
+    val body = StowJson.encodeToString(PushPreviewResponse.serializer(), response)
+    return { respondJson(HttpStatusCode.OK, body) }
+}
+
 /**
  * A fake Stow server for the sync engine (plan 003 "Test strategy"): it runs
  * on the test scheduler, records every batch of actions with the virtual time
  * it arrived, and answers with the scripted [replies] in turn, then with
  * [otherwise]. `GET /api/changes` is recorded in [pulls] and answered with
  * the scripted pull replies in turn, then with [pullOtherwise]. [log] keeps
- * both routes in the order they were called ([SENT], [PULLED]). Any other
- * route is recorded in [otherRequests] and answered 404.
+ * both routes in the order they were called ([SENT], [PULLED]). With a
+ * [pushPreview] reply set, `GET /api/push-preview` is logged as [PREVIEWED]
+ * and answered with it. Any other route is recorded in [otherRequests] and
+ * answered 404.
  */
 class FakeActionsServer(
     private val scheduler: TestCoroutineScheduler,
@@ -179,6 +194,7 @@ class FakeActionsServer(
     private val pullReplies = ArrayDeque<PullReply>()
     var otherwise: Reply = applyAll
     var pullOtherwise: PullReply = nothingChanged
+    var pushPreview: PreviewReply? = null
 
     /** How many pulls are waiting for their answer right now, and the most there ever were at once. */
     var pullsInFlight = 0
@@ -211,6 +227,7 @@ class FakeActionsServer(
                 dispatcher = StandardTestDispatcher(scheduler)
                 addHandler { request ->
                     val path = request.url.encodedPath
+                    val preview = pushPreview
                     if (request.method == HttpMethod.Post && path == Routes.ACTIONS) {
                         val body = request.body.toByteArray().decodeToString()
                         val actions = StowJson.decodeFromString(ActionsRequest.serializer(), body).actions
@@ -230,6 +247,9 @@ class FakeActionsServer(
                         } finally {
                             pullsInFlight--
                         }
+                    } else if (request.method == HttpMethod.Get && path == Routes.PUSH_PREVIEW && preview != null) {
+                        log += PREVIEWED
+                        preview()
                     } else {
                         otherRequests += "${request.method.value} ${request.url.encodedPath}"
                         respondJson(HttpStatusCode.NotFound, """{"result":"not_found"}""")
