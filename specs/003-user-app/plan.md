@@ -105,7 +105,7 @@ that take that state, so they can be tested and reused by the helper app.
 | `di` | Koin modules (client, view models); app shells pass base URL and platform pieces | — |
 | `nav` | root: sign-in → setup → main; bottom bar, start view, hidden views; sync line; notices | AC-16, AC-17, AC-21 |
 | `signin` | email, check mail, paste link, nickname | AC-5, AC-6, AC-7 |
-| `setup` | day limits, school or work | AC-11 |
+| `setup` | day limits, school or work (days and hours, then energy and rest after) | AC-11 |
 | `next` | Next view, Postpone sheet, Undo bar | AC-22 … AC-24, AC-39 |
 | `today` | list, calendar, load bar, push screen, earlier-not-marked group | AC-25 … AC-29, AC-40 |
 | `week` | rows, drag and drop, waiting list, expired list with filters, moved mark | AC-30 … AC-34 |

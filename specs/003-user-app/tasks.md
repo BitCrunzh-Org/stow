@@ -202,3 +202,12 @@ to T-37 may be done before the screens that use them.
       stored in the existing busy-blocks JSON; pure `forHelper(busyBlock)`
       in `shared/domain` that drops a private block's title, with a test;
       no busy title in logs. *(AC-50)* — runs in: sandbox (with a DB), CI
+
+### Added after the owner's answers (2026-12-16)
+
+- [ ] **T-19a Ask energy and rest for school or work in setup** — when the
+      user gives school-or-work days and hours, setup shows one more step:
+      how tiring it is (1 to 6 points, prefilled 4) and rest after (none,
+      30, 60 or 90 minutes, prefilled 60); the busy blocks it sends use the
+      answers. Skipping school or work skips this step. *(AC-11, OQ-17)* —
+      runs in: CI
