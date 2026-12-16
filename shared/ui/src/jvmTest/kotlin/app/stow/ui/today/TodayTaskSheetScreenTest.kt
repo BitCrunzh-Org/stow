@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import app.stow.client.views.Today
@@ -131,7 +132,7 @@ class TodayTaskSheetScreenTest {
         runComposeUiTest {
             show(TodayState(today, calendarShown = true))
 
-            onNodeWithTag(TodayTags.calendarTask(medicine.occurrenceId)).performClick()
+            onNodeWithTag(TodayTags.calendarTask(medicine.occurrenceId)).performScrollTo().performClick()
 
             assertEquals(listOf("open task occ-medicine"), taps)
         }
