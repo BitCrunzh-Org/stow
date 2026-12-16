@@ -66,7 +66,8 @@ import kotlin.test.assertTrue
  *   The 60 character limit counts code points, as the server does.
  * - Without plan settings (before the first setup has synced) nothing is sent.
  * - Busy blocks have no id, so the editor and Remove use the place in the list; a place that is no longer
- *   there does nothing.
+ *   there does nothing. When a pull moves blocks, the draft follows the block it was opened on
+ *   ([BusyDraftPullTest]).
  */
 class PlanSettingsFlowTest {
     private lateinit var queue: FakeQueue
@@ -582,7 +583,9 @@ class PlanSettingsFlowTest {
 
         flow.editBusy(0)
 
-        assertEquals(BusyDraft(0, SCHOOL), flow.state.value.busyDraft)
+        val draft = assertNotNull(flow.state.value.busyDraft)
+        assertEquals(0, draft.index)
+        assertEquals(SCHOOL, draft.block)
     }
 
     @Test
