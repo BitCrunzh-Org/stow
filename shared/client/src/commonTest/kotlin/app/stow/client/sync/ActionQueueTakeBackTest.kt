@@ -44,7 +44,7 @@ class ActionQueueTakeBackTest {
     }
 
     @Test
-    fun `AC-29 takes an unsent push out of the queue at once, without an Undo hold`() =
+    fun `AC-29 takes an unsent push out of the queue at once without an Undo hold`() =
         storeTest { harness ->
             val phone = phone(harness.openStore())
             val queued = phone.queue.enqueue(push)
@@ -90,7 +90,7 @@ class ActionQueueTakeBackTest {
         }
 
     @Test
-    fun `AC-29 a push that was already tried is not taken back, since the server may have it`() =
+    fun `AC-29 a push that was already tried is not taken back since the server may have it`() =
         storeTest { harness ->
             val store = harness.openStore()
             val phone = phone(store)
