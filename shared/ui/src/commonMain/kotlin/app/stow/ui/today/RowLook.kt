@@ -2,6 +2,8 @@ package app.stow.ui.today
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +35,7 @@ internal data class RowLook(
  * A task's title with the priority mark on a High task and the anchor icon, then its time, energy and note,
  * each only while its detail is on (AC-35); the moved mark after it while the planner moved it (AC-34).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RowScope.RowText(
     row: TodayRow,
@@ -46,7 +49,8 @@ internal fun RowScope.RowText(
             if (details.priorityMark && high) PriorityMark(TodayTags.priority(row.occurrenceId))
             if (details.anchorIcon && row.anchored) AnchorIcon()
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Flows onto a second line at large font sizes, so the energy is never squeezed into a broken word (AC-43).
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val time = row.time?.takeIf { details.time }
             time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
             if (details.energy) {

@@ -140,7 +140,7 @@ to T-37 may be done before the screens that use them.
       time with title, Private and pauses, planner settings, time zone
       shown, nickname, sign out. **Needs T-37.** *(AC-9, AC-10, AC-41,
       AC-50 UI)* — runs in: CI
-- [ ] **T-29 Privacy, text and accessibility checks** — scan tests: no
+- [x] **T-29 Privacy, text and accessibility checks** — scan tests: no
       hard-coded user-facing strings in screens, no logging of task text or
       tokens, no analytics or crash SDKs in the dependency list; every
       icon-only control has a label; font scaling test. *(AC-4, AC-42,
