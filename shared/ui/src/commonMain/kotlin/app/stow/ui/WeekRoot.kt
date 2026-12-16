@@ -8,10 +8,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import app.stow.client.store.LocalStore
 import app.stow.client.sync.SyncEngine
+import app.stow.client.views.ExpiredEntry
+import app.stow.client.views.ExpiredFilter
 import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
 import app.stow.ui.today.PushScreenFlow
 import app.stow.ui.week.DayChoiceActions
+import app.stow.ui.week.ExpiredActions
+import app.stow.ui.week.MarkActions
 import app.stow.ui.week.WaitingActions
 import app.stow.ui.week.WeekActions
 import app.stow.ui.week.WeekFlow
@@ -27,7 +31,7 @@ import kotlin.time.Duration.Companion.minutes
 private val WEEK_TICK = 1.minutes
 
 /**
- * The Week view (AC-30, AC-31, AC-32) over the engine's plan; a tapped day opens in the Today layout
+ * The Week view (AC-30 to AC-34) over the engine's plan; a tapped day opens in the Today layout
  * ([TodayRoot] with that day) until the user goes back.
  */
 @Composable
@@ -62,7 +66,9 @@ private class WeekActionsOf(
     private val launch: (suspend () -> Unit) -> Unit,
 ) : WeekActions,
     DayChoiceActions by DayChoiceActionsOf(flow, launch),
-    WaitingActions by WaitingActionsOf(flow, launch) {
+    WaitingActions by WaitingActionsOf(flow, launch),
+    ExpiredActions by ExpiredActionsOf(flow, launch),
+    MarkActions by MarkActionsOf(flow, launch) {
     override fun openDay(date: LocalDate) = flow.openDay(date)
 
     override fun drag(
@@ -101,4 +107,30 @@ private class WaitingActionsOf(
     override fun undo() = launch { flow.undo() }
 
     override fun undoGone() = flow.undoGone()
+}
+
+/** The expired list onto [flow]. */
+private class ExpiredActionsOf(
+    private val flow: WeekFlow,
+    private val launch: (suspend () -> Unit) -> Unit,
+) : ExpiredActions {
+    override fun openExpired() = flow.openExpired()
+
+    override fun closeExpired() = flow.closeExpired()
+
+    override fun filterExpired(filter: ExpiredFilter) = launch { flow.filterExpired(filter) }
+
+    override fun replan(entry: ExpiredEntry) = launch { flow.replan(entry) }
+}
+
+/** The moved mark onto [flow]. */
+private class MarkActionsOf(
+    private val flow: WeekFlow,
+    private val launch: (suspend () -> Unit) -> Unit,
+) : MarkActions {
+    override fun openMark(occurrenceId: String) = flow.openMark(occurrenceId)
+
+    override fun closeMark() = flow.closeMark()
+
+    override fun undoMove() = launch { flow.undoMove() }
 }

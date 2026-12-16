@@ -1,9 +1,14 @@
 package app.stow.ui.week
 
 import app.stow.api.Action
+import app.stow.api.AppViewDto
 import app.stow.client.sync.ShownPlan
+import app.stow.client.views.ExpiredEntry
+import app.stow.client.views.ExpiredFilter
 import app.stow.client.views.HandMove
 import app.stow.client.views.Lists
+import app.stow.client.views.MovedMark
+import app.stow.client.views.Moves
 import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
 import app.stow.client.views.Week
@@ -24,7 +29,9 @@ import kotlinx.datetime.LocalDate
  * [ask] the question before an Anchored task moves; [dayChoice] the open
  * "Flyt til …" or "Sæt på en dag" choice; [waiting] the waiting list,
  * longest waiting first, shown while [waitingOpen]; [undo] the Undo bar after
- * letting a task go.
+ * letting a task go. [expired] is the expired list through [expiredFilter],
+ * shown while [expiredOpen] (AC-33); [marks] the moved marks by occurrence id
+ * while Week's Moved mark detail is on, and [openMark] the tapped one (AC-34).
  */
 data class WeekState(
     val week: Week? = null,
@@ -34,6 +41,11 @@ data class WeekState(
     val waitingOpen: Boolean = false,
     val waiting: List<WaitingEntry> = emptyList(),
     val undo: UndoOffer? = null,
+    val expiredOpen: Boolean = false,
+    val expired: List<ExpiredEntry> = emptyList(),
+    val expiredFilter: ExpiredFilter = ExpiredFilter(),
+    val marks: Map<String, MovedMark> = emptyMap(),
+    val openMark: MovedMark? = null,
 )
 
 /** A choice of day: where to move a task to, or where to place a waiting one. */
@@ -67,7 +79,11 @@ internal class WeekCore(
         val current = plan.value
         val week = current?.let { WeekModel.of(it, now()) }
         val waiting = current?.let { Lists.waiting(it) }.orEmpty()
-        shown.update { it.copy(week = week, waiting = waiting) }
+        val marks = current?.let { Moves.marks(it, AppViewDto.WEEK) }.orEmpty()
+        shown.update { state ->
+            val expired = current?.let { Lists.expired(it, now(), state.expiredFilter) }.orEmpty()
+            state.copy(week = week, waiting = waiting, expired = expired, marks = marks)
+        }
     }
 }
 
@@ -119,9 +135,10 @@ private class WaitingControlsOf(
 }
 
 /**
- * The Week view's state holder (plan 003 `week`; AC-30, AC-31, AC-32). The
- * rows come from [WeekModel] and the waiting list from [Lists] over the shown
- * plan at `now`; actions go to `enqueue` and Undo to `cancel`.
+ * The Week view's state holder (plan 003 `week`; AC-30 to AC-34). The rows
+ * come from [WeekModel], the waiting and expired lists from [Lists] and the
+ * moved marks from [Moves] over the shown plan at `now`; actions go to
+ * `enqueue` and Undo to `cancel`.
  *
  * A task moves by hand when dropped on another day or chosen in "Flyt til …",
  * also over the day's capacity. An Anchored task never moves without a yes
@@ -130,7 +147,9 @@ private class WaitingControlsOf(
  */
 class WeekFlow private constructor(
     private val core: WeekCore,
-) : WaitingControls by WaitingControlsOf(core) {
+) : WaitingControls by WaitingControlsOf(core),
+    ExpiredControls by ExpiredControlsOf(core),
+    MarkControls by MarkControlsOf(core) {
     constructor(
         plan: StateFlow<ShownPlan?>,
         now: () -> Now,

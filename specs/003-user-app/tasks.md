@@ -123,7 +123,7 @@ to T-37 may be done before the screens that use them.
 - [x] **T-23 Week view and waiting list** — rows, tap a day, drag and drop
       with the Anchored ask, waiting line and list. *(AC-30, AC-31, AC-32)*
       — runs in: CI
-- [ ] **T-24 Expired list, moved mark and history** — expired line, list
+- [x] **T-24 Expired list, moved mark and history** — expired line, list
       and filters, re-plan, moved mark, history with Undo.
       *(AC-33, AC-34, AC-38)* — runs in: CI
 - [ ] **T-25 Add and edit task sheet** — title with keyboard, day chips,

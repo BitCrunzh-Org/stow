@@ -37,24 +37,15 @@ import app.stow.ui.resources.week_ask_unanchor
 import app.stow.ui.resources.week_cancel
 import app.stow.ui.resources.week_unanchor_no
 import app.stow.ui.resources.week_unanchor_yes
+import app.stow.ui.text.dayMonth
 import app.stow.ui.text.dayName
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
-import kotlinx.datetime.format.Padding
-import kotlinx.datetime.format.char
 import org.jetbrains.compose.resources.stringResource
-
-/** A date as day/month, such as 12/12. */
-private val dayMonth =
-    LocalDate.Format {
-        day(Padding.NONE)
-        char('/')
-        monthNumber(Padding.NONE)
-    }
 
 /** A sheet at the bottom over the dimmed week; a tap on the dimmed week calls [onDismiss]. */
 @Composable
-private fun WeekSheet(
+internal fun WeekSheet(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
