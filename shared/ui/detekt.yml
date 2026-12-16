@@ -1,0 +1,5 @@
+# detekt settings for the Compose module, on top of the default config.
+naming:
+  FunctionNaming:
+    # Composable functions are named like types (Compose API guidelines).
+    ignoreAnnotated: ['Composable']

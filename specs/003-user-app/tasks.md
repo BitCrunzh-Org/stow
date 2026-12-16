@@ -94,7 +94,7 @@ to T-37 may be done before the screens that use them.
 
 ### Screens and app shells
 
-- [ ] **T-16 UI foundation** — theme (sizes in `sp`), Danish string
+- [x] **T-16 UI foundation** — theme (sizes in `sp`), Danish string
       resources and plain words for reasons and load levels, Koin modules,
       navigation shell (bottom bar, start view, hidden views, settings
       button, plus button), quiet sync line, notices. *(AC-16 UI, AC-17,

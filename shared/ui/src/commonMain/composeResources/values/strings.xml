@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Danish is the default language (AC-42). Plain, calm words without blame:
+  a notice says what did not happen and why, never that the user did wrong.
+  Danish words from the specs are kept: Udsæt, Udsat, Forankret, Optaget.
+-->
+<resources>
+    <!-- Bottom bar (AC-21) -->
+    <string name="view_next">Næste</string>
+    <string name="view_today">I dag</string>
+    <string name="view_week">Uge</string>
+
+    <!-- Screen reader labels for icon-only controls (AC-43) -->
+    <string name="add_task">Tilføj opgave</string>
+    <string name="open_settings">Indstillinger</string>
+    <string name="dismiss_notice">Luk beskeden</string>
+
+    <!-- Quiet sync line (AC-17): %1$s is the time of the last pull, %2$d the changes waiting -->
+    <string name="sync_since">Ikke synkroniseret siden %1$s</string>
+    <plurals name="sync_since_waiting">
+        <item quantity="one">Ikke synkroniseret siden %1$s · %2$d ændring venter</item>
+        <item quantity="other">Ikke synkroniseret siden %1$s · %2$d ændringer venter</item>
+    </plurals>
+    <string name="sync_never">Ikke synkroniseret endnu</string>
+    <plurals name="sync_never_waiting">
+        <item quantity="one">Ikke synkroniseret endnu · %1$d ændring venter</item>
+        <item quantity="other">Ikke synkroniseret endnu · %1$d ændringer venter</item>
+    </plurals>
+
+    <!-- Notices for a rejected change (AC-16): %1$s is the task title -->
+    <string name="notice_task_not_found">%1$s findes ikke længere, så ændringen blev ikke gemt.</string>
+    <string name="notice_anchored">%1$s er forankret og bliver, hvor den er. Ændringen blev ikke gemt.</string>
+    <string name="notice_too_late">%1$s ligger for langt tilbage til at blive markeret nu. Ændringen blev ikke gemt.</string>
+    <string name="notice_not_applicable">Ændringen passer ikke til %1$s, som den er nu, så den blev ikke gemt.</string>
+
+    <!-- Notices for a rejected change without a task (AC-16, OQ-14 #91 item 4) -->
+    <string name="notice_add_task">Den nye opgave blev ikke gemt.</string>
+    <string name="notice_edit_task">En ændring af en opgave blev ikke gemt.</string>
+    <string name="notice_delete_task">En opgave blev ikke slettet.</string>
+    <string name="notice_mark_done">En opgave blev ikke markeret som færdig.</string>
+    <string name="notice_mark_skipped">En opgave blev ikke sprunget over.</string>
+    <string name="notice_postpone_reminder">En udsættelse til senere i dag blev ikke gemt.</string>
+    <string name="notice_move_by_hand">En flytning blev ikke gemt.</string>
+    <string name="notice_unanchor">En opgave blev ikke gjort fri af sin forankring.</string>
+    <string name="notice_push_rest_of_today">Resten af dagen blev ikke skubbet videre.</string>
+    <string name="notice_undo_moves">En flytning blev ikke fortrudt.</string>
+    <string name="notice_replan_expired">En udløbet opgave blev ikke planlagt igen.</string>
+    <string name="notice_update_plan_settings">En ændring af planens indstillinger blev ikke gemt.</string>
+    <string name="notice_postpone_to_another_day">En udsættelse til en anden dag blev ikke gemt.</string>
+    <string name="notice_edit_occurrence">En ændring for én gang blev ikke gemt.</string>
+    <string name="notice_update_view_settings">En ændring af visningerne blev ikke gemt.</string>
+
+    <!-- Day load (AC-42; Tasks "Load levels": room left, full, over) -->
+    <string name="load_room_left">Plads tilbage</string>
+    <string name="load_full">Fuld</string>
+    <string name="load_over">Over grænsen</string>
+
+    <!-- Why a task moved (AC-38): %1$s is the task room was made for, %2$s the next date -->
+    <string name="move_automatic">Flyttet automatisk</string>
+    <string name="move_push">Skubbet videre med resten af dagen</string>
+    <string name="move_by_hand">Flyttet i hånden</string>
+    <string name="move_undo">Flyttet tilbage med Fortryd</string>
+    <string name="move_next_repeat_arrived">Næste gang er kommet</string>
+    <string name="move_done_by_passed">Senest-datoen er passeret</string>
+    <string name="move_near_next_repeat">Næste gang er tæt på (%2$s)</string>
+    <string name="move_postponed">Udsat</string>
+    <string name="move_made_room_for">Gav plads til %1$s</string>
+
+    <!-- Why a task is on the expired list (AC-33): %1$s is the next date -->
+    <string name="expired_done_by_passed">Senest-datoen er passeret</string>
+    <string name="expired_near_next_repeat">Aflyst, næste gang er %1$s</string>
+    <string name="expired_next_repeat_arrived">Aflyst, fordi næste gang er kommet</string>
+</resources>
