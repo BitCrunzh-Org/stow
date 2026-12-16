@@ -151,7 +151,7 @@ class TaskFormFlowEditTest {
 
     @Test
     fun `AC-37 an edit with a blank title is not saved`() =
-        runBlocking {
+        runBlocking<Unit> {
             val flow = flow()
             flow.openEdit("occ-laundry")
             flow.title("")
