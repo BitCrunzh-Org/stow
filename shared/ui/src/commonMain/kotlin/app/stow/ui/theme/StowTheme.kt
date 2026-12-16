@@ -61,6 +61,8 @@ private object Palette {
     const val BROWN = 0xFF8A5A2B
     const val SAND = 0xFFE0B98F
     const val BROWN_DARK = 0xFF3D2608
+    const val BROWN_DEEP = 0xFF5E3F1C
+    const val SAND_PALE = 0xFFF5E1C8
 }
 
 private val lightColours =
@@ -76,6 +78,8 @@ private val lightColours =
         surface = Color(Palette.PAPER),
         error = Color(Palette.BROWN),
         onError = Color(Palette.WHITE),
+        errorContainer = Color(Palette.SAND_PALE),
+        onErrorContainer = Color(Palette.BROWN_DARK),
     )
 
 private val darkColours =
@@ -91,6 +95,8 @@ private val darkColours =
         surface = Color(Palette.NIGHT),
         error = Color(Palette.SAND),
         onError = Color(Palette.BROWN_DARK),
+        errorContainer = Color(Palette.BROWN_DEEP),
+        onErrorContainer = Color(Palette.SAND_PALE),
     )
 
 /** Stow's Material 3 theme: calm colours and a type scale in `sp` (AC-43). */

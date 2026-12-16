@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -122,6 +123,8 @@ fun PostponeSheetView(
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA))
+                // Hidden from screen readers: the sheet's own close control says the same in words.
+                .clearAndSetSemantics {}
                 .clickable(onClick = actions::closePostpone),
         )
         Surface(

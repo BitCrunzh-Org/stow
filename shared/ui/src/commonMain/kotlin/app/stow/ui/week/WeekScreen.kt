@@ -5,6 +5,8 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -334,6 +336,7 @@ private fun TaskItem(
  * A task's title, then the details that are on (AC-35): time, energy, priority mark on a High task and anchor;
  * the moved mark while the planner [moved] it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RowScope.TaskItemContent(
     row: TodayRow,
@@ -341,11 +344,16 @@ private fun RowScope.TaskItemContent(
     moved: Boolean,
     actions: WeekActions,
 ) {
-    Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-    val time = row.time?.takeIf { details.time }
-    time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
-    if (details.energy) {
-        Text(stringResource(Res.string.next_energy, row.energy), style = MaterialTheme.typography.bodyMedium)
+    // The title keeps the row's width; time and energy flow below it, so large fonts never squeeze it (AC-43).
+    Column(Modifier.weight(1f)) {
+        Text(row.title, style = MaterialTheme.typography.bodyLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val time = row.time?.takeIf { details.time }
+            time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
+            if (details.energy) {
+                Text(stringResource(Res.string.next_energy, row.energy), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
     if (details.priorityMark && row.priority == Priority.HIGH) PriorityMark(WeekTags.priority(row.occurrenceId))
     if (details.anchorIcon && row.anchored) AnchorIcon()
