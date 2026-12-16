@@ -264,6 +264,55 @@ class DependencyDirectionTest {
         assertTrue(found.isEmpty(), "libraries outside the architecture table:\n" + found.joinToString("\n"))
     }
 
+    /**
+     * T-29 (AC-4): the convention plugins `shared/client` and `shared/ui` apply (`stow.client-multiplatform`
+     * and the `stow.kotlin-multiplatform` it applies) add libraries too, so they are held to the same allow
+     * list. `stow.lint` adds build tools (ktlint, detekt), not libraries. `kotlin("test")` is
+     * the Kotlin test library.
+     */
+    @Test
+    fun `AC-4 the convention plugins of client and ui add only libraries from the architecture table`() {
+        val catalog = parseCatalog(File(repoRoot(), "gradle/libs.versions.toml").readText())
+        val plugins = File(repoRoot(), "build-logic/src/main/kotlin")
+        val applied = listOf("stow.client-multiplatform", "stow.kotlin-multiplatform")
+        val scripts = applied.map { File(plugins, "$it.gradle.kts") }
+        scripts.forEach { assertTrue(it.isFile, "$it should exist") }
+        listOf("client", "ui").forEach { module ->
+            assertTrue("stow.client-multiplatform" in buildFile(module), "shared/$module should apply the plugin")
+        }
+
+        val found =
+            scripts.flatMap { script ->
+                val text = script.readText()
+                val kotlinTest =
+                    Regex("""\bkotlin\(\s*"([\w-]+)"\s*\)""")
+                        .findAll(codeOnly(text))
+                        .filter { it.groupValues[1].startsWith("test") }
+                        .map { "org.jetbrains.kotlin:kotlin-${it.groupValues[1]}" }
+                (libraryDependencies(text, catalog) + kotlinTest)
+                    .filterNot { isAllowed(it) }
+                    .map { "${script.name} -> $it" }
+            }
+
+        assertTrue(found.isEmpty(), "convention plugins add libraries outside the table:\n" + found.joinToString("\n"))
+    }
+
+    @Test
+    fun `AC-4 the convention plugins of client and ui add no project dependency on server or apps`() {
+        val plugins = File(repoRoot(), "build-logic/src/main/kotlin")
+        val found =
+            listOf("stow.client-multiplatform", "stow.kotlin-multiplatform").flatMap { name ->
+                projectDependencies(File(plugins, "$name.gradle.kts").readText())
+                    .filter { it == ":server" || it.startsWith(":apps") }
+                    .map { "$name -> $it" }
+            }
+
+        assertTrue(
+            found.isEmpty(),
+            "convention plugins tie shared modules to server or apps:\n" + found.joinToString("\n"),
+        )
+    }
+
     // ---- The scanner itself --------------------------------------------------
 
     private val sampleCatalog =
