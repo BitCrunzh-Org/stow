@@ -77,13 +77,7 @@ object PushPreviews {
     }
 }
 
-/**
- * The push flow's I/O (AC-28, AC-29). The app wires it to `SyncEngine`,
- * `ActionQueue` and `StowApi` with the push screen (T-16 and later): taking
- * a push back that was never held needs a queue call `ActionQueue.cancel`
- * does not offer (it only cancels within the Undo hold), so the adapter is
- * not part of this task.
- */
+/** The push flow's I/O (AC-28, AC-29); the app uses [SyncPushPort]. */
 interface PushFlowPort {
     /** Sends the queue now; false when it could not (offline, 401). */
     suspend fun sendQueue(): Boolean

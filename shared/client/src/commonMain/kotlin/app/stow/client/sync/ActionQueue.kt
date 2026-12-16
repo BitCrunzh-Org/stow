@@ -20,15 +20,26 @@ val UNDO_HOLD = 5.seconds
  * Skip and Delete are held for [UNDO_HOLD] so Undo can cancel them (AC-39).
  * The hold is stored with the action, so it lasts across an app restart.
  *
- * [due] and [cancel] take turns (review note on PR 88): Undo reads and then
- * deletes, so without this the sync engine could read an action Undo is
- * taking back and send it. Neither holds the lock while talking to the server.
+ * [due], [claim], [cancel] and [takeBack] take turns (review note on PR 88):
+ * Undo reads and then deletes, so without this the sync engine could read an
+ * action Undo is taking back and send it. None holds the lock while talking
+ * to the server.
+ *
+ * The sender [claim]s the batch it is about to send and [release]s it once
+ * the answer is recorded; [takeBack] refuses a claimed action, since it may
+ * have reached the server. The claim is a short in-memory mark, not the sync
+ * lock, so a push can be taken back while the sender waits out a backoff
+ * (AC-29) and never waits behind that wait: during a backoff nothing is
+ * claimed, and every action that was tried has a recorded attempt.
  */
 class ActionQueue(
     private val store: LocalStore,
     private val clock: Clock,
 ) {
     private val lock = Mutex()
+
+    /** The ids of the batch the sender has on its way now; empty between batches. */
+    private val inFlight = mutableSetOf<String>()
 
     /** Stores [action] under a fresh id (the caller's id is not used) and returns it as stored. */
     @OptIn(ExperimentalUuidApi::class)
@@ -54,6 +65,45 @@ class ActionQueue(
         }
 
     /**
+     * The first [max] [due] actions, marked as on their way so [takeBack] and
+     * [cancel] leave them alone until [release]. Callers send them and then
+     * release them, also when the send fails.
+     */
+    suspend fun claim(
+        retryNow: Boolean,
+        max: Int,
+    ): List<PendingAction> =
+        lock.withLock {
+            val now = clock.now()
+            val batch =
+                store
+                    .pendingActions()
+                    .takeWhile { it.notBefore <= now || (retryNow && it.attempts > 0) }
+                    .take(max)
+            inFlight += batch.map { it.action.clientActionId }
+            batch
+        }
+
+    /** Ends the claim on [batch]; its sent actions now carry their result or a recorded attempt. */
+    suspend fun release(batch: List<PendingAction>) {
+        lock.withLock { inFlight -= batch.map { it.action.clientActionId }.toSet() }
+    }
+
+    /**
+     * Takes back an unsent action at once, held or not (the push, AC-29), and
+     * returns true. False for an unknown action, one already taken back, one
+     * the server applied, one with a recorded send attempt, and one in the
+     * batch on its way: the server may have those.
+     */
+    suspend fun takeBack(clientActionId: String): Boolean =
+        lock.withLock {
+            val pending = store.pendingActions().firstOrNull { it.action.clientActionId == clientActionId }
+            val unsent = pending != null && pending.attempts == 0 && clientActionId !in inFlight
+            if (unsent) store.deletePending(clientActionId)
+            unsent
+        }
+
+    /**
      * Undo (AC-39): removes the action and returns true while its hold lasts.
      * Returns false for an unknown action, one already cancelled, one whose
      * hold has passed, or one that was not held. An action with a recorded
@@ -64,7 +114,8 @@ class ActionQueue(
         lock.withLock {
             val now = clock.now()
             val pending = store.pendingActions().firstOrNull { it.action.clientActionId == clientActionId }
-            val withinHold = pending != null && pending.attempts == 0 && now < pending.notBefore
+            val withinHold =
+                pending != null && pending.attempts == 0 && now < pending.notBefore && clientActionId !in inFlight
             if (withinHold) store.deletePending(clientActionId)
             withinHold
         }

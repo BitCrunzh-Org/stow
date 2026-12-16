@@ -1,0 +1,146 @@
+package app.stow.ui.today
+
+import app.stow.api.Action
+import app.stow.client.sync.ShownPlan
+import app.stow.client.views.NextTask
+import app.stow.client.views.Today
+import app.stow.client.views.TodayModel
+import app.stow.client.views.TodayRow
+import app.stow.domain.Now
+import app.stow.ui.next.NextProblem
+import app.stow.ui.next.PostponeOutcome
+import app.stow.ui.next.PostponeSheet
+import app.stow.ui.next.Postponer
+import app.stow.ui.next.SnoozeKeeper
+import app.stow.ui.next.UndoOffer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.LocalTime
+
+/**
+ * What the Today list shows (AC-25): [today] is null until the plan is
+ * loaded; whether Done and "Earlier, not marked" are unfolded (both start
+ * folded); the open Postpone sheet, the Undo bar and a refused choice's
+ * [problem], as in the Next view.
+ */
+data class TodayState(
+    val today: Today? = null,
+    val doneOpen: Boolean = false,
+    val earlierOpen: Boolean = false,
+    val postpone: PostponeSheet? = null,
+    val undo: UndoOffer? = null,
+    val problem: NextProblem? = null,
+)
+
+/**
+ * The Today list's state holder (plan 003 `today`; AC-25, with AC-24 and
+ * AC-39). The groups come from [TodayModel] over the shown [plan] at [now],
+ * with the task the Next view shows (leaving out this phone's snoozes) as
+ * Now; actions go to [enqueue] and Undo to [cancel]. The tick sends Done
+ * with an Undo bar; the Postpone sheet follows the [Postponer] rules, as in
+ * the Next view. Every action works out the state again itself.
+ */
+@Suppress("TooManyFunctions") // one entry point per user action on the view, by design
+class TodayFlow(
+    private val plan: StateFlow<ShownPlan?>,
+    private val now: () -> Now,
+    private val enqueue: suspend (Action) -> Action,
+    private val cancel: suspend (String) -> Boolean,
+    private val snoozes: SnoozeKeeper,
+) {
+    private val shown = MutableStateFlow(TodayState())
+    private val lock = Mutex()
+    private val postponer = Postponer(plan, now, enqueue, snoozes)
+
+    val state: StateFlow<TodayState> = shown.asStateFlow()
+
+    /** Works out the list again (a new plan, or time has passed). */
+    suspend fun refresh() = lock.withLock { recompute() }
+
+    /** The round tick: Done on [row] (AC-25), with Undo (AC-39). */
+    suspend fun tick(row: TodayRow) =
+        lock.withLock {
+            val queued = enqueue(NextTask.done(row))
+            shown.update { it.copy(postpone = null, undo = UndoOffer(queued.clientActionId), problem = null) }
+            recompute()
+        }
+
+    /** Takes the offered action back while its hold lasts; the bar goes either way. */
+    suspend fun undo() =
+        lock.withLock {
+            val offer = shown.value.undo ?: return@withLock
+            cancel(offer.clientActionId)
+            shown.update { it.copy(undo = null) }
+            recompute()
+        }
+
+    /** The Undo bar's time is over: it goes, and the action stays queued. */
+    fun undoGone() {
+        shown.update { it.copy(undo = null) }
+    }
+
+    /** Folds or unfolds Done. */
+    fun toggleDone() {
+        shown.update { it.copy(doneOpen = !it.doneOpen) }
+    }
+
+    /** Folds or unfolds "Earlier, not marked". */
+    fun toggleEarlier() {
+        shown.update { it.copy(earlierOpen = !it.earlierOpen) }
+    }
+
+    /** Opens the Postpone sheet for [row] (a swipe, AC-25). */
+    fun openPostpone(row: TodayRow) {
+        val sheet = postponer.open(row) ?: return
+        shown.update { it.copy(postpone = sheet, problem = null) }
+    }
+
+    /** Closes the Postpone sheet; nothing is sent. */
+    fun closePostpone() {
+        shown.update { it.copy(postpone = null, problem = null) }
+    }
+
+    /** Later today by [minutes] (see [Postponer.later]). */
+    suspend fun later(minutes: Int) = lock.withLock { settle(postponer.later(shown.value.postpone, minutes)) }
+
+    /** Later today until [time] (see [Postponer.pickTime]). */
+    suspend fun pickTime(time: LocalTime) = lock.withLock { settle(postponer.pickTime(shown.value.postpone, time)) }
+
+    /** Another day, or Skip today (see [Postponer.anotherDay]). */
+    suspend fun anotherDay() = lock.withLock { settle(postponer.anotherDay(shown.value.postpone)) }
+
+    /** Skip this time, with Undo. */
+    suspend fun skip() = lock.withLock { settle(postponer.skip(shown.value.postpone)) }
+
+    private suspend fun settle(outcome: PostponeOutcome) {
+        when (outcome) {
+            PostponeOutcome.Ignored -> {
+                Unit
+            }
+
+            PostponeOutcome.TimePassed -> {
+                shown.update { it.copy(problem = NextProblem.TIME_PASSED) }
+            }
+
+            is PostponeOutcome.Made -> {
+                shown.update { it.copy(postpone = null, undo = outcome.undo, problem = null) }
+                recompute()
+            }
+        }
+    }
+
+    private suspend fun recompute() {
+        val current = plan.value
+        val today =
+            current?.let {
+                val at = now()
+                val next = NextTask.of(it, at, snoozes.snoozes(it))
+                TodayModel.of(it, at, next.task?.occurrenceId)
+            }
+        shown.update { it.copy(today = today) }
+    }
+}

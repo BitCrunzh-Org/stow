@@ -121,7 +121,8 @@ object NextFixtures {
  * The sync engine as the Next view sees it: a server copy with the unsent
  * actions applied by [LocalApply] (what `SyncEngine.plan` shows), `enqueue`
  * giving ids `action-1`, `action-2`, … and `cancel` taking an action back
- * while [holdOver] is false and the action was held (Done, Skip, Delete).
+ * while [holdOver] is false and the action was held (Done, Skip, Delete);
+ * [takeBack] takes any unsent action back (the push, T-21).
  */
 class FakeQueue(
     private val copy: ServerCopy,
@@ -159,6 +160,14 @@ class FakeQueue(
         return canTakeBack
     }
 
+    /** Takes an unsent action back at once, held or not (a push not sent yet, AC-29); false when it is not queued. */
+    fun takeBack(clientActionId: String): Boolean {
+        val action = unsent.firstOrNull { it.clientActionId == clientActionId } ?: return false
+        unsent -= action
+        shown.value = LocalApply.shownPlan(copy, unsent, now())
+        return true
+    }
+
     private fun Action.withId(id: String): Action =
         when (this) {
             is Action.MarkDone -> copy(clientActionId = id)
@@ -166,6 +175,8 @@ class FakeQueue(
             is Action.PostponeReminder -> copy(clientActionId = id)
             is Action.MoveByHand -> copy(clientActionId = id)
             is Action.PostponeToAnotherDay -> copy(clientActionId = id)
-            else -> error("The Next view does not send $this")
+            is Action.PushRestOfToday -> copy(clientActionId = id)
+            is Action.UndoMoves -> copy(clientActionId = id)
+            else -> error("The Next and Today views do not send $this")
         }
 }

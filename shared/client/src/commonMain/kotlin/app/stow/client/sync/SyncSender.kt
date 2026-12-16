@@ -32,9 +32,15 @@ internal class SyncSender(
     suspend fun sendDue(): SendOutcome {
         var retryNow = false
         while (true) {
-            val due = queue.due(retryNow)
-            if (due.isEmpty()) return SendOutcome.NOTHING_DUE
-            when (send(due.take(MAX_ACTIONS_PER_REQUEST).map { it.action })) {
+            val batch = queue.claim(retryNow, MAX_ACTIONS_PER_REQUEST)
+            if (batch.isEmpty()) return SendOutcome.NOTHING_DUE
+            val round =
+                try {
+                    send(batch.map { it.action })
+                } finally {
+                    queue.release(batch)
+                }
+            when (round) {
                 Round.SENT -> {
                     backoff = FIRST_BACKOFF
                     retryNow = false

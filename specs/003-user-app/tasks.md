@@ -114,7 +114,7 @@ to T-37 may be done before the screens that use them.
       AC-11)* — runs in: CI
 - [x] **T-20 Next view** — task, Done, Postpone sheet, Undo bar, nothing
       left. *(AC-22, AC-23, AC-24, AC-39)* — runs in: CI
-- [ ] **T-21 Today list and push** — list groups, tick, swipe to Postpone,
+- [x] **T-21 Today list and push** — list groups, tick, swipe to Postpone,
       push screen with preview, confirm, Undo. *(AC-25, AC-28, AC-29)* —
       runs in: CI
 - [ ] **T-22 Today calendar and load** — list/calendar switch, timeline,

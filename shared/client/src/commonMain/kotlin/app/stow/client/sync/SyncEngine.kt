@@ -155,6 +155,19 @@ class SyncEngine(
         return cancelled
     }
 
+    /**
+     * Takes back an unsent action, held or not (the push, AC-29), through
+     * [ActionQueue.takeBack]; when it did, the plan drops it at once. It does
+     * not take the sync lock, so it never waits behind a send backoff; an
+     * action in the batch on its way is refused by the queue.
+     */
+    suspend fun takeBack(clientActionId: String): Boolean {
+        shown.load()
+        val takenBack = queue.takeBack(clientActionId)
+        if (takenBack) shown.refresh()
+        return takenBack
+    }
+
     /** What the quiet sync line shows now (AC-17); see [syncStatus]. */
     suspend fun status(): SyncStatus = store.syncStatus(clock.now(), since = createdAt)
 
