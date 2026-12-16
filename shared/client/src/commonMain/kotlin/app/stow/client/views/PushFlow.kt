@@ -12,6 +12,7 @@ import app.stow.domain.Now
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -113,8 +114,15 @@ sealed interface PushUndo {
     /** It is no longer the push's day. */
     data object TooLate : PushUndo
 
-    /** No push to undo, or none of its moves known. */
+    /** No push was made today, or it was already undone. */
     data object NothingToUndo : PushUndo
+
+    /**
+     * The push was sent but its moves could not be found yet: offline, the
+     * sync failed, or the synced plan does not have them. The push is kept,
+     * so Undo stays and can be tried again.
+     */
+    data object TryAgain : PushUndo
 }
 
 /**
@@ -123,9 +131,12 @@ sealed interface PushUndo {
  * [preview] sends the queue and then asks the server; [timeout] covers both
  * from the tap. Offline, on any answer but Ok, or after [timeout] it shows
  * the local preview. Showing the screen queues nothing. [confirm] queues
- * `PushRestOfToday` for today and remembers it; one [undo] on the same day
+ * `PushRestOfToday` for today and remembers it; [undo] on the same day
  * takes it out of the queue if it is still there, or else queues
- * `UndoMoves` for that push's moves, and then the push is forgotten.
+ * `UndoMoves` for that push's moves, and only then is the push forgotten.
+ * When a sent push's moves cannot be found (offline, the sync fails, or the
+ * synced plan has none of them yet), [undo] returns [PushUndo.TryAgain] and
+ * keeps the push, so Undo stays.
  *
  * The push's moves are those with reason Push from the push's day whose id
  * is above every move id in the plan given to [confirm]: the server numbers
@@ -166,31 +177,54 @@ class PushFlow(
     /** Whether Undo shows: a push is remembered and [today] is its day. */
     fun canUndo(today: LocalDate): Boolean = pushed?.date == today
 
-    /** Undo of the remembered push, looking for its moves in [plan] (see the class notes). */
+    /**
+     * Undo of the remembered push, looking for its moves in [plan] (see the
+     * class notes). The push is forgotten only when it is taken out of the
+     * queue or its `UndoMoves` is queued.
+     */
     suspend fun undo(
         plan: ShownPlan,
         today: LocalDate,
     ): PushUndo {
         val push = pushed
-        pushed = null
         return when {
             push == null -> PushUndo.NothingToUndo
             push.date != today -> PushUndo.TooLate
-            port.takeBack(push.clientActionId) -> PushUndo.TakenOut
+            port.takeBack(push.clientActionId) -> forget(PushUndo.TakenOut)
             else -> undoSent(push, plan)
         }
     }
 
-    /** Queues `UndoMoves` for the moves of the sent [push], syncing once when [plan] has none yet. */
+    /** Forgets the push and returns [result]. */
+    private fun forget(result: PushUndo): PushUndo {
+        pushed = null
+        return result
+    }
+
+    /**
+     * Queues `UndoMoves` for the moves of the sent [push], syncing once when
+     * [plan] has none yet; [PushUndo.TryAgain] when they still cannot be found.
+     */
     private suspend fun undoSent(
         push: Pushed,
         plan: ShownPlan,
     ): PushUndo {
-        val moveIds = push.movesIn(plan).ifEmpty { port.syncNow()?.let(push::movesIn).orEmpty() }
-        if (moveIds.isEmpty()) return PushUndo.NothingToUndo
+        val moveIds = push.movesIn(plan).ifEmpty { syncedPlan()?.let(push::movesIn).orEmpty() }
+        if (moveIds.isEmpty()) return PushUndo.TryAgain
         val queued = port.enqueue(Action.UndoMoves(clientActionId = "", moveIds = moveIds))
-        return PushUndo.Sent(queued as Action.UndoMoves)
+        return forget(PushUndo.Sent(queued as Action.UndoMoves))
     }
+
+    /** The plan after [PushFlowPort.syncNow], or null when it fails; cancellation is passed on. */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException") // any sync failure means the moves are not known yet
+    private suspend fun syncedPlan(): ShownPlan? =
+        try {
+            port.syncNow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
 
     /** A confirmed push: its queued id, its day and the highest move id known when it was made. */
     private class Pushed(
