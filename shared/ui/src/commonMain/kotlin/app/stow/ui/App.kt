@@ -162,7 +162,7 @@ private fun QuietScreen(text: StringResource) {
 
 /**
  * The main screen: the shell around the views (AC-21), with the task sheet over the views (AC-37, AC-39) and
- * the add and edit sheet (AC-36) and the move history (AC-38) over it all.
+ * the add and edit sheet (AC-36), the move history (AC-38) and the settings (AC-21, AC-35) over it all.
  */
 @Composable
 private fun MainScreen(
@@ -176,6 +176,7 @@ private fun MainScreen(
     val history = koinInject<HistoryFlow>()
     val taskSheet = rememberTaskSheetFlow(engine, store, taskForm, history)
     var dismissed by remember { mutableIntStateOf(0) }
+    var settingsOpen by remember { mutableStateOf(false) }
     val status by produceState<SyncStatus>(SyncStatus.Quiet, plan) { value = engine.status() }
     val notices by produceState(emptyList<Notice>(), plan, dismissed) { value = store.notices() }
     val zone =
@@ -195,7 +196,7 @@ private fun MainScreen(
         StowShell(
             state = state,
             onAdd = taskForm::openAdd,
-            onSettings = {},
+            onSettings = { settingsOpen = true },
             onDismissNotice = { id ->
                 scope.launch {
                     store.dismissNotice(id)
@@ -223,6 +224,7 @@ private fun MainScreen(
         )
         TaskFormRoot(taskForm)
         HistoryRoot(history)
+        if (settingsOpen) SettingsRoot(engine, onClose = { settingsOpen = false })
     }
 }
 

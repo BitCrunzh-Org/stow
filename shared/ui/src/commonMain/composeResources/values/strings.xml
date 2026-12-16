@@ -328,4 +328,29 @@
     <string name="task_sheet_history">Historik</string>
     <string name="task_sheet_delete">Slet</string>
     <string name="task_sheet_close">Luk</string>
+
+    <!-- Settings (AC-21, AC-35): the view settings; T-28 adds plan settings and the account -->
+    <string name="settings_title">Indstillinger</string>
+    <string name="settings_close">Luk indstillinger</string>
+    <string name="settings_start_view">Appen åbner på</string>
+    <string name="settings_views">Visninger</string>
+    <string name="settings_show_view">Vis %1$s</string>
+    <string name="settings_calendar">Kalender i »I dag«</string>
+    <string name="settings_details">Detaljer i visningen</string>
+    <string name="settings_preview">Sådan ser det ud</string>
+    <string name="detail_time">Tidspunkt</string>
+    <string name="detail_anchor_icon">Anker-ikon</string>
+    <string name="detail_energy">Energi pr. opgave</string>
+    <string name="detail_priority_mark">Prioritetsmærke</string>
+    <string name="detail_then_line">Linjen »Derefter: næste opgave«</string>
+    <string name="detail_done_count">Antal klaret</string>
+    <string name="detail_day_load">Dagens belastning</string>
+    <string name="detail_tasks_per_day">Opgaver pr. dag</string>
+    <string name="detail_busy_time">Optaget tid</string>
+    <string name="detail_moved_mark">Flyttet-mærke</string>
+    <string name="detail_task_note">Note</string>
+    <string name="sample_medicine">Tag medicin</string>
+    <string name="sample_doctor">Ring til lægen</string>
+    <string name="sample_laundry">Vask tøj</string>
+    <string name="sample_shopping">Køb ind</string>
 </resources>
