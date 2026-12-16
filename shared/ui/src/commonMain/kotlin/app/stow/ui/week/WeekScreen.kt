@@ -39,6 +39,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import app.stow.client.views.ExpiredEntry
+import app.stow.client.views.ExpiredFilter
+import app.stow.client.views.MovedMark
 import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
 import app.stow.client.views.Week
@@ -91,10 +94,36 @@ interface WaitingActions {
     fun undoGone()
 }
 
+/** What the expired list reports (AC-33); there is no "Let it go". */
+interface ExpiredActions {
+    fun openExpired()
+
+    fun closeExpired()
+
+    /** The whole new filter after a chip was tapped. */
+    fun filterExpired(filter: ExpiredFilter)
+
+    /** "Planlæg igen" on [entry]. */
+    fun replan(entry: ExpiredEntry)
+}
+
+/** What the moved mark reports (AC-34). */
+interface MarkActions {
+    /** A tap on the mark of occurrence [occurrenceId]. */
+    fun openMark(occurrenceId: String)
+
+    fun closeMark()
+
+    /** Undo in the open mark. */
+    fun undoMove()
+}
+
 /** What the Week view reports; [WeekFlow] does the work. */
 interface WeekActions :
     DayChoiceActions,
-    WaitingActions {
+    WaitingActions,
+    ExpiredActions,
+    MarkActions {
     /** A tap on a day's heading: open it in the Today layout (AC-30). */
     fun openDay(date: LocalDate)
 
@@ -110,9 +139,11 @@ interface WeekActions :
  * a heading (the day's name, number of tasks, load in words and birthdays; a
  * tap opens the day) and its tasks, which move to another day by a long press
  * and a drag, or by "Flyt til …" for a screen reader; the "Venter (n)" line at
- * the bottom while something waits. The waiting list, the day choice, the
- * Anchored ask and the Undo bar go over it. Stateless; shows [state] and
- * reports taps to [actions].
+ * the bottom while something waits, and the "Udløbet (n)" line below it while
+ * something expired (AC-33). A task the planner moved carries its mark while
+ * [WeekState.marks] has it (AC-34). The waiting and expired lists, the open
+ * mark, the day choice, the Anchored ask and the Undo bar go over it.
+ * Stateless; shows [state] and reports taps to [actions].
  */
 @Composable
 fun WeekScreen(
@@ -120,8 +151,17 @@ fun WeekScreen(
     actions: WeekActions,
 ) {
     Box(Modifier.fillMaxSize()) {
-        state.week?.let { week -> Days(week, actions) }
+        state.week?.let { week -> Days(week, state.marks, actions) }
         if (state.waitingOpen) WaitingListView(state.waiting, actions)
+        if (state.expiredOpen) {
+            val today =
+                state.week
+                    ?.days
+                    ?.firstOrNull()
+                    ?.date
+            ExpiredListView(state.expired, state.expiredFilter, today, actions)
+        }
+        state.openMark?.let { mark -> MarkView(mark, actions) }
         state.dayChoice?.let { choice -> DayChoiceView(choice, actions) }
         state.ask?.let { ask -> AskView(ask, actions) }
         state.undo?.let { offer ->
@@ -133,6 +173,7 @@ fun WeekScreen(
 @Composable
 private fun Days(
     week: Week,
+    marks: Map<String, MovedMark>,
     actions: WeekActions,
 ) {
     // Where each day's row is on the screen, so a dragged task knows which day it is dropped on.
@@ -158,7 +199,8 @@ private fun Days(
                 ) {
                     DayHeading(day, actions)
                     day.rows.forEach { row ->
-                        TaskItem(row, dropOn, { dragging -> dragFrom = if (dragging) day.date else null }, actions)
+                        val onDragging = { dragging: Boolean -> dragFrom = if (dragging) day.date else null }
+                        TaskItem(row, marks[row.occurrenceId] != null, dropOn, onDragging, actions)
                     }
                     HorizontalDivider(Modifier.padding(top = 8.dp))
                 }
@@ -166,6 +208,7 @@ private fun Days(
         }
         // At the bottom of the screen, below the days, so it shows without scrolling (Views "Week view").
         if (week.waitingCount > 0) WaitingLine(week.waitingCount, actions)
+        if (week.expiredCount > 0) ExpiredLine(week.expiredCount, actions)
     }
 }
 
@@ -214,11 +257,13 @@ private fun DayHeading(
 
 /**
  * A task in its day's row: after a long press it follows the finger, and dropped on another day's row
- * ([dropOn] finds it) it reports the move; [onDragging] lifts its row above the others meanwhile.
+ * ([dropOn] finds it) it reports the move; [onDragging] lifts its row above the others meanwhile. When the
+ * planner [moved] it, it carries the moved mark (AC-34).
  */
 @Composable
 private fun TaskItem(
     row: TodayRow,
+    moved: Boolean,
     dropOn: (Offset) -> LocalDate?,
     onDragging: (Boolean) -> Unit,
     actions: WeekActions,
@@ -278,6 +323,7 @@ private fun TaskItem(
         if (row.anchored) {
             Icon(painterResource(Res.drawable.ic_anchor), contentDescription = stringResource(Res.string.next_anchored))
         }
+        if (moved) MovedMarkIcon(row.occurrenceId, actions)
     }
 }
 

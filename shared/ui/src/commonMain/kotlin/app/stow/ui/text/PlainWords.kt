@@ -4,9 +4,14 @@ import app.stow.api.AppViewDto
 import app.stow.api.RejectReason
 import app.stow.client.views.ExpiredReasonKind
 import app.stow.client.views.MoveReasonKey
+import app.stow.domain.Priority
+import app.stow.domain.TaskType
 import app.stow.planner.LoadLevel
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.expired_done_by_passed
+import app.stow.ui.resources.expired_filter_done_by_passed
+import app.stow.ui.resources.expired_filter_near_next_repeat
+import app.stow.ui.resources.expired_filter_next_repeat_arrived
 import app.stow.ui.resources.expired_near_next_repeat
 import app.stow.ui.resources.expired_next_repeat_arrived
 import app.stow.ui.resources.load_full
@@ -25,6 +30,14 @@ import app.stow.ui.resources.notice_anchored
 import app.stow.ui.resources.notice_not_applicable
 import app.stow.ui.resources.notice_task_not_found
 import app.stow.ui.resources.notice_too_late
+import app.stow.ui.resources.priority_high
+import app.stow.ui.resources.priority_low
+import app.stow.ui.resources.priority_normal
+import app.stow.ui.resources.task_type_appointment
+import app.stow.ui.resources.task_type_birthday
+import app.stow.ui.resources.task_type_daily_care
+import app.stow.ui.resources.task_type_household
+import app.stow.ui.resources.task_type_other
 import app.stow.ui.resources.view_next
 import app.stow.ui.resources.view_today
 import app.stow.ui.resources.view_week
@@ -67,6 +80,32 @@ fun ExpiredReasonKind.plainWords(): StringResource =
         ExpiredReasonKind.DONE_BY_PASSED -> Res.string.expired_done_by_passed
         ExpiredReasonKind.NEAR_NEXT_REPEAT -> Res.string.expired_near_next_repeat
         ExpiredReasonKind.NEXT_REPEAT_ARRIVED -> Res.string.expired_next_repeat_arrived
+    }
+
+/** A reason as a filter on the expired list (AC-33), without dates. */
+fun ExpiredReasonKind.filterWords(): StringResource =
+    when (this) {
+        ExpiredReasonKind.DONE_BY_PASSED -> Res.string.expired_filter_done_by_passed
+        ExpiredReasonKind.NEAR_NEXT_REPEAT -> Res.string.expired_filter_near_next_repeat
+        ExpiredReasonKind.NEXT_REPEAT_ARRIVED -> Res.string.expired_filter_next_repeat_arrived
+    }
+
+/** A task type in plain words (Tasks "Task types"). */
+fun TaskType.plainWords(): StringResource =
+    when (this) {
+        TaskType.DAILY_CARE -> Res.string.task_type_daily_care
+        TaskType.APPOINTMENT -> Res.string.task_type_appointment
+        TaskType.HOUSEHOLD -> Res.string.task_type_household
+        TaskType.BIRTHDAY -> Res.string.task_type_birthday
+        TaskType.OTHER -> Res.string.task_type_other
+    }
+
+/** A priority in plain words (Tasks "Task fields"). */
+fun Priority.plainWords(): StringResource =
+    when (this) {
+        Priority.LOW -> Res.string.priority_low
+        Priority.NORMAL -> Res.string.priority_normal
+        Priority.HIGH -> Res.string.priority_high
     }
 
 /** The view's name in the bottom bar (AC-21). */

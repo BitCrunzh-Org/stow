@@ -222,4 +222,43 @@
     <string name="waiting_place">Sæt på en dag</string>
     <string name="waiting_let_go">Lad den gå</string>
     <string name="waiting_close">Luk</string>
+
+    <!-- Expired list (AC-33): %1$d is a number, %1$s a date such as 6/12 -->
+    <plurals name="week_expired">
+        <item quantity="one">Udløbet (%1$d)</item>
+        <item quantity="other">Udløbet (%1$d)</item>
+    </plurals>
+    <string name="expired_date">Den %1$s</string>
+    <string name="expired_replan">Planlæg igen</string>
+    <string name="expired_close">Luk</string>
+    <string name="expired_none_match">Ingen opgaver passer til det valgte.</string>
+    <string name="expired_filter_done_by_passed">Senest-dato passeret</string>
+    <string name="expired_filter_near_next_repeat">Aflyst, næste gang var tæt på</string>
+    <string name="expired_filter_next_repeat_arrived">Aflyst, næste gang kom</string>
+    <string name="expired_filter_last_week">Sidste 7 dage</string>
+
+    <!-- Task types and priorities (Tasks "Task types", "Task fields") -->
+    <string name="task_type_daily_care">Daglig omsorg</string>
+    <string name="task_type_appointment">Aftale</string>
+    <string name="task_type_household">Husarbejde</string>
+    <string name="task_type_birthday">Fødselsdag</string>
+    <string name="task_type_other">Andet</string>
+    <string name="priority_low">Lav</string>
+    <string name="priority_normal">Normal</string>
+    <string name="priority_high">Høj</string>
+
+    <!-- Moved mark (AC-34): %1$s is a date such as 16/12 -->
+    <string name="moved_mark">Flyttet af Stow</string>
+    <string name="moved_from">Flyttet hertil fra %1$s</string>
+    <string name="moved_close">Luk</string>
+
+    <!-- Move history (AC-38): %1$s and %2$s are dates such as 16/12 -->
+    <string name="history_moved">Fra %1$s til %2$s</string>
+    <string name="history_to_waiting">Fra %1$s til ventelisten</string>
+    <string name="history_cancelled">Fra %1$s: aflyst</string>
+    <string name="history_expired">Fra %1$s: udløbet</string>
+    <string name="history_by_planner">Flyttet af Stow</string>
+    <string name="history_by_you">Flyttet af dig</string>
+    <string name="history_empty">Opgaven er ikke flyttet endnu.</string>
+    <string name="history_close">Luk</string>
 </resources>
