@@ -159,7 +159,7 @@ private fun QuietScreen(text: StringResource) {
     }
 }
 
-/** The main screen: the shell around the views (AC-21); Week comes in a later task. */
+/** The main screen: the shell around the views (AC-21). */
 @Composable
 private fun MainScreen(
     engine: SyncEngine,
@@ -198,7 +198,7 @@ private fun MainScreen(
             when (view) {
                 AppViewDto.NEXT -> NextRoot(engine, store)
                 AppViewDto.TODAY -> TodayRoot(engine, store, push) { _, _ -> }
-                AppViewDto.WEEK -> Unit
+                AppViewDto.WEEK -> WeekRoot(engine, store, push)
             }
         },
     )

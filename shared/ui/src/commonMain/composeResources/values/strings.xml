@@ -202,4 +202,24 @@
     <string name="push_undone">Opgaverne er tilbage i dag.</string>
     <string name="push_undo_try_again">Det kunne ikke fortrydes lige nu. Prøv igen om lidt.</string>
     <string name="push_undo_too_late">Det er en ny dag, så skubbet kan ikke fortrydes længere.</string>
+
+    <!-- Week view and waiting list (AC-30, AC-31, AC-32): %1$d is a number, %1$s a task title or a date such as 12/12 -->
+    <plurals name="week_task_count">
+        <item quantity="one">%1$d opgave</item>
+        <item quantity="other">%1$d opgaver</item>
+    </plurals>
+    <plurals name="week_waiting">
+        <item quantity="one">Venter (%1$d)</item>
+        <item quantity="other">Venter (%1$d)</item>
+    </plurals>
+    <string name="week_move_to">Flyt til …</string>
+    <string name="week_ask_unanchor">%1$s er forankret. Vil du gøre den fri og flytte den?</string>
+    <string name="week_unanchor_yes">Ja, flyt den</string>
+    <string name="week_unanchor_no">Nej, lad den blive</string>
+    <string name="week_cancel">Annuller</string>
+    <string name="week_back">Tilbage til ugen</string>
+    <string name="waiting_since">Venter siden %1$s</string>
+    <string name="waiting_place">Sæt på en dag</string>
+    <string name="waiting_let_go">Lad den gå</string>
+    <string name="waiting_close">Luk</string>
 </resources>

@@ -120,7 +120,7 @@ to T-37 may be done before the screens that use them.
 - [x] **T-22 Today calendar and load** — list/calendar switch, timeline,
       busy blocks, open strip, tap empty slot to add, load bar. *(AC-26,
       AC-27)* — runs in: CI
-- [ ] **T-23 Week view and waiting list** — rows, tap a day, drag and drop
+- [x] **T-23 Week view and waiting list** — rows, tap a day, drag and drop
       with the Anchored ask, waiting line and list. *(AC-30, AC-31, AC-32)*
       — runs in: CI
 - [ ] **T-24 Expired list, moved mark and history** — expired line, list
