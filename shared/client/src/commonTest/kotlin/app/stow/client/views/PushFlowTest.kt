@@ -53,7 +53,10 @@ import kotlin.time.Duration.Companion.seconds
  *   `data class PushScreen(val text: PushPreviewText, val source: PreviewSource)`.
  * - `sealed interface PushUndo`: `TakenOut` (the push left the queue),
  *   `Sent(val action: Action.UndoMoves)` (the queued undo), `TooLate` (another
- *   day), `NothingToUndo` (no push to undo, or none of its moves known).
+ *   day), `NothingToUndo` (no push made today, or it was already undone),
+ *   `TryAgain` (the push was sent but its moves could not be found yet: offline,
+ *   the sync failed, or the plan does not have them; the push is kept and Undo
+ *   stays).
  * - `class PushFlow(port: PushFlowPort, timeout: Duration = PUSH_PREVIEW_TIMEOUT)`:
  *   - `suspend fun preview(plan: ShownPlan, now: Now): PushScreen`: sends the
  *     queue, then shows the server's preview; the local one
@@ -286,7 +289,7 @@ class PushFlowTest {
         }
 
     @Test
-    fun `AC-29 undo of a sent push that moved nothing queues nothing`() =
+    fun `AC-29 undo of a sent push whose moves the synced plan does not have yet asks to try again`() =
         runTest {
             val port = FakePushPort()
             val flow = PushFlow(port)
@@ -296,7 +299,59 @@ class PushFlowTest {
 
             val undo = flow.undo(plan, TODAY)
 
-            assertEquals(PushUndo.NothingToUndo, undo)
+            assertEquals(PushUndo.TryAgain, undo)
+            assertTrue(flow.canUndo(TODAY))
+            assertEquals(listOf(push), port.queue)
+        }
+
+    @Test
+    fun `AC-29 undo of a sent push while offline asks to try again and keeps Undo`() =
+        runTest {
+            val port = FakePushPort()
+            val flow = PushFlow(port)
+            val push = flow.confirm(plan, afternoon)
+            port.sent(push)
+            port.planAfterSync = null
+
+            val undo = flow.undo(plan, TODAY)
+
+            assertEquals(PushUndo.TryAgain, undo)
+            assertTrue(flow.canUndo(TODAY))
+            assertEquals(listOf(push), port.queue)
+        }
+
+    @Test
+    fun `AC-29 undo retried after an offline attempt sends UndoMoves for the moves of the push`() =
+        runTest {
+            val port = FakePushPort()
+            val flow = PushFlow(port)
+            val push = flow.confirm(plan, afternoon)
+            port.sent(push)
+            port.planAfterSync = null
+            flow.undo(plan, TODAY)
+            port.planAfterSync = plan.copy(moves = listOf(pushMove(41, laundry), pushMove(42, dishes)))
+
+            val retry = flow.undo(plan, TODAY)
+
+            val sent = assertIs<PushUndo.Sent>(retry)
+            assertEquals(listOf(41L, 42L), sent.action.moveIds.sorted())
+            assertEquals(listOf(push, sent.action), port.queue)
+            assertFalse(flow.canUndo(TODAY))
+        }
+
+    @Test
+    fun `AC-29 undo of a sent push asks to try again when the sync fails`() =
+        runTest {
+            val port = FakePushPort()
+            val flow = PushFlow(port)
+            val push = flow.confirm(plan, afternoon)
+            port.sent(push)
+            port.syncFailure = IllegalStateException("sync failed")
+
+            val undo = flow.undo(plan, TODAY)
+
+            assertEquals(PushUndo.TryAgain, undo)
+            assertTrue(flow.canUndo(TODAY))
             assertEquals(listOf(push), port.queue)
         }
 
@@ -355,7 +410,8 @@ class PushFlowTest {
  * works when [sendWorks]; the push preview answers with [preview]. [queue]
  * holds the queued actions with ids `action-1`, `action-2`, …; an action
  * marked [sent] can no longer be taken back. [events] lists "send" and
- * "fetch" in the order they happened.
+ * "fetch" in the order they happened. [syncNow] returns [planAfterSync], or
+ * throws [syncFailure] when one is set.
  */
 private class FakePushPort(
     private val sendWorks: Boolean = true,
@@ -365,6 +421,7 @@ private class FakePushPort(
     val events = mutableListOf<String>()
     val queue = mutableListOf<Action>()
     var planAfterSync: ShownPlan? = null
+    var syncFailure: Throwable? = null
     private val sentIds = mutableSetOf<String>()
     private var nextId = 1
 
@@ -399,5 +456,8 @@ private class FakePushPort(
         return queue.removeAll { it.clientActionId == clientActionId }
     }
 
-    override suspend fun syncNow(): ShownPlan? = planAfterSync
+    override suspend fun syncNow(): ShownPlan? {
+        syncFailure?.let { throw it }
+        return planAfterSync
+    }
 }
