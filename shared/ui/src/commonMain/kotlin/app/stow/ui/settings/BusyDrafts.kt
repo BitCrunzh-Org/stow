@@ -13,8 +13,9 @@ private const val NEW_BUSY_START_HOUR = 8
 private const val NEW_BUSY_END_HOUR = 15
 
 /**
- * Editing busy time (AC-41, AC-50). Busy blocks have no id, so the editor and Remove use the place in the list;
- * a place that is no longer there does nothing. The draft sends nothing until it is saved.
+ * Editing busy time (AC-41, AC-50). Busy blocks have no id, so the editor and Remove follow the block itself:
+ * they look for it in the latest settings at the place it was shown first and, when a pull has moved it,
+ * anywhere else in the list. Other blocks never change. The draft sends nothing until it is saved.
  */
 interface BusyEditing {
     /** Opens a draft for new busy time with setup's school-or-work defaults. */
@@ -30,14 +31,18 @@ interface BusyEditing {
     fun cancelBusy()
 
     /**
-     * Sends the draft in its place (at the end when new, or when its place is gone) and closes it; a draft
+     * Sends the draft in the place of the block it was opened on (at the end when new, or when that block is
+     * gone) and closes it; a draft
      * without a weekday, that does not end after it starts, with a title over 60 characters or with a pause that
      * ends before it starts is not sent, and the state names the problem. The title is sent trimmed, and an
      * empty title as none.
      */
     suspend fun saveBusy()
 
-    /** Removes the busy time at [index] and closes the draft. */
+    /**
+     * Removes the busy time the user meant and closes the draft: the block the open draft was opened on, or
+     * without one the block shown at [index]. When that block is gone, nothing is sent.
+     */
     suspend fun removeBusy(index: Int)
 }
 
@@ -64,7 +69,7 @@ internal class BusyDrafts(
             store.screen.value.settings
                 ?.busy
                 ?.getOrNull(index) ?: return
-        store.screen.update { it.copy(busyDraft = BusyDraft(index, block), problem = null) }
+        store.screen.update { it.copy(busyDraft = BusyDraft(index, block, original = block), problem = null) }
     }
 
     override fun changeDraft(block: BusyBlockDto) {
@@ -87,7 +92,7 @@ internal class BusyDrafts(
         }
         store.change { settings ->
             val busy = settings.busy
-            val index = draft.index?.takeIf { it in busy.indices }
+            val index = draft.original?.let { busy.placeOf(it, draft.index) }
             if (index == null) {
                 settings.copy(busy = busy + block)
             } else {
@@ -98,11 +103,24 @@ internal class BusyDrafts(
     }
 
     override suspend fun removeBusy(index: Int) {
-        if (store.current()?.busy?.getOrNull(index) == null) return
-        store.change { settings -> settings.copy(busy = settings.busy.filterIndexed { i, _ -> i != index }) }
+        val screen = store.screen.value
+        val draft = screen.busyDraft?.takeIf { it.original != null }
+        val meant = draft?.original ?: screen.settings?.busy?.getOrNull(index) ?: return
+        val shownAt = draft?.index ?: index
+        if (store.current()?.busy?.placeOf(meant, shownAt) == null) return
+        store.change { settings ->
+            val place = settings.busy.placeOf(meant, shownAt)
+            if (place == null) settings else settings.copy(busy = settings.busy.filterIndexed { i, _ -> i != place })
+        }
         store.screen.update { it.copy(busyDraft = null) }
     }
 }
+
+/** Where [block] is now: at [shownAt] when it is still there, else its first place by value; null when gone. */
+private fun List<BusyBlockDto>.placeOf(
+    block: BusyBlockDto,
+    shownAt: Int?,
+): Int? = if (shownAt != null && getOrNull(shownAt) == block) shownAt else indexOf(block).takeIf { it >= 0 }
 
 /** The block as it is sent: the title trimmed (empty is no title), energy and rest not below zero. */
 private fun BusyBlockDto.cleaned(): BusyBlockDto =

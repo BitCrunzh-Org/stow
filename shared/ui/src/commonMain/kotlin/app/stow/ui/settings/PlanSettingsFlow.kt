@@ -24,10 +24,15 @@ private const val MAX_SETTING_DAYS = 366
 /** Why a plan-settings change was not sent; each has its own plain Danish sentence. */
 enum class PlanSettingsProblem { NO_DAYS, END_NOT_AFTER_START, TITLE_TOO_LONG, PAUSE_ENDS_BEFORE_START }
 
-/** The busy block in the editor; [index] is its place in the busy list, null for a new block. */
+/**
+ * The busy block in the editor: [block] as edited; [index] is the place in the busy list it was opened from and
+ * [original] the block as it was opened, both null for a new block. Busy blocks have no id, so saving and
+ * removing look for [original] at [index] first and elsewhere in the list after a pull has moved it.
+ */
 data class BusyDraft(
     val index: Int?,
     val block: BusyBlockDto,
+    val original: BusyBlockDto? = null,
 )
 
 /**
