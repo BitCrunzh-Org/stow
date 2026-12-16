@@ -343,9 +343,22 @@ class ScreenReaderLabelTest {
     fun `AC-43 every control in the first-start setup has a screen reader label`() =
         runComposeUiTest {
             var step by mutableStateOf(SetupStep.DAY_LIMITS)
-            show { SetupScreen(SetupState(step = step), {}, {}, {}, {}, { _, _ -> }, {}, {}) }
+            show {
+                SetupScreen(
+                    state = SetupState(step = step),
+                    onEnergy = {},
+                    onTasks = {},
+                    onNext = {},
+                    onToggleDay = {},
+                    onHours = { _, _ -> },
+                    onBusyEnergy = {},
+                    onRestAfter = {},
+                    onSkip = {},
+                    onSave = {},
+                )
+            }
 
-            listOf(SetupStep.DAY_LIMITS, SetupStep.SCHOOL_OR_WORK).forEach {
+            listOf(SetupStep.DAY_LIMITS, SetupStep.SCHOOL_OR_WORK, SetupStep.SCHOOL_OR_WORK_ENERGY).forEach {
                 step = it
                 assertEveryControlIsLabelled("setup step $it")
             }
