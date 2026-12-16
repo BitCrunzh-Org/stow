@@ -159,7 +159,7 @@ to T-37 may be done before the screens that use them.
       there is no room, Anchored refused), server action with the Anchored
       and status guards, move with actor USER and Undo. *(AC-24, AC-47)* —
       runs in: sandbox (with a DB), CI
-- [ ] **T-31a Another day for daily tasks** — a `PostponeToAnotherDay` for
+- [x] **T-31a Another day for daily tasks** — a `PostponeToAnotherDay` for
       a task that repeats every day is applied as a skip of that occurrence
       on the server and in `LocalApply`; Waiting and Missed are refused;
       later-day search starts the day after the occurrence's own day.

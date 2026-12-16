@@ -60,6 +60,20 @@ sealed interface RepeatRule {
 private const val MAX_DAY_OF_MONTH = 31
 
 /**
+ * True when the rule gives an occurrence on every calendar day: [RepeatRule.Daily],
+ * every 1 day, or all seven weekdays. "Another day" on such a task skips that
+ * one time instead (spec 003 AC-24, AC-47; OQ-15 (b) #96).
+ */
+val RepeatRule.coversEveryDay: Boolean
+    get() =
+        when (this) {
+            RepeatRule.Daily -> true
+            is RepeatRule.EveryNDays -> n == 1
+            is RepeatRule.Weekdays -> days.size == DayOfWeek.entries.size
+            else -> false
+        }
+
+/**
  * The task's occurrences dated from [from] to [to], both included, in date
  * order. Each starts Planned and unmoved, at the task's time (none when the
  * task is open for the day).

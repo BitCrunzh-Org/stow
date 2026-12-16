@@ -12,6 +12,7 @@ import app.stow.api.toDto
 import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.TimeMode
+import app.stow.domain.coversEveryDay
 import app.stow.domain.movedTo
 import app.stow.planner.Planner
 import app.stow.server.store.MoveRows
@@ -197,7 +198,9 @@ internal class PlanActions(
      * and Expired ones (AC-47), and also Waiting and Missed ones, which the
      * spec leaves open (#96); a Waiting one is already being placed by the
      * planner. The postpone move is stored with actor USER, as the user
-     * asked for it; moves made to make room stay the planner's.
+     * asked for it; moves made to make room stay the planner's. For a task
+     * that repeats every day it is applied as `MarkSkipped` of that time
+     * instead, after the same guards (OQ-15 (b) #96).
      */
     private fun postponeToAnotherDay(
         accountId: Long,
@@ -212,6 +215,12 @@ internal class PlanActions(
 
                 target.occurrence.status != OccurrenceStatus.PLANNED -> {
                     RejectReason.NOT_APPLICABLE
+                }
+
+                target.task.repeat
+                    .toDomain()
+                    .coversEveryDay -> {
+                    mark(accountId, action.taskId, action.repeatDate, OccurrenceStatus.SKIPPED, at)
                 }
 
                 else -> {
