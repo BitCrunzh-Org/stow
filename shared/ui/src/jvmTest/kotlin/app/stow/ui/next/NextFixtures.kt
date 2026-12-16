@@ -1,0 +1,161 @@
+package app.stow.ui.next
+
+import app.stow.api.Action
+import app.stow.api.CancelNearNextRepeatDto
+import app.stow.api.NextDetailsDto
+import app.stow.api.OccurrenceDto
+import app.stow.api.RepeatRuleDto
+import app.stow.api.TaskDto
+import app.stow.api.ViewSettingsDto
+import app.stow.client.store.ServerCopy
+import app.stow.client.sync.LocalApply
+import app.stow.client.sync.ShownPlan
+import app.stow.domain.IfNotDone
+import app.stow.domain.Now
+import app.stow.domain.OccurrenceStatus
+import app.stow.domain.PreferredTime
+import app.stow.domain.Priority
+import app.stow.domain.TaskType
+import app.stow.domain.TimeMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+
+/**
+ * Plans for the Next view tests (T-20): today is Tuesday 15 December 2026,
+ * no plan settings (grace period 60 minutes). Occurrence ids are
+ * `occ-<name>`, task ids `task-<name>`.
+ */
+object NextFixtures {
+    val TODAY: LocalDate = LocalDate(2026, 12, 15)
+
+    fun at(
+        hour: Int,
+        minute: Int = 0,
+    ): Now = Now(TODAY, LocalTime(hour, minute))
+
+    /** A task open for the day (no time), Normal priority, 2 energy points. */
+    fun openTask(
+        name: String,
+        title: String,
+        repeat: RepeatRuleDto = RepeatRuleDto.None,
+        priority: Priority = Priority.NORMAL,
+    ): TaskDto = task(name, title, time = null, anchored = false, repeat = repeat).copy(priority = priority)
+
+    /** A task at a fixed [time] of day. */
+    fun fixedTask(
+        name: String,
+        title: String,
+        time: LocalTime,
+        anchored: Boolean = false,
+    ): TaskDto = task(name, title, time, anchored, RepeatRuleDto.None)
+
+    fun occurrenceOf(
+        task: TaskDto,
+        status: OccurrenceStatus = OccurrenceStatus.PLANNED,
+    ): OccurrenceDto =
+        OccurrenceDto(
+            id = "occ-" + task.id.removePrefix("task-"),
+            taskId = task.id,
+            repeatDate = TODAY,
+            date = TODAY,
+            time = task.time,
+            status = status,
+            moveCount = 0,
+            handPlaced = false,
+            waitingSince = null,
+            notMoved = false,
+            postponedTo = null,
+        )
+
+    /** The server copy with one Planned occurrence today of each of [tasks]. */
+    fun copyOf(
+        vararg tasks: TaskDto,
+        details: NextDetailsDto = NextDetailsDto(),
+    ): ServerCopy {
+        val occurrences = tasks.map { occurrenceOf(it) }
+        return ServerCopy(tasks.toList(), occurrences, emptyList(), null, ViewSettingsDto(next = details))
+    }
+
+    private fun task(
+        name: String,
+        title: String,
+        time: LocalTime?,
+        anchored: Boolean,
+        repeat: RepeatRuleDto,
+    ): TaskDto =
+        TaskDto(
+            id = "task-$name",
+            title = title,
+            date = TODAY,
+            type = if (time == null) TaskType.HOUSEHOLD else TaskType.APPOINTMENT,
+            timeMode = if (time == null) TimeMode.OPEN_FOR_DAY else TimeMode.FIXED_TIME,
+            time = time,
+            preferredTime = PreferredTime.ANY,
+            durationMinutes = 30,
+            anchored = anchored,
+            priority = Priority.NORMAL,
+            energy = 2,
+            restAfterMinutes = 0,
+            repeat = repeat,
+            cancelNearNextRepeat = CancelNearNextRepeatDto.FollowUser,
+            doneBy = null,
+            autoMoveOff = false,
+            alertHelperAfterMinutes = null,
+            ifNotDone = IfNotDone.NOTHING,
+            private = false,
+            note = null,
+        )
+}
+
+/**
+ * The sync engine as the Next view sees it: a server copy with the unsent
+ * actions applied by [LocalApply] (what `SyncEngine.plan` shows), `enqueue`
+ * giving ids `action-1`, `action-2`, … and `cancel` taking an action back
+ * while [holdOver] is false and the action was held (Done, Skip, Delete).
+ */
+class FakeQueue(
+    private val copy: ServerCopy,
+    private val now: () -> Now,
+) {
+    private val unsent = mutableListOf<Action>()
+    private val shown = MutableStateFlow<ShownPlan?>(LocalApply.shownPlan(copy, emptyList(), now()))
+
+    /** Every action enqueued, in order, also the ones Undo took back. */
+    val enqueued = mutableListOf<Action>()
+
+    /** True once the 5 second hold has passed: Undo can no longer take an action back. */
+    var holdOver = false
+
+    val plan: StateFlow<ShownPlan?> = shown
+
+    val unsentActions: List<Action> get() = unsent.toList()
+
+    suspend fun enqueue(action: Action): Action {
+        val queued = action.withId("action-${enqueued.size + 1}")
+        enqueued += queued
+        unsent += queued
+        shown.value = LocalApply.shownPlan(copy, unsent, now())
+        return queued
+    }
+
+    suspend fun cancel(clientActionId: String): Boolean {
+        val action = unsent.firstOrNull { it.clientActionId == clientActionId } ?: return false
+        val held = action is Action.MarkDone || action is Action.MarkSkipped || action is Action.DeleteTask
+        if (!held || holdOver) return false
+        unsent -= action
+        shown.value = LocalApply.shownPlan(copy, unsent, now())
+        return true
+    }
+
+    private fun Action.withId(id: String): Action =
+        when (this) {
+            is Action.MarkDone -> copy(clientActionId = id)
+            is Action.MarkSkipped -> copy(clientActionId = id)
+            is Action.PostponeReminder -> copy(clientActionId = id)
+            is Action.MoveByHand -> copy(clientActionId = id)
+            is Action.PostponeToAnotherDay -> copy(clientActionId = id)
+            else -> error("The Next view does not send $this")
+        }
+}
