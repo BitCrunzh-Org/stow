@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A calm picture for "Nothing more today" (AC-23): a low sun over soft hills. Drawn for Stow. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="120dp"
+    android:viewportWidth="160"
+    android:viewportHeight="120">
+    <path
+        android:fillColor="#FFF3D9A4"
+        android:pathData="M80,70m-32,0a32,32 0,1 1,64 0a32,32 0,1 1,-64 0" />
+    <path
+        android:fillColor="#FFA8C3B1"
+        android:pathData="M0,84C30,68 54,68 80,80C106,92 130,90 160,76V120H0z" />
+    <path
+        android:fillColor="#FF7FA38D"
+        android:pathData="M0,100C36,88 64,92 92,102C116,110 138,108 160,98V120H0z" />
+</vector>

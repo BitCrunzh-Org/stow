@@ -112,6 +112,38 @@
     <string name="notice_edit_occurrence">En ændring for én gang blev ikke gemt.</string>
     <string name="notice_update_view_settings">En ændring af visningerne blev ikke gemt.</string>
 
+    <!-- Next view (AC-22, AC-23): %1$s is a task title, %1$d a number -->
+    <string name="next_due_today">I dag</string>
+    <string name="next_anchored">Forankret</string>
+    <string name="next_energy">%1$d energipoint</string>
+    <string name="next_then">Derefter: %1$s</string>
+    <string name="next_nothing_more_today">Ikke mere i dag</string>
+    <plurals name="next_done_today">
+        <item quantity="one">%1$d opgave klaret i dag</item>
+        <item quantity="other">%1$d opgaver klaret i dag</item>
+    </plurals>
+    <string name="next_done">Færdig</string>
+    <string name="next_postpone">Udsæt</string>
+
+    <!-- Postpone sheet (AC-24): %1$d is a number of minutes or hours -->
+    <string name="postpone_later_today">Senere i dag</string>
+    <string name="postpone_in_minutes">Om %1$d minutter</string>
+    <plurals name="postpone_in_hours">
+        <item quantity="one">Om %1$d time</item>
+        <item quantity="other">Om %1$d timer</item>
+    </plurals>
+    <string name="postpone_pick_time">Vælg et tidspunkt</string>
+    <string name="postpone_pick_time_ok">Udsæt til det</string>
+    <string name="postpone_pick_time_cancel">Annuller</string>
+    <string name="postpone_another_day">En anden dag</string>
+    <string name="postpone_skip_today">Spring over i dag</string>
+    <string name="postpone_skip">Spring over denne gang</string>
+    <string name="postpone_close">Luk</string>
+    <string name="postpone_time_passed">Det tidspunkt er allerede gået. Vælg et senere tidspunkt.</string>
+
+    <!-- Undo bar (AC-39) -->
+    <string name="undo">Fortryd</string>
+
     <!-- Day load (AC-42; Tasks "Load levels": room left, full, over) -->
     <string name="load_room_left">Plads tilbage</string>
     <string name="load_full">Fuld</string>
