@@ -66,7 +66,7 @@ to T-37 may be done before the screens that use them.
 
 ### View logic (pure, in `shared/client`)
 
-- [ ] **T-11 Next, Postpone choices and view prefs** — which task is next,
+- [x] **T-11 Next, Postpone choices and view prefs** — which task is next,
       "Then:", done count, "Nothing more today"; postpone choices per task
       kind and the action each sends (Another day → `PostponeToAnotherDay`,
       not for Anchored); local snooze for tasks open for the day; detail
