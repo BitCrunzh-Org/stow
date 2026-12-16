@@ -5,6 +5,11 @@
   Danish words from the specs are kept: Udsæt, Udsat, Forankret, Optaget.
 -->
 <resources>
+    <!-- Root screens until the sign-in and setup screens come (T-17; replaced in T-19) -->
+    <string name="root_sign_in">Log ind for at se din plan.</string>
+    <string name="root_waiting">Henter din plan …</string>
+    <string name="root_setup">Lad os sætte din plan op.</string>
+
     <!-- Bottom bar (AC-21) -->
     <string name="view_next">Næste</string>
     <string name="view_today">I dag</string>

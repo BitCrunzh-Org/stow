@@ -1,0 +1,148 @@
+package app.stow.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.stow.api.ViewSettingsDto
+import app.stow.client.auth.SessionManager
+import app.stow.client.auth.SessionState
+import app.stow.client.setup.FirstStart
+import app.stow.client.setup.SetupNeed
+import app.stow.client.store.LocalStore
+import app.stow.client.store.Notice
+import app.stow.client.sync.ShownPlan
+import app.stow.client.sync.SyncEngine
+import app.stow.client.sync.SyncStatus
+import app.stow.ui.nav.RootScreen
+import app.stow.ui.nav.ShellState
+import app.stow.ui.nav.StowShell
+import app.stow.ui.nav.rootScreen
+import app.stow.ui.resources.Res
+import app.stow.ui.resources.root_setup
+import app.stow.ui.resources.root_sign_in
+import app.stow.ui.resources.root_waiting
+import app.stow.ui.theme.StowTheme
+import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.koin.mp.KoinPlatform
+
+/**
+ * The app shells call this with every link the phone opens in the app
+ * (Android intent data, iOS `onOpenURL`; plan 003 `App.kt`, AC-7). Returns
+ * whether it was a sign-in link. Koin must be started first.
+ */
+fun handleOpenedUrl(url: String): Boolean = KoinPlatform.getKoin().get<OpenedLinks>().open(url)
+
+/**
+ * The whole app (plan 003 `App.kt`; AC-2, AC-11): restores the session, then
+ * shows the root screen [rootScreen] picks. While signed in, the sync engine
+ * runs, so the first pull arrives and setup or the plan can follow.
+ */
+@Composable
+fun StowApp() {
+    val session = koinInject<SessionManager>()
+    val engine = koinInject<SyncEngine>()
+    val store = koinInject<LocalStore>()
+    val links = koinInject<OpenedLinks>()
+    val sessionState by session.state.collectAsState()
+    val plan by engine.plan.collectAsState()
+    val openedToken by links.token.collectAsState()
+    var restored by remember { mutableStateOf(false) }
+
+    LaunchedEffect(session) {
+        session.restore()
+        restored = true
+    }
+    LaunchedEffect(openedToken, restored) {
+        // Redeem only after restore, so restore cannot overwrite the redeemed session.
+        if (!restored) return@LaunchedEffect
+        // The answers that need the user (nickname, expired link) get their screens in T-19.
+        openedToken?.let { token ->
+            session.redeem(token)
+            links.taken(token)
+        }
+    }
+    LaunchedEffect(sessionState) {
+        // Runs in this effect's scope, so it stops when the session ends.
+        if (sessionState == SessionState.SIGNED_IN) engine.start(this)
+    }
+    val setup by produceState(SetupNeed.WAIT_FOR_PULL, sessionState, plan) {
+        value = FirstStart(store, engine::enqueue).need()
+    }
+
+    StowTheme {
+        Surface(Modifier.fillMaxSize()) {
+            when (if (restored) rootScreen(sessionState, setup) else RootScreen.WAITING) {
+                RootScreen.SIGN_IN -> QuietScreen(Res.string.root_sign_in)
+                RootScreen.WAITING -> QuietScreen(Res.string.root_waiting)
+                RootScreen.SETUP -> QuietScreen(Res.string.root_setup)
+                RootScreen.MAIN -> MainScreen(engine, store, plan)
+            }
+        }
+    }
+}
+
+/** A calm screen with one line of text; stands in for the sign-in and setup screens until T-19. */
+@Composable
+private fun QuietScreen(text: StringResource) {
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** The main screen: the shell around the views (AC-21); the views come in later tasks. */
+@Composable
+private fun MainScreen(
+    engine: SyncEngine,
+    store: LocalStore,
+    plan: ShownPlan?,
+) {
+    val scope = rememberCoroutineScope()
+    var dismissed by remember { mutableIntStateOf(0) }
+    val status by produceState<SyncStatus>(SyncStatus.Quiet, plan) { value = engine.status() }
+    val notices by produceState(emptyList<Notice>(), plan, dismissed) { value = store.notices() }
+    val zone =
+        plan
+            ?.settings
+            ?.timeZone
+            ?.let { runCatching { TimeZone.of(it) }.getOrNull() }
+            ?: TimeZone.currentSystemDefault()
+    val state =
+        ShellState(
+            settings = plan?.viewSettings ?: ViewSettingsDto(),
+            syncStatus = status,
+            notices = notices,
+            zone = zone,
+        )
+    StowShell(
+        state = state,
+        onAdd = {},
+        onSettings = {},
+        onDismissNotice = { id ->
+            scope.launch {
+                store.dismissNotice(id)
+                dismissed++
+            }
+        },
+        content = {},
+    )
+}
