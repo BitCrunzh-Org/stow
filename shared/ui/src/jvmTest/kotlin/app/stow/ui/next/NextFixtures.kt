@@ -179,6 +179,9 @@ class FakeQueue(
             is Action.UndoMoves -> copy(clientActionId = id)
             is Action.Unanchor -> copy(clientActionId = id)
             is Action.ReplanExpired -> copy(clientActionId = id)
-            else -> error("The Next, Today and Week views do not send $this")
+            is Action.AddTask -> copy(clientActionId = id)
+            is Action.EditTask -> copy(clientActionId = id)
+            is Action.EditOccurrence -> copy(clientActionId = id)
+            else -> error("The Next, Today and Week views and the task sheets do not send $this")
         }
 }

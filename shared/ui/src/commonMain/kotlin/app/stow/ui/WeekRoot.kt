@@ -23,6 +23,7 @@ import app.stow.ui.week.WeekScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import org.koin.compose.koinInject
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -32,13 +33,14 @@ private val WEEK_TICK = 1.minutes
 
 /**
  * The Week view (AC-30 to AC-34) over the engine's plan; a tapped day opens in the Today layout
- * ([TodayRoot] with that day) until the user goes back.
+ * ([TodayRoot] with that day) until the user goes back; an empty slot there goes to [onAddAt] (AC-26).
  */
 @Composable
 internal fun WeekRoot(
     engine: SyncEngine,
     store: LocalStore,
     push: PushScreenFlow,
+    onAddAt: (LocalDate, LocalTime) -> Unit,
 ) {
     val clock = koinInject<Clock>()
     val scope = rememberCoroutineScope()
@@ -56,7 +58,7 @@ internal fun WeekRoot(
     if (openDay == null) {
         WeekScreen(state, actions)
     } else {
-        TodayRoot(engine, store, push, day = openDay, onBack = flow::closeDay) { _, _ -> }
+        TodayRoot(engine, store, push, day = openDay, onBack = flow::closeDay, onAddAt = onAddAt)
     }
 }
 

@@ -295,7 +295,7 @@ class NextFlowTest {
 
     @Test
     fun `AC-24 a picked time that has already passed is refused and nothing is sent`() =
-        runBlocking {
+        runBlocking<Unit> {
             val flow = flowOver(copyOf(dentist))
             flow.refresh()
             flow.openPostpone()
