@@ -1,0 +1,57 @@
+package app.stow.ui.today
+
+import app.stow.client.views.TodayRow
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+
+/**
+ * [TodayActions] that write down every tap in [taps] as a short line, such as
+ * `tick occ-laundry`, `calendar true` or `add 2026-12-15 17:00`, for the
+ * Today screen tests (T-21, T-22).
+ */
+class RecordingTodayActions : TodayActions {
+    val taps = mutableListOf<String>()
+
+    private fun tap(name: String) {
+        taps += name
+    }
+
+    override fun tick(row: TodayRow) = tap("tick ${row.occurrenceId}")
+
+    override fun postpone(row: TodayRow) = tap("postpone ${row.occurrenceId}")
+
+    override fun closePostpone() = tap("close")
+
+    override fun later(minutes: Int) = tap("later $minutes")
+
+    override fun pickTime(time: LocalTime) = tap("pick $time")
+
+    override fun anotherDay() = tap("another day")
+
+    override fun skip() = tap("skip")
+
+    override fun undo() = tap("undo")
+
+    override fun undoGone() = tap("undo gone")
+
+    override fun toggleDone() = tap("toggle done")
+
+    override fun toggleEarlier() = tap("toggle earlier")
+
+    override fun openPush() = tap("open push")
+
+    override fun cancelPush() = tap("cancel push")
+
+    override fun confirmPush() = tap("confirm push")
+
+    override fun undoPush() = tap("undo push")
+
+    override fun pushMessageShown() = tap("message shown")
+
+    override fun showCalendar(shown: Boolean) = tap("calendar $shown")
+
+    override fun addAt(
+        day: LocalDate,
+        time: LocalTime,
+    ) = tap("add $day $time")
+}
