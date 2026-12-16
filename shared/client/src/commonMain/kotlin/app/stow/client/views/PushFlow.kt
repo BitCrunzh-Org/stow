@@ -115,6 +115,9 @@ sealed interface PushUndo {
 
     /** No push to undo, or none of its moves known. */
     data object NothingToUndo : PushUndo
+
+    /** The push was sent but syncing to find its moves failed (offline); it is kept, so Undo can be tried again. */
+    data object SyncFailed : PushUndo
 }
 
 /**
@@ -172,13 +175,16 @@ class PushFlow(
         today: LocalDate,
     ): PushUndo {
         val push = pushed
-        pushed = null
-        return when {
-            push == null -> PushUndo.NothingToUndo
-            push.date != today -> PushUndo.TooLate
-            port.takeBack(push.clientActionId) -> PushUndo.TakenOut
-            else -> undoSent(push, plan)
-        }
+        val result =
+            when {
+                push == null -> PushUndo.NothingToUndo
+                push.date != today -> PushUndo.TooLate
+                port.takeBack(push.clientActionId) -> PushUndo.TakenOut
+                else -> undoSent(push, plan)
+            }
+        // The push is forgotten only once it is settled: a failed sync (or a throw above) keeps it for a retry.
+        if (push != null && result != PushUndo.SyncFailed) pushed = null
+        return result
     }
 
     /** Queues `UndoMoves` for the moves of the sent [push], syncing once when [plan] has none yet. */
@@ -186,7 +192,11 @@ class PushFlow(
         push: Pushed,
         plan: ShownPlan,
     ): PushUndo {
-        val moveIds = push.movesIn(plan).ifEmpty { port.syncNow()?.let(push::movesIn).orEmpty() }
+        var moveIds = push.movesIn(plan)
+        if (moveIds.isEmpty()) {
+            val synced = port.syncNow() ?: return PushUndo.SyncFailed
+            moveIds = push.movesIn(synced)
+        }
         if (moveIds.isEmpty()) return PushUndo.NothingToUndo
         val queued = port.enqueue(Action.UndoMoves(clientActionId = "", moveIds = moveIds))
         return PushUndo.Sent(queued as Action.UndoMoves)
