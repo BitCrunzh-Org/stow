@@ -59,6 +59,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration
 
 /** The hour buttons move school or work by half an hour. */
 private const val HOUR_STEP_MINUTES = 30
@@ -84,7 +85,8 @@ private fun shifted(
 
 /**
  * The first-start setup screens (AC-11): the day limits, then the
- * school-or-work question, which can be skipped. Stateless; [SetupFlow]
+ * school-or-work question, which can be skipped, then how tiring school or
+ * work is and the rest after it. Stateless; [SetupFlow]
  * holds the answers.
  */
 @Composable
@@ -95,6 +97,8 @@ fun SetupScreen(
     onNext: () -> Unit,
     onToggleDay: (DayOfWeek) -> Unit,
     onHours: (LocalTime, LocalTime) -> Unit,
+    onBusyEnergy: (Int) -> Unit,
+    onRestAfter: (Duration) -> Unit,
     onSkip: () -> Unit,
     onSave: () -> Unit,
 ) {
@@ -105,6 +109,7 @@ fun SetupScreen(
         when (state.step) {
             SetupStep.DAY_LIMITS -> DayLimitsStep(state, onEnergy, onTasks, onNext)
             SetupStep.SCHOOL_OR_WORK -> SchoolOrWorkStep(state, onToggleDay, onHours, onSkip, onSave)
+            SetupStep.SCHOOL_OR_WORK_ENERGY -> SchoolOrWorkEnergyStep(state, onBusyEnergy, onRestAfter, onSave)
             SetupStep.DONE -> Body(Res.string.root_waiting)
         }
     }

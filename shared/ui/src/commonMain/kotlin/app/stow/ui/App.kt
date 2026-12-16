@@ -147,6 +147,8 @@ private fun SetupRoot(firstStart: FirstStart) {
         onNext = flow::next,
         onToggleDay = flow::toggleDay,
         onHours = flow::setHours,
+        onBusyEnergy = flow::setBusyEnergy,
+        onRestAfter = flow::setRestAfter,
         onSkip = { scope.launch { flow.skip() } },
         onSave = { scope.launch { flow.save() } },
     )
