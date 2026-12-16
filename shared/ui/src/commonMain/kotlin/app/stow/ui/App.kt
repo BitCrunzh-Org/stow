@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.stow.api.AppViewDto
 import app.stow.api.ViewSettingsDto
 import app.stow.client.auth.SessionManager
 import app.stow.client.auth.SessionState
@@ -29,10 +30,15 @@ import app.stow.client.store.Notice
 import app.stow.client.sync.ShownPlan
 import app.stow.client.sync.SyncEngine
 import app.stow.client.sync.SyncStatus
+import app.stow.domain.Now
 import app.stow.ui.nav.RootScreen
 import app.stow.ui.nav.ShellState
 import app.stow.ui.nav.StowShell
 import app.stow.ui.nav.rootScreen
+import app.stow.ui.next.NextActions
+import app.stow.ui.next.NextFlow
+import app.stow.ui.next.NextScreen
+import app.stow.ui.next.StoredSnoozes
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.root_waiting
 import app.stow.ui.setup.SetupFlow
@@ -40,12 +46,17 @@ import app.stow.ui.setup.SetupScreen
 import app.stow.ui.signin.SignInFlow
 import app.stow.ui.signin.SignInScreen
 import app.stow.ui.theme.StowTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.mp.KoinPlatform
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The app shells call this with every link the phone opens in the app
@@ -150,7 +161,7 @@ private fun QuietScreen(text: StringResource) {
     }
 }
 
-/** The main screen: the shell around the views (AC-21); the views come in later tasks. */
+/** The main screen: the shell around the views (AC-21); Today and Week come in later tasks. */
 @Composable
 private fun MainScreen(
     engine: SyncEngine,
@@ -184,6 +195,76 @@ private fun MainScreen(
                 dismissed++
             }
         },
-        content = {},
+        content = { view ->
+            when (view) {
+                AppViewDto.NEXT -> NextRoot(engine, store)
+                AppViewDto.TODAY, AppViewDto.WEEK -> Unit
+            }
+        },
     )
+}
+
+/** How often Next looks again while it shows, so a fixed-time task becomes Next when it is due (AC-22). */
+private val NEXT_TICK = 1.minutes
+
+/** The Next view (AC-22, AC-23, AC-24, AC-39) over the engine's plan and this phone's snoozes. */
+@Composable
+private fun NextRoot(
+    engine: SyncEngine,
+    store: LocalStore,
+) {
+    val clock = koinInject<Clock>()
+    val scope = rememberCoroutineScope()
+    val flow =
+        remember(engine, store, clock) {
+            val zone = TimeZone.currentSystemDefault()
+            val now = {
+                val local = clock.now().toLocalDateTime(zone)
+                Now(local.date, local.time)
+            }
+            NextFlow(engine.plan, now, engine::enqueue, engine::cancel, StoredSnoozes(store, zone))
+        }
+    LaunchedEffect(flow) { engine.plan.collect { flow.refresh() } }
+    LaunchedEffect(flow) {
+        while (true) {
+            delay(NEXT_TICK)
+            flow.refresh()
+        }
+    }
+    val state by flow.state.collectAsState()
+    val actions =
+        remember(flow) {
+            object : NextActions {
+                override fun done() {
+                    scope.launch { flow.done() }
+                }
+
+                override fun postpone() = flow.openPostpone()
+
+                override fun closePostpone() = flow.closePostpone()
+
+                override fun later(minutes: Int) {
+                    scope.launch { flow.later(minutes) }
+                }
+
+                override fun pickTime(time: LocalTime) {
+                    scope.launch { flow.pickTime(time) }
+                }
+
+                override fun anotherDay() {
+                    scope.launch { flow.anotherDay() }
+                }
+
+                override fun skip() {
+                    scope.launch { flow.skip() }
+                }
+
+                override fun undo() {
+                    scope.launch { flow.undo() }
+                }
+
+                override fun undoGone() = flow.undoGone()
+            }
+        }
+    NextScreen(state, actions)
 }
