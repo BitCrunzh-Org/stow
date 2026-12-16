@@ -33,6 +33,10 @@ import app.stow.ui.resources.notice_too_late
 import app.stow.ui.resources.priority_high
 import app.stow.ui.resources.priority_low
 import app.stow.ui.resources.priority_normal
+import app.stow.ui.resources.settings_problem_no_days
+import app.stow.ui.resources.settings_problem_pause_ends_before_start
+import app.stow.ui.resources.settings_problem_title_too_long
+import app.stow.ui.resources.setup_problem_end_not_after_start
 import app.stow.ui.resources.task_type_appointment
 import app.stow.ui.resources.task_type_birthday
 import app.stow.ui.resources.task_type_daily_care
@@ -41,6 +45,7 @@ import app.stow.ui.resources.task_type_other
 import app.stow.ui.resources.view_next
 import app.stow.ui.resources.view_today
 import app.stow.ui.resources.view_week
+import app.stow.ui.settings.PlanSettingsProblem
 import org.jetbrains.compose.resources.StringResource
 
 /** The notice for a change the server refused (AC-16); the task title is `%1$s`. */
@@ -114,4 +119,13 @@ fun AppViewDto.label(): StringResource =
         AppViewDto.NEXT -> Res.string.view_next
         AppViewDto.TODAY -> Res.string.view_today
         AppViewDto.WEEK -> Res.string.view_week
+    }
+
+/** Why a plan-settings change was not sent (AC-41, AC-42). */
+fun PlanSettingsProblem.plainWords(): StringResource =
+    when (this) {
+        PlanSettingsProblem.NO_DAYS -> Res.string.settings_problem_no_days
+        PlanSettingsProblem.END_NOT_AFTER_START -> Res.string.setup_problem_end_not_after_start
+        PlanSettingsProblem.TITLE_TOO_LONG -> Res.string.settings_problem_title_too_long
+        PlanSettingsProblem.PAUSE_ENDS_BEFORE_START -> Res.string.settings_problem_pause_ends_before_start
     }

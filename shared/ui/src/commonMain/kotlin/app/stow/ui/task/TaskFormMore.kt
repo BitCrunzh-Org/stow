@@ -122,7 +122,7 @@ private fun SeriesFields(
     SwitchRow(Res.string.task_form_private, TaskFormTags.PRIVATE, form.private) { change(form.copy(private = it)) }
 }
 
-private fun PreferredTime.words(): StringResource =
+internal fun PreferredTime.words(): StringResource =
     when (this) {
         PreferredTime.MORNING -> Res.string.task_form_preferred_morning
         PreferredTime.AFTERNOON -> Res.string.task_form_preferred_afternoon
