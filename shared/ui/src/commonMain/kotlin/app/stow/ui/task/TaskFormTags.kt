@@ -1,0 +1,52 @@
+package app.stow.ui.task
+
+import app.stow.client.views.DayChip
+import app.stow.domain.Priority
+import app.stow.domain.TaskType
+
+/** Test tags of the add and edit sheet (AC-36, AC-37, AC-48). */
+object TaskFormTags {
+    const val HEADING = "task-form-heading"
+    const val TITLE = "task-form-title"
+    const val ADD_TIME = "task-form-add-time"
+    const val TIME = "task-form-time"
+    const val CLEAR_TIME = "task-form-clear-time"
+    const val MORE = "task-form-more"
+    const val PREFERRED_TIME = "task-form-preferred-time"
+    const val DURATION = "task-form-duration"
+    const val ANCHORED = "task-form-anchored"
+    const val PRIORITY = "task-form-priority"
+    const val ENERGY = "task-form-energy"
+    const val REST_AFTER = "task-form-rest-after"
+    const val REPEAT = "task-form-repeat"
+    const val CANCEL_NEAR_NEXT_REPEAT = "task-form-cancel-near-next-repeat"
+    const val DONE_BY = "task-form-done-by"
+    const val AUTO_MOVE = "task-form-auto-move"
+    const val PRIVATE = "task-form-private"
+    const val NOTE = "task-form-note"
+    const val SAVE = "task-form-save"
+    const val CLOSE = "task-form-close"
+    const val PROBLEM = "task-form-problem"
+    const val SCOPE_QUESTION = "task-form-scope-question"
+    const val ONLY_THIS_TIME = "task-form-only-this-time"
+    const val ALL_LATER_TIMES = "task-form-all-later-times"
+    const val UNANCHOR_QUESTION = "task-form-unanchor-question"
+    const val UNANCHOR_YES = "task-form-unanchor-yes"
+    const val UNANCHOR_NO = "task-form-unanchor-no"
+
+    /** A title used before, offered while typing. */
+    fun recent(title: String) = "task-form-recent-$title"
+
+    fun day(chip: DayChip) = "task-form-day-${chip.name}"
+
+    fun type(type: TaskType) = "task-form-type-${type.name}"
+
+    fun priority(priority: Priority) = "task-form-priority-${priority.name}"
+
+    fun energy(points: Int) = "task-form-energy-$points"
+
+    fun repeat(kind: RepeatKind) = "task-form-repeat-${kind.name}"
+}
+
+/** The Repeats choices of *Tasks* "Task fields": none, daily, chosen weekdays, every N days, monthly, yearly. */
+enum class RepeatKind { NONE, DAILY, WEEKDAYS, EVERY_N_DAYS, MONTHLY, YEARLY }

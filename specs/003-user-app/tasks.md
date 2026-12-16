@@ -126,7 +126,7 @@ to T-37 may be done before the screens that use them.
 - [x] **T-24 Expired list, moved mark and history** — expired line, list
       and filters, re-plan, moved mark, history with Undo.
       *(AC-33, AC-34, AC-38)* — runs in: CI
-- [ ] **T-25 Add and edit task sheet** — title with keyboard, day chips,
+- [x] **T-25 Add and edit task sheet** — title with keyboard, day chips,
       type icons, Add time, More (all fields but the two helper fields),
       recent titles, edit with "Only this time" / "This and all later
       times". *(AC-36, AC-37 edit)* — runs in: CI

@@ -159,7 +159,7 @@ private fun QuietScreen(text: StringResource) {
     }
 }
 
-/** The main screen: the shell around the views (AC-21). */
+/** The main screen: the shell around the views (AC-21), with the add and edit sheet over it (AC-36). */
 @Composable
 private fun MainScreen(
     engine: SyncEngine,
@@ -168,6 +168,7 @@ private fun MainScreen(
 ) {
     val scope = rememberCoroutineScope()
     val push = rememberPushScreenFlow(engine)
+    val taskForm = rememberTaskFormFlow(engine)
     var dismissed by remember { mutableIntStateOf(0) }
     val status by produceState<SyncStatus>(SyncStatus.Quiet, plan) { value = engine.status() }
     val notices by produceState(emptyList<Notice>(), plan, dismissed) { value = store.notices() }
@@ -184,24 +185,27 @@ private fun MainScreen(
             notices = notices,
             zone = zone,
         )
-    StowShell(
-        state = state,
-        onAdd = {},
-        onSettings = {},
-        onDismissNotice = { id ->
-            scope.launch {
-                store.dismissNotice(id)
-                dismissed++
-            }
-        },
-        content = { view ->
-            when (view) {
-                AppViewDto.NEXT -> NextRoot(engine, store)
-                AppViewDto.TODAY -> TodayRoot(engine, store, push) { _, _ -> }
-                AppViewDto.WEEK -> WeekRoot(engine, store, push)
-            }
-        },
-    )
+    Box(Modifier.fillMaxSize()) {
+        StowShell(
+            state = state,
+            onAdd = taskForm::openAdd,
+            onSettings = {},
+            onDismissNotice = { id ->
+                scope.launch {
+                    store.dismissNotice(id)
+                    dismissed++
+                }
+            },
+            content = { view ->
+                when (view) {
+                    AppViewDto.NEXT -> NextRoot(engine, store)
+                    AppViewDto.TODAY -> TodayRoot(engine, store, push, onAddAt = taskForm::openAddAt)
+                    AppViewDto.WEEK -> WeekRoot(engine, store, push, onAddAt = taskForm::openAddAt)
+                }
+            },
+        )
+        TaskFormRoot(taskForm)
+    }
 }
 
 /** How often Next looks again while it shows, so a fixed-time task becomes Next when it is due (AC-22). */
