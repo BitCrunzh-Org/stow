@@ -53,7 +53,9 @@ import kotlin.time.Duration.Companion.seconds
  *   `data class PushScreen(val text: PushPreviewText, val source: PreviewSource)`.
  * - `sealed interface PushUndo`: `TakenOut` (the push left the queue),
  *   `Sent(val action: Action.UndoMoves)` (the queued undo), `TooLate` (another
- *   day), `NothingToUndo` (no push to undo, or none of its moves known).
+ *   day), `NothingToUndo` (no push to undo, or none of its moves known),
+ *   `SyncFailed` (the push was sent but the sync to find its moves failed; the
+ *   push is kept so Undo can be tried again).
  * - `class PushFlow(port: PushFlowPort, timeout: Duration = PUSH_PREVIEW_TIMEOUT)`:
  *   - `suspend fun preview(plan: ShownPlan, now: Now): PushScreen`: sends the
  *     queue, then shows the server's preview; the local one
@@ -298,6 +300,28 @@ class PushFlowTest {
 
             assertEquals(PushUndo.NothingToUndo, undo)
             assertEquals(listOf(push), port.queue)
+        }
+
+    @Test
+    fun `AC-29 undo of a sent push that cannot sync keeps the push so Undo can be tried again`() =
+        runTest {
+            val port = FakePushPort()
+            val flow = PushFlow(port)
+            val push = flow.confirm(plan, afternoon)
+            port.sent(push)
+
+            val offline = flow.undo(plan, TODAY)
+
+            assertEquals(PushUndo.SyncFailed, offline)
+            assertTrue(flow.canUndo(TODAY))
+            assertEquals(listOf(push), port.queue)
+
+            port.planAfterSync = plan.copy(moves = listOf(pushMove(41, laundry), pushMove(42, dishes)))
+            val retry = flow.undo(plan, TODAY)
+
+            val sent = assertIs<PushUndo.Sent>(retry)
+            assertEquals(listOf(41L, 42L), sent.action.moveIds.sorted())
+            assertFalse(flow.canUndo(TODAY))
         }
 
     @Test
