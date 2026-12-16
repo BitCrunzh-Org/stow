@@ -3,3 +3,8 @@ naming:
   FunctionNaming:
     # Composable functions are named like types (Compose API guidelines).
     ignoreAnnotated: ['Composable']
+
+complexity:
+  LongParameterList:
+    # Stateless screens take one callback per user action (Compose API guidelines).
+    ignoreAnnotated: ['Composable']
