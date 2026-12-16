@@ -5,10 +5,67 @@
   Danish words from the specs are kept: Udsæt, Udsat, Forankret, Optaget.
 -->
 <resources>
-    <!-- Root screens until the sign-in and setup screens come (T-17; replaced in T-19) -->
-    <string name="root_sign_in">Log ind for at se din plan.</string>
+    <!-- Waiting for the first pull (T-17) -->
     <string name="root_waiting">Henter din plan …</string>
-    <string name="root_setup">Lad os sætte din plan op.</string>
+
+    <!-- Sign-in (AC-5, AC-6): nothing here tells whether an address has an account -->
+    <string name="sign_in_title">Log ind</string>
+    <string name="sign_in_email_intro">Skriv din e-mail, så sender vi dig et link til at logge ind med.</string>
+    <string name="sign_in_email_label">E-mail</string>
+    <string name="sign_in_send_link">Send link</string>
+    <string name="sign_in_have_link">Jeg har allerede et link</string>
+    <string name="sign_in_check_mail_title">Tjek din mail</string>
+    <string name="sign_in_check_mail">Vi har sendt en mail med et link. Tryk på linket på denne telefon, eller kopiér det og sæt det ind herunder.</string>
+    <string name="sign_in_paste_label">Link fra mailen</string>
+    <string name="sign_in_paste_send">Log ind</string>
+    <string name="sign_in_other_address">Få et nyt link</string>
+    <string name="sign_in_nickname_title">Hvad vil du kaldes?</string>
+    <string name="sign_in_nickname_intro">Skriv det navn, du gerne vil kaldes. Højst 40 tegn.</string>
+    <string name="sign_in_nickname_label">Kaldenavn</string>
+    <string name="sign_in_nickname_send">Fortsæt</string>
+    <string name="sign_in_link_expired_title">Linket virker ikke længere</string>
+    <string name="sign_in_link_expired">Linket er udløbet eller allerede brugt. Du kan få et nyt.</string>
+    <string name="sign_in_new_link">Send et nyt link</string>
+    <string name="sign_in_problem_invalid_address">Det ligner ikke en e-mailadresse, vi kan sende til. Prøv at skrive den igen.</string>
+    <string name="sign_in_problem_too_many_tries">Der er sendt mange links lige nu. Vent lidt, og prøv så igen.</string>
+    <string name="sign_in_problem_try_later">Vi kan ikke komme i kontakt med Stow lige nu. Prøv igen om lidt.</string>
+    <string name="sign_in_problem_not_a_link">Det ligner ikke linket fra mailen. Kopiér hele linket, og sæt det ind igen.</string>
+    <string name="sign_in_problem_invalid_nickname">Det kaldenavn kan ikke bruges. Skriv et navn på højst 40 tegn.</string>
+
+    <!-- First-start setup (AC-11): %1$d is a number, %1$s a time such as 08:00 -->
+    <string name="setup_day_limits_title">Hvor meget kan du klare på en dag?</string>
+    <string name="setup_day_limits_intro">Det gælder alle ugedage. Du kan altid ændre det senere i indstillingerne.</string>
+    <string name="setup_energy">%1$d energipoint</string>
+    <string name="setup_energy_less">Færre energipoint</string>
+    <string name="setup_energy_more">Flere energipoint</string>
+    <plurals name="setup_tasks">
+        <item quantity="one">%1$d opgave</item>
+        <item quantity="other">%1$d opgaver</item>
+    </plurals>
+    <string name="setup_tasks_less">Færre opgaver</string>
+    <string name="setup_tasks_more">Flere opgaver</string>
+    <string name="setup_next">Næste</string>
+    <string name="setup_school_or_work_question">Går du i skole eller på arbejde? Hvilke dage og hvornår?</string>
+    <string name="setup_school_or_work_hint">Så planlægger Stow ikke opgaver i den tid. Du kan springe over og tilføje det senere.</string>
+    <string name="setup_start">Fra %1$s</string>
+    <string name="setup_start_earlier">Start en halv time før</string>
+    <string name="setup_start_later">Start en halv time senere</string>
+    <string name="setup_end">Til %1$s</string>
+    <string name="setup_end_earlier">Slut en halv time før</string>
+    <string name="setup_end_later">Slut en halv time senere</string>
+    <string name="setup_save">Gem</string>
+    <string name="setup_skip">Spring over</string>
+    <string name="setup_problem_no_days">Vælg mindst én dag, eller spring over.</string>
+    <string name="setup_problem_end_not_after_start">Sluttidspunktet skal ligge efter starttidspunktet.</string>
+
+    <!-- Weekdays -->
+    <string name="day_monday">Mandag</string>
+    <string name="day_tuesday">Tirsdag</string>
+    <string name="day_wednesday">Onsdag</string>
+    <string name="day_thursday">Torsdag</string>
+    <string name="day_friday">Fredag</string>
+    <string name="day_saturday">Lørdag</string>
+    <string name="day_sunday">Søndag</string>
 
     <!-- Bottom bar (AC-21) -->
     <string name="view_next">Næste</string>

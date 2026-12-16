@@ -109,7 +109,7 @@ to T-37 may be done before the screens that use them.
       `onOpenURL`, base URL in `Info.plist`, database file excluded from
       backup. *(AC-3, AC-7 iOS, AC-44 iOS)* — runs in: macOS; *manual* on a
       real iPhone
-- [ ] **T-19 Sign-in and setup screens** — email, check mail, paste link,
+- [x] **T-19 Sign-in and setup screens** — email, check mail, paste link,
       nickname; day limits and school-or-work setup. *(AC-5, AC-6, AC-7,
       AC-11)* — runs in: CI
 - [ ] **T-20 Next view** — task, Done, Postpone sheet, Undo bar, nothing

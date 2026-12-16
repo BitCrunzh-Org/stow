@@ -34,9 +34,11 @@ import app.stow.ui.nav.ShellState
 import app.stow.ui.nav.StowShell
 import app.stow.ui.nav.rootScreen
 import app.stow.ui.resources.Res
-import app.stow.ui.resources.root_setup
-import app.stow.ui.resources.root_sign_in
 import app.stow.ui.resources.root_waiting
+import app.stow.ui.setup.SetupFlow
+import app.stow.ui.setup.SetupScreen
+import app.stow.ui.signin.SignInFlow
+import app.stow.ui.signin.SignInScreen
 import app.stow.ui.theme.StowTheme
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -72,36 +74,75 @@ fun StowApp() {
         session.restore()
         restored = true
     }
+    // A fresh flow after every sign-out, so the sign-in screen starts at the email step again.
+    val signIn =
+        remember(session, sessionState) {
+            SignInFlow(
+                requestLink = session::requestLink,
+                redeem = { token, nickname -> session.redeem(token, nickname) },
+                isSignedIn = { session.state.value == SessionState.SIGNED_IN },
+            )
+        }
     LaunchedEffect(openedToken, restored) {
         // Redeem only after restore, so restore cannot overwrite the redeemed session.
-        if (!restored) return@LaunchedEffect
-        // The answers that need the user (nickname, expired link) get their screens in T-19.
-        openedToken?.let { token ->
-            session.redeem(token)
-            links.taken(token)
-        }
+        if (!restored || openedToken == null) return@LaunchedEffect
+        signIn.redeemOpened(links)
     }
     LaunchedEffect(sessionState) {
         // Runs in this effect's scope, so it stops when the session ends.
         if (sessionState == SessionState.SIGNED_IN) engine.start(this)
     }
+    val firstStart = remember(store, engine) { FirstStart(store, engine::enqueue) }
     val setup by produceState(SetupNeed.WAIT_FOR_PULL, sessionState, plan) {
-        value = FirstStart(store, engine::enqueue).need()
+        value = firstStart.need()
     }
 
     StowTheme {
         Surface(Modifier.fillMaxSize()) {
             when (if (restored) rootScreen(sessionState, setup) else RootScreen.WAITING) {
-                RootScreen.SIGN_IN -> QuietScreen(Res.string.root_sign_in)
+                RootScreen.SIGN_IN -> SignInRoot(signIn)
                 RootScreen.WAITING -> QuietScreen(Res.string.root_waiting)
-                RootScreen.SETUP -> QuietScreen(Res.string.root_setup)
+                RootScreen.SETUP -> SetupRoot(firstStart)
                 RootScreen.MAIN -> MainScreen(engine, store, plan)
             }
         }
     }
 }
 
-/** A calm screen with one line of text; stands in for the sign-in and setup screens until T-19. */
+/** The sign-in screens (AC-5, AC-6) driven by [flow]. */
+@Composable
+private fun SignInRoot(flow: SignInFlow) {
+    val scope = rememberCoroutineScope()
+    val state by flow.state.collectAsState()
+    SignInScreen(
+        state = state,
+        onSendLink = { email -> scope.launch { flow.sendLink(email) } },
+        onHaveLink = flow::haveLink,
+        onPaste = { text -> scope.launch { flow.paste(text) } },
+        onNickname = { nickname -> scope.launch { flow.sendNickname(nickname) } },
+        onNewLink = flow::askForNewLink,
+    )
+}
+
+/** First-start setup (AC-11): its answers go to [firstStart] with the phone's time zone. */
+@Composable
+private fun SetupRoot(firstStart: FirstStart) {
+    val scope = rememberCoroutineScope()
+    val flow = remember(firstStart) { SetupFlow(TimeZone.currentSystemDefault(), firstStart::finish) }
+    val state by flow.state.collectAsState()
+    SetupScreen(
+        state = state,
+        onEnergy = flow::setEnergy,
+        onTasks = flow::setTasks,
+        onNext = flow::next,
+        onToggleDay = flow::toggleDay,
+        onHours = flow::setHours,
+        onSkip = { scope.launch { flow.skip() } },
+        onSave = { scope.launch { flow.save() } },
+    )
+}
+
+/** A calm screen with one line of text, shown while the first pull is on its way. */
 @Composable
 private fun QuietScreen(text: StringResource) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
