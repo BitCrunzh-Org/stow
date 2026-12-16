@@ -1,7 +1,10 @@
 package app.stow.ui.next
 
 import app.stow.api.Action
+import app.stow.api.AppViewDto
 import app.stow.client.sync.ShownPlan
+import app.stow.client.views.MovedMark
+import app.stow.client.views.Moves
 import app.stow.client.views.Next
 import app.stow.client.views.NextTask
 import app.stow.domain.Now
@@ -15,13 +18,16 @@ import kotlinx.datetime.LocalTime
 
 /**
  * What the Next view shows: [next] is null until the plan is loaded; the
- * open Postpone sheet, the Undo bar and a refused choice's [problem].
+ * open Postpone sheet, the Undo bar and a refused choice's [problem]; [marks]
+ * the moved marks by occurrence id, empty while Next's Moved mark detail is
+ * off (AC-34, AC-35).
  */
 data class NextState(
     val next: Next? = null,
     val postpone: PostponeSheet? = null,
     val undo: UndoOffer? = null,
     val problem: NextProblem? = null,
+    val marks: Map<String, MovedMark> = emptyMap(),
 )
 
 /**
@@ -117,6 +123,7 @@ class NextFlow(
     private suspend fun recompute() {
         val current = plan.value
         val next = current?.let { NextTask.of(it, now(), snoozes.snoozes(it)) }
-        shown.update { it.copy(next = next) }
+        val marks = current?.let { Moves.marks(it, AppViewDto.NEXT) }.orEmpty()
+        shown.update { it.copy(next = next, marks = marks) }
     }
 }

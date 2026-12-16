@@ -131,6 +131,7 @@ private fun sampleToday(
         load = LoadLevel.ROOM_LEFT.takeIf { settings.today.dayLoad },
         showPush = false,
         day = SAMPLE_DAY,
+        details = settings.today,
     )
 
 private fun sampleWeek(
@@ -152,5 +153,5 @@ private fun sampleWeek(
                 rows = dayRows,
             )
         }
-    return Week(days = days, waitingCount = 0, expiredCount = 0)
+    return Week(days = days, waitingCount = 0, expiredCount = 0, details = settings.week)
 }

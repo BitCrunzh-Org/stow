@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +39,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import app.stow.api.WeekDetailsDto
 import app.stow.client.views.ExpiredEntry
 import app.stow.client.views.ExpiredFilter
 import app.stow.client.views.MovedMark
@@ -47,10 +47,12 @@ import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
 import app.stow.client.views.Week
 import app.stow.client.views.WeekDay
+import app.stow.domain.Priority
+import app.stow.ui.next.AnchorIcon
+import app.stow.ui.next.PriorityMark
 import app.stow.ui.next.UndoBar
 import app.stow.ui.resources.Res
-import app.stow.ui.resources.ic_anchor
-import app.stow.ui.resources.next_anchored
+import app.stow.ui.resources.next_energy
 import app.stow.ui.resources.week_move_to
 import app.stow.ui.resources.week_task_count
 import app.stow.ui.resources.week_waiting
@@ -59,7 +61,6 @@ import app.stow.ui.text.plainWords
 import app.stow.ui.today.hourMinute
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -205,7 +206,7 @@ private fun Days(
                     DayHeading(day, actions)
                     day.rows.forEach { row ->
                         val onDragging = { dragging: Boolean -> dragFrom = if (dragging) day.date else null }
-                        TaskItem(row, marks[row.occurrenceId] != null, dropOn, onDragging, actions)
+                        TaskItem(row, week.details, marks[row.occurrenceId] != null, dropOn, onDragging, actions)
                     }
                     HorizontalDivider(Modifier.padding(top = 8.dp))
                 }
@@ -268,6 +269,7 @@ private fun DayHeading(
 @Composable
 private fun TaskItem(
     row: TodayRow,
+    details: WeekDetailsDto,
     moved: Boolean,
     dropOn: (Offset) -> LocalDate?,
     onDragging: (Boolean) -> Unit,
@@ -324,22 +326,29 @@ private fun TaskItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        TaskItemContent(row, moved, actions)
+        TaskItemContent(row, details, moved, actions)
     }
 }
 
-/** A task's title, time, anchor and moved mark in its row. */
+/**
+ * A task's title, then the details that are on (AC-35): time, energy, priority mark on a High task and anchor;
+ * the moved mark while the planner [moved] it.
+ */
 @Composable
 private fun RowScope.TaskItemContent(
     row: TodayRow,
+    details: WeekDetailsDto,
     moved: Boolean,
     actions: WeekActions,
 ) {
     Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-    row.time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
-    if (row.anchored) {
-        Icon(painterResource(Res.drawable.ic_anchor), contentDescription = stringResource(Res.string.next_anchored))
+    val time = row.time?.takeIf { details.time }
+    time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
+    if (details.energy) {
+        Text(stringResource(Res.string.next_energy, row.energy), style = MaterialTheme.typography.bodyMedium)
     }
+    if (details.priorityMark && row.priority == Priority.HIGH) PriorityMark(WeekTags.priority(row.occurrenceId))
+    if (details.anchorIcon && row.anchored) AnchorIcon()
     if (moved) MovedMarkIcon(row.occurrenceId, actions)
 }
 

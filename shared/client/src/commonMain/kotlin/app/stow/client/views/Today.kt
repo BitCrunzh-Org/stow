@@ -1,5 +1,6 @@
 package app.stow.client.views
 
+import app.stow.api.TodayDetailsDto
 import app.stow.domain.Priority
 import app.stow.planner.LoadLevel
 import kotlinx.datetime.LocalDate
@@ -25,6 +26,8 @@ import kotlinx.datetime.LocalTime
  *   detail is off or without plan settings.
  * - [showPush]: whether "Push the rest of today" shows.
  * - [day]: the day shown, so a tapped calendar slot adds on that day.
+ * - [details]: the Today view's detail switches (AC-35), the *Views*
+ *   defaults when nothing is synced.
  */
 data class Today(
     val now: TodayRow?,
@@ -37,6 +40,7 @@ data class Today(
     val load: LoadLevel?,
     val showPush: Boolean,
     val day: LocalDate,
+    val details: TodayDetailsDto = TodayDetailsDto(),
 )
 
 /**

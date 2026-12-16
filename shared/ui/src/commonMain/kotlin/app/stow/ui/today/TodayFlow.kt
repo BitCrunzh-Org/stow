@@ -1,7 +1,10 @@
 package app.stow.ui.today
 
 import app.stow.api.Action
+import app.stow.api.AppViewDto
 import app.stow.client.sync.ShownPlan
+import app.stow.client.views.MovedMark
+import app.stow.client.views.Moves
 import app.stow.client.views.NextTask
 import app.stow.client.views.Today
 import app.stow.client.views.TodayModel
@@ -27,7 +30,9 @@ import kotlinx.datetime.LocalTime
  * loaded; whether Done and "Earlier, not marked" are unfolded (both start
  * folded); the open Postpone sheet, the Undo bar and a refused choice's
  * [problem], as in the Next view; [calendarShown] is the list/calendar
- * switch (the list by default), kept while the app runs.
+ * switch (the list by default), kept while the app runs; [marks] the moved
+ * marks by occurrence id, empty while Today's Moved mark detail is off
+ * (AC-34, AC-35).
  */
 data class TodayState(
     val today: Today? = null,
@@ -37,6 +42,7 @@ data class TodayState(
     val undo: UndoOffer? = null,
     val problem: NextProblem? = null,
     val calendarShown: Boolean = false,
+    val marks: Map<String, MovedMark> = emptyMap(),
 )
 
 /**
@@ -158,6 +164,7 @@ class TodayFlow(
                 val next = NextTask.of(it, at, snoozes.snoozes(it))
                 TodayModel.of(it, at, next.task?.occurrenceId, day = day ?: at.date)
             }
-        shown.update { it.copy(today = today) }
+        val marks = current?.let { Moves.marks(it, AppViewDto.TODAY) }.orEmpty()
+        shown.update { it.copy(today = today, marks = marks) }
     }
 }

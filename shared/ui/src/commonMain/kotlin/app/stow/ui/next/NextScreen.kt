@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -24,12 +23,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.stow.api.NextDetailsDto
 import app.stow.client.views.Next
 import app.stow.client.views.TodayRow
+import app.stow.domain.Priority
 import app.stow.ui.resources.Res
-import app.stow.ui.resources.ic_anchor
 import app.stow.ui.resources.img_calm
-import app.stow.ui.resources.next_anchored
 import app.stow.ui.resources.next_done
 import app.stow.ui.resources.next_done_today
 import app.stow.ui.resources.next_due_today
@@ -80,7 +79,7 @@ fun NextScreen(
     Box(Modifier.fillMaxSize()) {
         state.next?.let { next ->
             val task = next.task
-            if (task == null) NothingLeft(next) else TaskShown(next, task, actions)
+            if (task == null) NothingLeft(next) else TaskShown(next, task, task.occurrenceId in state.marks, actions)
         }
         state.undo?.let { offer ->
             UndoBar(offer, NextTags.UNDO, actions::undo, actions::undoGone, Modifier.align(Alignment.BottomCenter))
@@ -93,6 +92,7 @@ fun NextScreen(
 private fun TaskShown(
     next: Next,
     row: TodayRow,
+    moved: Boolean,
     actions: NextActions,
 ) {
     Column(
@@ -104,20 +104,9 @@ private fun TaskShown(
             Modifier.testTag(NextTags.TITLE).semantics { heading() },
             style = MaterialTheme.typography.headlineLarge.copy(fontSize = TITLE_SIZE, lineHeight = TITLE_LINE),
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                row.time?.format(hourMinute) ?: stringResource(Res.string.next_due_today),
-                Modifier.testTag(NextTags.DUE),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            if (row.anchored) {
-                Icon(
-                    painterResource(Res.drawable.ic_anchor),
-                    contentDescription = stringResource(Res.string.next_anchored),
-                    modifier = Modifier.testTag(NextTags.ANCHOR),
-                )
-            }
-        }
+        DueLine(next.details, row, moved)
+        val note = row.note?.takeIf { next.details.taskNote }
+        note?.let { Text(it, Modifier.testTag(NextTags.NOTE), style = MaterialTheme.typography.bodyLarge) }
         if (next.details.energy) {
             Text(
                 stringResource(Res.string.next_energy, row.energy),
@@ -139,6 +128,30 @@ private fun TaskShown(
         OutlinedButton(onClick = actions::postpone, modifier = Modifier.fillMaxWidth().testTag(NextTags.POSTPONE)) {
             Text(stringResource(Res.string.next_postpone))
         }
+    }
+}
+
+/**
+ * The task's time (or "I dag" for a task open for the day) and the marks that are on (AC-35): the time only
+ * while Time is on, the priority mark on a High task, the anchor icon, and the moved mark while the planner
+ * [moved] it.
+ */
+@Composable
+private fun DueLine(
+    details: NextDetailsDto,
+    row: TodayRow,
+    moved: Boolean,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val due =
+            when (val time = row.time) {
+                null -> stringResource(Res.string.next_due_today)
+                else -> time.takeIf { details.time }?.format(hourMinute)
+            }
+        due?.let { Text(it, Modifier.testTag(NextTags.DUE), style = MaterialTheme.typography.titleLarge) }
+        if (details.priorityMark && row.priority == Priority.HIGH) PriorityMark(NextTags.PRIORITY)
+        if (details.anchorIcon && row.anchored) AnchorIcon(Modifier.testTag(NextTags.ANCHOR))
+        if (moved) MovedMarkBadge(Modifier.testTag(NextTags.MOVED_MARK))
     }
 }
 
