@@ -164,4 +164,36 @@
     <string name="expired_done_by_passed">Senest-datoen er passeret</string>
     <string name="expired_near_next_repeat">Aflyst, næste gang er %1$s</string>
     <string name="expired_next_repeat_arrived">Aflyst, fordi næste gang er kommet</string>
+    <!-- Today view (AC-25, AC-40): %1$s is a task title, %1$d a number -->
+    <string name="today_now">Nu</string>
+    <string name="today_at_set_times">På faste tidspunkter</string>
+    <string name="today_any_time">Når som helst i dag</string>
+    <plurals name="today_done">
+        <item quantity="one">Færdige (%1$d)</item>
+        <item quantity="other">Færdige (%1$d)</item>
+    </plurals>
+    <plurals name="today_earlier_not_marked">
+        <item quantity="one">Tidligere, ikke markeret (%1$d)</item>
+        <item quantity="other">Tidligere, ikke markeret (%1$d)</item>
+    </plurals>
+    <string name="today_mark_done">Markér %1$s som færdig</string>
+
+    <!-- Push the rest of today (AC-28, AC-29): %1$d is a number, %1$s a task title or a list of them, %2$s a time -->
+    <string name="today_push">Skub resten af dagen</string>
+    <plurals name="push_moving">
+        <item quantity="one">%1$d opgave flyttes til senere dage.</item>
+        <item quantity="other">%1$d opgaver flyttes til senere dage.</item>
+    </plurals>
+    <string name="push_staying_at">%1$s kl. %2$s</string>
+    <string name="push_list_comma">%1$s, %2$s</string>
+    <string name="push_list_and">%1$s og %2$s</string>
+    <string name="push_staying">%1$s bliver.</string>
+    <string name="push_waiting">Ser på, hvad der kan flyttes …</string>
+    <string name="push_local_preview">Ingen forbindelse lige nu, så telefonen har selv regnet det ud. Det kan ende lidt anderledes.</string>
+    <string name="push_confirm">Skub</string>
+    <string name="push_cancel">Annuller</string>
+    <string name="push_undo">Fortryd skub</string>
+    <string name="push_undone">Opgaverne er tilbage i dag.</string>
+    <string name="push_undo_try_again">Det kunne ikke fortrydes lige nu. Prøv igen om lidt.</string>
+    <string name="push_undo_too_late">Det er en ny dag, så skubbet kan ikke fortrydes længere.</string>
 </resources>

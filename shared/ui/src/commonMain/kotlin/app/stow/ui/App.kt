@@ -30,7 +30,6 @@ import app.stow.client.store.Notice
 import app.stow.client.sync.ShownPlan
 import app.stow.client.sync.SyncEngine
 import app.stow.client.sync.SyncStatus
-import app.stow.domain.Now
 import app.stow.ui.nav.RootScreen
 import app.stow.ui.nav.ShellState
 import app.stow.ui.nav.StowShell
@@ -50,7 +49,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -161,7 +159,7 @@ private fun QuietScreen(text: StringResource) {
     }
 }
 
-/** The main screen: the shell around the views (AC-21); Today and Week come in later tasks. */
+/** The main screen: the shell around the views (AC-21); Week comes in a later task. */
 @Composable
 private fun MainScreen(
     engine: SyncEngine,
@@ -169,6 +167,7 @@ private fun MainScreen(
     plan: ShownPlan?,
 ) {
     val scope = rememberCoroutineScope()
+    val push = rememberPushScreenFlow(engine)
     var dismissed by remember { mutableIntStateOf(0) }
     val status by produceState<SyncStatus>(SyncStatus.Quiet, plan) { value = engine.status() }
     val notices by produceState(emptyList<Notice>(), plan, dismissed) { value = store.notices() }
@@ -198,7 +197,8 @@ private fun MainScreen(
         content = { view ->
             when (view) {
                 AppViewDto.NEXT -> NextRoot(engine, store)
-                AppViewDto.TODAY, AppViewDto.WEEK -> Unit
+                AppViewDto.TODAY -> TodayRoot(engine, store, push)
+                AppViewDto.WEEK -> Unit
             }
         },
     )
@@ -218,11 +218,7 @@ private fun NextRoot(
     val flow =
         remember(engine, store, clock) {
             val zone = TimeZone.currentSystemDefault()
-            val now = {
-                val local = clock.now().toLocalDateTime(zone)
-                Now(local.date, local.time)
-            }
-            NextFlow(engine.plan, now, engine::enqueue, engine::cancel, StoredSnoozes(store, zone))
+            NextFlow(engine.plan, phoneNow(clock), engine::enqueue, engine::cancel, StoredSnoozes(store, zone))
         }
     LaunchedEffect(flow) { engine.plan.collect { flow.refresh() } }
     LaunchedEffect(flow) {

@@ -1,0 +1,136 @@
+package app.stow.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import app.stow.client.net.StowApi
+import app.stow.client.store.LocalStore
+import app.stow.client.sync.SyncEngine
+import app.stow.client.views.PushFlow
+import app.stow.client.views.SyncPushPort
+import app.stow.client.views.TodayRow
+import app.stow.domain.Now
+import app.stow.ui.next.PostponeActions
+import app.stow.ui.next.StoredSnoozes
+import app.stow.ui.today.PushActions
+import app.stow.ui.today.PushScreenFlow
+import app.stow.ui.today.TodayActions
+import app.stow.ui.today.TodayFlow
+import app.stow.ui.today.TodayScreen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.koin.compose.koinInject
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+
+/** How often Today looks again while it shows: Now follows the time, and the push's Undo goes on a new day. */
+private val TODAY_TICK = 1.minutes
+
+/** The phone's local date and time from [clock], in the phone's time zone. */
+internal fun phoneNow(clock: Clock): () -> Now {
+    val zone = TimeZone.currentSystemDefault()
+    return {
+        val local = clock.now().toLocalDateTime(zone)
+        Now(local.date, local.time)
+    }
+}
+
+/**
+ * The push screen's state holder over the engine and the API (AC-28, AC-29).
+ * The main screen keeps it, so the push's Undo lasts the day across view changes.
+ */
+@Composable
+internal fun rememberPushScreenFlow(engine: SyncEngine): PushScreenFlow {
+    val api = koinInject<StowApi>()
+    val clock = koinInject<Clock>()
+    return remember(engine, api, clock) {
+        PushScreenFlow(PushFlow(SyncPushPort(engine, api)), engine.plan, phoneNow(clock))
+    }
+}
+
+/** The Today view (AC-25, AC-28, AC-29, with AC-24 and AC-39) over the engine's plan and this phone's snoozes. */
+@Composable
+internal fun TodayRoot(
+    engine: SyncEngine,
+    store: LocalStore,
+    push: PushScreenFlow,
+) {
+    val clock = koinInject<Clock>()
+    val scope = rememberCoroutineScope()
+    val flow =
+        remember(engine, store, clock) {
+            val snoozes = StoredSnoozes(store, TimeZone.currentSystemDefault())
+            TodayFlow(engine.plan, phoneNow(clock), engine::enqueue, engine::cancel, snoozes)
+        }
+    LaunchedEffect(flow) { engine.plan.collect { flow.refresh() } }
+    LaunchedEffect(flow, push) {
+        while (true) {
+            push.refresh()
+            delay(TODAY_TICK)
+            flow.refresh()
+        }
+    }
+    val state by flow.state.collectAsState()
+    val pushState by push.state.collectAsState()
+    val actions = remember(flow, push) { TodayActionsOf(flow, push) { scope.launch { it() } } }
+    TodayScreen(state, pushState, actions)
+}
+
+/** [TodayActions] onto [flow] and [push]; suspending work goes to [launch]. */
+private class TodayActionsOf(
+    private val flow: TodayFlow,
+    push: PushScreenFlow,
+    private val launch: (suspend () -> Unit) -> Unit,
+) : TodayActions,
+    PostponeActions by PostponeActionsOf(flow, launch),
+    PushActions by PushActionsOf(push, launch) {
+    override fun tick(row: TodayRow) = launch { flow.tick(row) }
+
+    override fun postpone(row: TodayRow) = flow.openPostpone(row)
+
+    override fun undo() = launch { flow.undo() }
+
+    override fun undoGone() = flow.undoGone()
+
+    override fun toggleDone() = flow.toggleDone()
+
+    override fun toggleEarlier() = flow.toggleEarlier()
+}
+
+/** The Postpone sheet's choices onto [flow]. */
+private class PostponeActionsOf(
+    private val flow: TodayFlow,
+    private val launch: (suspend () -> Unit) -> Unit,
+) : PostponeActions {
+    override fun closePostpone() = flow.closePostpone()
+
+    override fun later(minutes: Int) = launch { flow.later(minutes) }
+
+    override fun pickTime(time: LocalTime) = launch { flow.pickTime(time) }
+
+    override fun anotherDay() = launch { flow.anotherDay() }
+
+    override fun skip() = launch { flow.skip() }
+}
+
+/** The push controls and screen onto [push]. */
+private class PushActionsOf(
+    private val push: PushScreenFlow,
+    private val launch: (suspend () -> Unit) -> Unit,
+) : PushActions {
+    override fun openPush() = launch { push.open() }
+
+    override fun cancelPush() = push.cancel()
+
+    override fun confirmPush() = launch { push.confirm() }
+
+    override fun undoPush() = launch { push.undo() }
+
+    override fun pushMessageShown() = push.messageShown()
+}
