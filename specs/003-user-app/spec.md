@@ -235,7 +235,9 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   slot), or a time the user picks (`MoveByHand` to today at that time).
   **Another day**: sends `PostponeToAnotherDay` and Stow re-plans this
   time of the task at once, starting tomorrow (AC-47); not offered for
-  Anchored tasks.
+  Anchored tasks. For a task that repeats every day, this choice reads
+  **Skip today** and sends `MarkSkipped`, because tomorrow's repeat covers
+  it (OQ-15 (b) #96).
   **Skip this time**: `MarkSkipped`. Anchored tasks offer only the 15, 30
   and 60 minute choices and Skip. For a task open for the day, Later today
   keeps it out of Next until the chosen time, on this phone only.
@@ -409,8 +411,13 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   searching from tomorrow: it lands on the first day with room, or on the
   waiting list. Its move is stored with reason `POSTPONED` ("Udsat" in
   plain words) and actor USER, and Undo (`UndoMoves`) brings it back. An
-  Anchored occurrence is refused with `ANCHORED`; Done, Skipped or Expired
-  ones with `NOT_APPLICABLE`. The planner function is pure and
+  Anchored occurrence is refused with `ANCHORED`; any occurrence that is
+  not Planned (Done, Skipped, Expired, Waiting, Missed) with
+  `NOT_APPLICABLE`. An occurrence already on a later day searches from the
+  day after its own day, never earlier. For a task that repeats every day,
+  the server applies the action as a skip of that occurrence (status
+  Skipped, no move), since tomorrow's repeat covers it (OQ-15 (b) #96).
+  The planner function is pure and
   deterministic like the rest of `shared/planner`. *(Views: "Next task
   view" — Postpone, "Another day"; OQ-2 (a) #71; CLAUDE.md "Anchored tasks
   never move")*
@@ -568,5 +575,14 @@ on the issues). OQ-13 is an environment setting, not a spec question.
   settings; (b) keep them blocked and rely on CI for every screen task.
   **Recommended: (a)**; the plan works with (b), but each screen fix then
   needs a CI round.
-  **Open:** the owner was asked (2026-12-12) to allow these hosts in the
-  environment's network settings.
+  **Answered 2026-12-12: (a)** — the owner allowed the hosts.
+- **OQ-14 Sending edge cases** (#91): a single action still too large or any
+  other 4xx is kept and retried with backoff, never dropped; actions without
+  a result stay queued; rejected actions without a task get a notice of
+  their action kind; a rejected edit is named by the stored title.
+  **Answered 2026-12-15: the suggested defaults** (implemented in T-8).
+- **OQ-15 "Another day" for a task that repeats every day** (#96): tomorrow
+  already has its own repeat, so the push rules would cancel it. Options:
+  (a) keep the push rules; (b) skip today, since tomorrow's repeat covers
+  it; (c) move it anyway. **Recommended: (b).**
+  **Answered 2026-12-15: (b)** — AC-24 and AC-47 updated, task T-31a.
