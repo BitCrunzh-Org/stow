@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
+import app.stow.api.AccountDto
 import app.stow.api.Action
 import app.stow.api.ActorDto
 import app.stow.api.MoveTargetDto
@@ -45,6 +46,8 @@ import app.stow.ui.next.NextScreen
 import app.stow.ui.next.NextTags
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.next_anchored
+import app.stow.ui.settings.AccountActions
+import app.stow.ui.settings.AccountState
 import app.stow.ui.settings.PlanSettingsActions
 import app.stow.ui.settings.PlanSettingsFixtures.SETTINGS
 import app.stow.ui.settings.PlanSettingsState
@@ -272,16 +275,20 @@ class ScreenReaderLabelTest {
             assertEveryControlIsLabelled("the history")
         }
 
-    private fun ComposeUiTest.showSettings(planSettings: PlanSettingsState = PlanSettingsState(settings = SETTINGS)) =
-        show {
-            SettingsScreen(
-                views = ViewSettingsState(),
-                viewActions = noActions<ViewSettingsActions>(),
-                planSettings = planSettings,
-                planActions = noActions<PlanSettingsActions>(),
-                onClose = {},
-            )
-        }
+    private fun ComposeUiTest.showSettings(
+        planSettings: PlanSettingsState = PlanSettingsState(settings = SETTINGS),
+        account: AccountState = AccountState(),
+    ) = show {
+        SettingsScreen(
+            views = ViewSettingsState(),
+            viewActions = noActions<ViewSettingsActions>(),
+            planSettings = planSettings,
+            planActions = noActions<PlanSettingsActions>(),
+            account = account,
+            accountActions = noActions<AccountActions>(),
+            onClose = {},
+        )
+    }
 
     @Test
     fun `AC-43 every control in view settings has a screen reader label`() =
@@ -300,6 +307,15 @@ class ScreenReaderLabelTest {
                 onNodeWithTag(SettingsTags.page(page)).performScrollTo().performClick()
                 assertEveryControlIsLabelled("the $page settings page")
             }
+        }
+
+    @Test
+    fun `AC-43 every control on the account settings page has a screen reader label`() =
+        runComposeUiTest {
+            showSettings(account = AccountState(account = AccountDto(email = "kim@example.org", nickname = "Kim")))
+            onNodeWithTag(SettingsTags.page(SettingsPage.ACCOUNT)).performScrollTo().performClick()
+
+            assertEveryControlIsLabelled("the account settings page")
         }
 
     @Test
