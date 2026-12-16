@@ -133,7 +133,7 @@ to T-37 may be done before the screens that use them.
 - [x] **T-26 Task sheet and late marking** — Done, Postpone, Anchor or
       Unanchor, Make private or shared, History, Delete, Undo; "Earlier, not
       marked" group. *(AC-37, AC-39, AC-40)* — runs in: CI
-- [ ] **T-27 View settings** — start view, hidden views, calendar switch,
+- [x] **T-27 View settings** — start view, hidden views, calendar switch,
       detail switches per view with a live preview, saved with
       `UpdateViewSettings`. *(AC-21, AC-35, AC-49 UI)* — runs in: CI
 - [ ] **T-28 Plan settings and account** — day limits, waking hours, busy

@@ -34,6 +34,12 @@ object TodayTags {
     /** The round tick of occurrence [occurrenceId]'s row. */
     fun tick(occurrenceId: String): String = "today-tick-$occurrenceId"
 
+    /** The priority mark in occurrence [occurrenceId]'s row. */
+    fun priority(occurrenceId: String): String = "today-priority-$occurrenceId"
+
+    /** The moved mark in occurrence [occurrenceId]'s row. */
+    fun movedMark(occurrenceId: String): String = "today-moved-mark-$occurrenceId"
+
     /** Skip on occurrence [occurrenceId]'s row in "Earlier, not marked". */
     fun skip(occurrenceId: String): String = "today-skip-$occurrenceId"
 

@@ -44,13 +44,13 @@ import app.stow.ui.resources.next_postpone
 import app.stow.ui.resources.today_any_time
 import app.stow.ui.resources.today_at_set_times
 import app.stow.ui.resources.today_done
+import app.stow.ui.resources.today_done_heading
 import app.stow.ui.resources.today_earlier_not_marked
 import app.stow.ui.resources.today_mark_done
 import app.stow.ui.resources.today_now
 import app.stow.ui.resources.today_skip_earlier
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.format
 import kotlinx.datetime.format.char
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -174,26 +174,31 @@ private fun Groups(
     state: TodayState,
     actions: TodayActions,
 ) {
+    val look = RowLook(today.details, state.marks)
     today.now?.let { row ->
         Heading(stringResource(Res.string.today_now), TodayTags.GROUP_NOW)
-        OpenRow(row, actions)
+        OpenRow(row, look, actions)
     }
     if (today.atSetTimes.isNotEmpty()) {
         Heading(stringResource(Res.string.today_at_set_times), TodayTags.GROUP_AT_SET_TIMES)
-        today.atSetTimes.forEach { OpenRow(it, actions) }
+        today.atSetTimes.forEach { OpenRow(it, look, actions) }
     }
     if (today.anyTime.isNotEmpty()) {
         Heading(stringResource(Res.string.today_any_time), TodayTags.GROUP_ANY_TIME)
-        today.anyTime.forEach { OpenRow(it, actions) }
+        today.anyTime.forEach { OpenRow(it, look, actions) }
     }
     if (today.done.isNotEmpty()) {
         val count = today.done.size
         FoldHeading(
-            pluralStringResource(Res.plurals.today_done, count, count),
+            if (today.details.doneCount) {
+                pluralStringResource(Res.plurals.today_done, count, count)
+            } else {
+                stringResource(Res.string.today_done_heading)
+            },
             TodayTags.GROUP_DONE,
             actions::toggleDone,
         )
-        if (state.doneOpen) today.done.forEach { PlainRow(it) }
+        if (state.doneOpen) today.done.forEach { PlainRow(it, look) }
     }
     if (today.earlierNotMarked.isNotEmpty()) {
         val count = today.earlierNotMarked.size
@@ -202,7 +207,7 @@ private fun Groups(
             TodayTags.GROUP_EARLIER,
             actions::toggleEarlier,
         )
-        if (state.earlierOpen) today.earlierNotMarked.forEach { EarlierRow(it, actions) }
+        if (state.earlierOpen) today.earlierNotMarked.forEach { EarlierRow(it, look, actions) }
     }
 }
 
@@ -245,6 +250,7 @@ private fun FoldHeading(
 @Composable
 private fun OpenRow(
     row: TodayRow,
+    look: RowLook,
     actions: TodayActions,
 ) {
     val postponeLabel = stringResource(Res.string.next_postpone)
@@ -277,13 +283,16 @@ private fun OpenRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Tick(row, actions)
-        RowText(row, Modifier.weight(1f))
+        RowText(row, look)
     }
 }
 
 /** A row in Done: shown only. */
 @Composable
-private fun PlainRow(row: TodayRow) {
+private fun PlainRow(
+    row: TodayRow,
+    look: RowLook,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -293,7 +302,7 @@ private fun PlainRow(row: TodayRow) {
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RowText(row, Modifier.weight(1f))
+        RowText(row, look)
     }
 }
 
@@ -301,6 +310,7 @@ private fun PlainRow(row: TodayRow) {
 @Composable
 private fun EarlierRow(
     row: TodayRow,
+    look: RowLook,
     actions: TodayActions,
 ) {
     Row(
@@ -312,24 +322,13 @@ private fun EarlierRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Tick(row, actions)
-        RowText(row, Modifier.weight(1f))
+        RowText(row, look)
         TextButton(
             onClick = { actions.skipEarlier(row) },
             modifier = Modifier.testTag(TodayTags.skip(row.occurrenceId)),
         ) {
             Text(stringResource(Res.string.today_skip_earlier))
         }
-    }
-}
-
-@Composable
-private fun RowText(
-    row: TodayRow,
-    modifier: Modifier,
-) {
-    Column(modifier) {
-        Text(row.title, style = MaterialTheme.typography.bodyLarge)
-        row.time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
     }
 }
 

@@ -172,6 +172,8 @@
         <item quantity="one">Færdige (%1$d)</item>
         <item quantity="other">Færdige (%1$d)</item>
     </plurals>
+    <!-- The Done heading while the Done count detail is off (AC-35) -->
+    <string name="today_done_heading">Færdige</string>
     <plurals name="today_earlier_not_marked">
         <item quantity="one">Tidligere, ikke markeret (%1$d)</item>
         <item quantity="other">Tidligere, ikke markeret (%1$d)</item>
@@ -252,6 +254,9 @@
     <string name="moved_mark">Flyttet af Stow</string>
     <string name="moved_from">Flyttet hertil fra %1$s</string>
     <string name="moved_close">Luk</string>
+
+    <!-- Priority mark on a High priority task (AC-35) -->
+    <string name="priority_mark_high">Høj prioritet</string>
 
     <!-- Move history (AC-38): %1$s and %2$s are dates such as 16/12 -->
     <string name="history_moved">Fra %1$s til %2$s</string>

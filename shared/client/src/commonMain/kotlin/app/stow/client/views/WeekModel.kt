@@ -1,6 +1,7 @@
 package app.stow.client.views
 
 import app.stow.api.Action
+import app.stow.api.WeekDetailsDto
 import app.stow.client.sync.ShownPlan
 import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
@@ -17,12 +18,14 @@ private const val WEEK_DAYS = 7
 /**
  * What the Week view shows (spec 003 AC-30, AC-32, AC-33): [days] from today
  * on, and the counts of the Waiting and Expired lines; a line is hidden when
- * its count is 0.
+ * its count is 0. [details] are the Week view's detail switches (AC-35), the
+ * *Views* defaults when nothing is synced.
  */
 data class Week(
     val days: List<WeekDay>,
     val waitingCount: Int,
     val expiredCount: Int,
+    val details: WeekDetailsDto = WeekDetailsDto(),
 )
 
 /**
@@ -80,7 +83,7 @@ object WeekModel {
         plan: ShownPlan,
         now: Now,
     ): Week {
-        val details = plan.viewSettings?.week
+        val details = ViewPrefs.of(plan.viewSettings).week
         val tasksById = plan.tasks.associateBy { it.id }
         val days =
             (0 until WEEK_DAYS).map { offset ->
@@ -90,13 +93,13 @@ object WeekModel {
                 WeekDay(
                     date = date,
                     dayOfWeek = date.dayOfWeek,
-                    taskCount = if (details?.tasksPerDay != false) rows.size else null,
-                    load = if (details?.dayLoad != false) TodayLoad.of(plan, now, date) else null,
+                    taskCount = if (details.tasksPerDay) rows.size else null,
+                    load = if (details.dayLoad) TodayLoad.of(plan, now, date) else null,
                     birthdays = rows.filter { tasksById[it.taskId]?.type == TaskType.BIRTHDAY }.map { it.title },
                     rows = rows,
                 )
             }
-        return Week(days, Lists.waiting(plan).size, Lists.expired(plan, now).size)
+        return Week(days, Lists.waiting(plan).size, Lists.expired(plan, now).size, details)
     }
 
     /**

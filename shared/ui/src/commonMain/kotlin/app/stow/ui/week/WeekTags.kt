@@ -50,6 +50,9 @@ object WeekTags :
     /** [date] in the day choice. */
     fun choose(date: LocalDate): String = "week-choose-$date"
 
+    /** The priority mark on occurrence [occurrenceId] in its day's row. */
+    fun priority(occurrenceId: String): String = "week-priority-$occurrenceId"
+
     /** The moved mark on occurrence [occurrenceId] in its day's row. */
     fun movedMark(occurrenceId: String): String = "week-moved-mark-$occurrenceId"
 }

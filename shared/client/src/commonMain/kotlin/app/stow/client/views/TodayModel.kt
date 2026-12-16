@@ -56,6 +56,7 @@ object TodayModel {
             load = if (viewSettings?.today?.dayLoad == true) TodayLoad.of(plan, now, day) else null,
             showPush = isToday && planned.any { !it.anchored },
             day = day,
+            details = ViewPrefs.of(viewSettings).today,
         )
     }
 

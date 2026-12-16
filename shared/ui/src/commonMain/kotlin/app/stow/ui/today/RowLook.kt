@@ -1,0 +1,60 @@
+package app.stow.ui.today
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import app.stow.api.TodayDetailsDto
+import app.stow.client.views.MovedMark
+import app.stow.client.views.TodayRow
+import app.stow.domain.Priority
+import app.stow.ui.next.AnchorIcon
+import app.stow.ui.next.MovedMarkBadge
+import app.stow.ui.next.PriorityMark
+import app.stow.ui.resources.Res
+import app.stow.ui.resources.next_energy
+import kotlinx.datetime.format
+import org.jetbrains.compose.resources.stringResource
+
+/** What a Today row shows besides its title (AC-35): the view's detail switches and its moved marks. */
+internal data class RowLook(
+    val details: TodayDetailsDto,
+    val marks: Map<String, MovedMark>,
+)
+
+/**
+ * A task's title with the priority mark on a High task and the anchor icon, then its time, energy and note,
+ * each only while its detail is on (AC-35); the moved mark after it while the planner moved it (AC-34).
+ */
+@Composable
+internal fun RowScope.RowText(
+    row: TodayRow,
+    look: RowLook,
+) {
+    val details = look.details
+    Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(row.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
+            val high = row.priority == Priority.HIGH
+            if (details.priorityMark && high) PriorityMark(TodayTags.priority(row.occurrenceId))
+            if (details.anchorIcon && row.anchored) AnchorIcon()
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val time = row.time?.takeIf { details.time }
+            time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
+            if (details.energy) {
+                Text(stringResource(Res.string.next_energy, row.energy), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        val note = row.note?.takeIf { details.taskNote }
+        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    }
+    if (row.occurrenceId in look.marks) MovedMarkBadge(Modifier.testTag(TodayTags.movedMark(row.occurrenceId)))
+}
