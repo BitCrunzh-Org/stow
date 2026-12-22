@@ -75,8 +75,9 @@ import kotlin.test.assertTrue
  *   (group headings; Done and Earlier fold on a tap), `fun row(occurrenceId)`, `fun tick(occurrenceId)`,
  *   `UNDO`, `PUSH`, `PUSH_LOADING`, `PUSH_MOVING`, `PUSH_STAYING`, `PUSH_SOURCE_LOCAL`, `PUSH_CONFIRM`,
  *   `PUSH_CANCEL`, `PUSH_UNDO`, `PUSH_MESSAGE`. The Postpone sheet keeps the `NextTags` of the Next view.
- * - Danish strings: `today_with_time` ("Nu og senere", T-27d), `today_any_time`, plurals `today_done` ("Færdige (%1$d)")
- *   and `today_earlier_not_marked` ("Tidligere (%1$d)", T-27d), `today_mark_done` ("%1$s" is the title; the tick's label),
+ * - Danish strings: `today_with_time` ("Nu og senere", T-27d), `today_any_time`,
+ *   plurals `today_done` ("Færdige (%1$d)") and `today_earlier_not_marked` ("Tidligere (%1$d)", T-27d),
+ *   `today_mark_done` ("%1$s" is the title; the tick's label),
  *   `today_push`, plurals `push_moving` ("%1$d opgaver flyttes til senere dage."), `push_local_preview`,
  *   `push_confirm`, `push_cancel`, `push_undo`, `push_undone` (TakenOut and Sent), `push_undo_try_again`,
  *   `push_undo_too_late`; `next_postpone` ("Udsæt") labels the row's Postpone action.
