@@ -250,14 +250,16 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
 
 ### Today view
 
-- **AC-25** The list groups today's tasks, top to bottom, as Earlier, not
-  marked (AC-40), With a time ("Med tidspunkt": every task with a time
-  today, including the one happening now, in time order), Any time today
+- **AC-25** The list groups today's tasks, top to bottom, as Earlier
+  ("Tidligere", AC-40), Now and later ("Nu og senere": every task with a
+  time today, including the one happening now, in time order), Any time today
   (priority, then planned order) and Done, folded with a count such as
   "Done (4)". A folded group shows that it can be opened (an arrow next to
   its heading) and opens or closes on a tap, so its tasks can be seen. Each
   row has a round tick that marks it done; swiping a row shows Postpone
-  (AC-24). *(Views: "Today view" — List; owner's feedback 2026-12-22)*
+  (AC-24). The group names "Tidligere" and "Nu og senere" were chosen by
+  the owner on 2026-12-22. *(Views: "Today view" — List; owner's feedback
+  2026-12-22)*
 - **AC-26** A switch at the top changes between list (default) and
   calendar; the calendar can be turned off in settings. The calendar is a
   timeline of today's waking hours with busy time as grey blocks, their
@@ -372,7 +374,8 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   across an app restart. *(Views: "Undo")*
 - **AC-40** Undone occurrences from up to the late-marking limit back
   (default 7 days: Missed, Not moved, or still Planned on a past day) show
-  in a folded "Earlier, not marked (n)" group at the top of Today (before
+  in a folded "Tidligere (n)" group, closed when Today opens, at the top
+  of Today (before
   the tasks with a time, since they come first in time; changed by the
   owner 2026-12-22),
   hidden when empty, and can be marked done or skipped. A `TOO_LATE`

@@ -39,7 +39,7 @@ private const val FOLDED_ARROW_DEGREES = -90f
 
 /**
  * The list's groups, top to bottom (AC-25, AC-40 as changed 2026-12-22): "Earlier, not marked" (folded),
- * "Med tidspunkt" (every task with a time, the one happening now included, with the busy rows among them
+ * "Nu og senere" (every task with a time, the one happening now included, with the busy rows among them
  * while Busy time is on, AC-35), Any time today and Done (folded). An empty group has no heading.
  */
 @Composable

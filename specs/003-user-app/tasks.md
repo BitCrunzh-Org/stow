@@ -229,3 +229,7 @@ to T-37 may be done before the screens that use them.
       show an arrow and open or close on a tap; Week: days clearly separated
       and day headings clearly different from task titles. *(AC-25, AC-30,
       AC-40)* — runs in: CI
+- [x] **T-27d Today group names** — the owner's names: "Tidligere (n)"
+      for Earlier, not marked and "Nu og senere" for the group with a
+      time (Compose resources; Earlier stays closed when Today opens).
+      *(AC-25, AC-40)* — runs in: CI
