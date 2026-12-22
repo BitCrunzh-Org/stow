@@ -112,18 +112,20 @@ Stow on his own phones for a day without opening the app to be reminded.
   for the day that is still Planned that day and has no own reminder also
   gets one notification of its own, with Done and Postpone, in a free
   30-minute slot of that day. A slot is free when no fixed-time task, busy
-  time, the rest after them (the task's own `restAfter` and the busy
-  block's `restAfter`, as the planner uses them), and no other of these
+  time, the rest after them (the task's own `restAfter` and the busy block's
+  `restAfter`, as the planner uses them), and no other of these
   notifications, takes it. Slots are given out from the daily bundle time
-  onward, within waking hours, whatever the time is now, so a task keeps
-  its slot through the day; a slot that has already passed is not
-  scheduled again (no later slot is given instead), so each task rings at
-  most once. Turning the setting on mid-day therefore only gives
-  notifications to tasks whose slot is still ahead. Tasks with a higher task priority (High, Normal, Low) get the
-  earlier slots; tasks of the same priority keep the planner's order. A task that
-  finds no free slot that day gets no notification of its own (the bundle
-  still counts it). Ids stay stable as in AC-8. *(Owner, 2026-12-22;
-  OQ-4)*
+  onward, within waking hours, whatever the time is now, so a task keeps its
+  slot through the day; a slot that has already passed is not scheduled
+  again (no later slot is given instead), so each task rings at most once.
+  Turning the setting on mid-day therefore only gives notifications to tasks
+  whose slot is still ahead. When tasks change during the day, the slots are
+  worked out again in the same way, so other tasks' slots can shift; a slot
+  that has passed is still never given again. Tasks with a higher task
+  priority (High, Normal, Low) get the earlier slots; tasks of the same
+  priority keep the planner's order. A task that finds no free slot that day
+  gets no notification of its own (the bundle still counts it). Ids stay
+  stable as in AC-8. *(Owner, 2026-12-22; OQ-4)*
 - **AC-5** Apart from fixed-time tasks the user placed outside them, no
   notification falls outside waking hours: one that would is moved to the
   start of the next waking hours that day, or dropped if that is past its
