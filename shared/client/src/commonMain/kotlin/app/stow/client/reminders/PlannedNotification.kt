@@ -20,7 +20,8 @@ enum class NotificationAction { DONE, POSTPONE, OPEN }
  * [kind] and the repeat number only, so it stays the same while the plan does
  * and does not depend on now or on the notification's place in the list.
  * [occurrenceId] is null for the daily bundle; [count] is the bundle's number
- * of tasks and null for every other kind. Holds no task text.
+ * of tasks and null for every other kind. [textKey] says which kind of text
+ * the notification shows; it holds no task text.
  */
 data class PlannedNotification(
     val id: String,
@@ -29,4 +30,5 @@ data class PlannedNotification(
     val actions: List<NotificationAction>,
     val occurrenceId: String?,
     val count: Int? = null,
+    val textKey: NotificationTextKey,
 )
