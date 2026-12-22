@@ -368,8 +368,8 @@ class LocalStoreCheckInsTest {
 
     @Test
     fun `AC-20 AnswerCheckIn has its own action kind`() {
-        val kind = Action.AnswerCheckIn("a", CheckInKind.DAY_FEELING, null, MONDAY, CheckInAnswer.AS_PLANNED).kind
+        val action: Action = Action.AnswerCheckIn("a", CheckInKind.DAY_FEELING, null, MONDAY, CheckInAnswer.AS_PLANNED)
 
-        assertEquals(ActionKind.ANSWER_CHECK_IN, kind)
+        assertEquals(ActionKind.ANSWER_CHECK_IN, action.kind)
     }
 }
