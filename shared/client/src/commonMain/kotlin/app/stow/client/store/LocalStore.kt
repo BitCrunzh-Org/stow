@@ -2,10 +2,13 @@ package app.stow.client.store
 
 import app.stow.api.Action
 import app.stow.api.ChangeFeed
+import app.stow.api.CheckInDto
 import app.stow.api.MoveDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PlanSettingsDto
 import app.stow.api.RejectReason
+import app.stow.api.ReminderSettingsDto
+import app.stow.api.SignalDto
 import app.stow.api.TaskDto
 import app.stow.api.ViewSettingsDto
 import kotlinx.datetime.LocalDate
@@ -17,7 +20,10 @@ enum class FeedKind { SNAPSHOT, CHANGES }
 /**
  * The phone's copy of the user's plan as the server last sent it (AC-12).
  * [viewSettings] (spec 003 AC-49) are null until a feed has carried them; the
- * views use the defaults then (T-11).
+ * views use the defaults then (T-11). [reminderSettings] (spec 004 AC-3)
+ * follow the same rule. [checkIns] are the answered and dismissed check-ins,
+ * one per kind, task and day (spec 004 AC-20); [signals] the planner's
+ * signals the feed sent (spec 004 AC-18).
  */
 data class ServerCopy(
     val tasks: List<TaskDto>,
@@ -25,6 +31,9 @@ data class ServerCopy(
     val moves: List<MoveDto>,
     val settings: PlanSettingsDto?,
     val viewSettings: ViewSettingsDto? = null,
+    val reminderSettings: ReminderSettingsDto? = null,
+    val checkIns: List<CheckInDto> = emptyList(),
+    val signals: List<SignalDto> = emptyList(),
 )
 
 /** The feed cursor (null: the next pull asks for the full plan), the last pull time and the signed-in account. */
@@ -80,10 +89,12 @@ interface LocalStore {
 
     /**
      * Stores [feed] in one transaction (AC-15). A [FeedKind.SNAPSHOT] replaces
-     * the whole server copy (no view settings when the feed has none);
-     * [FeedKind.CHANGES] upserts rows, keeps the stored plan and view settings
-     * when the feed has none, and applies the tombstones (a `SETTINGS`
-     * tombstone deletes the plan settings only). Both advance
+     * the whole server copy (no view or reminder settings when the feed has
+     * none); [FeedKind.CHANGES] upserts rows (a check-in replaces the one
+     * stored for its kind, task and day; a signal is kept once), keeps the
+     * stored plan, view and reminder settings when the feed has none, and
+     * applies the tombstones (a `SETTINGS` tombstone deletes the plan
+     * settings only; check-ins and signals get none). Both advance
      * the cursor and set the last pull time to [pulledAt]. In the same
      * transaction the applied actions ([appliedActions]) are deleted: the
      * caller makes sure no action is marked applied while a pull is on its
