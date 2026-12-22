@@ -321,8 +321,9 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   hidden views and the calendar switch are kept on the server (AC-49), so
   they follow the user to a new phone. Where the *Views* table has a switch
   but does not say what the detail looks like (OQ-18 #121):
-  - Week "Done count": each day row up to and including today shows done of
-    planned tasks for that day ("3 af 5"); future days show none.
+  - Week has no "Done count" switch: the owner left it out on 2026-12-22 to
+    keep Week simple (it may come back after trial feedback). Today's done
+    count stays as it is (the number of tasks done today).
   - Week "Busy time": each day row shows that day's busy blocks as time
     ranges only ("Optaget 8–15"), without titles.
   - Today "Busy time" in the list layout: each busy block is a row at its
@@ -618,7 +619,8 @@ on the issues). OQ-13 is an environment setting, not a spec question.
   T-19a.
 - **OQ-18 What some detail switches show** (#121): Week done count, Week
   busy time, Today list busy time, the priority mark, and Next with Time
-  off. **Proposed defaults (2026-12-22, owner to confirm in the spec-change
-  PR):** done of planned on each day up to today; busy time ranges without
+  off. **Owner decided 2026-12-22:** no Done count switch in Week. **Proposed
+  defaults (2026-12-22, owner to confirm in the spec-change PR):** busy
+  time ranges without
   titles in Week; busy rows with titles in the Today list; a mark on High
   only; Time off hides only the clock time. Written into AC-35; task T-27a.
