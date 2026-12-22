@@ -229,3 +229,8 @@ to T-37 may be done before the screens that use them.
       show an arrow and open or close on a tap; Week: days clearly separated
       and day headings clearly different from task titles. *(AC-25, AC-30,
       AC-40)* — runs in: CI
+- [ ] **T-27c Type icons in the views** — a "Vis ikoner" switch for Next,
+      Today and Week (off by default, last field of each view's details
+      in `shared/api`, old settings read as off); when on, the task's type
+      icon shows in front of its title in each view and in the settings
+      preview, hidden from screen readers. *(AC-35)* — runs in: CI

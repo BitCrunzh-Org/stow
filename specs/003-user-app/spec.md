@@ -339,8 +339,16 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
     label "Høj prioritet"; Normal and Low get no mark.
   - Next with "Time" off: only the clock time goes; "I dag" on a task that
     is open for the day stays.
+  - "Type icon" (owner, 2026-12-22; proposed default): Next, Today and
+    Week each get a "Vis ikoner" switch, off by default. When it is on,
+    each task shows its type icon (the same five icons as the add sheet,
+    AC-36) in front of its title. The icon is decorative: screen readers
+    skip it, so the title is not read twice. The switch is kept on the
+    server with the other switches; settings saved before it existed read
+    it as off. Pictograms chosen per task (ARASAAC) are still later
+    (design §2, "Left for later").
   *(Views: "Detail settings", "Navigation"; decided question 7; OQ-7 (b)
-  #76; OQ-18 #121)*
+  #76; OQ-18 #121; owner 2026-12-22 type icons)*
 
 ### Tasks
 
