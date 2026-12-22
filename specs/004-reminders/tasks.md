@@ -1,0 +1,76 @@
+# 004 — Tasks
+
+Each task is one PR (aim for under ~400 changed lines). Test-writer first,
+then implementer. **Runs in**: *sandbox*, *CI*, *macOS*, *manual* as in
+slice 003. Tasks marked **needs OQ-n** wait for that answer.
+
+### Domain, API and server
+
+- [ ] **T-1 Reminder fields on tasks** — `RemindBefore`, `Task.remindBefore`,
+      `Task.ownReminder` (open for the day only), override field; DTOs with
+      defaults; planner keeps them on moves; server migration `V6`, actions
+      and feed. *(AC-1)* — runs in: sandbox (with a DB), CI
+- [ ] **T-2 Reminder settings and follow-up level on the server** —
+      `ReminderSettings`, `UpdateReminderSettings`, table, feed, defaults for
+      new and existing accounts (migration `V7`, part 1). *(AC-3)* — runs
+      in: sandbox (with a DB), CI
+- [ ] **T-3 Check-in answers on the server** — `CheckIn`, `AnswerCheckIn`
+      (idempotent per key), table (migration `V7`, part 2), feed; the feed
+      sends `KEEPS_SLIDING` signals to the phone. *(AC-17 … AC-20)* —
+      **needs OQ-2** — runs in: sandbox (with a DB), CI
+- [ ] **T-4 Client store and sync for the new data** — Stow.sq columns and
+      tables for reminder fields, reminder settings, check-ins and signals;
+      `applyFeed`; `LocalApply` for the new actions. *(AC-1, AC-3, AC-20)* —
+      runs in: sandbox
+
+### Planning the notifications
+
+- [ ] **T-5 Reminder planning** — `planReminders` for fixed-time, gentle
+      repeats, daily bundle, own reminders, birthdays; status filter;
+      48 h / 50 cap; stable ids. *(AC-4, AC-8)* — **needs OQ-3** — runs in:
+      sandbox
+- [ ] **T-6 Waking hours, postpone and snooze in planning** — *(AC-5, AC-6)*
+      — runs in: sandbox
+- [ ] **T-7 Notification text** — lock-screen rules, private text, hidden
+      titles, `NotificationText` in `shared/ui` from resources. *(AC-7,
+      AC-23)* — runs in: sandbox
+- [ ] **T-8 ReminderSync and NotificationAnswers** — reschedule triggers,
+      stale cancel; Done/Postpone/Snooze into the queue. *(AC-9, AC-13,
+      AC-14, AC-22)* — runs in: sandbox
+
+### Check-ins
+
+- [ ] **T-9 Morning note and check-in logic** — `MorningNote`, `CheckIns`
+      by follow-up level. *(AC-16 … AC-20)* — runs in: sandbox
+- [ ] **T-10 Check-in cards and screens** — Today cards, the appointment
+      question with the follow-up task offer, keeps sliding (Keep, Make
+      smaller, Let it go), end-of-day question. *(AC-17 … AC-19, AC-23)* —
+      runs in: sandbox
+
+### Screens
+
+- [ ] **T-11 Reminder fields in the task form** *(AC-2, AC-23)* — runs in:
+      sandbox
+- [ ] **T-12 Reminders and Follow-up settings pages** *(AC-3, AC-10
+      fallback note, AC-23)* — runs in: sandbox
+
+### Platforms
+
+- [ ] **T-13 Android scheduler** — `AndroidReminderScheduler`, channels,
+      exact alarms with fallback, permission flow, action receiver, boot
+      and time-change receivers, sound, Do Not Disturb channel. *(AC-9 …
+      AC-15, AC-22)* — runs in: CI
+- [ ] **T-14 Background sync** — per OQ-1: periodic WorkManager sync on
+      Android (ADR-0015) and iOS background refresh hook, or push nudges.
+      *(AC-21)* — **needs OQ-1** — runs in: CI (Android), macOS (iOS)
+- [ ] **T-15 iOS scheduler** — `IosReminderScheduler`, categories,
+      time-sensitive level, background refresh. *(AC-11 … AC-15)* — needs
+      slice 003 T-18 — runs in: macOS
+
+### Checks and walk-through
+
+- [ ] **T-16 Scan and accessibility checks** — extend slice 003 scans to
+      the new code (no task text in logs or push payloads, labels on new
+      controls). *(AC-23, AC-24)* — runs in: sandbox, CI
+- [ ] **T-17 Walk-through** — `specs/004-reminders/walkthrough.md`; the
+      owner runs it on both phones. *(AC-25)* — *manual*
