@@ -188,6 +188,6 @@ private fun Action.taskId(): String? =
         is Action.ReplanExpired -> taskId
         is Action.PostponeToAnotherDay -> taskId
         is Action.EditOccurrence -> taskId
-        is Action.PushRestOfToday, is Action.UndoMoves -> null
+        is Action.PushRestOfToday, is Action.UndoMoves, is Action.AnswerCheckIn -> null
         is Action.UpdatePlanSettings, is Action.UpdateViewSettings, is Action.UpdateReminderSettings -> null
     }

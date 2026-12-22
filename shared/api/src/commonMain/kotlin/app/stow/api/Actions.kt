@@ -1,5 +1,7 @@
 package app.stow.api
 
+import app.stow.domain.CheckInAnswer
+import app.stow.domain.CheckInKind
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.SerialName
@@ -185,6 +187,21 @@ sealed class Action {
     data class UpdateReminderSettings(
         override val clientActionId: String,
         val settings: ReminderSettingsDto,
+    ) : Action()
+
+    /**
+     * Records the user's [answer] to a check-in question, or its dismissal
+     * when [answer] is null (spec 004 AC-17 to AC-20). Kept once per account,
+     * kind, task and day; it never changes the plan.
+     */
+    @Serializable
+    @SerialName("answer_check_in")
+    data class AnswerCheckIn(
+        override val clientActionId: String,
+        val kind: CheckInKind,
+        val taskId: String? = null,
+        val date: LocalDate,
+        val answer: CheckInAnswer? = null,
     ) : Action()
 }
 

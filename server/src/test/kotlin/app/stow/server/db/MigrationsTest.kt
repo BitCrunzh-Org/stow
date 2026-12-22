@@ -57,6 +57,8 @@ class MigrationsTest {
                 "view_settings",
                 // Slice 004 T-2 (spec 004 AC-3): one row of reminder settings per account.
                 "reminder_settings",
+                // Slice 004 T-3 (spec 004 AC-17 to AC-20): check-in answers and dismissals.
+                "check_ins",
             )
 
         const val FLYWAY_HISTORY_TABLE = "flyway_schema_history"

@@ -3,6 +3,8 @@ package app.stow.api
 import app.stow.api.ApiFixtures.MONDAY
 import app.stow.api.ApiFixtures.TUESDAY
 import app.stow.api.ApiFixtures.roundTrip
+import app.stow.domain.CheckInAnswer
+import app.stow.domain.CheckInKind
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.serialization.builtins.ListSerializer
@@ -46,6 +48,14 @@ class ActionsTest {
             Action.UpdateViewSettings("a-15", settings = ViewSettingsDto()),
             // Slice 004 T-2 (AC-3).
             Action.UpdateReminderSettings("a-16", settings = ReminderSettingsDto()),
+            // Slice 004 T-3 (AC-17 to AC-20).
+            Action.AnswerCheckIn(
+                "a-17",
+                kind = CheckInKind.APPOINTMENT,
+                taskId = "task-dentist",
+                date = MONDAY,
+                answer = CheckInAnswer.YES,
+            ),
         )
 
     private val actionList = ListSerializer(Action.serializer())
@@ -67,7 +77,7 @@ class ActionsTest {
     fun `AC-12 every action carries the id the client chose`() {
         val back = roundTrip(actionList, allActions)
 
-        assertEquals((1..16).map { "a-$it" }, back.map { it.clientActionId })
+        assertEquals((1..17).map { "a-$it" }, back.map { it.clientActionId })
     }
 
     @Test
@@ -290,5 +300,6 @@ class ActionsTest {
             is Action.EditOccurrence -> "edit_occurrence"
             is Action.UpdateViewSettings -> "update_view_settings"
             is Action.UpdateReminderSettings -> "update_reminder_settings"
+            is Action.AnswerCheckIn -> "answer_check_in"
         }
 }

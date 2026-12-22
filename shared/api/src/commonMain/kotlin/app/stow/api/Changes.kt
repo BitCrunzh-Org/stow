@@ -8,8 +8,11 @@ import kotlinx.serialization.Serializable
  * [viewSettings] (spec 003 AC-49) is always set in the full plan (the
  * defaults when the user never changed them) and, after a cursor, only when
  * they changed after it. [reminderSettings] (spec 004 AC-3) follow the same
- * rule. Both come last and default to null, so a feed without them still
- * reads.
+ * rule. Both default to null, so a feed without them still reads.
+ * [checkIns] (spec 004 AC-20) are all the account's check-in answers in the
+ * full plan and only the new ones after a cursor; [signals] carry the
+ * planner's `KEEPS_SLIDING` signals to the phone (AC-18). Both default to
+ * empty lists.
  */
 @Serializable
 data class ChangeFeed(
@@ -21,6 +24,8 @@ data class ChangeFeed(
     val tombstones: List<Tombstone>,
     val viewSettings: ViewSettingsDto? = null,
     val reminderSettings: ReminderSettingsDto? = null,
+    val checkIns: List<CheckInDto> = emptyList(),
+    val signals: List<SignalDto> = emptyList(),
 )
 
 /** A deleted entity of [kind] with [id]. */
