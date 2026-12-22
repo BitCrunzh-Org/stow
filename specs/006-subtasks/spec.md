@@ -64,6 +64,16 @@ their own and follow the task when it moves.
   an unknown subtask, a deleted task or an occurrence that is not Planned
   (or within the late-marking limit for Missed) is refused as
   `NOT_APPLICABLE`.
+- **AC-3a** Who may tick: the server checks every `MarkSubtask` against
+  the permission model in `shared/domain` before it reads any data. The
+  user may always tick their own subtasks. A helper may tick only where
+  their permissions let them mark the main task done (slice 005); without
+  that permission, and always on a private task, the request is refused
+  as forbidden and nothing about the task is read or returned. Adding,
+  editing and removing subtasks follow the same permission as editing the
+  task. *(Tasks "Subtasks": user and helper can edit; design §8
+  "permissions enforced on the server"; proposed default: ticking follows
+  marking done)*
 - **AC-4** Done marks are kept per occurrence (task + repeat date). The
   next repeat of a repeating task starts with every subtask unticked. A
   moved occurrence keeps its marks, because its key does not change.
