@@ -24,6 +24,7 @@ data class ReminderSettingsDto(
     val sound: ReminderSound = ReminderSound.DEFAULT,
     val anchoredThroughFocus: Boolean = false,
     val followUp: FollowUpLevel = FollowUpLevel.LIGHT,
+    val openTaskReminders: Boolean = false,
 )
 
 fun ReminderSettings.toDto(): ReminderSettingsDto =
@@ -34,6 +35,7 @@ fun ReminderSettings.toDto(): ReminderSettingsDto =
         sound = sound,
         anchoredThroughFocus = anchoredThroughFocus,
         followUp = followUp,
+        openTaskReminders = openTaskReminders,
     )
 
 /** The domain settings; throws [IllegalArgumentException] for gentle repeats outside 0 to 3. */
@@ -45,4 +47,5 @@ fun ReminderSettingsDto.toDomain(): ReminderSettings =
         sound = sound,
         anchoredThroughFocus = anchoredThroughFocus,
         followUp = followUp,
+        openTaskReminders = openTaskReminders,
     )
