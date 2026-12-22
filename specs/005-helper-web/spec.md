@@ -230,7 +230,7 @@ Danish texts in this file are suggestions for the owner to read.
 - **AC-32** A helper can never unanchor, drag, push or undo an Anchored task
   to another place. A helper who may edit the task can change its day or time
   in its form; it is logged like every other change. *(CLAUDE.md "Hard
-  gates"; Tasks "Task fields"; **OQ-1, waits for the owner's answer**)*
+  gates"; Tasks "Task fields"; OQ-1 (b) #161)*
 - **AC-33** With "Change capacity, waking hours and busy time" the helper can
   change those. A private busy block shows only as busy time; the helper
   cannot change or remove it, and the server keeps it unchanged with its
@@ -333,8 +333,8 @@ accepted by approving this spec.
   Anchored one. Options: (a) no, the helper deletes a task they added and
   adds it again; (b) yes, only through the task's form, for tasks they may
   edit. **Recommended: (b)**, so a helper can note that the clinic changed a
-  time. It needs a clarification of the gate. **Asked by card; AC-32 and T-15
-  wait for the answer.**
+  time. **Answered 2026-12-23 (card): (b)**; the gate in CLAUDE.md is clarified in
+  the same PR.
 - **OQ-2 Is the 6-digit code needed as well as the link?** (#162) **Proposed
   default: both**, so a link sent to the wrong person gives no access.
 - **OQ-3 How do browser notifications arrive in the trial?** (#163)

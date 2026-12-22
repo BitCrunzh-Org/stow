@@ -56,8 +56,7 @@ connect two accounts on his own server.
 - [ ] **T-14 Actions in Plan** — move with the full-day notice, undo, done,
       skip, push, capacity and settings pages. *(AC-31, AC-33, AC-34)* — runs
       in: sandbox
-- [ ] **T-15 Anchored tasks and helpers** — **needs OQ-1**; server guard and
-      form. *(AC-32)* — runs in: sandbox (with a DB), CI
+- [ ] **T-15 Anchored tasks and helpers** — server guard and form. *(AC-32)* — runs in: sandbox (with a DB), CI
 - [ ] **T-16 Ask me first** — proposals on the server, card in Today, Helpers
       screen, "Waiting for approval" on the web. *(AC-13)* — runs in: sandbox
       (with a DB), CI; after slice 004 T-10

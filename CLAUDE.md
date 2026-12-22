@@ -51,7 +51,9 @@ context, so tests are derived from the spec and not from the implementation.
   enforced on the server, minimal account data. A PR that breaks one of these
   is rejected.
 - **Anchored tasks never move** by the planner (tasks spec). No code path may
-  move an Anchored task except the user unanchoring it.
+  move an Anchored task except the user unanchoring it. Editing the task's own
+  day or time in its form is not a move: the user may do it, and so may a
+  helper with permission to edit that task (owner, 2026-12-23, #161).
 
 ## Architecture and decisions
 
