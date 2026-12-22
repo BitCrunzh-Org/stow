@@ -77,7 +77,7 @@ object NextTask {
         val snoozed = snoozes.filter { it.date == now.date && now.time < it.until }.map { it.occurrenceId }.toSet()
         val dueById = plan.occurrences.associateBy({ it.id }, ::dueTime)
         val picker = Picker(now, plan.settings?.gracePeriodMinutes ?: DEFAULT_GRACE_MINUTES, dueById)
-        val fixed = today.atSetTimes.filter { it.occurrenceId !in snoozed }
+        val fixed = today.withTime.filter { it.occurrenceId !in snoozed }
         val open = today.anyTime.filter { it.occurrenceId !in snoozed }
         val task = picker.pick(fixed, open)
         val then = task?.takeIf { details.thenLine }?.let { shown -> picker.pick(fixed - shown, open - shown) }

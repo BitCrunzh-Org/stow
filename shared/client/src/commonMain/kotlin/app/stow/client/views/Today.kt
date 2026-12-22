@@ -10,11 +10,12 @@ import kotlinx.datetime.LocalTime
  * What the Today view shows for one day (spec 003 AC-25 … AC-28, AC-40),
  * worked out by [TodayModel].
  *
- * - [now]: the occurrence the Next view shows, when it is Planned on the day;
- *   it is in neither [atSetTimes] nor [anyTime].
- * - [atSetTimes]: Planned fixed-time occurrences, in time order.
- * - [anyTime]: Planned open-for-the-day occurrences, by priority (High
- *   first), then earlier Done by, then task id and repeat date.
+ * - [withTime]: "Med tidspunkt", every Planned occurrence with a time on the
+ *   day, the one happening now included, in time order (AC-25 as changed
+ *   2026-12-22; there is no separate Now group).
+ * - [anyTime]: Planned open-for-the-day occurrences, the one the Next view
+ *   shows included, by priority (High first), then earlier Done by, then task
+ *   id and repeat date.
  * - [done]: occurrences done on the day; its size is the count in "Done (n)".
  *   Skipped occurrences are in no group.
  * - [earlierNotMarked]: Missed or still Planned occurrences (Not moved ones
@@ -33,8 +34,7 @@ import kotlinx.datetime.LocalTime
  *   plan settings. They are no task rows and are in none of the groups.
  */
 data class Today(
-    val now: TodayRow?,
-    val atSetTimes: List<TodayRow>,
+    val withTime: List<TodayRow>,
     val anyTime: List<TodayRow>,
     val done: List<TodayRow>,
     val earlierNotMarked: List<TodayRow>,
@@ -70,9 +70,9 @@ data class TodayRow(
 /**
  * The calendar for one day (AC-26): the day's waking hours from
  * [wakingStart] to [wakingEnd], its [busy] time in start order, the Planned
- * fixed-time occurrences ([fixed], the Now one too, in time order) and the
- * Planned open-for-the-day occurrences ([openStrip], the Now one too, in the
- * Any time order). Done occurrences are not on the calendar.
+ * fixed-time occurrences ([fixed], the one happening now too, in time order)
+ * and the Planned open-for-the-day occurrences ([openStrip], in the Any time
+ * order). Done occurrences are not on the calendar.
  */
 data class TodayCalendar(
     val wakingStart: LocalTime,

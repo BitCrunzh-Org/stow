@@ -92,7 +92,7 @@ object WeekModel {
             (0 until WEEK_DAYS).map { offset ->
                 val date = now.date.plus(offset, DateTimeUnit.DAY)
                 val today = TodayModel.of(plan, now, null, day = date)
-                val rows = today.atSetTimes + today.anyTime
+                val rows = today.withTime + today.anyTime
                 WeekDay(
                     date = date,
                     dayOfWeek = date.dayOfWeek,
