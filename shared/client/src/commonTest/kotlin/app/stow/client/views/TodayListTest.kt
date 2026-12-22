@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 /**
  * T-12 Today logic, the list (spec 003 AC-25; Views "Today view" — List), as
  * changed by the owner on 2026-12-22 (T-27b): today's tasks grouped as With a
- * time ("Med tidspunkt": every Planned task with a time today, the one
+ * time ("Nu og senere": every Planned task with a time today, the one
  * happening now included, in time order), Any time today (priority, then
  * planned order) and Done (folded with a count). There is no separate Now
  * group any more. Every row shows the values changed for this one time (AC-48).
@@ -59,7 +59,7 @@ class TodayListTest {
     private val plants = openTask("plants", title = "Vand planter", priority = Priority.LOW)
 
     @Test
-    fun `AC-25 keeps the timed task happening now in Med tidspunkt at its time`() {
+    fun `AC-25 keeps the timed task happening now in Nu og senere at its time`() {
         // Next shows the dentist at 16:00; the call at 17:30 and medicine at 20:00 follow.
         val plan = shownToday(medicine, phoneCall, dentist)
 
@@ -121,7 +121,7 @@ class TodayListTest {
     }
 
     @Test
-    fun `AC-25 leaves a task Next showed out of Med tidspunkt once it is done`() {
+    fun `AC-25 leaves a task Next showed out of Nu og senere once it is done`() {
         val plan =
             shown(
                 listOf(dentist, laundry),
@@ -145,7 +145,7 @@ class TodayListTest {
     }
 
     @Test
-    fun `AC-25 lists the fixed-time tasks in Med tidspunkt in time order`() {
+    fun `AC-25 lists the fixed-time tasks in Nu og senere in time order`() {
         // Made in the order 20:00, 16:00, 17:30.
         val plan = shownToday(medicine, dentist, phoneCall)
 
@@ -159,7 +159,7 @@ class TodayListTest {
     }
 
     @Test
-    fun `AC-25 keeps a fixed-time task whose time passed in Med tidspunkt until the server re-plans it`() {
+    fun `AC-25 keeps a fixed-time task whose time passed in Nu og senere until the server re-plans it`() {
         val gym = fixedTask("gym", LocalTime(14, 30), title = "Træning")
         val plan = shownToday(dentist, gym)
 
@@ -181,7 +181,7 @@ class TodayListTest {
     }
 
     @Test
-    fun `AC-25 keeps fixed-time tasks out of Any time today and open tasks out of Med tidspunkt`() {
+    fun `AC-25 keeps fixed-time tasks out of Any time today and open tasks out of Nu og senere`() {
         val plan = shownToday(dentist, laundry)
 
         val today = todayOf(plan)
