@@ -131,8 +131,7 @@ private fun sampleToday(
     rows: List<TodayRow>,
 ): Today =
     Today(
-        now = rows[0],
-        atSetTimes = listOf(rows[1]),
+        withTime = rows.take(2),
         anyTime = rows.drop(2),
         done = emptyList(),
         earlierNotMarked = emptyList(),

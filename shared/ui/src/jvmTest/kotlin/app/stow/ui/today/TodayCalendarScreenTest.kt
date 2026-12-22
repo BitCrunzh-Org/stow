@@ -108,8 +108,7 @@ class TodayCalendarScreenTest {
         showPush: Boolean = true,
         day: LocalDate = TODAY,
     ) = Today(
-        now = null,
-        atSetTimes = listOf(dentist, medicine),
+        withTime = listOf(dentist, medicine),
         anyTime = listOf(laundry, dishes),
         done = emptyList(),
         earlierNotMarked = emptyList(),
@@ -143,7 +142,7 @@ class TodayCalendarScreenTest {
             assertEquals(text(Res.string.today_show_calendar), onNodeWithTag(TodayTags.SHOW_CALENDAR).shownText())
             onNodeWithTag(TodayTags.SHOW_LIST).assertIsSelected()
             onNodeWithTag(TodayTags.SHOW_CALENDAR).assertIsNotSelected()
-            onNodeWithTag(TodayTags.GROUP_AT_SET_TIMES).assertExists()
+            onNodeWithTag(TodayTags.GROUP_WITH_TIME).assertExists()
             onNodeWithTag(TodayTags.CALENDAR).assertDoesNotExist()
         }
 
@@ -152,7 +151,7 @@ class TodayCalendarScreenTest {
         runComposeUiTest {
             show(TodayState(today()))
 
-            assertTrue(onNodeWithTag(TodayTags.SHOW_LIST).top() < onNodeWithTag(TodayTags.GROUP_AT_SET_TIMES).top())
+            assertTrue(onNodeWithTag(TodayTags.SHOW_LIST).top() < onNodeWithTag(TodayTags.GROUP_WITH_TIME).top())
         }
 
     @Test
@@ -174,7 +173,7 @@ class TodayCalendarScreenTest {
             onNodeWithTag(TodayTags.CALENDAR).assertExists()
             onNodeWithTag(TodayTags.SHOW_CALENDAR).assertIsSelected()
             onNodeWithTag(TodayTags.SHOW_LIST).assertIsNotSelected()
-            onNodeWithTag(TodayTags.GROUP_AT_SET_TIMES).assertDoesNotExist()
+            onNodeWithTag(TodayTags.GROUP_WITH_TIME).assertDoesNotExist()
             onNodeWithTag(TodayTags.GROUP_ANY_TIME).assertDoesNotExist()
         }
 
@@ -186,7 +185,7 @@ class TodayCalendarScreenTest {
             onNodeWithTag(TodayTags.SHOW_LIST).assertDoesNotExist()
             onNodeWithTag(TodayTags.SHOW_CALENDAR).assertDoesNotExist()
             onNodeWithTag(TodayTags.CALENDAR).assertDoesNotExist()
-            onNodeWithTag(TodayTags.GROUP_AT_SET_TIMES).assertExists()
+            onNodeWithTag(TodayTags.GROUP_WITH_TIME).assertExists()
         }
 
     @Test
@@ -196,7 +195,7 @@ class TodayCalendarScreenTest {
 
             onNodeWithTag(TodayTags.SHOW_CALENDAR).assertDoesNotExist()
             onNodeWithTag(TodayTags.CALENDAR).assertDoesNotExist()
-            onNodeWithTag(TodayTags.GROUP_AT_SET_TIMES).assertExists()
+            onNodeWithTag(TodayTags.GROUP_WITH_TIME).assertExists()
         }
 
     // AC-26 the timeline
@@ -381,7 +380,7 @@ class TodayCalendarScreenTest {
         runComposeUiTest {
             show(TodayState(today(load = LoadLevel.FULL)))
 
-            assertTrue(onNodeWithTag(TodayTags.LOAD).bottom() <= onNodeWithTag(TodayTags.GROUP_AT_SET_TIMES).top())
+            assertTrue(onNodeWithTag(TodayTags.LOAD).bottom() <= onNodeWithTag(TodayTags.GROUP_WITH_TIME).top())
         }
 
     @Test

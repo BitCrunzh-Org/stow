@@ -401,6 +401,19 @@ class ScreenReaderLabelTest {
         }
 
     @Test
+    fun `AC-43 the folded groups on Today tell a screen reader whether they are open`() =
+        runComposeUiTest {
+            show { TodayScreen(A11yFixtures.today(), PushScreenState(), noActions<TodayActions>()) }
+
+            listOf(TodayTags.GROUP_EARLIER, TodayTags.GROUP_DONE).forEach { tag ->
+                val node = onNodeWithTag(tag)
+                runCatching { node.performScrollTo() }
+                val state = node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+                assertTrue(!state.isNullOrBlank(), "the group heading $tag does not say whether it is open")
+            }
+        }
+
+    @Test
     fun `AC-43 the anchor the priority mark and the moved mark on Next have screen reader labels`() =
         runComposeUiTest {
             show { NextScreen(A11yFixtures.next(), noActions()) }

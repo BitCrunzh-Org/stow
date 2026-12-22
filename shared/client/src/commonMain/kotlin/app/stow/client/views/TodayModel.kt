@@ -21,12 +21,16 @@ object TodayModel {
     /**
      * Today's view of [plan] at [now] (the local date and time in the plan's
      * zone). [nowOccurrenceId] is the occurrence the Next view shows (AC-22),
-     * or null; it goes in the Now group only when it is Planned on [day].
+     * or null. Since AC-25 was changed on 2026-12-22 it no longer has a group
+     * of its own: it stays in [Today.withTime] or [Today.anyTime] like any
+     * other row, so it does not change the result. The parameter is kept so
+     * callers keep passing what Next shows.
      *
      * [day] is the day to show, today by default; the Week view opens other
      * days in the Today layout (AC-30). On a day other than today there is no
-     * Now group, no "Earlier, not marked" group and no push button.
+     * "Earlier, not marked" group and no push button.
      */
+    @Suppress("UnusedParameter", "UNUSED_PARAMETER")
     fun of(
         plan: ShownPlan,
         now: Now,
@@ -37,15 +41,13 @@ object TodayModel {
         val tasksById = plan.tasks.associateBy { it.id }
         val onDay = plan.occurrences.filter { it.date == day }
         val planned = onDay.filter { it.status == OccurrenceStatus.PLANNED }.mapNotNull { rowOf(it, tasksById) }
-        val nowRow = if (isToday) planned.firstOrNull { it.occurrenceId == nowOccurrenceId } else null
-        val fixed = planned.filter { it.time != null }.sortedWith(TodayOrder.atSetTimes)
+        val fixed = planned.filter { it.time != null }.sortedWith(TodayOrder.withTime)
         val open = planned.filter { it.time == null }.sortedWith(TodayOrder.anyTime(tasksById))
         val viewSettings = plan.viewSettings
         val details = ViewPrefs.of(viewSettings).today
         return Today(
-            now = nowRow,
-            atSetTimes = fixed - listOfNotNull(nowRow).toSet(),
-            anyTime = open - listOfNotNull(nowRow).toSet(),
+            withTime = fixed,
+            anyTime = open,
             done =
                 onDay
                     .filter { it.status == OccurrenceStatus.DONE }

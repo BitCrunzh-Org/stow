@@ -171,8 +171,7 @@
     <string name="expired_near_next_repeat">Aflyst, næste gang er %1$s</string>
     <string name="expired_next_repeat_arrived">Aflyst, fordi næste gang er kommet</string>
     <!-- Today view (AC-25, AC-40): %1$s is a task title, %1$d a number -->
-    <string name="today_now">Nu</string>
-    <string name="today_at_set_times">På faste tidspunkter</string>
+    <string name="today_with_time">Med tidspunkt</string>
     <string name="today_any_time">Når som helst i dag</string>
     <plurals name="today_done">
         <item quantity="one">Færdige (%1$d)</item>
@@ -186,6 +185,9 @@
     </plurals>
     <string name="today_mark_done">Markér %1$s som færdig</string>
     <string name="today_skip_earlier">Spring over</string>
+    <!-- Whether a folded group (Done, Earlier, not marked) is open, for screen readers (AC-25, AC-43) -->
+    <string name="today_folded">Foldet sammen</string>
+    <string name="today_unfolded">Foldet ud</string>
 
     <!-- Today calendar (AC-26): %1$s is a time such as 17:00 -->
     <string name="today_show_list">Liste</string>
@@ -431,6 +433,13 @@
     <string name="detail_busy_time">Optaget tid</string>
     <string name="detail_moved_mark">Flyttet-mærke</string>
     <string name="detail_task_note">Note</string>
+    <string name="notification_private_task">En privat opgave</string>
+    <string name="notification_titles_hidden">Stow: tid til en opgave</string>
+    <plurals name="notification_bundle_count">
+        <item quantity="one">%1$d ting i dag</item>
+        <item quantity="other">%1$d ting i dag</item>
+    </plurals>
+    <string name="notification_open">Åbn</string>
     <string name="sample_medicine">Tag medicin</string>
     <string name="sample_doctor">Ring til lægen</string>
     <string name="sample_laundry">Vask tøj</string>

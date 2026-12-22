@@ -223,7 +223,7 @@ to T-37 may be done before the screens that use them.
 
 ### Added after the owner's screenshot feedback (2026-12-22)
 
-- [ ] **T-27b Today groups and Week day headings** — Today list: one "Nu og
+- [x] **T-27b Today groups and Week day headings** — Today list: one "Nu og
       senere" group for every task with a time (the Now group and At set
       times merge), "Earlier, not marked" moves to the top as
       "Tidligere", folded groups show an arrow and open or close on a tap; Week: days clearly separated

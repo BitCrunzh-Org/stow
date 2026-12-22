@@ -23,7 +23,7 @@ private const val LAST_MINUTE_OF_DAY = 24 * 60 - 1
 /** The orders of the Today rows; every one ends in ids, so it is deterministic. */
 internal object TodayOrder {
     /** Time order, then occurrence id. */
-    val atSetTimes: Comparator<TodayRow> = compareBy<TodayRow>({ it.time }, { it.occurrenceId })
+    val withTime: Comparator<TodayRow> = compareBy<TodayRow>({ it.time }, { it.occurrenceId })
 
     /** Date, then time (open tasks last), then title, then occurrence id. */
     val byDateTimeTitle: Comparator<TodayRow> =

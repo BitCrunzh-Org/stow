@@ -56,11 +56,12 @@ internal class ReminderRules(
         occurrence: OccurrenceDto,
         task: TaskDto,
     ): List<PlannedNotification> {
+        val own = ownReminder(occurrence, task)
         val all =
             when {
                 task.timeMode == TimeMode.FIXED_TIME -> fixedTime(occurrence, task)
-                task.type == TaskType.BIRTHDAY -> listOfNotNull(birthday(occurrence), ownReminder(occurrence, task))
-                else -> listOfNotNull(ownReminder(occurrence, task))
+                task.type == TaskType.BIRTHDAY -> listOfNotNull(birthday(occurrence, task), own)
+                else -> listOfNotNull(own)
             }
         val placedOutside =
             task.timeMode == TimeMode.FIXED_TIME &&
@@ -83,6 +84,7 @@ internal class ReminderRules(
                         actions = OPEN,
                         occurrenceId = null,
                         count = count,
+                        textKey = NotificationTextKey.BUNDLE_COUNT,
                     )
                 waking.fit(bundle, date)
             }
@@ -105,8 +107,8 @@ internal class ReminderRules(
             (1..reminders.gentleRepeats)
                 .map { n -> n to first + GENTLE_REPEAT_GAP * n }
                 .filter { (_, at) -> at <= graceEnd }
-                .map { (n, at) -> notification(occurrence, NotificationKind.GENTLE_REPEAT, at, DONE_POSTPONE, n) }
-        return listOf(notification(occurrence, NotificationKind.FIXED_TIME, first, DONE_POSTPONE)) + repeats
+                .map { (n, at) -> notification(occurrence, task, NotificationKind.GENTLE_REPEAT, at, n) }
+        return listOf(notification(occurrence, task, NotificationKind.FIXED_TIME, first)) + repeats
     }
 
     /**
@@ -120,27 +122,33 @@ internal class ReminderRules(
     ): PlannedNotification? {
         val own = occurrence.overrides?.ownReminder ?: task.ownReminder ?: return null
         val time = snoozes[occurrence.id to occurrence.date] ?: own
-        return notification(occurrence, NotificationKind.OWN_REMINDER, instant(occurrence.date, time), DONE_POSTPONE)
+        val at = instant(occurrence.date, time)
+        return notification(occurrence, task, NotificationKind.OWN_REMINDER, at)
     }
 
     /** At the start of that weekday's waking hours. */
-    private fun birthday(occurrence: OccurrenceDto): PlannedNotification {
+    private fun birthday(
+        occurrence: OccurrenceDto,
+        task: TaskDto,
+    ): PlannedNotification {
         val start = user.wakingHours.on(occurrence.date.dayOfWeek).start
-        return notification(occurrence, NotificationKind.BIRTHDAY, instant(occurrence.date, start), OPEN)
+        return notification(occurrence, task, NotificationKind.BIRTHDAY, instant(occurrence.date, start))
     }
 
+    /** A birthday opens the app; every other task reminder has Done and Postpone. */
     private fun notification(
         occurrence: OccurrenceDto,
+        task: TaskDto,
         kind: NotificationKind,
         at: Instant,
-        actions: List<NotificationAction>,
         index: Int = 0,
     ) = PlannedNotification(
         id = "${occurrence.id}/$kind/$index",
         at = at,
         kind = kind,
-        actions = actions,
+        actions = if (kind == NotificationKind.BIRTHDAY) OPEN else DONE_POSTPONE,
         occurrenceId = occurrence.id,
+        textKey = taskTextKey(task, reminders),
     )
 
     private fun instant(
