@@ -22,21 +22,26 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * T-12 Today logic, the list (spec 003 AC-25; Views "Today view" — List):
- * today's tasks grouped as Now (the task Next would show), At set times (time
- * order), Any time today (priority, then planned order) and Done (folded with
- * a count). Every row shows the values changed for this one time (AC-48).
+ * T-12 Today logic, the list (spec 003 AC-25; Views "Today view" — List), as
+ * changed by the owner on 2026-12-22 (T-27b): today's tasks grouped as With a
+ * time ("Med tidspunkt": every Planned task with a time today, the one
+ * happening now included, in time order), Any time today (priority, then
+ * planned order) and Done (folded with a count). There is no separate Now
+ * group any more. Every row shows the values changed for this one time (AC-48).
  *
- * Intended API (plan 003 "views/TodayModel.kt", names chosen here), package
+ * Intended API (plan 003 "views/TodayModel.kt"), package
  * `app.stow.client.views`, pure, no I/O, time passed in:
- * - `object TodayModel { fun of(plan: ShownPlan, now: Now, nowOccurrenceId: String?): Today }`
+ * - `object TodayModel { fun of(plan: ShownPlan, now: Now, nowOccurrenceId: String?,
+ *   day: LocalDate = now.date): Today }`
  *   — [now] is the local date and time in the plan's zone; [nowOccurrenceId]
- *   is the id of the occurrence the Next view shows (T-11 `NextTask` works it
- *   out by AC-22), or null when Next shows none. TodayModel does not repeat
- *   the AC-22 rule; it puts that occurrence in Now when it is Planned today.
- * - `data class Today(now: TodayRow?, atSetTimes: List<TodayRow>, anyTime: List<TodayRow>,
+ *   is the occurrence the Next view shows (or null). Since T-27b it no longer
+ *   takes that occurrence out of its group: a timed one stays in [Today.withTime]
+ *   at its time, an open-for-the-day one stays in [Today.anyTime] in its order.
+ * - `data class Today(withTime: List<TodayRow>, anyTime: List<TodayRow>,
  *   done: List<TodayRow>, earlierNotMarked: List<TodayRow>, calendarOn: Boolean,
- *   calendar: TodayCalendar?, load: LoadLevel?, showPush: Boolean)`
+ *   calendar: TodayCalendar?, load: LoadLevel?, showPush: Boolean, day: LocalDate,
+ *   details: TodayDetailsDto = TodayDetailsDto(), busy: List<BusyItem> = emptyList())`
+ *   — `withTime` replaces the old `now` and `atSetTimes`.
  * - `data class TodayRow(occurrenceId: String, taskId: String, repeatDate: LocalDate,
  *   date: LocalDate, time: LocalTime?, title: String, energy: Int,
  *   durationMinutes: Int, note: String?, priority: Priority, anchored: Boolean)`
@@ -54,46 +59,69 @@ class TodayListTest {
     private val plants = openTask("plants", title = "Vand planter", priority = Priority.LOW)
 
     @Test
-    fun `AC-25 puts the task Next shows in the Now group`() {
-        val plan = shownToday(dentist, laundry)
+    fun `AC-25 keeps the timed task happening now in Med tidspunkt at its time`() {
+        // Next shows the dentist at 16:00; the call at 17:30 and medicine at 20:00 follow.
+        val plan = shownToday(medicine, phoneCall, dentist)
 
         val today = todayOf(plan, nowOccurrenceId = occurrenceId(dentist))
 
-        assertEquals(occurrenceId(dentist), today.now?.occurrenceId)
+        assertEquals(
+            listOf(occurrenceId(dentist), occurrenceId(phoneCall), occurrenceId(medicine)),
+            ids(today.withTime),
+        )
     }
 
     @Test
-    fun `AC-25 shows no Now group when Next shows no task`() {
+    fun `AC-25 keeps a timed task happening now in time order when it is not the first`() {
+        // Next shows the call at 17:30, while the dentist at 16:00 is still Planned.
+        val plan = shownToday(medicine, phoneCall, dentist)
+
+        val today = todayOf(plan, nowOccurrenceId = occurrenceId(phoneCall))
+
+        assertEquals(
+            listOf(occurrenceId(dentist), occurrenceId(phoneCall), occurrenceId(medicine)),
+            ids(today.withTime),
+        )
+    }
+
+    @Test
+    fun `AC-25 groups the same way whether or not Next shows a task`() {
         val plan = shownToday(dentist, laundry)
 
-        val today = todayOf(plan, nowOccurrenceId = null)
+        val withNext = todayOf(plan, nowOccurrenceId = occurrenceId(dentist))
+        val withoutNext = todayOf(plan, nowOccurrenceId = null)
 
-        assertNull(today.now)
-        assertEquals(listOf(occurrenceId(dentist)), ids(today.atSetTimes))
-        assertEquals(listOf(occurrenceId(laundry)), ids(today.anyTime))
+        assertEquals(listOf(occurrenceId(dentist)), ids(withoutNext.withTime))
+        assertEquals(listOf(occurrenceId(laundry)), ids(withoutNext.anyTime))
+        assertEquals(ids(withoutNext.withTime), ids(withNext.withTime))
+        assertEquals(ids(withoutNext.anyTime), ids(withNext.anyTime))
     }
 
     @Test
-    fun `AC-25 leaves a fixed-time Now task out of At set times`() {
-        val plan = shownToday(dentist, phoneCall, medicine)
-
-        val today = todayOf(plan, nowOccurrenceId = occurrenceId(dentist))
-
-        assertEquals(listOf(occurrenceId(phoneCall), occurrenceId(medicine)), ids(today.atSetTimes))
-    }
-
-    @Test
-    fun `AC-25 leaves an open-for-the-day Now task out of Any time today`() {
+    fun `AC-25 keeps an open-for-the-day task Next shows in Any time today in its priority place`() {
         val plan = shownToday(laundry, dishes, dentist)
 
-        val today = todayOf(plan, nowOccurrenceId = occurrenceId(dishes))
+        val today = todayOf(plan, nowOccurrenceId = occurrenceId(laundry))
 
-        assertEquals(occurrenceId(dishes), today.now?.occurrenceId)
-        assertEquals(listOf(occurrenceId(laundry)), ids(today.anyTime))
+        assertEquals(listOf(occurrenceId(dishes), occurrenceId(laundry)), ids(today.anyTime))
+        assertEquals(listOf(occurrenceId(dentist)), ids(today.withTime))
     }
 
     @Test
-    fun `AC-25 ignores a Now task that is no longer planned today`() {
+    fun `AC-25 shows every planned task of today exactly once across the open groups`() {
+        val plan = shownToday(medicine, laundry, dentist, dishes, phoneCall, plants)
+
+        val today = todayOf(plan, nowOccurrenceId = occurrenceId(dentist))
+
+        val shown = ids(today.withTime) + ids(today.anyTime)
+        assertEquals(6, shown.size)
+        assertEquals(shown.size, shown.toSet().size)
+        assertTrue(today.withTime.all { it.time != null })
+        assertTrue(today.anyTime.all { it.time == null })
+    }
+
+    @Test
+    fun `AC-25 leaves a task Next showed out of Med tidspunkt once it is done`() {
         val plan =
             shown(
                 listOf(dentist, laundry),
@@ -102,23 +130,22 @@ class TodayListTest {
 
         val today = todayOf(plan, nowOccurrenceId = occurrenceId(dentist))
 
-        assertNull(today.now)
+        assertEquals(emptyList(), ids(today.withTime))
         assertEquals(listOf(occurrenceId(dentist)), ids(today.done))
     }
 
     @Test
-    fun `AC-25 ignores a Now task that is not in the plan`() {
+    fun `AC-25 ignores a task Next shows that is not in the plan`() {
         val plan = shownToday(dentist, laundry)
 
         val today = todayOf(plan, nowOccurrenceId = "occ-gone")
 
-        assertNull(today.now)
-        assertEquals(listOf(occurrenceId(dentist)), ids(today.atSetTimes))
+        assertEquals(listOf(occurrenceId(dentist)), ids(today.withTime))
         assertEquals(listOf(occurrenceId(laundry)), ids(today.anyTime))
     }
 
     @Test
-    fun `AC-25 lists the fixed-time tasks At set times in time order`() {
+    fun `AC-25 lists the fixed-time tasks in Med tidspunkt in time order`() {
         // Made in the order 20:00, 16:00, 17:30.
         val plan = shownToday(medicine, dentist, phoneCall)
 
@@ -126,19 +153,19 @@ class TodayListTest {
 
         assertEquals(
             listOf(occurrenceId(dentist), occurrenceId(phoneCall), occurrenceId(medicine)),
-            ids(today.atSetTimes),
+            ids(today.withTime),
         )
-        assertEquals(listOf(LocalTime(16, 0), LocalTime(17, 30), LocalTime(20, 0)), today.atSetTimes.map { it.time })
+        assertEquals(listOf(LocalTime(16, 0), LocalTime(17, 30), LocalTime(20, 0)), today.withTime.map { it.time })
     }
 
     @Test
-    fun `AC-25 keeps a fixed-time task whose time passed At set times until the server re-plans it`() {
+    fun `AC-25 keeps a fixed-time task whose time passed in Med tidspunkt until the server re-plans it`() {
         val gym = fixedTask("gym", LocalTime(14, 30), title = "Træning")
         val plan = shownToday(dentist, gym)
 
         val today = todayOf(plan, now = Now(TODAY, LocalTime(15, 0)))
 
-        assertEquals(listOf(occurrenceId(gym), occurrenceId(dentist)), ids(today.atSetTimes))
+        assertEquals(listOf(occurrenceId(gym), occurrenceId(dentist)), ids(today.withTime))
     }
 
     @Test
@@ -154,13 +181,13 @@ class TodayListTest {
     }
 
     @Test
-    fun `AC-25 keeps fixed-time tasks out of Any time today and open tasks out of At set times`() {
+    fun `AC-25 keeps fixed-time tasks out of Any time today and open tasks out of Med tidspunkt`() {
         val plan = shownToday(dentist, laundry)
 
         val today = todayOf(plan)
 
         assertTrue(today.anyTime.none { it.occurrenceId == occurrenceId(dentist) })
-        assertTrue(today.atSetTimes.none { it.occurrenceId == occurrenceId(laundry) })
+        assertTrue(today.withTime.none { it.occurrenceId == occurrenceId(laundry) })
     }
 
     @Test
@@ -179,7 +206,7 @@ class TodayListTest {
 
         assertEquals(setOf(occurrenceId(dentist), occurrenceId(laundry)), ids(today.done).toSet())
         assertEquals(2, today.done.size)
-        assertEquals(emptyList(), ids(today.atSetTimes))
+        assertEquals(emptyList(), ids(today.withTime))
         assertEquals(listOf(occurrenceId(dishes)), ids(today.anyTime))
     }
 
@@ -211,8 +238,7 @@ class TodayListTest {
 
         val today = todayOf(plan)
 
-        assertNull(today.now)
-        assertEquals(emptyList(), ids(today.atSetTimes))
+        assertEquals(emptyList(), ids(today.withTime))
         assertEquals(emptyList(), ids(today.anyTime))
         assertEquals(emptyList(), ids(today.done))
     }
@@ -230,8 +256,7 @@ class TodayListTest {
 
         val today = todayOf(plan, nowOccurrenceId = occurrenceId(dentist))
 
-        assertNull(today.now)
-        assertEquals(emptyList(), ids(today.atSetTimes))
+        assertEquals(emptyList(), ids(today.withTime))
         assertEquals(emptyList(), ids(today.anyTime))
     }
 
@@ -253,7 +278,7 @@ class TodayListTest {
 
         val today = todayOf(plan)
 
-        assertEquals(listOf(false, true), today.atSetTimes.map { it.anchored })
+        assertEquals(listOf(false, true), today.withTime.map { it.anchored })
     }
 
     @Test
@@ -284,12 +309,12 @@ class TodayListTest {
     }
 
     @Test
-    fun `AC-48 shows the changed title of the Now task`() {
+    fun `AC-48 shows the changed title of the task happening now`() {
         val changed = OccurrenceOverridesDto(title = "Tandlæge – tag bussen")
         val plan = shown(listOf(dentist), listOf(occurrenceOf(dentist, overrides = changed)))
 
         val today = todayOf(plan, nowOccurrenceId = occurrenceId(dentist))
 
-        assertEquals("Tandlæge – tag bussen", today.now?.title)
+        assertEquals("Tandlæge – tag bussen", today.withTime.single().title)
     }
 }

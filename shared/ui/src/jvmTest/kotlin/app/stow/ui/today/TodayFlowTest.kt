@@ -69,8 +69,10 @@ class TodayFlowTest {
 
     private fun TodayFlow.today(): Today = assertNotNull(state.value.today)
 
-    private fun TodayFlow.row(title: String): TodayRow =
-        today().let { listOfNotNull(it.now) + it.atSetTimes + it.anyTime }.first { it.title == title }
+    private fun TodayFlow.row(title: String): TodayRow {
+        val shown = today()
+        return (shown.withTime + shown.anyTime).first { it.title == title }
+    }
 
     private fun List<TodayRow>.titles() = map { it.title }
 
@@ -85,31 +87,43 @@ class TodayFlowTest {
         }
 
     @Test
-    fun `AC-25 groups today as Now, At set times and Any time today`() =
+    fun `AC-25 groups today as Med tidspunkt and Any time today`() =
         runBlocking {
             val flow = flowOver()
             flow.refresh()
 
             val today = flow.today()
-            assertEquals("Tandlæge", today.now?.title)
-            assertEquals(listOf("Medicin"), today.atSetTimes.titles())
+            assertEquals(listOf("Tandlæge", "Medicin"), today.withTime.titles())
             assertEquals(listOf("Opvask", "Vasketøj"), today.anyTime.titles())
         }
 
     @Test
-    fun `AC-25 the Now group holds the task the Next view shows`() =
+    fun `AC-25 the timed task the Next view shows stays in Med tidspunkt at its time`() =
+        runBlocking {
+            val flow = flowOver(copyOf(medicine, dentist))
+            val next = NextFlow(queue.plan, { now }, queue::enqueue, queue::cancel, StoredSnoozes(store, zone))
+            flow.refresh()
+            next.refresh()
+
+            val shownByNext = assertNotNull(assertNotNull(next.state.value.next).task)
+            assertEquals("Tandlæge", shownByNext.title)
+            assertEquals(listOf("Tandlæge", "Medicin"), flow.today().withTime.titles())
+        }
+
+    @Test
+    fun `AC-25 the task the Next view shows stays in the group its time puts it in`() =
         runBlocking {
             val flow = flowOver(copyOf(medicine, laundry, dishes))
             val next = NextFlow(queue.plan, { now }, queue::enqueue, queue::cancel, StoredSnoozes(store, zone))
             flow.refresh()
             next.refresh()
 
-            assertEquals(
-                next.state.value.next
-                    ?.task
-                    ?.occurrenceId,
-                flow.today().now?.occurrenceId,
-            )
+            val shownByNext = assertNotNull(assertNotNull(next.state.value.next).task)
+            val today = flow.today()
+            val group = if (shownByNext.time == null) today.anyTime else today.withTime
+            assertTrue(group.any { it.occurrenceId == shownByNext.occurrenceId })
+            assertEquals(listOf("Medicin"), today.withTime.titles())
+            assertEquals(listOf("Opvask", "Vasketøj"), today.anyTime.titles())
         }
 
     @Test

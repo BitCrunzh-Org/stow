@@ -110,8 +110,7 @@ object A11yFixtures {
         TodayState(
             today =
                 Today(
-                    now = dentist,
-                    atSetTimes = listOf(medicine),
+                    withTime = listOf(dentist, medicine),
                     anyTime = listOf(laundry),
                     done = doneRows,
                     earlierNotMarked = listOf(gym),

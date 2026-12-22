@@ -250,11 +250,14 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
 
 ### Today view
 
-- **AC-25** The list groups today's tasks as Now (the task Next would
-  show), At set times (time order), Any time today (priority, then planned
-  order) and Done, folded with a count such as "Done (4)". Each row has a
-  round tick that marks it done; swiping a row shows Postpone (AC-24).
-  *(Views: "Today view" — List)*
+- **AC-25** The list groups today's tasks, top to bottom, as Earlier, not
+  marked (AC-40), With a time ("Med tidspunkt": every task with a time
+  today, including the one happening now, in time order), Any time today
+  (priority, then planned order) and Done, folded with a count such as
+  "Done (4)". A folded group shows that it can be opened (an arrow next to
+  its heading) and opens or closes on a tap, so its tasks can be seen. Each
+  row has a round tick that marks it done; swiping a row shows Postpone
+  (AC-24). *(Views: "Today view" — List; owner's feedback 2026-12-22)*
 - **AC-26** A switch at the top changes between list (default) and
   calendar; the calendar can be turned off in settings. The calendar is a
   timeline of today's waking hours with busy time as grey blocks, their
@@ -284,8 +287,11 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
 
 - **AC-30** The week view shows today and the next 6 days, one row per day,
   with its name, the number of tasks and the load level (each as its detail
-  switch says), and birthdays by name. Tapping a day opens that day in the
-  Today layout. *(Views: "Week view"; Tasks "Daily capacity and day load" —
+  switch says), and birthdays by name. Days are clearly separated from
+  each other, and a day's heading line looks clearly different from its
+  task titles (for example a tinted heading band in bold, with the tasks
+  below it in regular text). Tapping a day opens that day in the Today
+  layout. *(Views: "Week view"; Tasks "Daily capacity and day load" —
   Where it shows)*
 - **AC-31** Dragging a task to another day moves it by hand
   (`MoveByHand`), also over the day's capacity. An Anchored task resists:
@@ -366,7 +372,9 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   across an app restart. *(Views: "Undo")*
 - **AC-40** Undone occurrences from up to the late-marking limit back
   (default 7 days: Missed, Not moved, or still Planned on a past day) show
-  in a folded "Earlier, not marked (n)" group at the bottom of Today,
+  in a folded "Earlier, not marked (n)" group at the top of Today (before
+  the tasks with a time, since they come first in time; changed by the
+  owner 2026-12-22),
   hidden when empty, and can be marked done or skipped. A `TOO_LATE`
   rejection becomes a notice (AC-16). *(Tasks "Task status and repetition"
   rule 4; slice 002 AC-15; OQ-6 (a) #75)*

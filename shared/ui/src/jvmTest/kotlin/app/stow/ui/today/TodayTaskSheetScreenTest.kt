@@ -73,8 +73,7 @@ class TodayTaskSheetScreenTest {
 
     private val today =
         Today(
-            now = dentist,
-            atSetTimes = listOf(medicine),
+            withTime = listOf(dentist, medicine),
             anyTime = listOf(laundry),
             done = emptyList(),
             earlierNotMarked = listOf(gym),
@@ -88,21 +87,21 @@ class TodayTaskSheetScreenTest {
     private fun ComposeUiTest.show(state: TodayState) = setContent { TodayScreen(state, PushScreenState(), actions) }
 
     @Test
-    fun `AC-37 tapping the Now task opens the task sheet for it`() =
+    fun `AC-37 tapping the task happening now opens the task sheet for it`() =
         runComposeUiTest {
             show(TodayState(today))
 
-            onNodeWithTag(TodayTags.row(dentist.occurrenceId)).performClick()
+            onNodeWithTag(TodayTags.row(dentist.occurrenceId)).performScrollTo().performClick()
 
             assertEquals(listOf("open task occ-dentist"), taps)
         }
 
     @Test
-    fun `AC-37 tapping a task at a set time opens the task sheet for it`() =
+    fun `AC-37 tapping a later task with a time opens the task sheet for it`() =
         runComposeUiTest {
             show(TodayState(today))
 
-            onNodeWithTag(TodayTags.row(medicine.occurrenceId)).performClick()
+            onNodeWithTag(TodayTags.row(medicine.occurrenceId)).performScrollTo().performClick()
 
             assertEquals(listOf("open task occ-medicine"), taps)
         }
@@ -112,7 +111,7 @@ class TodayTaskSheetScreenTest {
         runComposeUiTest {
             show(TodayState(today))
 
-            onNodeWithTag(TodayTags.row(laundry.occurrenceId)).performClick()
+            onNodeWithTag(TodayTags.row(laundry.occurrenceId)).performScrollTo().performClick()
 
             assertEquals(listOf("open task occ-laundry"), taps)
         }
@@ -164,14 +163,14 @@ class TodayTaskSheetScreenTest {
         }
 
     @Test
-    fun `AC-40 the earlier group sits below every group of today`() =
+    fun `AC-40 the earlier group sits above every group of today`() =
         runComposeUiTest {
             show(TodayState(today))
 
-            val earlier = onNodeWithTag(TodayTags.GROUP_EARLIER).getUnclippedBoundsInRoot().top
+            val earlier = onNodeWithTag(TodayTags.GROUP_EARLIER).getUnclippedBoundsInRoot().bottom
             listOf(dentist, medicine, laundry).forEach { row ->
-                val bottom = onNodeWithTag(TodayTags.row(row.occurrenceId)).getUnclippedBoundsInRoot().bottom
-                assertTrue(bottom <= earlier + 1.dp, "${row.title} ends at $bottom, below the group at $earlier")
+                val top = onNodeWithTag(TodayTags.row(row.occurrenceId)).getUnclippedBoundsInRoot().top
+                assertTrue(earlier <= top + 1.dp, "${row.title} starts at $top, above the group ending at $earlier")
             }
         }
 

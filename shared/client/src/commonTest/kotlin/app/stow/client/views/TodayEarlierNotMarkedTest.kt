@@ -188,7 +188,7 @@ class TodayEarlierNotMarkedTest {
 
         val today = todayOf(plan, nowOccurrenceId = occurrenceId(laundry, monday))
 
-        assertEquals(null, today.now)
+        assertEquals(emptyList(), ids(today.withTime))
         assertEquals(emptyList(), ids(today.anyTime))
         assertEquals(emptyList(), ids(today.done))
     }

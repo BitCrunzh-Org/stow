@@ -53,8 +53,7 @@ class OpenDayScreenTest {
 
     private val thursday =
         Today(
-            now = null,
-            atSetTimes = listOf(doctor),
+            withTime = listOf(doctor),
             anyTime = listOf(car),
             done = emptyList(),
             earlierNotMarked = emptyList(),
@@ -76,7 +75,7 @@ class OpenDayScreenTest {
 
             val name = runBlocking { getString(Res.string.day_thursday) }
             assertTrue(name in onNodeWithTag(WeekTags.DAY_TITLE).shownText())
-            onNodeWithTag(TodayTags.GROUP_AT_SET_TIMES).assertExists()
+            onNodeWithTag(TodayTags.GROUP_WITH_TIME).assertExists()
             onNodeWithTag(TodayTags.row(doctor.occurrenceId)).assertExists()
             onNodeWithTag(TodayTags.row(car.occurrenceId)).assertExists()
         }
