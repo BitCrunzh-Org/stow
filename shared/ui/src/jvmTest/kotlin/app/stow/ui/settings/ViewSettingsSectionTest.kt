@@ -61,6 +61,9 @@ import kotlin.test.assertTrue
  *   toggleable row, so its text and its selected or on state are on one node. The section scrolls as a plain
  *   scrollable column (not a lazy list), so every row exists and can be scrolled to.
  * - in `app.stow.ui.text`: `fun ViewDetail.label(): StringResource`, Danish words per detail.
+ *
+ * T-27c (AC-35 "Icons"): `ViewDetail.ICONS` is listed last for Next, Today and Week, off by default, with the
+ * Danish words "Vis ikoner" from resources.
  */
 @OptIn(ExperimentalTestApi::class)
 class ViewSettingsSectionTest {
@@ -77,6 +80,7 @@ class ViewSettingsSectionTest {
             ViewDetail.DONE_COUNT,
             ViewDetail.MOVED_MARK,
             ViewDetail.TASK_NOTE,
+            ViewDetail.ICONS,
         )
     private val todayDetails =
         listOf(
@@ -89,6 +93,7 @@ class ViewSettingsSectionTest {
             ViewDetail.BUSY_TIME,
             ViewDetail.MOVED_MARK,
             ViewDetail.TASK_NOTE,
+            ViewDetail.ICONS,
         )
 
     // Week has no Done count switch (AC-35 as updated, OQ-18: the owner left it out on 2026-12-22).
@@ -102,6 +107,7 @@ class ViewSettingsSectionTest {
             ViewDetail.TASKS_PER_DAY,
             ViewDetail.BUSY_TIME,
             ViewDetail.MOVED_MARK,
+            ViewDetail.ICONS,
         )
 
     private val actions =
@@ -284,6 +290,29 @@ class ViewSettingsSectionTest {
         words.forEach { (detail, shown) -> assertTrue(shown.isNotBlank(), "$detail has no words") }
         assertEquals(words.size, words.values.toSet().size, "two details share the same words: $words")
     }
+
+    @Test
+    fun `AC-35 the icons switch is called Vis ikoner`() {
+        assertEquals("Vis ikoner", text(ViewDetail.ICONS.label()))
+    }
+
+    @Test
+    fun `AC-35 tapping Vis ikoner in Today reports it turned on`() =
+        runComposeUiTest {
+            show(detailsView = AppViewDto.TODAY)
+
+            onNodeWithTag(SettingsTags.detail(AppViewDto.TODAY, ViewDetail.ICONS)).performScrollTo().performClick()
+
+            assertEquals(listOf("detail TODAY ICONS true"), taps)
+        }
+
+    @Test
+    fun `AC-35 the Vis ikoner switch shows the synced value`() =
+        runComposeUiTest {
+            show(ViewSettingsDto(next = NextDetailsDto(icons = true)), AppViewDto.NEXT)
+
+            assertSwitch(AppViewDto.NEXT, ViewDetail.ICONS, on = true)
+        }
 
     @Test
     fun `AC-35 the details choice offers each view with the chosen one selected`() =

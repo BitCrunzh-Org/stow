@@ -7,6 +7,7 @@ import app.stow.ui.settings.ViewDetail.BUSY_TIME
 import app.stow.ui.settings.ViewDetail.DAY_LOAD
 import app.stow.ui.settings.ViewDetail.DONE_COUNT
 import app.stow.ui.settings.ViewDetail.ENERGY
+import app.stow.ui.settings.ViewDetail.ICONS
 import app.stow.ui.settings.ViewDetail.MOVED_MARK
 import app.stow.ui.settings.ViewDetail.PRIORITY_MARK
 import app.stow.ui.settings.ViewDetail.TASKS_PER_DAY
@@ -65,6 +66,8 @@ class ViewDetailsTest {
             Row(BUSY_TIME, next = notUsed, today = on, week = off),
             Row(MOVED_MARK, next = off, today = off, week = off),
             Row(TASK_NOTE, next = off, today = off, week = notUsed),
+            // AC-35 "Icons" (owner 2026-12-22, T-27c): "Vis ikoner", off by default, in all three views, put last.
+            Row(ICONS, next = off, today = off, week = off),
         )
 
     private fun usedBy(view: AppViewDto): List<ViewDetail> = table.filter { it.value(view) != null }.map { it.detail }
@@ -138,5 +141,34 @@ class ViewDetailsTest {
         assertEquals(AppViewDto.WEEK, changed.startView)
         assertEquals(true, changed.todayHidden)
         assertEquals(false, changed.calendarOn)
+    }
+
+    @Test
+    fun `AC-35 Vis ikoner is offered last in Next Today and Week`() {
+        AppViewDto.entries.forEach { view ->
+            assertEquals(ICONS, detailsOf(view).last(), "$view")
+        }
+    }
+
+    @Test
+    fun `AC-35 Vis ikoner can be switched on in one view without turning it on in the others`() {
+        val todayOn = ViewSettingsDto().withDetail(AppViewDto.TODAY, ICONS, true)
+
+        assertEquals(true, todayOn.today.icons)
+        assertEquals(true, todayOn.isOn(AppViewDto.TODAY, ICONS))
+        assertFalse(todayOn.isOn(AppViewDto.NEXT, ICONS))
+        assertFalse(todayOn.isOn(AppViewDto.WEEK, ICONS))
+    }
+
+    @Test
+    fun `AC-35 the Vis ikoner switch reads each view's own icons field`() {
+        val settings =
+            ViewSettingsDto()
+                .withDetail(AppViewDto.NEXT, ICONS, true)
+                .withDetail(AppViewDto.WEEK, ICONS, true)
+
+        assertEquals(true, settings.next.icons)
+        assertEquals(true, settings.week.icons)
+        assertFalse(settings.today.icons)
     }
 }

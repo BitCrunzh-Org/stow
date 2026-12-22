@@ -60,6 +60,8 @@ import kotlin.test.Test
  *   malformed action.
  * - No helper route exists in this slice, so only the account's own session
  *   reaches its view settings (helpers come in phase 6).
+ * - T-27c: the `icons` ("Vis ikoner") switch of each view is stored and sent
+ *   back like the others; an action that leaves it out reads it as off.
  */
 class ViewSettingsActionTest : PlanServerTest() {
     private val weekFirst =
@@ -218,6 +220,56 @@ class ViewSettingsActionTest : PlanServerTest() {
                     response.json() shouldBe invalidActions
                 }
             }
+            snapshot(alice.token).feed.viewSettings shouldBe weekFirst
+        }
+
+    // ---- Vis ikoner (T-27c, AC-35 "Icons") ----
+
+    @Test
+    fun `AC-35 a new account has Vis ikoner off in every view`() =
+        withServer {
+            val token = signIn("alice@example.test", clock)
+
+            val stored = snapshot(token).feed.viewSettings
+            stored?.next?.icons shouldBe false
+            stored?.today?.icons shouldBe false
+            stored?.week?.icons shouldBe false
+        }
+
+    @Test
+    fun `AC-35 the Vis ikoner switches are kept on the server with the other switches`() =
+        withServer {
+            val alice = signedIn(plan)
+            val icons =
+                weekFirst.copy(
+                    next = weekFirst.next.copy(icons = true),
+                    today = weekFirst.today.copy(icons = false),
+                    week = weekFirst.week.copy(icons = true),
+                )
+
+            postActions(alice.token, Action.UpdateViewSettings("v1", icons)).results() shouldContainExactly
+                listOf(applied("v1"))
+
+            snapshot(alice.token).feed.viewSettings shouldBe icons
+        }
+
+    @Test
+    fun `AC-35 an UpdateViewSettings from an app without Vis ikoner reads it as off`() =
+        withServer {
+            val alice = signedIn(plan)
+            val todayIcons = onlyNext.copy(today = TodayDetailsDto(icons = true))
+            postActions(alice.token, Action.UpdateViewSettings("v1", todayIcons))
+            val valid = actionJson(Action.UpdateViewSettings("v2", weekFirst))
+            val settings = valid.getValue("settings") as JsonObject
+            val withoutIcons =
+                listOf("next", "today", "week").fold(settings) { acc, view ->
+                    val details = acc.getValue(view) as JsonObject
+                    acc.with(view, JsonObject(details - "icons"))
+                }
+
+            val response = postActionsBody(alice.token, batchJson(listOf(valid.with("settings", withoutIcons))))
+
+            response.status shouldBe HttpStatusCode.OK
             snapshot(alice.token).feed.viewSettings shouldBe weekFirst
         }
 
