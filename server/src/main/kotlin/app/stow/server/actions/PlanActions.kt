@@ -241,7 +241,9 @@ internal class PlanActions(
      * as its series again. The task and its other times stay as they are.
      * Allowed for every status (also Done, Skipped and Expired) and for a task
      * that does not repeat. It is not a move, so it also applies to an
-     * Anchored task, and nothing moves.
+     * Anchored task, and nothing moves. An own reminder is only for a task
+     * open for the day (spec 004 AC-1, AC-2): `NOT_APPLICABLE` for one on a
+     * fixed-time task, and nothing is stored.
      */
     private fun editOccurrence(
         accountId: Long,
@@ -249,7 +251,11 @@ internal class PlanActions(
         at: Instant,
     ): RejectReason? =
         withTarget(accountId, action.taskId, action.repeatDate, at) { target ->
-            update(accountId, target.occurrence.copy(overrides = action.overrides), at)
+            if (action.ownReminder != null && target.task.timeMode != TimeMode.OPEN_FOR_DAY) {
+                RejectReason.NOT_APPLICABLE
+            } else {
+                update(accountId, target.occurrence.copy(overrides = action.overrides), at)
+            }
         }
 
     /** Makes an Anchored task an ordinary one; nothing else about it changes. */

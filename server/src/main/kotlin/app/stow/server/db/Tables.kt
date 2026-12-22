@@ -117,6 +117,10 @@ object Tasks : Table("tasks") {
     val alertHelperAfterMinutes = integer("alert_helper_after_minutes").nullable()
     val ifNotDone = code("if_not_done", LENGTH_24)
     val isPrivate = bool("is_private")
+
+    /** When a fixed-time task reminds (V6, spec 004 AC-1); the own reminder is for open tasks only. */
+    val remindBefore = code("remind_before", LENGTH_8).default("AT_TIME")
+    val ownReminder = time("own_reminder").nullable()
     val createdAt = utcInstant("created_at")
     val updatedAt = utcInstant("updated_at")
     override val primaryKey = PrimaryKey(accountId, id)
@@ -146,6 +150,9 @@ object Occurrences : Table("occurrences") {
     val overrideEnergy = byte("override_energy").nullable()
     val overrideDurationMinutes = integer("override_duration_minutes").nullable()
     val overrideNote = text("override_note").nullable()
+
+    /** The own reminder changed for this one time (V6, spec 004 AC-2). */
+    val overrideOwnReminder = time("override_own_reminder").nullable()
     val updatedAt = utcInstant("updated_at")
     override val primaryKey = PrimaryKey(accountId, id)
 }

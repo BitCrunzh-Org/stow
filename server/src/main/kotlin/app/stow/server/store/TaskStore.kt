@@ -7,6 +7,7 @@ import app.stow.api.TaskDto
 import app.stow.domain.IfNotDone
 import app.stow.domain.PreferredTime
 import app.stow.domain.Priority
+import app.stow.domain.RemindBefore
 import app.stow.domain.TaskType
 import app.stow.domain.TimeMode
 import app.stow.server.db.Tasks
@@ -138,6 +139,8 @@ class TaskStore(
         this[Tasks.alertHelperAfterMinutes] = task.alertHelperAfterMinutes
         this[Tasks.ifNotDone] = task.ifNotDone.name
         this[Tasks.isPrivate] = task.private
+        this[Tasks.remindBefore] = task.remindBefore.name
+        this[Tasks.ownReminder] = task.ownReminder
     }
 
     private fun ResultRow.toTaskDto(): TaskDto =
@@ -162,6 +165,8 @@ class TaskStore(
             ifNotDone = IfNotDone.valueOf(this[Tasks.ifNotDone]),
             private = this[Tasks.isPrivate],
             note = this[Tasks.note],
+            remindBefore = RemindBefore.valueOf(this[Tasks.remindBefore]),
+            ownReminder = this[Tasks.ownReminder],
         )
 
     private companion object {

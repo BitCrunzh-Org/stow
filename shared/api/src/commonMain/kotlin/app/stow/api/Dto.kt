@@ -10,6 +10,7 @@ import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.PreferredTime
 import app.stow.domain.Priority
+import app.stow.domain.RemindBefore
 import app.stow.domain.RepeatRule
 import app.stow.domain.Task
 import app.stow.domain.TaskId
@@ -27,7 +28,11 @@ import kotlin.time.Instant
 
 // Tasks
 
-/** A task on the wire: every field of [Task], durations in whole minutes. */
+/**
+ * A task on the wire: every field of [Task], durations in whole minutes. The
+ * reminder fields have defaults so JSON from an older app still parses
+ * (spec 004 AC-1).
+ */
 @Serializable
 data class TaskDto(
     val id: String,
@@ -50,6 +55,8 @@ data class TaskDto(
     val ifNotDone: IfNotDone,
     val private: Boolean,
     val note: String?,
+    val remindBefore: RemindBefore = RemindBefore.AT_TIME,
+    val ownReminder: LocalTime? = null,
 )
 
 @Serializable
@@ -128,6 +135,8 @@ fun Task.toDto(): TaskDto =
         ifNotDone = ifNotDone,
         private = private,
         note = note,
+        remindBefore = remindBefore,
+        ownReminder = ownReminder,
     )
 
 /** The domain task; throws [IllegalArgumentException] for values the domain refuses, such as energy 4. */
@@ -153,6 +162,8 @@ fun TaskDto.toDomain(): Task =
         ifNotDone = ifNotDone,
         private = private,
         note = note,
+        remindBefore = remindBefore,
+        ownReminder = ownReminder,
     )
 
 fun RepeatRule.toDto(): RepeatRuleDto =

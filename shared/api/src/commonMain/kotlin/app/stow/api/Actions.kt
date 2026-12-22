@@ -149,11 +149,12 @@ sealed class Action {
         val energy: Int? = null,
         val durationMinutes: Int? = null,
         val note: String? = null,
+        val ownReminder: LocalTime? = null,
     ) : Action() {
         /** The changes as they are kept on the occurrence; null when every field is empty. */
         val overrides: OccurrenceOverridesDto?
             get() =
-                OccurrenceOverridesDto(title, energy, durationMinutes, note)
+                OccurrenceOverridesDto(title, energy, durationMinutes, note, ownReminder)
                     .takeUnless { it == OccurrenceOverridesDto() }
     }
 

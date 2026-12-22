@@ -6,7 +6,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
 
 ### Domain, API and server
 
-- [ ] **T-1 Reminder fields on tasks** — `RemindBefore`, `Task.remindBefore`,
+- [x] **T-1 Reminder fields on tasks** — `RemindBefore`, `Task.remindBefore`,
       `Task.ownReminder` (open for the day only), override field; DTOs with
       defaults; planner keeps them on moves; server migration `V6`, actions
       and feed. *(AC-1)* — runs in: sandbox (with a DB), CI

@@ -50,12 +50,15 @@ data class Occurrence(
  * The values changed for one time of a task, "only this time" (spec 003
  * AC-48). A null field means "same as the series". The planner uses [energy]
  * and [duration] for that occurrence; [title] and [note] are task text.
+ * [ownReminder] is the own reminder's clock time for this time only (spec 004
+ * AC-2); it is kept when the occurrence moves.
  */
 data class OccurrenceOverrides(
     val title: String? = null,
     val energy: Energy? = null,
     val duration: Duration? = null,
     val note: String? = null,
+    val ownReminder: LocalTime? = null,
 ) {
     init {
         require(title == null || title.isNotBlank()) { "A changed title cannot be blank" }
@@ -63,7 +66,8 @@ data class OccurrenceOverrides(
     }
 
     /** True when every field is "same as the series". */
-    val isEmpty: Boolean get() = title == null && energy == null && duration == null && note == null
+    val isEmpty: Boolean
+        get() = title == null && energy == null && duration == null && note == null && ownReminder == null
 }
 
 /** True once the occurrence has been moved at least once; shows the moved mark. */
