@@ -65,6 +65,11 @@ import kotlin.test.Test
  *   whole request `400 {"result":"invalid_actions"}`, as any malformed action.
  * - Reminder settings and view settings are separate: changing one never
  *   sends or changes the other.
+ *
+ * Slice 004 T-4a (spec 004 AC-3, AC-4a; OQ-4 answered: one setting for all
+ * tasks without a time): `ReminderSettingsDto.openTaskReminders` is stored,
+ * changed and fed the same way; off for a new account and for an
+ * `UpdateReminderSettings` that does not send it (an older app).
  */
 class ReminderSettingsActionTest : PlanServerTest() {
     private val quiet =
@@ -75,6 +80,7 @@ class ReminderSettingsActionTest : PlanServerTest() {
             sound = ReminderSound.SILENT,
             anchoredThroughFocus = true,
             followUp = FollowUpLevel.NONE,
+            openTaskReminders = true,
         )
 
     private val daily =
@@ -286,6 +292,96 @@ class ReminderSettingsActionTest : PlanServerTest() {
             val newPhone = signIn("alice@example.test", clock, nickname = null)
 
             snapshot(newPhone).feed.reminderSettings shouldBe daily
+        }
+
+    // ---- Reminders for tasks without a time (T-4a) ----
+
+    @Test
+    fun `AC-4a a new account has reminders for tasks without a time off`() =
+        withServer {
+            val token = signIn("alice@example.test", clock)
+
+            snapshot(token).feed.reminderSettings?.openTaskReminders shouldBe false
+        }
+
+    @Test
+    fun `AC-4a turning on reminders for tasks without a time is stored and sent in the full plan`() =
+        withServer {
+            val alice = signedIn(plan)
+            val on = ReminderSettingsDto(openTaskReminders = true)
+
+            postActions(alice.token, Action.UpdateReminderSettings("o1", on)).results() shouldContainExactly
+                listOf(applied("o1"))
+
+            snapshot(alice.token).feed.reminderSettings shouldBe on
+        }
+
+    @Test
+    fun `AC-4a turning reminders for tasks without a time off again is stored`() =
+        withServer {
+            val alice = signedIn(plan)
+            postActions(alice.token, Action.UpdateReminderSettings("o1", ReminderSettingsDto(openTaskReminders = true)))
+
+            postActions(alice.token, Action.UpdateReminderSettings("o2", ReminderSettingsDto()))
+                .results() shouldContainExactly listOf(applied("o2"))
+
+            snapshot(alice.token).feed.reminderSettings?.openTaskReminders shouldBe false
+        }
+
+    @Test
+    fun `AC-4a reminders for tasks without a time follow the user to a new phone`() =
+        withServer {
+            val firstPhone = signIn("alice@example.test", clock)
+            postActions(firstPhone, Action.UpdateReminderSettings("o1", ReminderSettingsDto(openTaskReminders = true)))
+
+            val newPhone = signIn("alice@example.test", clock, nickname = null)
+
+            snapshot(newPhone).feed.reminderSettings?.openTaskReminders shouldBe true
+        }
+
+    @Test
+    fun `AC-4a turning on reminders for tasks without a time comes in the feed after the cursor`() =
+        withServer {
+            val alice = signedIn(plan, planTask("a"))
+            val before = snapshot(alice.token)
+            val on = ReminderSettingsDto(openTaskReminders = true)
+
+            postActions(alice.token, Action.UpdateReminderSettings("o1", on))
+            val next = changesSince(alice.token, before.cursor)
+
+            next.feed.reminderSettings shouldBe on
+            next.feed.cursor shouldBeGreaterThan before.feed.cursor
+        }
+
+    @Test
+    fun `AC-4a an UpdateReminderSettings without the switch from an older app is applied with it off`() =
+        withServer {
+            val alice = signedIn(plan)
+            postActions(alice.token, Action.UpdateReminderSettings("o1", ReminderSettingsDto(openTaskReminders = true)))
+            val valid = actionJson(Action.UpdateReminderSettings("o2", daily))
+            val settings = valid.getValue("settings") as JsonObject
+            val older = valid.with("settings", JsonObject(settings - "openTaskReminders"))
+
+            val response = postActionsBody(alice.token, batchJson(listOf(older)))
+
+            response.status shouldBe HttpStatusCode.OK
+            snapshot(alice.token).feed.reminderSettings shouldBe daily.copy(openTaskReminders = false)
+        }
+
+    @Test
+    fun `AC-4a a switch for tasks without a time that is not on or off gets 400 invalid_actions`() =
+        withServer {
+            val alice = signedIn(plan)
+            postActions(alice.token, Action.UpdateReminderSettings("r1", quiet))
+            val valid = actionJson(Action.UpdateReminderSettings("r2", daily))
+            val settings = valid.getValue("settings") as JsonObject
+            val bad = valid.with("settings", settings.with("openTaskReminders", JsonPrimitive("maybe")))
+
+            val response = postActionsBody(alice.token, batchJson(listOf(bad)))
+
+            response.status shouldBe HttpStatusCode.BadRequest
+            response.json() shouldBe invalidActions
+            snapshot(alice.token).feed.reminderSettings shouldBe quiet
         }
 
     // ---- Refused ----

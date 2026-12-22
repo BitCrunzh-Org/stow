@@ -202,6 +202,18 @@ class MigrationsTest {
         tableNames() shouldContain "view_settings"
     }
 
+    @Test
+    fun `AC-4a migration V9 brings reminders for tasks without a time to the reminder settings table`() {
+        migrate()
+
+        val scripts =
+            query("SELECT version, script FROM `$FLYWAY_HISTORY_TABLE` WHERE success = 1") {
+                it.getString(1) to it.getString(2)
+            }
+        scripts shouldContain ("9" to "V9__open_task_reminders.sql")
+        tableNames() shouldContain "reminder_settings"
+    }
+
     // --- Reading the schema from information_schema --------------------------------------------
 
     private data class TableInfo(
