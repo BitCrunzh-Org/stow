@@ -44,6 +44,8 @@ class ActionsTest {
                 note = "Husk kortet",
             ),
             Action.UpdateViewSettings("a-15", settings = ViewSettingsDto()),
+            // Slice 004 T-2 (AC-3).
+            Action.UpdateReminderSettings("a-16", settings = ReminderSettingsDto()),
         )
 
     private val actionList = ListSerializer(Action.serializer())
@@ -65,7 +67,7 @@ class ActionsTest {
     fun `AC-12 every action carries the id the client chose`() {
         val back = roundTrip(actionList, allActions)
 
-        assertEquals((1..15).map { "a-$it" }, back.map { it.clientActionId })
+        assertEquals((1..16).map { "a-$it" }, back.map { it.clientActionId })
     }
 
     @Test
@@ -287,5 +289,6 @@ class ActionsTest {
             is Action.PostponeToAnotherDay -> "postpone_to_another_day"
             is Action.EditOccurrence -> "edit_occurrence"
             is Action.UpdateViewSettings -> "update_view_settings"
+            is Action.UpdateReminderSettings -> "update_reminder_settings"
         }
 }

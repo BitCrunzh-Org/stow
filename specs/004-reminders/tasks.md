@@ -10,7 +10,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       `Task.ownReminder` (open for the day only), override field; DTOs with
       defaults; planner keeps them on moves; server migration `V6`, actions
       and feed. *(AC-1)* — runs in: sandbox (with a DB), CI
-- [ ] **T-2 Reminder settings and follow-up level on the server** —
+- [x] **T-2 Reminder settings and follow-up level on the server** —
       `ReminderSettings`, `UpdateReminderSettings`, table, feed, defaults for
       new and existing accounts (migration `V7`, part 1). *(AC-3)* — runs
       in: sandbox (with a DB), CI

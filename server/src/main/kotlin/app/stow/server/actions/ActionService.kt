@@ -6,6 +6,7 @@ import app.stow.api.RejectReason
 import app.stow.api.TaskDto
 import app.stow.server.store.AccountStore
 import app.stow.server.store.AppliedActionStore
+import app.stow.server.store.ReminderSettingsRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -25,7 +26,7 @@ import kotlin.time.Instant
  * requests at once.
  *
  * After a batch in which at least one action that touches the plan (any but
- * `UpdateViewSettings`) was newly applied, the planner
+ * `UpdateViewSettings` and `UpdateReminderSettings`) was newly applied, the planner
  * runs for the account at the server clock's "now" in the user's time zone,
  * in one more transaction (AC-17), and then [onReplanned] is called with the
  * account id, so its scheduled re-plan follows the new plan (AC-22).
@@ -95,7 +96,8 @@ class ActionService(
         }
 
     /**
-     * Stores the view settings of `UpdateViewSettings` (spec 003 AC-49), or
+     * Stores the view settings of `UpdateViewSettings` (spec 003 AC-49) or
+     * the reminder settings of `UpdateReminderSettings` (spec 004 AC-3), or
      * null for any other action. They do not touch the plan, so they need no
      * plan settings and never reject.
      */
@@ -103,13 +105,18 @@ class ActionService(
         accountId: Long,
         action: Action,
     ): ActionResult? =
-        (action as? Action.UpdateViewSettings)?.let {
-            ViewSettingsRows.put(accountId, it.settings, now())
-            ActionResult.Applied(it.clientActionId)
-        }
+        when (action) {
+            is Action.UpdateViewSettings -> ViewSettingsRows.put(accountId, action.settings, now())
+            is Action.UpdateReminderSettings -> ReminderSettingsRows.put(accountId, action.settings, now())
+            else -> null
+        }?.let { ActionResult.Applied(action.clientActionId) }
 
     /** Whether applying this action can change the plan, so the planner must run after it. */
-    private fun Action.touchesPlan(): Boolean = this !is Action.UpdateViewSettings
+    private fun Action.touchesPlan(): Boolean =
+        when (this) {
+            is Action.UpdateViewSettings, is Action.UpdateReminderSettings -> false
+            else -> true
+        }
 
     /** Replaces the task; its occurrences nothing has touched yet follow the edit. */
     private fun editTask(

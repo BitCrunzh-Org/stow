@@ -175,6 +175,17 @@ sealed class Action {
         override val clientActionId: String,
         val settings: ViewSettingsDto,
     ) : Action()
+
+    /**
+     * Replaces the account's reminder settings and follow-up level with
+     * [settings] (spec 004 AC-3). Names no task and does not touch the plan.
+     */
+    @Serializable
+    @SerialName("update_reminder_settings")
+    data class UpdateReminderSettings(
+        override val clientActionId: String,
+        val settings: ReminderSettingsDto,
+    ) : Action()
 }
 
 /** The outcome of one action (AC-16). */

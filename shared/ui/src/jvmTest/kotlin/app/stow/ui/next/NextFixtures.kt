@@ -185,6 +185,7 @@ class FakeQueue(
             is Action.EditOccurrence -> copy(clientActionId = id)
             is Action.DeleteTask -> copy(clientActionId = id)
             is Action.UpdateViewSettings -> copy(clientActionId = id)
+            is Action.UpdateReminderSettings -> copy(clientActionId = id)
             is Action.UpdatePlanSettings -> copy(clientActionId = id)
         }
 }

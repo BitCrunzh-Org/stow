@@ -9,6 +9,7 @@ import app.stow.api.toBusyBlocks
 import app.stow.api.toDayLimits
 import app.stow.api.toDomain
 import app.stow.api.toUserSettings
+import app.stow.domain.ReminderSettings
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -88,9 +89,16 @@ object ActionBatch {
         isId(action.clientActionId) &&
             when (action) {
                 is Action.AddTask -> isStorable(action.task)
+
                 is Action.EditTask -> isStorable(action.task)
+
                 is Action.UpdatePlanSettings -> isUsable(action.settings)
+
                 is Action.EditOccurrence -> isUsable(action)
+
+                // As ReminderSettingsDto.toDomain() checks (spec 004 AC-3); the rest is checked by decoding.
+                is Action.UpdateReminderSettings -> action.settings.gentleRepeats in ReminderSettings.GENTLE_REPEATS
+
                 else -> true
             }
 

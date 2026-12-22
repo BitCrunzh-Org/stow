@@ -65,13 +65,14 @@ object ChangeFeedTestSupport {
         return Pull(StowJson.decodeFromString(ChangeFeed.serializer(), body), cursor)
     }
 
-    /** True when the feed holds no change at all (T-36: also no view settings). */
+    /** True when the feed holds no change at all (T-36: also no view settings; slice 004 T-2: no reminder settings). */
     fun ChangeFeed.isEmpty(): Boolean =
         tasks.isEmpty() &&
             occurrences.isEmpty() &&
             moves.isEmpty() &&
             settings == null &&
             viewSettings == null &&
+            reminderSettings == null &&
             tombstones.isEmpty()
 
     /** The change-log sequence numbers of [accountId], lowest first. */
