@@ -90,13 +90,14 @@ class ViewSettingsSectionTest {
             ViewDetail.MOVED_MARK,
             ViewDetail.TASK_NOTE,
         )
+
+    // Week has no Done count switch (AC-35 as updated, OQ-18: the owner left it out on 2026-12-22).
     private val weekDetails =
         listOf(
             ViewDetail.TIME,
             ViewDetail.ANCHOR_ICON,
             ViewDetail.ENERGY,
             ViewDetail.PRIORITY_MARK,
-            ViewDetail.DONE_COUNT,
             ViewDetail.DAY_LOAD,
             ViewDetail.TASKS_PER_DAY,
             ViewDetail.BUSY_TIME,
@@ -336,7 +337,33 @@ class ViewSettingsSectionTest {
             weekDetails.forEach { assertSwitch(AppViewDto.WEEK, it, it in on) }
             assertNoSwitch(AppViewDto.WEEK, ViewDetail.THEN_LINE)
             assertNoSwitch(AppViewDto.WEEK, ViewDetail.TASK_NOTE)
+            assertNoSwitch(AppViewDto.WEEK, ViewDetail.DONE_COUNT)
         }
+
+    @Test
+    fun `AC-35 Week has no Done count switch also when the synced settings have it on`() =
+        runComposeUiTest {
+            show(ViewSettingsDto(week = WeekDetailsDto(doneCount = true)), AppViewDto.WEEK)
+
+            onNodeWithTag(SettingsTags.detail(AppViewDto.WEEK, ViewDetail.BUSY_TIME)).performScrollTo().assertExists()
+            assertNoSwitch(AppViewDto.WEEK, ViewDetail.DONE_COUNT)
+        }
+
+    @Test
+    fun `AC-35 Today keeps its Done count switch on as by default`() =
+        runComposeUiTest {
+            show(detailsView = AppViewDto.TODAY)
+
+            assertSwitch(AppViewDto.TODAY, ViewDetail.DONE_COUNT, on = true)
+        }
+
+    @Test
+    fun `AC-35 the details of Week leave Done count out and Next and Today keep it`() {
+        assertTrue(ViewDetail.DONE_COUNT !in detailsOf(AppViewDto.WEEK))
+        assertTrue(ViewDetail.BUSY_TIME in detailsOf(AppViewDto.WEEK))
+        assertTrue(ViewDetail.DONE_COUNT in detailsOf(AppViewDto.NEXT))
+        assertTrue(ViewDetail.DONE_COUNT in detailsOf(AppViewDto.TODAY))
+    }
 
     @Test
     fun `AC-35 only the switches of the chosen view are listed`() =

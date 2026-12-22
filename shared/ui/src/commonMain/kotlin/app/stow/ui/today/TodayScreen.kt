@@ -119,7 +119,8 @@ interface TodayActions :
  * The Today view (AC-25 … AC-29, with AC-24 and AC-39): the list/calendar switch and the load bar at the
  * top (see [DayContent] and [TodayCalendarView]); the list has the groups Now,
  * At set times, Any time today, Done and "Earlier, not marked" (the last two
- * folded with a count; an empty group has no heading), each open row with a
+ * folded with a count; an empty group has no heading; busy rows among At set times while Busy time is on,
+ * AC-35), each open row with a
  * round tick, the task sheet on a tap (AC-37) and Postpone on a swipe from
  * the end or as a screen reader action, each earlier row with the tick and
  * Skip (AC-40); "Push the rest of today" at the bottom with the push's Undo; the
@@ -179,9 +180,10 @@ private fun Groups(
         Heading(stringResource(Res.string.today_now), TodayTags.GROUP_NOW)
         OpenRow(row, look, actions)
     }
-    if (today.atSetTimes.isNotEmpty()) {
+    val busy = today.busy.takeIf { today.details.busyTime }.orEmpty()
+    if (today.atSetTimes.isNotEmpty() || busy.isNotEmpty()) {
         Heading(stringResource(Res.string.today_at_set_times), TodayTags.GROUP_AT_SET_TIMES)
-        today.atSetTimes.forEach { OpenRow(it, look, actions) }
+        SetTimeRows(today.atSetTimes, busy, look) { OpenRow(it, look, actions) }
     }
     if (today.anyTime.isNotEmpty()) {
         Heading(stringResource(Res.string.today_any_time), TodayTags.GROUP_ANY_TIME)

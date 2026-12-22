@@ -205,7 +205,7 @@ private fun Days(
                         .onGloballyPositioned { dayBounds[day.date] = it.boundsInRoot() }
                         .testTag(WeekTags.day(day.date)),
                 ) {
-                    DayHeading(day, actions)
+                    DayHeading(day, week.details.busyTime, actions)
                     day.rows.forEach { row ->
                         val onDragging = { dragging: Boolean -> dragFrom = if (dragging) day.date else null }
                         TaskItem(row, week.details, marks[row.occurrenceId] != null, dropOn, onDragging, actions)
@@ -220,10 +220,11 @@ private fun Days(
     }
 }
 
-/** The day's name, count, load and birthdays, read as one item; a tap opens the day. */
+/** The day's name, count, load, birthdays and busy time while [showBusy], read as one item; a tap opens the day. */
 @Composable
 private fun DayHeading(
     day: WeekDay,
+    showBusy: Boolean,
     actions: WeekActions,
 ) {
     val date = day.date
@@ -260,6 +261,7 @@ private fun DayHeading(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        BusyRanges(day.busy, showBusy)
     }
 }
 

@@ -21,10 +21,14 @@ enum class ViewDetail {
     TASK_NOTE,
 }
 
-/** The details [view] uses, in table order; the table's "Not used" rows are left out (AC-35). */
+/**
+ * The details [view] uses, in table order; the table's "Not used" rows are left out (AC-35). Week has no Done
+ * count switch (AC-35, OQ-18: the owner left it out); its synced field stays and nothing shows it.
+ */
 fun detailsOf(view: AppViewDto): List<ViewDetail> {
     val defaults = ViewSettingsDto()
-    return ViewDetail.entries.filter { defaults.valueOf(view, it) != null }
+    val left = if (view == AppViewDto.WEEK) setOf(ViewDetail.DONE_COUNT) else emptySet()
+    return ViewDetail.entries.filter { defaults.valueOf(view, it) != null && it !in left }
 }
 
 /** The switch of [detail] in [view]; false for a detail [view] does not use. */

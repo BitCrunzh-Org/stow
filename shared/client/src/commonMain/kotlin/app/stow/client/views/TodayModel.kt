@@ -41,6 +41,7 @@ object TodayModel {
         val fixed = planned.filter { it.time != null }.sortedWith(TodayOrder.atSetTimes)
         val open = planned.filter { it.time == null }.sortedWith(TodayOrder.anyTime(tasksById))
         val viewSettings = plan.viewSettings
+        val details = ViewPrefs.of(viewSettings).today
         return Today(
             now = nowRow,
             atSetTimes = fixed - listOfNotNull(nowRow).toSet(),
@@ -56,7 +57,8 @@ object TodayModel {
             load = if (viewSettings?.today?.dayLoad == true) TodayLoad.of(plan, now, day) else null,
             showPush = isToday && planned.any { !it.anchored },
             day = day,
-            details = ViewPrefs.of(viewSettings).today,
+            details = details,
+            busy = if (details.busyTime) TodayCalendars.busyOn(plan, day) else emptyList(),
         )
     }
 
