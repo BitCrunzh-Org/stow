@@ -23,13 +23,11 @@ enum class ActionKind {
     POSTPONE_TO_ANOTHER_DAY,
     EDIT_OCCURRENCE,
     UPDATE_VIEW_SETTINGS,
+    UPDATE_REMINDER_SETTINGS,
+    ANSWER_CHECK_IN,
 }
 
-/**
- * The [ActionKind] of this action. `UpdateReminderSettings` and
- * `AnswerCheckIn` share the view settings' kind until the client sends them
- * (slice 004 T-4), so no notice is worded for them yet.
- */
+/** The [ActionKind] of this action. */
 val Action.kind: ActionKind
     get() =
         when (this) {
@@ -47,6 +45,7 @@ val Action.kind: ActionKind
             is Action.UpdatePlanSettings -> ActionKind.UPDATE_PLAN_SETTINGS
             is Action.PostponeToAnotherDay -> ActionKind.POSTPONE_TO_ANOTHER_DAY
             is Action.EditOccurrence -> ActionKind.EDIT_OCCURRENCE
-            is Action.UpdateViewSettings, is Action.UpdateReminderSettings -> ActionKind.UPDATE_VIEW_SETTINGS
-            is Action.AnswerCheckIn -> ActionKind.UPDATE_VIEW_SETTINGS
+            is Action.UpdateViewSettings -> ActionKind.UPDATE_VIEW_SETTINGS
+            is Action.UpdateReminderSettings -> ActionKind.UPDATE_REMINDER_SETTINGS
+            is Action.AnswerCheckIn -> ActionKind.ANSWER_CHECK_IN
         }

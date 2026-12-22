@@ -3,6 +3,7 @@ package app.stow.ui.text
 import app.stow.client.store.ActionKind
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.notice_add_task
+import app.stow.ui.resources.notice_answer_check_in
 import app.stow.ui.resources.notice_delete_task
 import app.stow.ui.resources.notice_edit_occurrence
 import app.stow.ui.resources.notice_edit_task
@@ -16,10 +17,11 @@ import app.stow.ui.resources.notice_replan_expired
 import app.stow.ui.resources.notice_unanchor
 import app.stow.ui.resources.notice_undo_moves
 import app.stow.ui.resources.notice_update_plan_settings
+import app.stow.ui.resources.notice_update_reminder_settings
 import app.stow.ui.resources.notice_update_view_settings
 import org.jetbrains.compose.resources.StringResource
 
-// A map rather than one `when`: fifteen branches are over detekt's complexity
+// A map rather than one `when`: seventeen branches are over detekt's complexity
 // limit. PlainWordsTest checks that every kind has its words.
 private val wordsWithoutTask: Map<ActionKind, StringResource> =
     mapOf(
@@ -38,6 +40,8 @@ private val wordsWithoutTask: Map<ActionKind, StringResource> =
         ActionKind.POSTPONE_TO_ANOTHER_DAY to Res.string.notice_postpone_to_another_day,
         ActionKind.EDIT_OCCURRENCE to Res.string.notice_edit_occurrence,
         ActionKind.UPDATE_VIEW_SETTINGS to Res.string.notice_update_view_settings,
+        ActionKind.UPDATE_REMINDER_SETTINGS to Res.string.notice_update_reminder_settings,
+        ActionKind.ANSWER_CHECK_IN to Res.string.notice_answer_check_in,
     )
 
 /**

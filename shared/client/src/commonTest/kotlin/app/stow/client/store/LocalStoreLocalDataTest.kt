@@ -1,7 +1,11 @@
 package app.stow.client.store
 
 import app.stow.api.Action
+import app.stow.api.CheckInDto
 import app.stow.api.RejectReason
+import app.stow.api.ReminderSettingsDto
+import app.stow.api.SignalDto
+import app.stow.api.SignalKindDto
 import app.stow.api.ViewSettingsDto
 import app.stow.client.store.StoreFixtures.FIRST_PULL
 import app.stow.client.store.StoreFixtures.MONDAY
@@ -12,6 +16,9 @@ import app.stow.client.store.StoreFixtures.feed
 import app.stow.client.store.StoreFixtures.fullTask
 import app.stow.client.store.StoreFixtures.mondaySnapshot
 import app.stow.client.store.StoreFixtures.settings
+import app.stow.domain.CheckInAnswer
+import app.stow.domain.CheckInKind
+import app.stow.domain.FollowUpLevel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -323,7 +330,14 @@ class LocalStoreLocalDataTest {
 
     private suspend fun fillEverything(store: LocalStore) {
         // T-36 (AC-49): the copy holds view settings too, and wipe deletes them.
-        val withViewSettings = mondaySnapshot.copy(viewSettings = ViewSettingsDto(calendarOn = false))
+        // Slice 004 T-4 (AC-3, AC-20): reminder settings, check-ins and signals are user data too.
+        val withViewSettings =
+            mondaySnapshot.copy(
+                viewSettings = ViewSettingsDto(calendarOn = false),
+                reminderSettings = ReminderSettingsDto(followUp = FollowUpLevel.DAILY),
+                checkIns = listOf(CheckInDto(CheckInKind.APPOINTMENT, "task-dentist", TUESDAY, CheckInAnswer.YES)),
+                signals = listOf(SignalDto(SignalKindDto.KEEPS_SLIDING, "task-laundry", MONDAY)),
+            )
         store.applyFeed(withViewSettings, FeedKind.SNAPSHOT, FIRST_PULL)
         store.applyFeed(feed(cursor = 12), FeedKind.CHANGES, SECOND_PULL)
         store.setAccountEmail("mia@example.org")
