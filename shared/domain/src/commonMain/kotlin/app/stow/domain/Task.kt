@@ -36,6 +36,9 @@ enum class PreferredTime { MORNING, AFTERNOON, EVENING, ANY }
 
 enum class IfNotDone { NOTHING, SUGGEST_FOLLOW_UP, TELL_HELPER }
 
+/** How long before a fixed-time task's time it reminds (*Views*: Reminders; spec 004 AC-1). */
+enum class RemindBefore { AT_TIME, MIN_5, MIN_15, MIN_30, MIN_60 }
+
 /**
  * A task's "Cancel near next repeat" setting (AC-19). By default it follows the
  * user's setting (owner answer to #13); the task may override it with [Off] or
@@ -116,6 +119,9 @@ data class TypeDefaults(
  * alert is off, [cancelNearNextRepeat] follows the user's setting unless the task
  * overrides it (see [cancelNearNextRepeatDays]), and [autoMoveOff] true means
  * auto-move is off for this task (false follows the user's default).
+ * [remindBefore] is when a fixed-time task reminds; [ownReminder] is the clock
+ * time of a reminder the user chose and is only allowed on a task open for
+ * the day (spec 004 AC-1).
  */
 @Suppress("LongParameterList")
 data class Task(
@@ -139,9 +145,14 @@ data class Task(
     val ifNotDone: IfNotDone,
     val private: Boolean,
     val note: String?,
+    val remindBefore: RemindBefore = RemindBefore.AT_TIME,
+    val ownReminder: LocalTime? = null,
 ) {
     init {
         require(title.isNotBlank()) { "A task needs a title" }
+        require(ownReminder == null || timeMode == TimeMode.OPEN_FOR_DAY) {
+            "Only a task open for the day can have an own reminder"
+        }
     }
 
     companion object {
@@ -175,6 +186,8 @@ data class Task(
             private: Boolean = false,
             note: String? = null,
             timesOfDay: TimesOfDay = TimesOfDay.DEFAULT,
+            remindBefore: RemindBefore = RemindBefore.AT_TIME,
+            ownReminder: LocalTime? = null,
         ): Task {
             val defaults = TypeDefaults.of(type)
             val mode = timeMode ?: defaults.timeMode
@@ -200,6 +213,8 @@ data class Task(
                 ifNotDone = ifNotDone ?: defaults.ifNotDone,
                 private = private,
                 note = note,
+                remindBefore = remindBefore,
+                ownReminder = ownReminder,
             )
         }
     }

@@ -131,6 +131,7 @@ internal object OccurrenceRows {
         this[Occurrences.overrideEnergy] = overrides?.energy?.toByte()
         this[Occurrences.overrideDurationMinutes] = overrides?.durationMinutes
         this[Occurrences.overrideNote] = overrides?.note
+        this[Occurrences.overrideOwnReminder] = overrides?.ownReminder
         this[Occurrences.updatedAt] = now
     }
 
@@ -159,4 +160,5 @@ private fun ResultRow.toOverridesDto(): OccurrenceOverridesDto? =
         energy = this[Occurrences.overrideEnergy]?.toInt(),
         durationMinutes = this[Occurrences.overrideDurationMinutes],
         note = this[Occurrences.overrideNote],
+        ownReminder = this[Occurrences.overrideOwnReminder],
     ).takeUnless { it == OccurrenceOverridesDto() }
