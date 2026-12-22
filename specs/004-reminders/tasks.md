@@ -52,7 +52,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
 
 ### Check-ins
 
-- [ ] **T-9 Morning note and check-in logic** — `MorningNote`, `CheckIns`
+- [x] **T-9 Morning note and check-in logic** — `MorningNote`, `CheckIns`
       by follow-up level. *(AC-16 … AC-20)* — runs in: sandbox
 - [ ] **T-10 Check-in cards and screens** — Today cards, the appointment
       question with the follow-up task offer, keeps sliding (Keep, Make
