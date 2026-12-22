@@ -66,13 +66,15 @@ class StowApi(
             }
         }
 
-    private var unauthorizedListener: (suspend () -> Unit)? = null
+    private var unauthorizedListener: (suspend (sentWith: String?) -> Unit)? = null
 
     /**
      * Calls [listener] after every `/api` call that ends unauthorized (a 401, or no session token), whoever made
-     * it, so the session can end in one place (AC-9). A later listener replaces an earlier one.
+     * it, so the session can end in one place (AC-9). The listener gets the session token the request was sent
+     * with (null when there was none), so a late 401 for an older session can be told apart (review note on
+     * PR 124). A later listener replaces an earlier one.
      */
-    fun onUnauthorized(listener: suspend () -> Unit) {
+    fun onUnauthorized(listener: suspend (sentWith: String?) -> Unit) {
         unauthorizedListener = listener
     }
 
@@ -137,21 +139,22 @@ class StowApi(
         read: BodyReader<T>,
         configure: HttpRequestBuilder.() -> Unit = {},
     ): ApiResult<T> {
-        val result = send(method, path, withSession, read, configure)
-        if (result == ApiResult.Unauthorized && path.startsWith(API_PREFIX)) unauthorizedListener?.invoke()
+        val token = if (withSession) tokenStore.get() else null
+        val result =
+            if (withSession && token == null) ApiResult.Unauthorized else send(method, path, token, read, configure)
+        if (result == ApiResult.Unauthorized && path.startsWith(API_PREFIX)) unauthorizedListener?.invoke(token)
         return result
     }
 
+    /** Sends one request, with [token] as the bearer header when there is one. */
     private suspend fun <T> send(
         method: HttpMethod,
         path: String,
-        withSession: Boolean,
+        token: String?,
         read: BodyReader<T>,
         configure: HttpRequestBuilder.() -> Unit,
-    ): ApiResult<T> {
-        val token = if (withSession) tokenStore.get() else null
-        if (withSession && token == null) return ApiResult.Unauthorized
-        return try {
+    ): ApiResult<T> =
+        try {
             val response =
                 client.request {
                     this.method = method
@@ -167,5 +170,4 @@ class StowApi(
         } catch (_: IOException) {
             ApiResult.NetworkError
         }
-    }
 }

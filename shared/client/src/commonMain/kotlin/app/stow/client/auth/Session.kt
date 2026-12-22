@@ -9,6 +9,8 @@ import app.stow.client.store.LocalStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Whether the app shows the sign-in screen ([SIGNED_OUT]) or the plan ([SIGNED_IN]). */
 enum class SessionState { SIGNED_OUT, SIGNED_IN }
@@ -62,7 +64,10 @@ private const val TOO_MANY_REQUESTS = "too_many_requests"
  *   stored before the token is kept and the state says signed in.
  * - Sign out tries `POST /auth/sign-out` and then deletes the token and the
  *   whole store whatever the answer, so it also works offline.
- * - A 401 on any `/api` call made through [api], by whoever made it, ends the session the same way.
+ * - A 401 on any `/api` call made through [api], by whoever made it, ends the session the same way, but
+ *   only when it answers a request sent with the token stored now: a late 401 for an older session is
+ *   ignored (review note on PR 124). Changes to the stored token take turns under one lock, so the check
+ *   and the clear cannot be split by a new sign-in.
  * - A nickname change is checked against the server's rule ([Nicknames]) before it is sent.
  *
  * Tokens, emails and nicknames are never logged.
@@ -75,8 +80,10 @@ class SessionManager(
     private val mutableState = MutableStateFlow(SessionState.SIGNED_OUT)
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
+    private val guard = TokenGuard(tokens, mutableState)
+
     init {
-        api.onUnauthorized(::onUnauthorized)
+        api.onUnauthorized(guard::signOutIfStored)
     }
 
     /** Reads the token store at app start: signed in when a session token is stored (AC-2, AC-9). */
@@ -139,16 +146,12 @@ class SessionManager(
         }
 
     /** The server answered 401 to an `/api` call (AC-9): sign-in screen; the plan and the queue stay. */
-    suspend fun onUnauthorized() {
-        tokens.clear()
-        mutableState.value = SessionState.SIGNED_OUT
-    }
+    suspend fun onUnauthorized() = guard.signOut()
 
     /** Sign out (AC-9): tells the server when it can, then deletes the token and everything stored. */
     suspend fun signOut() {
         if (tokens.get() != null) api.signOut()
-        tokens.clear()
-        mutableState.value = SessionState.SIGNED_OUT
+        guard.signOut()
         store.wipe()
     }
 
@@ -192,7 +195,40 @@ class SessionManager(
             store.wipe()
             store.setAccountEmail(email)
         }
-        tokens.set(session.token)
-        mutableState.value = SessionState.SIGNED_IN
+        guard.signIn(session.token)
+    }
+}
+
+/**
+ * Changes the stored token and the session state together, one change at a time, so a late 401 can compare
+ * the token it was sent with and clear it without a new sign-in slipping in between (review note on PR 124).
+ * Tokens are never logged.
+ */
+private class TokenGuard(
+    private val tokens: TokenStore,
+    private val state: MutableStateFlow<SessionState>,
+) {
+    private val lock = Mutex()
+
+    suspend fun signIn(token: String) =
+        lock.withLock {
+            tokens.set(token)
+            state.value = SessionState.SIGNED_IN
+        }
+
+    suspend fun signOut() = lock.withLock { clear() }
+
+    /**
+     * A 401 for a request sent with [sentWith] (AC-9): ends the session only while that is still the stored
+     * token. A late answer to a request made before the user signed in again leaves the new session alone.
+     */
+    suspend fun signOutIfStored(sentWith: String?) =
+        lock.withLock {
+            if (tokens.get() == sentWith) clear()
+        }
+
+    private suspend fun clear() {
+        tokens.clear()
+        state.value = SessionState.SIGNED_OUT
     }
 }
