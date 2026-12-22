@@ -22,7 +22,7 @@ import kotlinx.datetime.format
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The rows of "At set times" (AC-25) with the day's [busy] blocks among them in time order (AC-35 "Busy
+ * The rows of "Med tidspunkt" (AC-25) with the day's [busy] blocks among them in time order (AC-35 "Busy
  * time"): a busy block goes above the first task that starts after it. [taskRow] draws a task's row.
  */
 @Composable

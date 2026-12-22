@@ -223,12 +223,16 @@ to T-37 may be done before the screens that use them.
 
 ### Added after the owner's screenshot feedback (2026-12-22)
 
-- [ ] **T-27b Today groups and Week day headings** — Today list: one "Med
+- [x] **T-27b Today groups and Week day headings** — Today list: one "Med
       tidspunkt" group for every task with a time (the Now group and At set
       times merge), "Earlier, not marked" moves to the top, folded groups
       show an arrow and open or close on a tap; Week: days clearly separated
       and day headings clearly different from task titles. *(AC-25, AC-30,
       AC-40)* — runs in: CI
+- [ ] **T-27d Today group names** — the owner's names: "Tidligere (n)"
+      for Earlier, not marked and "Nu og senere" for the group with a
+      time (Compose resources; Earlier stays closed when Today opens).
+      *(AC-25, AC-40)* — runs in: CI
 - [ ] **T-27c Type icons in the views** — a "Vis ikoner" switch for Next,
       Today and Week (off by default, last field of each view's details
       in `shared/api`, old settings read as off); when on, the task's type

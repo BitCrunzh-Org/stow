@@ -88,13 +88,14 @@ internal class OpenTaskSlots(
                 .filter { (_, task) -> task.timeMode == TimeMode.OPEN_FOR_DAY }
                 .filterNot { (occurrence, task) -> hasOwnReminder(occurrence, task) }
                 .sortedWith(openTaskOrder)
-        return open.zip(freeSlots(date, day, now)) { (occurrence, _), at ->
+        return open.zip(freeSlots(date, day, now)) { (occurrence, task), at ->
             PlannedNotification(
                 id = "${occurrence.id}/${NotificationKind.OPEN_TASK}/0",
                 at = at,
                 kind = NotificationKind.OPEN_TASK,
                 actions = DONE_POSTPONE,
                 occurrenceId = occurrence.id,
+                textKey = taskTextKey(task, reminders),
             )
         }
     }

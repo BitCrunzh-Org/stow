@@ -80,7 +80,7 @@ Package `app.stow.client`. Everything here is common Kotlin unless marked.
 | `sync/TimeZoneWatch.kt` | compares `TimeZone.currentSystemDefault()` with the settings zone; enqueues `UpdatePlanSettings` | AC-19 |
 | `setup/FirstStart.kt` | detects "no plan settings"; builds the first `PlanSettingsDto` from the answers, `UserSettings.DEFAULT` and the phone zone | AC-11 |
 | `views/NextTask.kt` | which task is next; "Then:" task; done count | AC-22, AC-23 |
-| `views/TodayModel.kt` | Earlier, not marked / With a time (incl. the task happening now; heading text "Med tidspunkt" from Compose resources) / Any time today / Done groups; calendar items (busy blocks with rest, fixed, open strip); load via `Planner.dayLoad`; push button visibility; "Earlier, not marked" | AC-25 … AC-28, AC-40 |
+| `views/TodayModel.kt` | Earlier ("Tidligere") / Now and later ("Nu og senere", incl. the task happening now; heading texts from Compose resources) / Any time today / Done groups; calendar items (busy blocks with rest, fixed, open strip); load via `Planner.dayLoad`; push button visibility; "Earlier, not marked" | AC-25 … AC-28, AC-40 |
 | `views/PushFlow.kt` | preview source choice (server after flushing the queue, local fallback after 3 s or offline), preview text parts, confirm, same-day undo (cancel pending or `UndoMoves` for the push's moves) | AC-28, AC-29 |
 | `views/WeekModel.kt` | 7 day rows (count, load, birthdays); hand-move rules incl. the Anchored ask | AC-30, AC-31 |
 | `views/Lists.kt` | waiting list (since when); expired list of the last 30 days with reason from status and the latest move (`DoneByPassed`, `NearNextRepeat(nextDate)`, `NextRepeatArrived`) and filters (type, priority, reason, date range) | AC-32, AC-33 |

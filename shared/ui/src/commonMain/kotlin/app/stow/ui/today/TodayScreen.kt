@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
@@ -41,18 +40,11 @@ import app.stow.ui.next.PostponeSheetView
 import app.stow.ui.next.UndoBar
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.next_postpone
-import app.stow.ui.resources.today_any_time
-import app.stow.ui.resources.today_at_set_times
-import app.stow.ui.resources.today_done
-import app.stow.ui.resources.today_done_heading
-import app.stow.ui.resources.today_earlier_not_marked
 import app.stow.ui.resources.today_mark_done
-import app.stow.ui.resources.today_now
 import app.stow.ui.resources.today_skip_earlier
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.format.char
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** How far a row must be swiped from the end to open Postpone. */
@@ -117,10 +109,9 @@ interface TodayActions :
 
 /**
  * The Today view (AC-25 … AC-29, with AC-24 and AC-39): the list/calendar switch and the load bar at the
- * top (see [DayContent] and [TodayCalendarView]); the list has the groups Now,
- * At set times, Any time today, Done and "Earlier, not marked" (the last two
- * folded with a count; an empty group has no heading; busy rows among At set times while Busy time is on,
- * AC-35), each open row with a
+ * top (see [DayContent] and [TodayCalendarView]); the list has the groups "Earlier, not marked", Med
+ * tidspunkt, Any time today and Done (see [Groups]; the first and last folded with a count and an arrow;
+ * an empty group has no heading; busy rows among Med tidspunkt while Busy time is on, AC-35), each open row with a
  * round tick, the task sheet on a tap (AC-37) and Postpone on a swipe from
  * the end or as a screen reader action, each earlier row with the tick and
  * Skip (AC-40); "Push the rest of today" at the bottom with the push's Undo; the
@@ -169,88 +160,12 @@ private fun DayContent(
     }
 }
 
-@Composable
-private fun Groups(
-    today: Today,
-    state: TodayState,
-    actions: TodayActions,
-) {
-    val look = RowLook(today.details, state.marks)
-    today.now?.let { row ->
-        Heading(stringResource(Res.string.today_now), TodayTags.GROUP_NOW)
-        OpenRow(row, look, actions)
-    }
-    val busy = today.busy.takeIf { today.details.busyTime }.orEmpty()
-    if (today.atSetTimes.isNotEmpty() || busy.isNotEmpty()) {
-        Heading(stringResource(Res.string.today_at_set_times), TodayTags.GROUP_AT_SET_TIMES)
-        SetTimeRows(today.atSetTimes, busy, look) { OpenRow(it, look, actions) }
-    }
-    if (today.anyTime.isNotEmpty()) {
-        Heading(stringResource(Res.string.today_any_time), TodayTags.GROUP_ANY_TIME)
-        today.anyTime.forEach { OpenRow(it, look, actions) }
-    }
-    if (today.done.isNotEmpty()) {
-        val count = today.done.size
-        FoldHeading(
-            if (today.details.doneCount) {
-                pluralStringResource(Res.plurals.today_done, count, count)
-            } else {
-                stringResource(Res.string.today_done_heading)
-            },
-            TodayTags.GROUP_DONE,
-            actions::toggleDone,
-        )
-        if (state.doneOpen) today.done.forEach { PlainRow(it, look) }
-    }
-    if (today.earlierNotMarked.isNotEmpty()) {
-        val count = today.earlierNotMarked.size
-        FoldHeading(
-            pluralStringResource(Res.plurals.today_earlier_not_marked, count, count),
-            TodayTags.GROUP_EARLIER,
-            actions::toggleEarlier,
-        )
-        if (state.earlierOpen) today.earlierNotMarked.forEach { EarlierRow(it, look, actions) }
-    }
-}
-
-@Composable
-private fun Heading(
-    text: String,
-    tag: String,
-) {
-    Text(
-        text,
-        Modifier.padding(top = 8.dp).testTag(tag).semantics { heading() },
-        style = MaterialTheme.typography.titleMedium,
-    )
-}
-
-/** A heading that folds its group on a tap. */
-@Composable
-private fun FoldHeading(
-    text: String,
-    tag: String,
-    onToggle: () -> Unit,
-) {
-    Text(
-        text,
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .testTag(tag)
-            .clickable(onClick = onToggle)
-            .semantics { heading() }
-            .padding(top = 12.dp),
-        style = MaterialTheme.typography.titleMedium,
-    )
-}
-
 /**
  * A Planned row of today: the round tick, the title and its time; a tap opens the task sheet (AC-37);
  * Postpone on a swipe or as an action.
  */
 @Composable
-private fun OpenRow(
+internal fun OpenRow(
     row: TodayRow,
     look: RowLook,
     actions: TodayActions,
@@ -291,7 +206,7 @@ private fun OpenRow(
 
 /** A row in Done: shown only. */
 @Composable
-private fun PlainRow(
+internal fun PlainRow(
     row: TodayRow,
     look: RowLook,
 ) {
@@ -310,7 +225,7 @@ private fun PlainRow(
 
 /** A row of "Earlier, not marked" (AC-40): the round tick marks it done late, Skip skips it. */
 @Composable
-private fun EarlierRow(
+internal fun EarlierRow(
     row: TodayRow,
     look: RowLook,
     actions: TodayActions,
