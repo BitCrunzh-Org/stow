@@ -38,7 +38,7 @@ Stow on his own phones for a day without opening the app to be reminded.
   and time-change receivers, the permission requests.
 - `apps/ios`: `ReminderScheduler` with UNUserNotificationCenter
   (macOS only; after slice 003 T-18).
-- Background sync so reminders follow plan changes made elsewhere (OQ-1).
+- Background sync so reminders follow plan changes made elsewhere (OQ-1 (c), ADR-0015). Push nudges come after the trial.
 
 ## Out of scope
 
@@ -196,7 +196,9 @@ Stow on his own phones for a day without opening the app to be reminded.
 
 - **AC-21** Plan changes made elsewhere (another phone, later the helper,
   the server's scheduled re-planning) reach the phone's reminders without
-  the user opening the app, within the bounds chosen in OQ-1.
+  the user opening the app, within about 15–30 minutes on Android (periodic WorkManager sync) and when
+  iOS runs background app refresh on iPhone; and at once when the app opens,
+  comes to the foreground or gets the network back (OQ-1 (c), ADR-0015).
 - **AC-22** A notification never fires for a task the phone already knows
   is done, moved or deleted: rescheduling cancels stale ones, and a
   notification whose occurrence changed since it was scheduled is dropped
@@ -239,6 +241,8 @@ marked; nothing is built on an open question.
   (c) (a) now, and (b) after the trial. **Recommended: (c).** For the trial
   most changes are made on the same phone, and server re-planning moves
   only undone tasks, whose reminders have passed.
+  **Answered 2026-12-22: (c)** — background sync in the trial, push after
+  it (ADR-0015, Proposed in this PR).
 - **OQ-2 Where do the end-of-day answers live, and who may see them?** (#133)
   Options: (a) on the server per day, user only, kept for the capacity
   review; (b) on the phone only; (c) not stored, only counted. **Recommended:

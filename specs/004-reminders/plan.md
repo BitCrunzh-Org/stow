@@ -8,7 +8,7 @@ shared/api     app.stow.api      DTO fields with defaults (old JSON still parses
 server         app.stow.server   migrations, storing and feeding the new fields and settings, check-in actions
 shared/client  app.stow.client   reminders/ (pure planning), checkins/, ReminderScheduler interface, background sync hook
 shared/ui      app.stow.ui       task form fields, Reminders and Follow-up settings pages, check-in cards, permission screens
-apps/android   app.stow.android  AndroidReminderScheduler, receivers, channels, WorkManager sync (if OQ-1 (a)/(c))
+apps/android   app.stow.android  AndroidReminderScheduler, receivers, channels, WorkManager sync (ADR-0015)
 apps/ios       Xcode project     IosReminderScheduler (macOS, after slice 003 T-18)
 ```
 
@@ -17,10 +17,10 @@ apps/ios       Xcode project     IosReminderScheduler (macOS, after slice 003 T-
 - Android: platform `NotificationManager`, `AlarmManager`, `BroadcastReceiver`
   (in the Android SDK, covered by ADR-0008). Periodic background sync needs
   `androidx.work:work-runtime` (WorkManager, Apache-2.0), which is **not** in
-  the architecture table. If OQ-1 is answered (a) or (c), a spec-change PR
-  adds ADR-0015 (Proposed) for it before T-14.
+  the architecture table before this slice; OQ-1 was answered (c), so this
+  spec-change PR adds ADR-0015 (Proposed) and the table row.
 - iOS: `UserNotifications` and `BackgroundTasks` frameworks (platform).
-- No push library in this slice unless OQ-1 is answered (b).
+- No push library in this slice (ADR-0015).
 
 ## Domain and API (`shared/domain`, `shared/api`)
 
