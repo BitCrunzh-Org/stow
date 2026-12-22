@@ -2,10 +2,12 @@
 
 - [ ] **T-1 Subtasks in domain and API** — `Subtask`, `SubtaskDto`,
       `TaskDto.subtasks`, `OccurrenceDto.subtasksDone`, `MarkSubtask`,
-      validation. *(AC-1, AC-2, AC-3, AC-5)* — runs in: sandbox
+      `ViewSettingsDto.subtaskProgress` (default on), validation.
+      *(AC-1, AC-2, AC-3, AC-5, AC-12 field)* — runs in: sandbox
 - [ ] **T-2 Server: storing, actions, feed, history** — migration, store,
-      `MarkSubtask`, edit diff, history rows, no text in logs. *(AC-2 …
-      AC-7)* — runs in: sandbox
+      `MarkSubtask`, edit diff, history rows, no text in logs; store and
+      return the progress switch, old rows read as on. *(AC-2 … AC-7,
+      AC-12 server side)* — runs in: sandbox
 - [ ] **T-3 Phone store and sync** — store, `LocalApply`, progress.
       *(AC-4, AC-5, AC-9, AC-12)* — runs in: sandbox
 - [ ] **T-4 Editing subtasks** — the "Delopgaver" section in the add and

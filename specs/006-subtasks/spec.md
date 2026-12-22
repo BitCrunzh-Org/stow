@@ -93,16 +93,23 @@ their own and follow the task when it moves.
   title, so the user can work through the steps there. Next shows no
   progress bar, since every subtask and its state is already visible.
   Today and Week never list the subtasks. *(owner, 2026-12-22)*
-- **AC-11** When the last unticked subtask is ticked and the main task is
-  still open, the app asks "Er hele opgaven færdig?" with "Ja, færdig"
-  (marks the main task done, as Done does) and "Ikke endnu" (nothing). The
-  question is asked once per occurrence; unticking and ticking again asks
-  again. *(Tasks "Main task is marked separately")*
+- **AC-11** Each time the user ticks the last unticked subtask on the
+  phone while the occurrence is Planned (not Done, Skipped or Missed), the
+  app asks "Er hele opgaven færdig?" with "Ja, færdig" (marks the main
+  task done, as Done does) and "Ikke endnu" (nothing else happens). The
+  answer is not stored: "Ikke endnu" does not stop the question from
+  coming again after an untick and a new tick. The question comes only
+  from the user's own tick in the open app, never from a change that
+  arrives through sync (for example from a helper or another device).
+  When the occurrence is already Done, ticking never asks. *(Tasks "Main
+  task is marked separately"; proposed default)*
 - **AC-12** Progress: while the setting "Vis fremskridt for delopgaver" is
   on (default on), a task with subtasks shows a thin progress bar under
   its title in Today (list) and Week, filled by the share of ticked
-  subtasks. The setting is app-wide and kept on the server with the view
-  settings; settings saved before it existed read it as on. *(owner,
+  subtasks. The setting is app-wide and kept on the server as a field of the view
+  settings (saved with the existing view-settings action and returned in
+  the change feed); view settings saved before it existed read it as on,
+  and a client that sends no value keeps it on. *(owner,
   2026-12-22: progress bar in Today and Week, can be turned off, on by
   default; Tasks "Progress": app-wide setting)*
 - **AC-13** Subtasks never ring: no notification, notification text or
