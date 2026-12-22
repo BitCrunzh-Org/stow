@@ -232,7 +232,10 @@ class PictogramPickerPolishTest {
             useUnmergedTree = true,
         ).fetchSemanticsNodes().mapNotNull { node ->
             val results = mutableListOf<TextLayoutResult>()
-            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+            node.config
+                .getOrNull(SemanticsActions.GetTextLayoutResult)
+                ?.action
+                ?.invoke(results)
             results.firstOrNull()
         }
 
