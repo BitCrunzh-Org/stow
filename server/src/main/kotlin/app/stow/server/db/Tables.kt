@@ -32,6 +32,7 @@ object Tables {
             ChangeLog,
             ViewSettings,
             ReminderSettings,
+            CheckIns,
         )
 }
 
@@ -235,4 +236,16 @@ object ReminderSettings : Table("reminder_settings") {
     val settings = text("settings", BIN)
     val updatedAt = utcInstant("updated_at")
     override val primaryKey = PrimaryKey(accountId)
+}
+
+/** One answered or dismissed check-in per account, kind, task ('' for none) and day (V8, spec 004 AC-17 to AC-20). */
+object CheckIns : Table("check_ins") {
+    val accountId = long("account_id")
+    val id = long("id").autoIncrement()
+    val kind = code("kind", LENGTH_16)
+    val taskId = binId("task_id")
+    val checkDate = date("check_date")
+    val answer = code("answer", LENGTH_16).nullable()
+    val createdAt = utcInstant("created_at")
+    override val primaryKey = PrimaryKey(id)
 }

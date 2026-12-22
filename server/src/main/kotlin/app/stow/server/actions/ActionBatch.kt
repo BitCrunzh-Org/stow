@@ -5,6 +5,7 @@ import app.stow.api.PlanSettingsDto
 import app.stow.api.RepeatRuleDto
 import app.stow.api.StowJson
 import app.stow.api.TaskDto
+import app.stow.api.fitsKind
 import app.stow.api.toBusyBlocks
 import app.stow.api.toDayLimits
 import app.stow.api.toDomain
@@ -98,6 +99,9 @@ object ActionBatch {
 
                 // As ReminderSettingsDto.toDomain() checks (spec 004 AC-3); the rest is checked by decoding.
                 is Action.UpdateReminderSettings -> action.settings.gentleRepeats in ReminderSettings.GENTLE_REPEATS
+
+                // As CheckIn checks (spec 004 AC-17 to AC-20); kind, date and answer names are checked by decoding.
+                is Action.AnswerCheckIn -> action.taskId?.let(::isId) != false && action.fitsKind()
 
                 else -> true
             }

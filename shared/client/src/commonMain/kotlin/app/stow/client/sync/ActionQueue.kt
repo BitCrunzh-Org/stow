@@ -148,6 +148,8 @@ internal fun Action.withClientActionId(id: String): Action =
 
         is Action.UpdateReminderSettings -> copy(clientActionId = id)
 
+        is Action.AnswerCheckIn -> copy(clientActionId = id)
+
         is Action.MarkDone,
         is Action.MarkSkipped,
         is Action.PostponeReminder,

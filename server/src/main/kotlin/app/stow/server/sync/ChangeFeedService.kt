@@ -4,10 +4,12 @@ import app.stow.api.ChangeFeed
 import app.stow.api.EntityKind
 import app.stow.api.Tombstone
 import app.stow.server.store.ChangeLogRows
+import app.stow.server.store.CheckInRows
 import app.stow.server.store.MoveRows
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.ReminderSettingsRows
+import app.stow.server.store.SignalRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -32,7 +34,7 @@ class ChangeFeedService(
     /**
      * Every stored task, occurrence and move of [accountId], its plan
      * settings, its view and reminder settings (the defaults when it never
-     * changed them) and the cursor.
+     * changed them), its check-ins, the signals the phone needs and the cursor.
      */
     fun snapshot(accountId: Long): ChangeFeed =
         read {
@@ -45,6 +47,8 @@ class ChangeFeedService(
                 tombstones = emptyList(),
                 viewSettings = ViewSettingsRows.get(accountId),
                 reminderSettings = ReminderSettingsRows.get(accountId),
+                checkIns = CheckInRows.all(accountId),
+                signals = SignalRows.fed(accountId),
             )
         }
 
@@ -65,8 +69,11 @@ class ChangeFeedService(
             val (deleted, current) = changed.partition { it.deleted }
 
             fun idsOf(kind: EntityKind) = current.filter { it.kind == kind }.map { it.id }
-            // Plan, view and reminder settings share the kind SETTINGS and differ by id (see ViewSettingsRows).
+            // Plan, view and reminder settings, check-ins and signals share the kind SETTINGS and differ by id
+            // (see ViewSettingsRows, CheckInRows and SignalRows).
             val settingsIds = idsOf(EntityKind.SETTINGS)
+            val checkInIds = settingsIds.filter { it.startsWith(CheckInRows.ENTITY_PREFIX) }
+            val signalIds = settingsIds.filter { it.startsWith(SignalRows.ENTITY_PREFIX) }
             ChangeFeed(
                 cursor = latest,
                 tasks = idsOf(EntityKind.TASK).sorted().mapNotNull { tasks.getInTransaction(accountId, it) },
@@ -80,6 +87,8 @@ class ChangeFeedService(
                 viewSettings = if (ViewSettingsRows.ENTITY_ID in settingsIds) ViewSettingsRows.get(accountId) else null,
                 reminderSettings =
                     if (ReminderSettingsRows.ENTITY_ID in settingsIds) ReminderSettingsRows.get(accountId) else null,
+                checkIns = CheckInRows.byEntityIds(accountId, checkInIds),
+                signals = SignalRows.byEntityIds(accountId, signalIds),
             )
         }
     }
