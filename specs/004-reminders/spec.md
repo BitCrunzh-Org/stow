@@ -126,8 +126,10 @@ Stow on his own phones for a day without opening the app to be reminded.
   slot later. Tasks with a higher task priority (High, Normal, Low) get the
   earlier slots; tasks of the same priority keep the planner's order. A task
   that finds no free slot that day gets no notification of its own (the
-  bundle still counts it). Ids stay stable as in AC-8. *(Owner, 2026-12-22;
-  OQ-4)*
+  bundle still counts it). Ids stay stable as in AC-8. The notification is
+  only a reminder: the task stays open for the day, gets no time and is not
+  moved, and the planner and the plan are not changed by it (owner,
+  2026-12-22). *(Owner, 2026-12-22; OQ-4)*
 - **AC-5** Apart from fixed-time tasks the user placed outside them, no
   notification falls outside waking hours: one that would is moved to the
   start of the next waking hours that day, or dropped if that is past its
