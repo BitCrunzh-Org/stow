@@ -243,8 +243,10 @@ marked; nothing is built on an open question.
   Options: (a) on the server per day, user only, kept for the capacity
   review; (b) on the phone only; (c) not stored, only counted. **Recommended:
   (a)**, so they survive a new phone and are ready for the review; shown to
-  a helper only if a later spec says so.
+  a helper only if a later spec says so. **Proposed default: (a)** —
+  approving this spec accepts it.
 - **OQ-3 How many gentle repeats for Anchored care such as medicine?** (#134) The
   *Views* table gives one setting for all. Options: (a) one setting for all
   tasks (default 1); (b) a separate setting for Anchored tasks (default 2);
-  (c) per task. **Recommended: (a)** for the trial.
+  (c) per task. **Recommended: (a)** for the trial. **Proposed default: (a)** —
+  approving this spec accepts it.
