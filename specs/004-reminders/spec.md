@@ -115,9 +115,11 @@ Stow on his own phones for a day without opening the app to be reminded.
   time, the rest after them (the task's own `restAfter` and the busy
   block's `restAfter`, as the planner uses them), and no other of these
   notifications, takes it. Slots are given out from the daily bundle time
-  onward, within waking hours, and later than the `now` passed in to
-  planning (so turning the setting on mid-day uses only the slots still
-  ahead). Tasks with a higher task priority (High, Normal, Low) get the
+  onward, within waking hours, whatever the time is now, so a task keeps
+  its slot through the day; a slot that has already passed is not
+  scheduled again (no later slot is given instead), so each task rings at
+  most once. Turning the setting on mid-day therefore only gives
+  notifications to tasks whose slot is still ahead. Tasks with a higher task priority (High, Normal, Low) get the
   earlier slots; tasks of the same priority keep the planner's order. A task that
   finds no free slot that day gets no notification of its own (the bundle
   still counts it). Ids stay stable as in AC-8. *(Owner, 2026-12-22;
@@ -279,3 +281,6 @@ marked; nothing is built on an open question.
   fixed-time task or busy time counts as taken; no slot left = only the
   bundle; the bundle stays.
   **Answered 2026-12-22 (card): one setting for all** tasks without a time.
+  **Changed 2026-12-22 (proposed default):** slots are handed out
+  regardless of the time now, and passed ones are dropped, so a task's
+  slot does not move to the next free one at every sync and ring again.
