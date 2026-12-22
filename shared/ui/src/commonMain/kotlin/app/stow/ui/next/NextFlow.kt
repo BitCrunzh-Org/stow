@@ -53,8 +53,12 @@ class NextFlow(
 
     val state: StateFlow<NextState> = shown.asStateFlow()
 
-    /** Works out the shown task again (a new plan, or time has passed). */
-    suspend fun refresh() = lock.withLock { recompute() }
+    /** Works out the shown task again (a new plan, or time has passed); ended snoozes are forgotten. */
+    suspend fun refresh() =
+        lock.withLock {
+            snoozes.forgetEnded(now())
+            recompute()
+        }
 
     /** Done on the shown task (AC-23), with Undo (AC-39). */
     suspend fun done() =

@@ -243,8 +243,8 @@ private fun NextRoot(
     val scope = rememberCoroutineScope()
     val flow =
         remember(engine, store, clock) {
-            val zone = TimeZone.currentSystemDefault()
-            NextFlow(engine.plan, phoneNow(clock), engine::enqueue, engine::cancel, StoredSnoozes(store, zone))
+            val snoozes = StoredSnoozes(store, viewZone(engine.plan))
+            NextFlow(engine.plan, viewNow(clock, engine.plan), engine::enqueue, engine::cancel, snoozes)
         }
     LaunchedEffect(flow) { engine.plan.collect { flow.refresh() } }
     LaunchedEffect(flow) {

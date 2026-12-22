@@ -42,7 +42,7 @@ internal fun rememberTaskSheetFlow(
             phoneNow(clock),
             engine::enqueue,
             engine::cancel,
-            StoredSnoozes(store, TimeZone.currentSystemDefault()),
+            StoredSnoozes(store) { TimeZone.currentSystemDefault() },
             taskForm::openEdit,
             history::open,
         )

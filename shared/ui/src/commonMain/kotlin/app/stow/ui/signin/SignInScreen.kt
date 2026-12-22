@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -111,7 +112,8 @@ private fun ColumnScope.CheckMailStep(
     onPaste: (String) -> Unit,
     onNewLink: () -> Unit,
 ) {
-    var pasted by rememberSaveable { mutableStateOf("") }
+    // Plain remember: the pasted text holds a sign-in token, which must not land in saved state (AC-6).
+    var pasted by remember { mutableStateOf("") }
     Title(Res.string.sign_in_check_mail_title)
     Body(Res.string.sign_in_check_mail, Modifier.testTag(SignInTags.CHECK_MAIL_TEXT))
     OutlinedTextField(
