@@ -1,5 +1,6 @@
 package app.stow.ui.week
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -14,11 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -39,6 +43,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.stow.api.WeekDetailsDto
@@ -68,6 +73,12 @@ import org.jetbrains.compose.resources.stringResource
 
 /** How much a dragged task is lifted above the rows. */
 private val DRAG_LIFT = 8.dp
+
+/** The space between one day and the next (AC-30). */
+private val DAY_GAP = 16.dp
+
+/** The rounded band a day's heading sits on (AC-30). */
+private val HEADING_SHAPE = RoundedCornerShape(8.dp)
 
 /** What the day choice and the Anchored ask report (AC-31, AC-32). */
 interface DayChoiceActions {
@@ -195,7 +206,8 @@ private fun Days(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            // A clear gap between days (AC-30 as changed 2026-12-22); each day's heading sits on its own band.
+            verticalArrangement = Arrangement.spacedBy(DAY_GAP),
         ) {
             week.days.forEach { day ->
                 Column(
@@ -210,7 +222,6 @@ private fun Days(
                         val onDragging = { dragging: Boolean -> dragFrom = if (dragging) day.date else null }
                         TaskItem(row, week.details, marks[row.occurrenceId] != null, dropOn, onDragging, actions)
                     }
-                    HorizontalDivider(Modifier.padding(top = 8.dp))
                 }
             }
         }
@@ -220,7 +231,11 @@ private fun Days(
     }
 }
 
-/** The day's name, count, load, birthdays and busy time while [showBusy], read as one item; a tap opens the day. */
+/**
+ * The day's name, count, load, birthdays and busy time while [showBusy], read as one item; a tap opens the day.
+ * It sits on a calm tinted band with the day's name in bold, so it looks clearly different from the task titles
+ * below it in regular text (AC-30 as changed 2026-12-22).
+ */
 @Composable
 private fun DayHeading(
     day: WeekDay,
@@ -233,11 +248,31 @@ private fun DayHeading(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag(WeekTags.dayHeading(date))
+            .clip(HEADING_SHAPE)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
             .clickable { actions.openDay(date) }
             .semantics(mergeDescendants = true) { heading() }
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        Text(stringResource(day.dayOfWeek.dayName()), style = MaterialTheme.typography.titleMedium)
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) {
+            DayHeadingContent(day, showBusy)
+        }
+    }
+}
+
+/** What the heading of [day] shows, in the band's content colour. */
+@Composable
+private fun DayHeadingContent(
+    day: WeekDay,
+    showBusy: Boolean,
+) {
+    val date = day.date
+    Column {
+        Text(
+            stringResource(day.dayOfWeek.dayName()),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             day.taskCount?.let { count ->
                 Text(

@@ -7,11 +7,16 @@ import kotlinx.datetime.LocalTime
  * The Postpone sheet keeps the Next view's tags.
  */
 object TodayTags {
-    const val GROUP_NOW = "today-group-now"
-    const val GROUP_AT_SET_TIMES = "today-group-at-set-times"
+    const val GROUP_WITH_TIME = "today-group-with-time"
     const val GROUP_ANY_TIME = "today-group-any-time"
     const val GROUP_DONE = "today-group-done"
     const val GROUP_EARLIER = "today-group-earlier"
+
+    /** The fold arrow in the "Earlier, not marked" heading's line. */
+    const val EARLIER_ARROW = "today-earlier-arrow"
+
+    /** The fold arrow in the Done heading's line. */
+    const val DONE_ARROW = "today-done-arrow"
     const val UNDO = "today-undo"
     const val PUSH = "today-push"
     const val PUSH_LOADING = "push-loading"

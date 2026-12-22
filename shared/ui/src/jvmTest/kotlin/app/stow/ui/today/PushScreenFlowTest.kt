@@ -181,7 +181,7 @@ class PushScreenFlowTest {
             assertEquals(Action.PushRestOfToday("action-1", TODAY), queue.enqueued.single())
             assertFalse(flow.state.value.open)
             val shown = assertNotNull(today.state.value.today)
-            val left = listOfNotNull(shown.now) + shown.atSetTimes + shown.anyTime
+            val left = shown.withTime + shown.anyTime
             assertEquals(listOf("Medicin"), left.map { it.title })
         }
 

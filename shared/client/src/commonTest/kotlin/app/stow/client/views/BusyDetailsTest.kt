@@ -190,7 +190,7 @@ class BusyDetailsTest {
 
         val today = todayOf(plan)
 
-        assertEquals(listOf(occurrenceId(dentist)), ids(today.atSetTimes))
+        assertEquals(listOf(occurrenceId(dentist)), ids(today.withTime))
         assertEquals(emptyList(), today.anyTime)
         assertEquals(listOf(occurrenceId(laundry)), ids(today.done))
         assertEquals(1, today.busy.size)

@@ -161,7 +161,7 @@ class TodayCalendarTest {
     }
 
     @Test
-    fun `AC-26 keeps the Now task on the timeline at its time`() {
+    fun `AC-26 keeps the task happening now on the timeline at its time`() {
         val plan = shownToday(medicine, dentist)
 
         val calendar = calendarOf(todayOf(plan, nowOccurrenceId = occurrenceId(dentist)))
@@ -222,7 +222,7 @@ class TodayCalendarTest {
         val today = todayOf(plan)
 
         assertNull(today.calendar)
-        assertEquals(listOf(occurrenceId(dentist)), ids(today.atSetTimes))
+        assertEquals(listOf(occurrenceId(dentist)), ids(today.withTime))
     }
 
     @Test

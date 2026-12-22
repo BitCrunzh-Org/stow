@@ -1,11 +1,16 @@
 package app.stow.ui.today
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.swipeLeft
@@ -34,12 +39,13 @@ import app.stow.ui.resources.push_undo_too_late
 import app.stow.ui.resources.push_undo_try_again
 import app.stow.ui.resources.push_undone
 import app.stow.ui.resources.today_any_time
-import app.stow.ui.resources.today_at_set_times
 import app.stow.ui.resources.today_done
 import app.stow.ui.resources.today_earlier_not_marked
+import app.stow.ui.resources.today_folded
 import app.stow.ui.resources.today_mark_done
-import app.stow.ui.resources.today_now
 import app.stow.ui.resources.today_push
+import app.stow.ui.resources.today_unfolded
+import app.stow.ui.resources.today_with_time
 import app.stow.ui.resources.undo
 import app.stow.ui.screenReaderLabel
 import app.stow.ui.shownText
@@ -65,15 +71,21 @@ import kotlin.test.assertTrue
  *    fun undoGone(); fun toggleDone(); fun toggleEarlier(); fun openPush(); fun cancelPush(); fun confirmPush();
  *    fun undoPush(); fun pushMessageShown() }`
  * - `@Composable fun TodayScreen(state: TodayState, push: PushScreenState, actions: TodayActions)`.
- * - `object TodayTags`: `GROUP_NOW`, `GROUP_AT_SET_TIMES`, `GROUP_ANY_TIME`, `GROUP_DONE`, `GROUP_EARLIER`
+ * - `object TodayTags`: `GROUP_NOW`, `GROUP_WITH_TIME`, `GROUP_ANY_TIME`, `GROUP_DONE`, `GROUP_EARLIER`
  *   (group headings; Done and Earlier fold on a tap), `fun row(occurrenceId)`, `fun tick(occurrenceId)`,
  *   `UNDO`, `PUSH`, `PUSH_LOADING`, `PUSH_MOVING`, `PUSH_STAYING`, `PUSH_SOURCE_LOCAL`, `PUSH_CONFIRM`,
  *   `PUSH_CANCEL`, `PUSH_UNDO`, `PUSH_MESSAGE`. The Postpone sheet keeps the `NextTags` of the Next view.
- * - Danish strings: `today_now`, `today_at_set_times`, `today_any_time`, plurals `today_done` ("Færdige (%1$d)")
+ * - Danish strings: `today_with_time` ("Med tidspunkt"), `today_any_time`, plurals `today_done` ("Færdige (%1$d)")
  *   and `today_earlier_not_marked` (with the count), `today_mark_done` ("%1$s" is the title; the tick's label),
  *   `today_push`, plurals `push_moving` ("%1$d opgaver flyttes til senere dage."), `push_local_preview`,
  *   `push_confirm`, `push_cancel`, `push_undo`, `push_undone` (TakenOut and Sent), `push_undo_try_again`,
  *   `push_undo_too_late`; `next_postpone` ("Udsæt") labels the row's Postpone action.
+ *
+ * T-27b (AC-25 and AC-40 as changed by the owner on 2026-12-22): the groups read, top to bottom, Earlier not
+ * marked (folded), Med tidspunkt (every task with a time today, the one happening now included, in time
+ * order; `Today.withTime`), Any time today and Done (folded). A folded group's heading carries an arrow and
+ * tells a screen reader whether it is folded: its state description is `today_folded` (suggested "Foldet
+ * sammen") while closed and `today_unfolded` (suggested "Foldet ud") while open.
  *
  * Readings chosen: an empty group shows no heading; swiping a row from the end opens the Postpone sheet,
  * and the same is offered to screen readers as a custom action labelled "Udsæt"; the push's Undo is a
@@ -103,13 +115,12 @@ class TodayScreenTest {
     private val earlier = row("gym", "Træning").copy(date = yesterday, repeatDate = yesterday)
 
     private fun today(
-        now: TodayRow? = dentist,
+        withTime: List<TodayRow> = listOf(dentist, medicine),
         done: List<TodayRow> = doneRows,
         earlierNotMarked: List<TodayRow> = listOf(earlier),
         showPush: Boolean = true,
     ) = Today(
-        now = now,
-        atSetTimes = listOf(medicine),
+        withTime = withTime,
         anyTime = listOf(laundry, dishes),
         done = done,
         earlierNotMarked = earlierNotMarked,
@@ -128,15 +139,28 @@ class TodayScreenTest {
     private val preview =
         PushScreen(PushPreviewText(4, listOf(StayingTask("Medicin", LocalTime(20, 0)))), PreviewSource.SERVER)
 
+    private val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+
+    private fun ComposeUiTest.topOf(tag: String) = onNodeWithTag(tag).getUnclippedBoundsInRoot().top
+
+    /** The test tags of the headings on the screen, top to bottom. */
+    private fun ComposeUiTest.headingTagsTopDown(): List<String> =
+        onAllNodes(isHeading)
+            .fetchSemanticsNodes()
+            .sortedBy { it.boundsInRoot.top }
+            .map { it.config.getOrNull(SemanticsProperties.TestTag).orEmpty() }
+
+    private fun ComposeUiTest.stateOf(tag: String): String? =
+        onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+
     // AC-25 groups
 
     @Test
-    fun `AC-25 shows the Now, At set times and Any time today headings with their rows`() =
+    fun `AC-25 shows the Med tidspunkt and Any time today headings with their rows`() =
         runComposeUiTest {
             show()
 
-            assertEquals(text(Res.string.today_now), onNodeWithTag(TodayTags.GROUP_NOW).shownText())
-            assertEquals(text(Res.string.today_at_set_times), onNodeWithTag(TodayTags.GROUP_AT_SET_TIMES).shownText())
+            assertEquals(text(Res.string.today_with_time), onNodeWithTag(TodayTags.GROUP_WITH_TIME).shownText())
             assertEquals(text(Res.string.today_any_time), onNodeWithTag(TodayTags.GROUP_ANY_TIME).shownText())
             listOf(dentist, medicine, laundry, dishes).forEach {
                 assertTrue(it.title in onNodeWithTag(TodayTags.row(it.occurrenceId)).shownText())
@@ -144,13 +168,65 @@ class TodayScreenTest {
         }
 
     @Test
+    fun `AC-25 the group of tasks with a time is called Med tidspunkt`() {
+        assertEquals("Med tidspunkt", text(Res.string.today_with_time))
+    }
+
+    @Test
+    fun `AC-25 lists Earlier not marked then Med tidspunkt then Any time today then Done from the top`() =
+        runComposeUiTest {
+            show()
+
+            val expected =
+                listOf(
+                    TodayTags.GROUP_EARLIER,
+                    TodayTags.GROUP_WITH_TIME,
+                    TodayTags.GROUP_ANY_TIME,
+                    TodayTags.GROUP_DONE,
+                )
+            assertEquals(expected, headingTagsTopDown())
+        }
+
+    @Test
+    fun `AC-25 has no separate group for the task happening now`() =
+        runComposeUiTest {
+            show(TodayState(today(done = emptyList(), earlierNotMarked = emptyList())))
+
+            assertEquals(listOf(TodayTags.GROUP_WITH_TIME, TodayTags.GROUP_ANY_TIME), headingTagsTopDown())
+        }
+
+    @Test
+    fun `AC-25 the task happening now sits in Med tidspunkt in time order above Any time today`() =
+        runComposeUiTest {
+            show()
+
+            val dentistTop = topOf(TodayTags.row(dentist.occurrenceId))
+            val medicineTop = topOf(TodayTags.row(medicine.occurrenceId))
+            assertTrue(topOf(TodayTags.GROUP_WITH_TIME) < dentistTop, "15:20 is under the Med tidspunkt heading")
+            assertTrue(dentistTop < medicineTop, "15:20 is above 20:00")
+            assertTrue(medicineTop < topOf(TodayTags.GROUP_ANY_TIME), "20:00 is above Any time today")
+        }
+
+    @Test
+    fun `AC-40 the open Earlier not marked rows sit above the tasks with a time`() =
+        runComposeUiTest {
+            show(TodayState(today(), earlierOpen = true))
+
+            val earlierTop = topOf(TodayTags.row(earlier.occurrenceId))
+            assertTrue(topOf(TodayTags.GROUP_EARLIER) < earlierTop)
+            assertTrue(earlierTop < topOf(TodayTags.GROUP_WITH_TIME), "earlier rows come before Med tidspunkt")
+        }
+
+    @Test
     fun `AC-25 an empty group shows no heading`() =
         runComposeUiTest {
-            show(TodayState(today(now = null, done = emptyList(), earlierNotMarked = emptyList())))
+            show(TodayState(today(withTime = emptyList(), done = emptyList(), earlierNotMarked = emptyList())))
 
-            onNodeWithTag(TodayTags.GROUP_NOW).assertDoesNotExist()
+            onNodeWithTag(TodayTags.GROUP_WITH_TIME).assertDoesNotExist()
             onNodeWithTag(TodayTags.GROUP_DONE).assertDoesNotExist()
             onNodeWithTag(TodayTags.GROUP_EARLIER).assertDoesNotExist()
+            onNodeWithTag(TodayTags.DONE_ARROW, useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithTag(TodayTags.EARLIER_ARROW, useUnmergedTree = true).assertDoesNotExist()
         }
 
     @Test
@@ -161,7 +237,7 @@ class TodayScreenTest {
             val count = runBlocking { getPluralString(Res.plurals.today_done, 4, 4) }
             assertEquals(count, onNodeWithTag(TodayTags.GROUP_DONE).shownText())
             onNodeWithTag(TodayTags.row("occ-done1")).assertDoesNotExist()
-            onNodeWithTag(TodayTags.GROUP_DONE).performClick()
+            onNodeWithTag(TodayTags.GROUP_DONE).performScrollTo().performClick()
             assertEquals(listOf("toggle done"), taps)
         }
         runComposeUiTest {
@@ -172,7 +248,7 @@ class TodayScreenTest {
     }
 
     @Test
-    fun `AC-25 Earlier, not marked is folded with its count and a tap on the heading unfolds it`() {
+    fun `AC-40 Earlier not marked is folded with its count and a tap on the heading unfolds it`() {
         runComposeUiTest {
             show()
 
@@ -188,6 +264,82 @@ class TodayScreenTest {
             onNodeWithTag(TodayTags.row(earlier.occurrenceId)).assertExists()
         }
     }
+
+    @Test
+    fun `AC-25 a folded group shows an arrow next to its heading`() =
+        runComposeUiTest {
+            show()
+
+            mapOf(TodayTags.GROUP_EARLIER to TodayTags.EARLIER_ARROW, TodayTags.GROUP_DONE to TodayTags.DONE_ARROW)
+                .forEach { (heading, arrow) ->
+                    onNodeWithTag(heading).performScrollTo()
+                    val headingBounds = onNodeWithTag(heading).getUnclippedBoundsInRoot()
+                    val arrowBounds = onNodeWithTag(arrow, useUnmergedTree = true).getUnclippedBoundsInRoot()
+                    val arrowMiddle = (arrowBounds.top + arrowBounds.bottom) / 2
+                    assertTrue(
+                        arrowMiddle > headingBounds.top && arrowMiddle < headingBounds.bottom,
+                        "the arrow $arrow is on the line of its heading $heading",
+                    )
+                }
+        }
+
+    @Test
+    fun `AC-25 a tap on the arrow of a folded group opens it`() =
+        runComposeUiTest {
+            show()
+
+            onNodeWithTag(TodayTags.EARLIER_ARROW, useUnmergedTree = true).performClick()
+            onNodeWithTag(TodayTags.DONE_ARROW, useUnmergedTree = true).performScrollTo().performClick()
+
+            assertEquals(listOf("toggle earlier", "toggle done"), taps)
+        }
+
+    @Test
+    fun `AC-25 a folded group heading can be tapped and stays a heading`() =
+        runComposeUiTest {
+            show()
+
+            listOf(TodayTags.GROUP_EARLIER, TodayTags.GROUP_DONE).forEach { tag ->
+                onNodeWithTag(tag).assertHasClickAction()
+                assertTrue(isHeading.matches(onNodeWithTag(tag).fetchSemanticsNode()), "$tag is a heading")
+            }
+        }
+
+    @Test
+    fun `AC-25 a screen reader hears that a closed group is folded`() =
+        runComposeUiTest {
+            show()
+
+            assertEquals(text(Res.string.today_folded), stateOf(TodayTags.GROUP_EARLIER))
+            assertEquals(text(Res.string.today_folded), stateOf(TodayTags.GROUP_DONE))
+        }
+
+    @Test
+    fun `AC-25 a screen reader hears that an opened group is open`() =
+        runComposeUiTest {
+            show(TodayState(today(), doneOpen = true, earlierOpen = true))
+
+            assertEquals(text(Res.string.today_unfolded), stateOf(TodayTags.GROUP_EARLIER))
+            assertEquals(text(Res.string.today_unfolded), stateOf(TodayTags.GROUP_DONE))
+        }
+
+    @Test
+    fun `AC-25 the folded and open states are said in different words`() {
+        val folded = text(Res.string.today_folded)
+        val open = text(Res.string.today_unfolded)
+
+        assertTrue(folded.isNotBlank() && open.isNotBlank())
+        assertTrue(folded != open, "folded and open read the same: $folded")
+    }
+
+    @Test
+    fun `AC-25 the groups that are not folded have no fold arrow or fold state`() =
+        runComposeUiTest {
+            show()
+
+            assertEquals(null, stateOf(TodayTags.GROUP_WITH_TIME))
+            assertEquals(null, stateOf(TodayTags.GROUP_ANY_TIME))
+        }
 
     // AC-25 tick, swipe to Postpone, Undo
 

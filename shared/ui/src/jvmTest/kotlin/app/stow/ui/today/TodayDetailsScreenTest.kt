@@ -45,7 +45,7 @@ import kotlin.test.assertFalse
  * note off). Day load is pinned by [TodayCalendarScreenTest] and busy time on the calendar in `shared/client`
  * (`DetailSwitchesTest`). Compose UI tests on the JVM target (CI only).
  *
- * The day: the dentist at 15:20 (Now), medicine at 20:00 (Anchored, High, with a note), laundry any time, and
+ * The day: the dentist at 15:20 (happening now), medicine at 20:00 (Anchored, High, with a note), laundry any time, and
  * four tasks done.
  *
  * API added (names chosen here):
@@ -92,8 +92,7 @@ class TodayDetailsScreenTest {
 
     private fun today(details: TodayDetailsDto) =
         Today(
-            now = dentist,
-            atSetTimes = listOf(medicine),
+            withTime = listOf(dentist, medicine),
             anyTime = listOf(laundry),
             done = doneRows,
             earlierNotMarked = emptyList(),
