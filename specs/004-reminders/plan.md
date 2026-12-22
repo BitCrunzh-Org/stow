@@ -29,7 +29,7 @@ apps/ios       Xcode project     IosReminderScheduler (macOS, after slice 003 T-
 | `RemindBefore` | `AT_TIME, MIN_5, MIN_15, MIN_30, MIN_60` | AC-1 |
 | `Task` | `+ remindBefore: RemindBefore = AT_TIME`, `+ ownReminder: LocalTime? = null` (open for the day only; validated) | AC-1 |
 | `OccurrenceOverrides` | `+ ownReminder` | AC-2 |
-| `ReminderSettings` | `bundleTime = 10:00`, `gentleRepeats = 1 (0..3)`, `showTitles = true`, `sound = DEFAULT`, `anchoredThroughFocus = false`, `followUp = LIGHT` | AC-3 |
+| `ReminderSettings` | `bundleTime = 10:00`, `gentleRepeats = 1 (0..3)`, `showTitles = true`, `sound = DEFAULT`, `anchoredThroughFocus = false`, `followUp = LIGHT`, `openTaskReminders = false` (AC-4a) | AC-3 |
 | `CheckIn` | `kind (APPOINTMENT, KEEPS_SLIDING, DAY_FEELING)`, `taskId?`, `date`, `answer?`, `dismissed` | AC-17 … AC-20 |
 | Actions | `UpdateReminderSettings(settings)`, `AnswerCheckIn(kind, taskId?, date, answer?)` (answer null = dismissed) | AC-3, AC-17 … AC-20 |
 

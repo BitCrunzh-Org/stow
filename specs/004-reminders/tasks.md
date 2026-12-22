@@ -18,6 +18,10 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       (idempotent per key), table (migration `V7`, part 2), feed; the feed
       sends `KEEPS_SLIDING` signals to the phone. *(AC-17 … AC-20)* —
       **needs OQ-2** — runs in: sandbox (with a DB), CI
+- [ ] **T-4a Setting for reminders of tasks without a time** —
+      `ReminderSettings.openTaskReminders` (default false), DTO field with
+      default, server migration `V9`, client store. *(AC-3, AC-4a)* —
+      **needs OQ-4** — runs in: sandbox (with a DB), CI
 - [x] **T-4 Client store and sync for the new data** — Stow.sq columns and
       tables for reminder fields, reminder settings, check-ins and signals;
       `applyFeed`; `LocalApply` for the new actions. *(AC-1, AC-3, AC-20)* —
@@ -31,6 +35,10 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       sandbox
 - [ ] **T-6 Waking hours, postpone and snooze in planning** — *(AC-5, AC-6)*
       — runs in: sandbox
+- [ ] **T-6a Reminders for tasks without a time in planning** — free
+      30-minute slots from the bundle time, by priority, inside waking
+      hours, stable ids. *(AC-4a, AC-5, AC-8)* — **needs OQ-4** — runs in:
+      sandbox
 - [ ] **T-7 Notification text** — lock-screen rules, private text, hidden
       titles, `NotificationText` in `shared/ui` from resources. *(AC-7,
       AC-23)* — runs in: sandbox
