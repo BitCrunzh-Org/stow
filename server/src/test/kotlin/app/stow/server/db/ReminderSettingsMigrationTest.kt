@@ -5,6 +5,8 @@ import app.stow.api.AppViewDto
 import app.stow.api.ReminderSettingsDto
 import app.stow.api.StowJson
 import app.stow.api.ViewSettingsDto
+import app.stow.domain.FollowUpLevel
+import app.stow.domain.ReminderSound
 import app.stow.server.config.ServerConfig
 import app.stow.server.module
 import app.stow.server.testing.ActionTestSupport.applied
@@ -25,6 +27,7 @@ import io.kotest.matchers.string.shouldStartWith
 import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.datetime.LocalTime
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.BeforeAll
 import java.sql.Connection
@@ -53,6 +56,14 @@ import kotlin.test.Test
  * target 6, "after" is target 7. Rows stored at V6 are read through the
  * server only after migrating to the latest version, as the stores select
  * every current column.
+ *
+ * Slice 004 T-4a (spec 004 AC-3, AC-4a; tasks T-4a "server migration V9"):
+ * migration V9 (script name starting `V9__open_task_reminders`) brings
+ * "remind me of tasks without a time" to `reminder_settings`. It changes no
+ * other table, and reminder settings stored before it (at V8, without the
+ * switch) read with the switch off and every other setting kept. How V9
+ * stores the switch is left to the implementer; rows stored at V8 are read
+ * through the server only after migrating to the latest version.
  */
 class ReminderSettingsMigrationTest {
     companion object {
@@ -65,6 +76,11 @@ class ReminderSettingsMigrationTest {
         private const val LOCATION = "classpath:db/migration"
         private const val TABLE = "reminder_settings"
         private const val EMAIL = "v6@example.test"
+
+        /** Reminder settings as the V8 server wrote them, before the switch for tasks without a time. */
+        private const val V8_SETTINGS_JSON =
+            """{"bundleTime":"08:30","gentleRepeats":3,"showTitles":false,"sound":"VIBRATE",""" +
+                """"anchoredThroughFocus":true,"followUp":"DAILY"}"""
     }
 
     private val clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC)
@@ -249,7 +265,111 @@ class ReminderSettingsMigrationTest {
         }
     }
 
-    /** Inserts one account with plain SQL on the V6 schema; returns its id. */
+    // ---- Migration V9: reminders for tasks without a time (T-4a) ----
+
+    @Test
+    fun `AC-4a migration V9 is the migration for reminders of tasks without a time`() {
+        migrateTo("9")
+
+        val script =
+            SessionTestSupport
+                .query("SELECT script FROM flyway_schema_history WHERE success = 1 AND version = '9'") {
+                    it.getString(1)
+                }.single()
+        script shouldStartWith "V9__open_task_reminders"
+    }
+
+    @Test
+    fun `AC-4a migration V9 changes no table other than reminder settings`() {
+        migrateTo("8")
+        val before = tablesOtherThanReminderSettings()
+
+        migrateTo("9")
+
+        tablesOtherThanReminderSettings() shouldBe before
+    }
+
+    @Test
+    fun `AC-4a migration V9 keeps every reminder settings row stored before it`() {
+        migrateTo("8")
+        storeReminderSettingsAtV8(storeAccountAtV6(), V8_SETTINGS_JSON)
+
+        migrateTo("9")
+
+        SessionTestSupport.count(TABLE) shouldBe 1
+    }
+
+    @Test
+    fun `AC-4a reminder settings stored before V9 read with reminders for tasks without a time off`() {
+        migrateTo("8")
+        storeReminderSettingsAtV8(storeAccountAtV6(), V8_SETTINGS_JSON)
+        migrateToLatest()
+
+        withServer {
+            val token = signIn(EMAIL, clock, nickname = null)
+
+            snapshot(token).feed.reminderSettings shouldBe v8Settings
+        }
+    }
+
+    @Test
+    fun `AC-4a an account with no reminder settings before V9 reads them off`() {
+        migrateTo("8")
+        storeAccountAtV6()
+        migrateToLatest()
+
+        withServer {
+            val token = signIn(EMAIL, clock, nickname = null)
+
+            snapshot(token).feed.reminderSettings?.openTaskReminders shouldBe false
+        }
+    }
+
+    @Test
+    fun `AC-4a reminder settings stored before V9 can turn on reminders for tasks without a time after it`() {
+        migrateTo("8")
+        storeReminderSettingsAtV8(storeAccountAtV6(), V8_SETTINGS_JSON)
+        migrateToLatest()
+
+        withServer {
+            val token = signIn(EMAIL, clock, nickname = null)
+            val on = v8Settings.copy(openTaskReminders = true)
+
+            postActions(token, Action.UpdateReminderSettings("o1", on)).results() shouldBe listOf(applied("o1"))
+
+            snapshot(token).feed.reminderSettings shouldBe on
+        }
+    }
+
+    /** What the V8 server stored for [V8_SETTINGS_JSON]: every setting changed, no switch for tasks without a time. */
+    private val v8Settings =
+        ReminderSettingsDto(
+            bundleTime = LocalTime(8, 30),
+            gentleRepeats = 3,
+            showTitles = false,
+            sound = ReminderSound.VIBRATE,
+            anchoredThroughFocus = true,
+            followUp = FollowUpLevel.DAILY,
+        )
+
+    /** Inserts a reminder settings row with plain SQL on the V8 schema (V7 table: account, JSON text, time). */
+    private fun storeReminderSettingsAtV8(
+        accountId: Long,
+        json: String,
+    ) {
+        TestDatabase.connect().use { connection ->
+            connection
+                .prepareStatement("INSERT INTO $TABLE (account_id, settings, updated_at) VALUES (?, ?, ?)")
+                .use { statement ->
+                    statement.setLong(1, accountId)
+                    statement.setString(2, json)
+                    statement.setString(3, "2026-12-21 08:00:00.000000")
+                    statement.executeUpdate()
+                }
+        }
+    }
+
+    /** Inserts one account with plain SQL on the V6 schema (unchanged up to V8); returns its id. */
     private fun storeAccountAtV6(): Long {
         val now = "2026-12-21 08:00:00.000000"
         TestDatabase.connect().use { connection ->

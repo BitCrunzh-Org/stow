@@ -11,7 +11,8 @@ enum class FollowUpLevel { NONE, LIGHT, DAILY }
 /**
  * The user's reminder settings and follow-up level (spec 004 AC-3). Every
  * default is the *Views* default, so `ReminderSettings()` is what a new
- * account starts with. One gentle-repeat setting holds for all tasks (OQ-3).
+ * account starts with. One gentle-repeat setting holds for all tasks (OQ-3),
+ * and one switch reminds of tasks without a time (AC-4a, OQ-4), off by default.
  */
 data class ReminderSettings(
     val bundleTime: LocalTime = DEFAULT_BUNDLE_TIME,
@@ -20,6 +21,7 @@ data class ReminderSettings(
     val sound: ReminderSound = ReminderSound.DEFAULT,
     val anchoredThroughFocus: Boolean = false,
     val followUp: FollowUpLevel = FollowUpLevel.LIGHT,
+    val openTaskReminders: Boolean = false,
 ) {
     init {
         require(gentleRepeats in GENTLE_REPEATS) { "gentle repeats must be 0 to 3" }

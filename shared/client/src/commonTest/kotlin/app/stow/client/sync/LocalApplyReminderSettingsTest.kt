@@ -35,6 +35,10 @@ import kotlin.test.assertNull
  * - `UpdateReminderSettings` always applies: it names no task and never
  *   changes tasks, occurrences, moves, plan or view settings.
  *
+ * Slice 004 T-4a (spec 004 AC-3, AC-4a): the switch "remind me of tasks
+ * without a time" reaches `ShownPlan.reminders.openTaskReminders`, off until
+ * a feed or an unsent change turns it on, so planning (T-6a) can read it.
+ *
  * Scenario: Monday 14 December 2026, 15:00 in Copenhagen; the phone has
  * laundry on Monday and the server copy says the daily bundle comes at 09:00.
  */
@@ -85,6 +89,43 @@ class LocalApplyReminderSettingsTest {
         assertEquals(ReminderSound.DEFAULT, defaults.sound)
         assertEquals(false, defaults.anchoredThroughFocus)
         assertEquals(FollowUpLevel.LIGHT, defaults.followUp)
+        assertEquals(false, defaults.openTaskReminders)
+    }
+
+    @Test
+    fun `AC-4a with no reminder settings anywhere reminders for tasks without a time are off`() {
+        assertEquals(false, shown(copy.copy(reminderSettings = null)).reminders.openTaskReminders)
+    }
+
+    @Test
+    fun `AC-4a stored reminder settings without the switch turned on keep it off`() {
+        assertEquals(false, shown(copy).reminders.openTaskReminders)
+    }
+
+    @Test
+    fun `AC-4a reminders for tasks without a time turned on in the server copy reach planning`() {
+        val on = copy.copy(reminderSettings = nineOClock.copy(openTaskReminders = true))
+
+        assertEquals(ReminderSettings(bundleTime = LocalTime(9, 0), openTaskReminders = true), shown(on).reminders)
+    }
+
+    @Test
+    fun `AC-4a turning on reminders for tasks without a time shows at once before it is sent`() {
+        val on = nineOClock.copy(openTaskReminders = true)
+
+        val plan = shown(copy, Action.UpdateReminderSettings("a1", on))
+
+        assertEquals(on, plan.reminderSettings)
+        assertEquals(true, plan.reminders.openTaskReminders)
+    }
+
+    @Test
+    fun `AC-4a turning reminders for tasks without a time off again shows at once`() {
+        val on = copy.copy(reminderSettings = nineOClock.copy(openTaskReminders = true))
+
+        val plan = shown(on, Action.UpdateReminderSettings("a1", nineOClock))
+
+        assertEquals(false, plan.reminders.openTaskReminders)
     }
 
     @Test

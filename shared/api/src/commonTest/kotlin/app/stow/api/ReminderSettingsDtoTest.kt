@@ -32,6 +32,7 @@ import kotlin.test.assertTrue
  *         val sound: ReminderSound = ReminderSound.DEFAULT,
  *         val anchoredThroughFocus: Boolean = false,
  *         val followUp: FollowUpLevel = FollowUpLevel.LIGHT,
+ *         val openTaskReminders: Boolean = false,   // T-4a, AC-4a; last field
  *     )
  *     fun ReminderSettings.toDto(): ReminderSettingsDto
  *     fun ReminderSettingsDto.toDomain(): ReminderSettings   // refuses gentleRepeats outside 0..3
@@ -43,6 +44,11 @@ import kotlin.test.assertTrue
  * bundle time is an ISO time ("10:00"). The DTO itself does not refuse a bad
  * number of repeats (so the server can answer `400 invalid_actions` instead
  * of failing to decode a whole feed); `toDomain()` does.
+ *
+ * Slice 004 T-4a (spec 004 AC-3, AC-4a; OQ-4 answered: one setting for all
+ * tasks without a time): `openTaskReminders` is one more switch, written
+ * after `followUp`, false by default so JSON from an older app or server
+ * (without the field) still reads, as off.
  */
 class ReminderSettingsDtoTest {
     /** Every setting changed from its default. */
@@ -54,6 +60,7 @@ class ReminderSettingsDtoTest {
             sound = ReminderSound.VIBRATE,
             anchoredThroughFocus = true,
             followUp = FollowUpLevel.DAILY,
+            openTaskReminders = true,
         )
 
     // ---------------------------------------------------------------- defaults
@@ -68,6 +75,61 @@ class ReminderSettingsDtoTest {
         assertEquals(ReminderSound.DEFAULT, defaults.sound)
         assertEquals(false, defaults.anchoredThroughFocus)
         assertEquals(FollowUpLevel.LIGHT, defaults.followUp)
+        assertEquals(false, defaults.openTaskReminders)
+    }
+
+    @Test
+    fun `AC-4a reminders for tasks without a time are off in the DTO by default`() {
+        assertEquals(false, ReminderSettingsDto().openTaskReminders)
+    }
+
+    @Test
+    fun `AC-4a reminder settings JSON from before the switch existed reads it as off`() {
+        val json =
+            """{"bundleTime":"08:30","gentleRepeats":3,"showTitles":false,"sound":"VIBRATE",""" +
+                """"anchoredThroughFocus":true,"followUp":"DAILY"}"""
+
+        val read = StowJson.decodeFromString(ReminderSettingsDto.serializer(), json)
+
+        assertEquals(changed.copy(openTaskReminders = false), read)
+    }
+
+    @Test
+    fun `AC-4a reminders for tasks without a time turned on survive the trip`() {
+        val on = ReminderSettingsDto(openTaskReminders = true)
+
+        assertEquals(on, roundTrip(ReminderSettingsDto.serializer(), on))
+    }
+
+    @Test
+    fun `AC-4a reminders for tasks without a time map to the domain and back`() {
+        assertEquals(true, ReminderSettingsDto(openTaskReminders = true).toDomain().openTaskReminders)
+        assertEquals(false, ReminderSettingsDto().toDomain().openTaskReminders)
+        assertEquals(true, ReminderSettings(openTaskReminders = true).toDto().openTaskReminders)
+    }
+
+    @Test
+    fun `AC-4a a switch for tasks without a time that is not on or off is refused`() {
+        assertFailsWith<SerializationException> {
+            StowJson.decodeFromString(ReminderSettingsDto.serializer(), """{"openTaskReminders":"maybe"}""")
+        }
+    }
+
+    @Test
+    fun `AC-4a an UpdateReminderSettings from an older app without the switch reads it as off`() {
+        val json =
+            """{"type":"update_reminder_settings","clientActionId":"r-3","settings":{"gentleRepeats":2}}"""
+
+        val read = StowJson.decodeFromString(Action.serializer(), json)
+
+        assertEquals(Action.UpdateReminderSettings("r-3", ReminderSettingsDto(gentleRepeats = 2)), read)
+    }
+
+    @Test
+    fun `AC-4a a change feed carries reminders for tasks without a time`() {
+        val feed = emptyFeed().copy(reminderSettings = ReminderSettingsDto(openTaskReminders = true))
+
+        assertEquals(true, roundTrip(ChangeFeed.serializer(), feed).reminderSettings?.openTaskReminders)
     }
 
     @Test
@@ -91,9 +153,17 @@ class ReminderSettingsDtoTest {
     }
 
     @Test
-    fun `AC-3 there is one gentle repeat setting for all tasks and exactly the six settings`() {
+    fun `AC-4a there is one gentle repeat setting and one switch for tasks without a time for all tasks`() {
         assertEquals(
-            setOf("bundleTime", "gentleRepeats", "showTitles", "sound", "anchoredThroughFocus", "followUp"),
+            setOf(
+                "bundleTime",
+                "gentleRepeats",
+                "showTitles",
+                "sound",
+                "anchoredThroughFocus",
+                "followUp",
+                "openTaskReminders",
+            ),
             fieldNames(ReminderSettingsDto.serializer().descriptor),
         )
     }
@@ -105,7 +175,7 @@ class ReminderSettingsDtoTest {
         val expected =
             StowJson.parseToJsonElement(
                 """{"bundleTime":"10:00","gentleRepeats":1,"showTitles":true,"sound":"DEFAULT",""" +
-                    """"anchoredThroughFocus":false,"followUp":"LIGHT"}""",
+                    """"anchoredThroughFocus":false,"followUp":"LIGHT","openTaskReminders":false}""",
             )
 
         assertEquals(expected, jsonObjectOf(ReminderSettingsDto.serializer(), ReminderSettingsDto()))
@@ -116,7 +186,7 @@ class ReminderSettingsDtoTest {
         val expected =
             StowJson.parseToJsonElement(
                 """{"bundleTime":"08:30","gentleRepeats":3,"showTitles":false,"sound":"VIBRATE",""" +
-                    """"anchoredThroughFocus":true,"followUp":"DAILY"}""",
+                    """"anchoredThroughFocus":true,"followUp":"DAILY","openTaskReminders":true}""",
             )
 
         assertEquals(expected, jsonObjectOf(ReminderSettingsDto.serializer(), changed))
@@ -190,6 +260,7 @@ class ReminderSettingsDtoTest {
                 sound = ReminderSound.VIBRATE,
                 anchoredThroughFocus = true,
                 followUp = FollowUpLevel.DAILY,
+                openTaskReminders = true,
             ),
             domain,
         )
@@ -226,7 +297,7 @@ class ReminderSettingsDtoTest {
             StowJson.parseToJsonElement(
                 """{"type":"update_reminder_settings","clientActionId":"r-2","settings":""" +
                     """{"bundleTime":"10:00","gentleRepeats":0,"showTitles":true,"sound":"DEFAULT",""" +
-                    """"anchoredThroughFocus":false,"followUp":"LIGHT"}}""",
+                    """"anchoredThroughFocus":false,"followUp":"LIGHT","openTaskReminders":false}}""",
             )
         assertEquals(expected, jsonObjectOf(Action.serializer(), action))
     }

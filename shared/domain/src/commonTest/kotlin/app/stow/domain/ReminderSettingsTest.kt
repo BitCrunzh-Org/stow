@@ -24,10 +24,15 @@ import kotlin.test.assertTrue
  *         val sound: ReminderSound = ReminderSound.DEFAULT,
  *         val anchoredThroughFocus: Boolean = false,
  *         val followUp: FollowUpLevel = FollowUpLevel.LIGHT,
+ *         val openTaskReminders: Boolean = false,  // T-4a, AC-4a
  *     )
  *
  * Gentle repeats outside 0 to 3 are refused with [IllegalArgumentException],
  * as the other domain types refuse values (`Energy`, `DayLimit`).
+ *
+ * Slice 004 T-4a (spec 004 AC-3, AC-4a; OQ-4 answered: one setting for all
+ * tasks without a time): "remind me of tasks without a time" is one switch,
+ * off by default.
  */
 class ReminderSettingsTest {
     private val defaults = ReminderSettings()
@@ -64,6 +69,26 @@ class ReminderSettingsTest {
         assertEquals(FollowUpLevel.LIGHT, defaults.followUp)
     }
 
+    @Test
+    fun `AC-4a reminders for tasks without a time are off by default`() {
+        assertFalse(defaults.openTaskReminders)
+    }
+
+    @Test
+    fun `AC-4a reminders for tasks without a time can be turned on and off again`() {
+        val on = defaults.copy(openTaskReminders = true)
+
+        assertTrue(on.openTaskReminders)
+        assertFalse(on.copy(openTaskReminders = false).openTaskReminders)
+    }
+
+    @Test
+    fun `AC-4a turning on reminders for tasks without a time changes no other setting`() {
+        val on = ReminderSettings(openTaskReminders = true)
+
+        assertEquals(defaults, on.copy(openTaskReminders = false))
+    }
+
     // ---------------------------------------------------------------- choices
 
     @Test
@@ -92,6 +117,7 @@ class ReminderSettingsTest {
                 sound = ReminderSound.SILENT,
                 anchoredThroughFocus = true,
                 followUp = FollowUpLevel.DAILY,
+                openTaskReminders = true,
             )
 
         assertEquals(LocalTime(8, 30), changed.bundleTime)
@@ -100,6 +126,7 @@ class ReminderSettingsTest {
         assertEquals(ReminderSound.SILENT, changed.sound)
         assertTrue(changed.anchoredThroughFocus)
         assertEquals(FollowUpLevel.DAILY, changed.followUp)
+        assertTrue(changed.openTaskReminders)
     }
 
     // ---------------------------------------------------------------- gentle repeats 0 to 3

@@ -22,7 +22,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       tables for reminder fields, reminder settings, check-ins and signals;
       `applyFeed`; `LocalApply` for the new actions. *(AC-1, AC-3, AC-20)* —
       runs in: sandbox
-- [ ] **T-4a Setting for reminders of tasks without a time** —
+- [x] **T-4a Setting for reminders of tasks without a time** —
       `ReminderSettings.openTaskReminders` (default false), DTO field with
       default, server migration `V9`, client store; depends on T-4. *(AC-3, AC-4a)* —
       runs in: sandbox (with a DB), CI

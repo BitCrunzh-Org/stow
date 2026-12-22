@@ -34,6 +34,12 @@ import kotlin.test.assertNull
  *   none and replace them when it has some. No tombstone deletes them.
  * - `ActionKind.UPDATE_REMINDER_SETTINGS`, the kind of `Action.UpdateReminderSettings`.
  *
+ * Slice 004 T-4a (spec 004 AC-3, AC-4a): the switch "remind me of tasks
+ * without a time" (`ReminderSettingsDto.openTaskReminders`) is kept with the
+ * other reminder settings. Reminder settings an older app stored (before the
+ * switch existed) read with it off. That test writes such a row straight
+ * into the T-4 `reminder_settings` table (`id`, `json`).
+ *
  * Store tests run on the JVM target only (see `storeTest`).
  */
 class LocalStoreReminderSettingsTest {
@@ -45,6 +51,7 @@ class LocalStoreReminderSettingsTest {
             sound = ReminderSound.VIBRATE,
             anchoredThroughFocus = true,
             followUp = FollowUpLevel.DAILY,
+            openTaskReminders = true,
         )
 
     private val quiet = ReminderSettingsDto(sound = ReminderSound.SILENT, followUp = FollowUpLevel.NONE)
@@ -209,6 +216,67 @@ class LocalStoreReminderSettingsTest {
 
             assertEquals(evening, store.serverCopy().reminderSettings)
             assertEquals(10, store.syncState().cursor)
+        }
+
+    @Test
+    fun `AC-4a reminders for tasks without a time turned on are stored`() =
+        storeTest { harness ->
+            val store = harness.openStore()
+            val on = ReminderSettingsDto(openTaskReminders = true)
+
+            store.applyFeed(mondaySnapshot.copy(reminderSettings = on), FeedKind.SNAPSHOT, FIRST_PULL)
+
+            assertEquals(true, store.serverCopy().reminderSettings?.openTaskReminders)
+        }
+
+    @Test
+    fun `AC-4a changes turning reminders for tasks without a time off replace the stored switch`() =
+        storeTest { harness ->
+            val store = harness.openStore()
+            store.applyFeed(mondaySnapshot.copy(reminderSettings = evening), FeedKind.SNAPSHOT, FIRST_PULL)
+
+            val off = evening.copy(openTaskReminders = false)
+            store.applyFeed(feed(cursor = 12, reminderSettings = off), FeedKind.CHANGES, SECOND_PULL)
+
+            assertEquals(off, store.serverCopy().reminderSettings)
+        }
+
+    @Test
+    fun `AC-4a reminders for tasks without a time are still on when the app starts again`() =
+        storeTest { harness ->
+            val driver = harness.openDriver()
+            val on = ReminderSettingsDto(openTaskReminders = true)
+            SqlDelightStore(driver).applyFeed(mondaySnapshot.copy(reminderSettings = on), FeedKind.SNAPSHOT, FIRST_PULL)
+            driver.close()
+
+            assertEquals(on, harness.openStore().serverCopy().reminderSettings)
+        }
+
+    @Test
+    fun `AC-4a reminder settings stored before the switch existed read with it off`() =
+        storeTest { harness ->
+            val driver = harness.openDriver()
+            val older = """{"bundleTime":"18:30","gentleRepeats":3,"followUp":"DAILY"}"""
+            driver.execute(null, "INSERT OR REPLACE INTO reminder_settings (id, json) VALUES (1, ?)", 1) {
+                bindString(0, older)
+            }
+            driver.close()
+
+            val read = harness.openStore().serverCopy().reminderSettings
+
+            val expected = ReminderSettingsDto(LocalTime(18, 30), gentleRepeats = 3, followUp = FollowUpLevel.DAILY)
+            assertEquals(expected, read)
+        }
+
+    @Test
+    fun `AC-4a a queued UpdateReminderSettings keeps reminders for tasks without a time`() =
+        storeTest { harness ->
+            val store = harness.openStore()
+            val change = Action.UpdateReminderSettings("action-open", ReminderSettingsDto(openTaskReminders = true))
+
+            store.addPending(change, notBefore = FIRST_PULL)
+
+            assertEquals(listOf<Action>(change), store.pendingActions().map { it.action })
         }
 
     @Test
