@@ -35,7 +35,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       sandbox
 - [x] **T-6 Waking hours, postpone and snooze in planning** — *(AC-5, AC-6)*
       — runs in: sandbox
-- [ ] **T-6a Reminders for tasks without a time in planning** — free
+- [x] **T-6a Reminders for tasks without a time in planning** — free
       30-minute slots from the bundle time, by priority, inside waking
       hours, stable ids. *(AC-4a, AC-5, AC-8)* — runs in:
       sandbox
@@ -43,7 +43,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       out slots regardless of `now`, drop passed ones; a test pins the
       order to the planner's `placementOrder`. *(AC-4a, AC-8)* — runs in:
       sandbox
-- [ ] **T-7 Notification text** — lock-screen rules, private text, hidden
+- [x] **T-7 Notification text** — lock-screen rules, private text, hidden
       titles, `NotificationText` in `shared/ui` from resources. *(AC-7,
       AC-23)* — runs in: sandbox
 - [ ] **T-8 ReminderSync and NotificationAnswers** — reschedule triggers,
