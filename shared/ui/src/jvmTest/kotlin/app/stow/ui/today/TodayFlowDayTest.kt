@@ -22,7 +22,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 
 /**
  * T-23 a day tapped in the Week view opens in the Today layout (spec 003 AC-30). Today is Tuesday
@@ -57,8 +56,7 @@ class TodayFlowDayTest {
 
             val day = flow.today()
             assertEquals(THURSDAY, day.day)
-            assertNull(day.now)
-            assertEquals(listOf("Læge"), day.atSetTimes.map { it.title })
+            assertEquals(listOf("Læge"), day.withTime.map { it.title })
             assertEquals(listOf("Vaske bil"), day.anyTime.map { it.title })
         }
 
@@ -79,6 +77,6 @@ class TodayFlowDayTest {
 
             val today = flow.today()
             assertEquals(TODAY, today.day)
-            assertEquals(listOf("Vasketøj"), (listOfNotNull(today.now) + today.anyTime).map { it.title })
+            assertEquals(listOf("Vasketøj"), (today.withTime + today.anyTime).map { it.title })
         }
 }

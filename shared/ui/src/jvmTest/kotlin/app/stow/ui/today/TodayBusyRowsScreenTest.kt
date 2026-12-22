@@ -36,8 +36,9 @@ import kotlin.test.assertTrue
  * while the Today "Busy time" switch is on (on by default). Today's done count stays the number of tasks done.
  * Compose UI tests on the JVM target (CI only).
  *
- * The day: the dentist at 16:00 and medicine at 20:00 at set times, laundry any time, two tasks done; school
- * 08:00 to 14:00 without a title, football 17:00 to 18:30.
+ * The day: the dentist at 16:00 and medicine at 20:00 with a time, laundry any time, two tasks done; school
+ * 08:00 to 14:00 without a title, football 17:00 to 18:30. Since T-27b (AC-25 changed 2026-12-22) the busy
+ * rows sit in the one "Med tidspunkt" group (`TodayTags.GROUP_WITH_TIME`) by their start time.
  *
  * API added (names chosen here):
  * - `Today.busy: List<BusyItem>` (`shared/client`, see `BusyDetailsTest`), filled while the switch is on.
@@ -66,11 +67,10 @@ class TodayBusyRowsScreenTest {
     private fun today(
         details: TodayDetailsDto = TodayDetailsDto(),
         busy: List<BusyItem> = listOf(school, football),
-        atSetTimes: List<TodayRow> = listOf(dentist, medicine),
+        withTime: List<TodayRow> = listOf(dentist, medicine),
     ): Today =
         Today(
-            now = null,
-            atSetTimes = atSetTimes,
+            withTime = withTime,
             anyTime = listOf(laundry),
             done = doneRows,
             earlierNotMarked = emptyList(),
@@ -136,7 +136,7 @@ class TodayBusyRowsScreenTest {
         }
 
     @Test
-    fun `AC-35 Today places a busy row at its start time among the tasks at set times`() =
+    fun `AC-35 Today places a busy row at its start time among the tasks with a time`() =
         runComposeUiTest {
             show()
 
@@ -155,9 +155,9 @@ class TodayBusyRowsScreenTest {
         }
 
     @Test
-    fun `AC-35 Today lists busy rows also on a day without tasks at set times`() =
+    fun `AC-35 Today lists busy rows also on a day without tasks with a time`() =
         runComposeUiTest {
-            show(today(atSetTimes = emptyList()))
+            show(today(withTime = emptyList()))
 
             assertEquals(2, busyRowCount())
         }
@@ -191,5 +191,28 @@ class TodayBusyRowsScreenTest {
 
             val twoDone = runBlocking { getPluralString(Res.plurals.today_done, 2, 2) }
             assertEquals(twoDone, onNodeWithTag(TodayTags.GROUP_DONE).performScrollTo().shownText())
+        }
+
+    @Test
+    fun `AC-35 Today keeps busy rows in the Med tidspunkt group above Any time today`() =
+        runComposeUiTest {
+            show()
+
+            val groupTop = topOf(TodayTags.GROUP_WITH_TIME)
+            val anyTimeTop = topOf(TodayTags.GROUP_ANY_TIME)
+            listOf("Fodbold", optaget).forEach { text ->
+                val top = busyRowWith(text).getUnclippedBoundsInRoot().top
+                assertTrue(groupTop < top, "the busy row \"$text\" is below the Med tidspunkt heading")
+                assertTrue(top < anyTimeTop, "the busy row \"$text\" is above Any time today")
+            }
+        }
+
+    @Test
+    fun `AC-35 Today shows the Med tidspunkt heading over busy rows on a day without tasks with a time`() =
+        runComposeUiTest {
+            show(today(withTime = emptyList()))
+
+            val top = busyRowWith("Fodbold").getUnclippedBoundsInRoot().top
+            assertTrue(topOf(TodayTags.GROUP_WITH_TIME) < top, "the busy row is below the Med tidspunkt heading")
         }
 }
