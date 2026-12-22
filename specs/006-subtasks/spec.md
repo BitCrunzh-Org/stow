@@ -26,8 +26,9 @@ their own and follow the task when it moves.
   change feed, the history entries.
 - `shared/client`: store, sync and `LocalApply` for subtasks; progress.
 - `shared/ui`: editing subtasks in the add and edit sheet, ticking them in
-  the task sheet and in Next, progress in Next, Today and Week, the
-  "whole task done?" question, the progress setting. Danish text.
+  the task sheet (the task's detailed view), a progress bar in Today and
+  Week, the "whole task done?" question, the progress setting. Danish
+  text.
 
 ## Out of scope
 
@@ -88,24 +89,27 @@ their own and follow the task when it moves.
 - **AC-9** The task sheet (tap a task) lists the subtasks with a round
   tick each, in order. Ticking sends `MarkSubtask` at once (queued while
   offline, shown at once through `LocalApply`), and a second tap unticks.
-- **AC-10** Next shows the shown task's subtasks under its title as the
-  same tick list, so the user can work through the steps without opening
-  anything. *(proposed default; Next stays the single-task view)*
+- **AC-10** The single subtasks are shown only in the task sheet (the
+  task's detailed view). Next, Today and Week never list them. Next shows
+  no progress either, so it stays the clean single-task view. *(owner,
+  2026-12-22)*
 - **AC-11** When the last unticked subtask is ticked and the main task is
   still open, the app asks "Er hele opgaven færdig?" with "Ja, færdig"
   (marks the main task done, as Done does) and "Ikke endnu" (nothing). The
   question is asked once per occurrence; unticking and ticking again asks
   again. *(Tasks "Main task is marked separately")*
-- **AC-12** Progress: while the app-wide setting "Vis fremskridt for
-  delopgaver" is on (default on), a task with subtasks shows "2 af 5" next
-  to its title in Next, Today (list) and Week. It is kept on the server
-  with the view settings; settings saved before it existed read it as on.
-  *(Tasks "Progress": app-wide setting; proposed default: on)*
+- **AC-12** Progress: while the setting "Vis fremskridt for delopgaver" is
+  on (default on), a task with subtasks shows a thin progress bar under
+  its title in Today (list) and Week, filled by the share of ticked
+  subtasks. The setting is app-wide and kept on the server with the view
+  settings; settings saved before it existed read it as on. *(owner,
+  2026-12-22: progress bar in Today and Week, can be turned off, on by
+  default; Tasks "Progress": app-wide setting)*
 - **AC-13** Subtasks never ring: no notification, notification text or
   notification action mentions a subtask. *(Tasks "No own timing";
   privacy rule 1)*
 - **AC-14** Screen readers read each subtask as its title with "færdig" or
-  "ikke færdig", and the progress as "2 af 5 delopgaver færdige".
+  "ikke færdig", and the progress bar as "2 af 5 delopgaver færdige".
 
 ## Note for the helper slice (005)
 
@@ -117,5 +121,5 @@ two slices merges second renumbers (agreed between the threads on
 ## Open questions
 
 None blocking. The proposed defaults above (limits, marks per occurrence,
-editing on "Only this time", the tick list in Next, progress on by
-default) are for the owner to confirm in this PR.
+editing on "Only this time") are for the owner to confirm in this PR. Where
+subtasks and progress show was decided by the owner on 2026-12-22.
