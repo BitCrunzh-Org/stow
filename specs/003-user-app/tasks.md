@@ -239,7 +239,7 @@ to T-37 may be done before the screens that use them.
       pictogram, or its type icon if it has none, shows with its title in
       each view and in the settings preview, hidden from screen readers.
       Needs T-38. *(AC-35)* — runs in: CI
-- [ ] **T-38 Pictogram field** — optional `pictogram` on the task (last
+- [x] **T-38 Pictogram field** — optional `pictogram` on the task (last
       field of the task DTO and actions, server column in a new Flyway
       migration, format `[a-z0-9_]{1,64}` checked on the server, client
       store and sync). Not in notifications or logs. *(AC-52)* — runs in:

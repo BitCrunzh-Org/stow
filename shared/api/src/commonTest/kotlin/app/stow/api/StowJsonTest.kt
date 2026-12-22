@@ -108,7 +108,8 @@ class StowJsonTest {
               "private": true,
               "note": "Husk kortet",
               "remindBefore": "AT_TIME",
-              "ownReminder": null
+              "ownReminder": null,
+              "pictogram": null
             }
             """.trimIndent()
 
@@ -136,7 +137,8 @@ class StowJsonTest {
               "private": false,
               "note": null,
               "remindBefore": "AT_TIME",
-              "ownReminder": null
+              "ownReminder": null,
+              "pictogram": null
             }
             """.trimIndent()
     }

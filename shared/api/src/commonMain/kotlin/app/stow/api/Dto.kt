@@ -32,6 +32,10 @@ import kotlin.time.Instant
  * A task on the wire: every field of [Task], durations in whole minutes. The
  * reminder fields have defaults so JSON from an older app still parses
  * (spec 004 AC-1).
+ *
+ * [pictogram] is the Mulberry file name of the task's picture (spec 003
+ * AC-52, ADR-0016), `[a-z0-9_]{1,64}`, or null for none; any other value
+ * throws [IllegalArgumentException]. It is task content: never log it.
  */
 @Serializable
 data class TaskDto(
@@ -57,7 +61,15 @@ data class TaskDto(
     val note: String?,
     val remindBefore: RemindBefore = RemindBefore.AT_TIME,
     val ownReminder: LocalTime? = null,
-)
+    val pictogram: String? = null,
+) {
+    init {
+        require(pictogram == null || PICTOGRAM_NAME.matches(pictogram)) { "A pictogram name is [a-z0-9_]{1,64}" }
+    }
+}
+
+/** The format of a pictogram name: a Mulberry file name without extension. */
+private val PICTOGRAM_NAME = Regex("[a-z0-9_]{1,64}")
 
 @Serializable
 sealed class RepeatRuleDto {
