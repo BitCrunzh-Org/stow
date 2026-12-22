@@ -5,8 +5,12 @@ import app.stow.api.ActionResult
 import app.stow.client.net.ApiResult
 import app.stow.client.net.StowApi
 import app.stow.client.store.LocalStore
+import app.stow.client.store.PendingAction
 import app.stow.client.store.kind
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 
@@ -34,13 +38,7 @@ internal class SyncSender(
         while (true) {
             val batch = queue.claim(retryNow, MAX_ACTIONS_PER_REQUEST)
             if (batch.isEmpty()) return SendOutcome.NOTHING_DUE
-            val round =
-                try {
-                    send(batch.map { it.action })
-                } finally {
-                    queue.release(batch)
-                }
-            when (round) {
+            when (sendClaimed(batch)) {
                 Round.SENT -> {
                     backoff = FIRST_BACKOFF
                     retryNow = false
@@ -56,6 +54,28 @@ internal class SyncSender(
                 }
             }
         }
+    }
+
+    /**
+     * Sends a claimed [batch] and then releases the claim. When the send is cancelled once the batch is on its
+     * way, the server may have it (review note on PR 113; AC-14, AC-29): the actions not yet answered get a
+     * recorded attempt before the claim ends, so [ActionQueue.takeBack] refuses them and they are sent again
+     * later with the same ids.
+     */
+    private suspend fun sendClaimed(batch: List<PendingAction>): Round =
+        try {
+            send(batch.map { it.action })
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { holdBackStillQueued(batch) }
+            throw e
+        } finally {
+            withContext(NonCancellable) { queue.release(batch) }
+        }
+
+    /** Records an attempt for the actions of [batch] that are still queued unanswered. */
+    private suspend fun holdBackStillQueued(batch: List<PendingAction>) {
+        val queued = store.pendingActions().map { it.action.clientActionId }.toSet()
+        holdBack(batch.map { it.action }.filter { it.clientActionId in queued })
     }
 
     /**
