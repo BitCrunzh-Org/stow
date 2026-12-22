@@ -28,6 +28,9 @@ import kotlinx.datetime.LocalTime
  * - [day]: the day shown, so a tapped calendar slot adds on that day.
  * - [details]: the Today view's detail switches (AC-35), the *Views*
  *   defaults when nothing is synced.
+ * - [busy]: the day's busy blocks in start order while the Busy time detail
+ *   is on (AC-35), for the list layout; empty while it is off or without
+ *   plan settings. They are no task rows and are in none of the groups.
  */
 data class Today(
     val now: TodayRow?,
@@ -41,6 +44,7 @@ data class Today(
     val showPush: Boolean,
     val day: LocalDate,
     val details: TodayDetailsDto = TodayDetailsDto(),
+    val busy: List<BusyItem> = emptyList(),
 )
 
 /**

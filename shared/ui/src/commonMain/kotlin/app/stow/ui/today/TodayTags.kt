@@ -28,6 +28,9 @@ object TodayTags {
     const val OPEN_STRIP = "today-open-strip"
     const val LOAD = "today-load"
 
+    /** Every busy row of the list (AC-35 "Busy time"); one per busy block. */
+    const val BUSY_ROW = "today-busy-row"
+
     /** The row of occurrence [occurrenceId]. */
     fun row(occurrenceId: String): String = "today-row-$occurrenceId"
 

@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.stow.api.AppViewDto
 import app.stow.api.ViewSettingsDto
+import app.stow.client.views.BusyItem
 import app.stow.client.views.Next
 import app.stow.client.views.Today
 import app.stow.client.views.TodayRow
@@ -49,6 +50,15 @@ private val SAMPLE_DAY = LocalDate.parse("2026-03-02")
 /** The push screen stays closed in the preview. */
 private val NoPush = PushScreenState()
 
+/** A sample busy block without a title on the first sample day, so the Busy time switches show (AC-35). */
+private val SAMPLE_BUSY =
+    BusyItem(
+        start = LocalTime(hour = 12, minute = 0),
+        end = LocalTime(hour = 13, minute = 0),
+        restUntil = LocalTime(hour = 13, minute = 0),
+        title = null,
+    )
+
 /** How many days the Week preview shows. */
 private const val SAMPLE_WEEK_DAYS = 3
 
@@ -80,7 +90,7 @@ internal fun ViewPreview(
     }
 }
 
-/** Four sample tasks on [SAMPLE_DAY]: two at set times (the first Anchored), two any time. */
+/** Four sample tasks on [SAMPLE_DAY]: two at set times (the first Anchored), two any time; [SAMPLE_BUSY] at noon. */
 @Composable
 private fun sampleRows(): List<TodayRow> =
     listOf(
@@ -132,6 +142,7 @@ private fun sampleToday(
         showPush = false,
         day = SAMPLE_DAY,
         details = settings.today,
+        busy = listOf(SAMPLE_BUSY).takeIf { settings.today.busyTime }.orEmpty(),
     )
 
 private fun sampleWeek(
@@ -151,6 +162,7 @@ private fun sampleWeek(
                 load = loads[index].takeIf { settings.week.dayLoad },
                 birthdays = emptyList(),
                 rows = dayRows,
+                busy = listOf(SAMPLE_BUSY).takeIf { index == 0 && settings.week.busyTime }.orEmpty(),
             )
         }
     return Week(days = days, waitingCount = 0, expiredCount = 0, details = settings.week)
