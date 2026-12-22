@@ -29,7 +29,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       repeats, daily bundle, own reminders, birthdays; status filter;
       48 h / 50 cap; stable ids. *(AC-4, AC-8)* — runs in:
       sandbox
-- [ ] **T-6 Waking hours, postpone and snooze in planning** — *(AC-5, AC-6)*
+- [x] **T-6 Waking hours, postpone and snooze in planning** — *(AC-5, AC-6)*
       — runs in: sandbox
 - [ ] **T-7 Notification text** — lock-screen rules, private text, hidden
       titles, `NotificationText` in `shared/ui` from resources. *(AC-7,

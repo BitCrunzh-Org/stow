@@ -33,22 +33,40 @@ internal val RemindBefore.offset: Duration
             RemindBefore.MIN_60 -> 60.minutes
         }
 
-/** The rules of the *Views* "Reminders" table for Planned occurrences (spec 004 AC-4). */
+/**
+ * The rules of the *Views* "Reminders" table for Planned occurrences (spec 004
+ * AC-4), kept inside waking hours (AC-5), with postponed reminders and the
+ * phone's snoozes (AC-6). [snoozes] holds the snooze end of an occurrence id
+ * on a date.
+ */
 internal class ReminderRules(
     private val user: UserSettings,
     private val reminders: ReminderSettings,
     private val zone: TimeZone,
+    private val snoozes: Map<Pair<String, LocalDate>, LocalTime> = emptyMap(),
 ) {
-    /** The notifications of one Planned [occurrence] of [task], before the window and cap. */
+    private val waking = WakingWindow(user.wakingHours, zone)
+
+    /**
+     * The notifications of one Planned [occurrence] of [task], before the
+     * window and cap. A fixed-time occurrence the user placed outside waking
+     * hours keeps all its notifications at their own times.
+     */
     fun forOccurrence(
         occurrence: OccurrenceDto,
         task: TaskDto,
-    ): List<PlannedNotification> =
-        when {
-            task.timeMode == TimeMode.FIXED_TIME -> fixedTime(occurrence, task)
-            task.type == TaskType.BIRTHDAY -> listOfNotNull(birthday(occurrence), ownReminder(occurrence, task))
-            else -> listOfNotNull(ownReminder(occurrence, task))
-        }
+    ): List<PlannedNotification> {
+        val all =
+            when {
+                task.timeMode == TimeMode.FIXED_TIME -> fixedTime(occurrence, task)
+                task.type == TaskType.BIRTHDAY -> listOfNotNull(birthday(occurrence), ownReminder(occurrence, task))
+                else -> listOfNotNull(ownReminder(occurrence, task))
+            }
+        val placedOutside =
+            task.timeMode == TimeMode.FIXED_TIME &&
+                (occurrence.time ?: task.time)?.let { waking.isOutside(occurrence.date, it) } == true
+        return if (placedOutside) all else all.mapNotNull { waking.fit(it, occurrence.date) }
+    }
 
     /** One bundle per day with at least one Planned task open for the day; [planned] holds Planned rows only. */
     fun bundles(planned: List<Pair<OccurrenceDto, TaskDto>>): List<PlannedNotification> =
@@ -56,25 +74,32 @@ internal class ReminderRules(
             .filter { (_, task) -> task.timeMode == TimeMode.OPEN_FOR_DAY }
             .groupingBy { (occurrence, _) -> occurrence.date }
             .eachCount()
-            .map { (date, count) ->
-                PlannedNotification(
-                    id = "bundle/$date",
-                    at = instant(date, reminders.bundleTime),
-                    kind = NotificationKind.DAILY_BUNDLE,
-                    actions = OPEN,
-                    occurrenceId = null,
-                    count = count,
-                )
+            .mapNotNull { (date, count) ->
+                val bundle =
+                    PlannedNotification(
+                        id = "bundle/$date",
+                        at = instant(date, reminders.bundleTime),
+                        kind = NotificationKind.DAILY_BUNDLE,
+                        actions = OPEN,
+                        occurrenceId = null,
+                        count = count,
+                    )
+                waking.fit(bundle, date)
             }
 
-    /** At the occurrence's time minus "remind before", then gentle repeats up to the end of the grace period. */
+    /**
+     * At the occurrence's time minus "remind before", or at its postponed time
+     * as is (AC-6), then gentle repeats from there up to the end of the grace
+     * period after the due (postponed) time.
+     */
     private fun fixedTime(
         occurrence: OccurrenceDto,
         task: TaskDto,
     ): List<PlannedNotification> {
         val time = occurrence.time ?: task.time ?: return emptyList()
-        val due = instant(occurrence.date, time)
-        val first = due - task.remindBefore.offset
+        val postponed = occurrence.postponedTo?.let { instant(occurrence.date, it) }
+        val due = postponed ?: instant(occurrence.date, time)
+        val first = postponed ?: (due - task.remindBefore.offset)
         val graceEnd = due + user.gracePeriod
         val repeats =
             (1..reminders.gentleRepeats)
@@ -84,12 +109,17 @@ internal class ReminderRules(
         return listOf(notification(occurrence, NotificationKind.FIXED_TIME, first, DONE_POSTPONE)) + repeats
     }
 
-    /** At the own reminder changed for this time, else the task's, on the occurrence's day; no repeats. */
+    /**
+     * At the own reminder changed for this time, else the task's, on the
+     * occurrence's day; no repeats. A snooze of the occurrence on that day
+     * moves it to the snooze end (AC-6).
+     */
     private fun ownReminder(
         occurrence: OccurrenceDto,
         task: TaskDto,
     ): PlannedNotification? {
-        val time = occurrence.overrides?.ownReminder ?: task.ownReminder ?: return null
+        val own = occurrence.overrides?.ownReminder ?: task.ownReminder ?: return null
+        val time = snoozes[occurrence.id to occurrence.date] ?: own
         return notification(occurrence, NotificationKind.OWN_REMINDER, instant(occurrence.date, time), DONE_POSTPONE)
     }
 
