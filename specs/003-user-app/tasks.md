@@ -220,3 +220,12 @@ to T-37 may be done before the screens that use them.
       on and in the live preview; remove the Week "Done count" switch from
       the view settings and preview (the server field stays, ignored).
       *(AC-35, OQ-18)* — runs in: CI
+
+### Added after the owner's screenshot feedback (2026-12-22)
+
+- [ ] **T-27b Today groups and Week day headings** — Today list: one "Med
+      tidspunkt" group for every task with a time (the Now group and At set
+      times merge), "Earlier, not marked" moves to the top, folded groups
+      show an arrow and open or close on a tap; Week: days clearly separated
+      and day headings clearly different from task titles. *(AC-25, AC-30,
+      AC-40)* — runs in: CI
