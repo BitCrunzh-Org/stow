@@ -2,7 +2,6 @@ package app.stow.client.reminders
 
 import app.stow.api.OccurrenceOverridesDto
 import app.stow.client.reminders.OpenTaskFixtures.ON
-import app.stow.client.reminders.OpenTaskFixtures.earlyThursday
 import app.stow.client.reminders.OpenTaskFixtures.open
 import app.stow.client.reminders.OpenTaskFixtures.openTaskReminders
 import app.stow.client.reminders.OpenTaskFixtures.remindOn
@@ -47,7 +46,7 @@ import kotlin.test.assertTrue
  *   set for only this time) get one; a task that is not Planned neither gets
  *   one nor takes a slot.
  * - The id names the occurrence and the kind only, so it stays when the slot
- *   changes because another task took it or because time passed.
+ *   changes because another task took it.
  *
  * Scenario: see [OpenTaskFixtures]. Unless a test says otherwise, the tasks
  * are on Thursday 17 December, it is Thursday at 07:30, the bundle comes at
@@ -202,17 +201,6 @@ class ReminderPlanOpenTaskOrderTest {
 
         assertEquals(halfPastTen, moved.at)
         assertEquals(before.id, moved.id)
-    }
-
-    @Test
-    fun `AC-8 keeps the id when the first slot has passed`() {
-        val laundry = open("laundry")
-        val early = remindOn(planOf(laundry), now = earlyThursday).openTaskReminders().single()
-
-        val later = remindOn(planOf(laundry), now = at(THURSDAY, 10, 5)).openTaskReminders().single()
-
-        assertEquals(halfPastTen, later.at)
-        assertEquals(early.id, later.id)
     }
 
     @Test

@@ -52,8 +52,9 @@ import kotlin.test.assertTrue
  * - The whole slot lies inside that weekday's waking hours, as the planner
  *   asks of a task's whole duration; a slot that would run past their end is
  *   not used.
- * - "Later than now" means the slot starts strictly after now, as the
- *   planner's slot search.
+ * - Slots are handed out from the bundle time whatever the time is now; a
+ *   slot that starts at or before now is dropped, not replaced by a later
+ *   one (T-6b, see [ReminderPlanOpenTaskKeepsSlotTest]).
  *
  * Scenario: see [OpenTaskFixtures]. Unless a test says otherwise, the tasks
  * are on Thursday 17 December, which has no busy time, it is Thursday at
@@ -202,21 +203,6 @@ class ReminderPlanOpenTaskSlotsTest {
         val reminders = remindOn(shown, now = earlyTuesday)
 
         assertEquals(at(TUESDAY, 10), reminders.slotOf(tuesdayLaundry))
-    }
-
-    @Test
-    fun `AC-4a gives out only the slots still ahead of now`() {
-        val reminders = remindOn(planOf(laundry, dishes), now = at(THURSDAY, 13, 10))
-
-        val times = reminders.openTaskReminders().map { it.at }.sorted()
-        assertEquals(listOf(at(THURSDAY, 13, 30), at(THURSDAY, 14)), times)
-    }
-
-    @Test
-    fun `AC-4a does not use a slot that starts exactly now`() {
-        val reminders = remindOn(planOf(laundry), now = at(THURSDAY, 13))
-
-        assertEquals(at(THURSDAY, 13, 30), reminders.slotOf(laundry))
     }
 
     @Test
