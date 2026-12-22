@@ -34,7 +34,9 @@ data class Week(
  * day load, null while the "Day load" detail is off or without plan
  * settings; [birthdays] are the shown titles of the day's Planned Birthday
  * tasks; [rows] are the day's Planned occurrences, fixed-time ones first in
- * time order, then the rest in the Today "Any time" order.
+ * time order, then the rest in the Today "Any time" order; [busy] are the
+ * day's busy blocks in start order while the Week "Busy time" detail is on,
+ * else empty (the screen shows them without titles).
  */
 data class WeekDay(
     val date: LocalDate,
@@ -43,6 +45,7 @@ data class WeekDay(
     val load: LoadLevel?,
     val birthdays: List<String>,
     val rows: List<TodayRow>,
+    val busy: List<BusyItem> = emptyList(),
 )
 
 /** The result of dragging a task to another day (AC-31). */
@@ -97,6 +100,7 @@ object WeekModel {
                     load = if (details.dayLoad) TodayLoad.of(plan, now, date) else null,
                     birthdays = rows.filter { tasksById[it.taskId]?.type == TaskType.BIRTHDAY }.map { it.title },
                     rows = rows,
+                    busy = if (details.busyTime) TodayCalendars.busyOn(plan, date) else emptyList(),
                 )
             }
         return Week(days, Lists.waiting(plan).size, Lists.expired(plan, now).size, details)

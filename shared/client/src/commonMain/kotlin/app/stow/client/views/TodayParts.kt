@@ -3,7 +3,6 @@
 
 package app.stow.client.views
 
-import app.stow.api.PlanSettingsDto
 import app.stow.api.TaskDto
 import app.stow.api.toBusyBlocks
 import app.stow.api.toDayLimits
@@ -58,16 +57,22 @@ internal object TodayCalendars {
         val settings = plan.settings ?: return null
         val waking = settings.wakingHours[day.dayOfWeek]
         val showBusy = plan.viewSettings?.today?.busyTime ?: true
-        val busy = if (showBusy) busyOn(settings, day) else emptyList()
+        val busy = if (showBusy) busyOn(plan, day) else emptyList()
         return waking?.let { TodayCalendar(it.start, it.end, busy, fixed, open) }
     }
 
-    /** The busy blocks on [day]: on one of their weekdays and not paused, in start order. */
-    private fun busyOn(
-        settings: PlanSettingsDto,
+    /**
+     * The busy blocks on [day]: on one of their weekdays and not paused, in
+     * start order; empty without plan settings. Titles are kept, also of
+     * private blocks (the user's own phone, AC-41, AC-50).
+     */
+    fun busyOn(
+        plan: ShownPlan,
         day: LocalDate,
     ): List<BusyItem> =
-        settings.busy
+        plan.settings
+            ?.busy
+            .orEmpty()
             .filter { block -> day.dayOfWeek in block.days && block.pauses.none { day in it.first..it.last } }
             .map { BusyItem(it.start, it.end, restUntil(it.end, it.restAfterMinutes), it.title) }
             .sortedBy { it.start }

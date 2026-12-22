@@ -225,6 +225,8 @@
     <string name="week_unanchor_no">Nej, lad den blive</string>
     <string name="week_cancel">Annuller</string>
     <string name="week_back">Tilbage til ugen</string>
+    <!-- Week busy time (AC-35): %1$s and %2$s are times such as 8 or 16:30 -->
+    <string name="week_busy_range">Optaget %1$s–%2$s</string>
     <string name="waiting_since">Venter siden %1$s</string>
     <string name="waiting_place">Sæt på en dag</string>
     <string name="waiting_let_go">Lad den gå</string>
