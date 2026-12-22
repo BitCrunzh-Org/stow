@@ -65,7 +65,10 @@ object ChangeFeedTestSupport {
         return Pull(StowJson.decodeFromString(ChangeFeed.serializer(), body), cursor)
     }
 
-    /** True when the feed holds no change at all (T-36: also no view settings; slice 004 T-2: no reminder settings). */
+    /**
+     * True when the feed holds no change at all (T-36: also no view settings; slice 004 T-2: no reminder
+     * settings; slice 004 T-3: no check-ins and no signals).
+     */
     fun ChangeFeed.isEmpty(): Boolean =
         tasks.isEmpty() &&
             occurrences.isEmpty() &&
@@ -73,6 +76,8 @@ object ChangeFeedTestSupport {
             settings == null &&
             viewSettings == null &&
             reminderSettings == null &&
+            checkIns.isEmpty() &&
+            signals.isEmpty() &&
             tombstones.isEmpty()
 
     /** The change-log sequence numbers of [accountId], lowest first. */
