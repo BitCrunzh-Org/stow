@@ -2,6 +2,7 @@ package app.stow.client.reminders
 
 import app.stow.api.toUserSettings
 import app.stow.client.sync.ShownPlan
+import app.stow.client.views.LocalSnooze
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.ReminderSettings
 import app.stow.domain.UserSettings
@@ -27,16 +28,20 @@ const val MAX_PLANNED_NOTIFICATIONS = 50
  * it, the earliest [MAX_PLANNED_NOTIFICATIONS], in time order (ties by id),
  * so the order of the plan rows does not matter.
  *
- * The plan's `viewPrefs` and `snoozes` parameters belong to waking hours,
- * postpone and snooze (T-6) and are added with that task, which uses them.
+ * Notifications stay inside the waking hours of their day (AC-5); a
+ * postponed reminder fires at its postponed time and the phone's [snoozes]
+ * move an open task's own reminder on the snoozed day (AC-6). Ids never
+ * change with either.
  */
 fun planReminders(
     plan: ShownPlan,
     settings: ReminderSettings,
     zone: TimeZone,
     now: Instant,
+    snoozes: List<LocalSnooze> = emptyList(),
 ): List<PlannedNotification> {
-    val rules = ReminderRules(plan.settings?.toUserSettings() ?: UserSettings.DEFAULT, settings, zone)
+    val user = plan.settings?.toUserSettings() ?: UserSettings.DEFAULT
+    val rules = ReminderRules(user, settings, zone, snoozes.associate { (it.occurrenceId to it.date) to it.until })
     val tasks = plan.tasks.associateBy { it.id }
     val planned =
         plan.occurrences
