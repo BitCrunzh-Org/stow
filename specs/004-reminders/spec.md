@@ -112,16 +112,24 @@ Stow on his own phones for a day without opening the app to be reminded.
   for the day that is still Planned that day and has no own reminder also
   gets one notification of its own, with Done and Postpone, in a free
   30-minute slot of that day. A slot is free when no fixed-time task, busy
-  time, the rest after them (the task's own `restAfter` and the busy
-  block's `restAfter`, as the planner uses them), and no other of these
+  time, the rest after them (the task's own `restAfter` and the busy block's
+  `restAfter`, as the planner uses them), and no other of these
   notifications, takes it. Slots are given out from the daily bundle time
-  onward, within waking hours, and later than the `now` passed in to
-  planning (so turning the setting on mid-day uses only the slots still
-  ahead). Tasks with a higher task priority (High, Normal, Low) get the
-  earlier slots; tasks of the same priority keep the planner's order. A task that
-  finds no free slot that day gets no notification of its own (the bundle
-  still counts it). Ids stay stable as in AC-8. *(Owner, 2026-12-22;
-  OQ-4)*
+  onward, within waking hours, whatever the time is now, so a task keeps its
+  slot through the day; a slot that has already passed is not scheduled
+  again (no later slot is given instead), so a task normally rings once.
+  Turning the setting on mid-day therefore only gives notifications to tasks
+  whose slot is still ahead. The phone keeps no record of slots: when tasks
+  change during the day, the slots are worked out again in the same way from
+  the bundle time, so a task can ring a second time only when a change ahead
+  of it (for example a new task with higher priority that day) pushes its
+  slot later. Tasks with a higher task priority (High, Normal, Low) get the
+  earlier slots; tasks of the same priority keep the planner's order. A task
+  that finds no free slot that day gets no notification of its own (the
+  bundle still counts it). Ids stay stable as in AC-8. The notification is
+  only a reminder: the task stays open for the day, gets no time and is not
+  moved, and the planner and the plan are not changed by it (owner,
+  2026-12-22). *(Owner, 2026-12-22; OQ-4)*
 - **AC-5** Apart from fixed-time tasks the user placed outside them, no
   notification falls outside waking hours: one that would is moved to the
   start of the next waking hours that day, or dropped if that is past its
@@ -279,3 +287,6 @@ marked; nothing is built on an open question.
   fixed-time task or busy time counts as taken; no slot left = only the
   bundle; the bundle stays.
   **Answered 2026-12-22 (card): one setting for all** tasks without a time.
+  **Changed 2026-12-22 (proposed default):** slots are handed out
+  regardless of the time now, and passed ones are dropped, so a task's
+  slot does not move to the next free one at every sync and ring again.
