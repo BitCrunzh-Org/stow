@@ -85,6 +85,12 @@ internal class WeekCore(
             state.copy(week = week, waiting = waiting, expired = expired, marks = marks)
         }
     }
+
+    /** Works out the week again after a waiting task left the list; an emptied list does not stay open. */
+    suspend fun recomputeAfterWaitingLeft() {
+        recompute()
+        shown.update { if (it.waiting.isEmpty()) it.copy(waitingOpen = false) else it }
+    }
 }
 
 /** The waiting list's controls (AC-32). */
@@ -118,7 +124,7 @@ private class WaitingControlsOf(
         core.lock.withLock {
             val queued = core.enqueue(Lists.letGo(entry))
             core.shown.update { it.copy(undo = UndoOffer(queued.clientActionId)) }
-            core.recompute()
+            core.recomputeAfterWaitingLeft()
         }
 
     override suspend fun undo() =
@@ -211,7 +217,7 @@ class WeekFlow private constructor(
 
                 is DayChoice.Place -> {
                     core.enqueue(Lists.place(choice.entry, date))
-                    core.recompute()
+                    core.recomputeAfterWaitingLeft()
                 }
             }
         }

@@ -3,6 +3,7 @@ package app.stow.ui.next
 import app.stow.client.store.LocalStore
 import app.stow.client.sync.ShownPlan
 import app.stow.client.views.LocalSnooze
+import app.stow.domain.Now
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -18,17 +19,27 @@ interface SnoozeKeeper {
         snooze: LocalSnooze,
         plan: ShownPlan,
     )
+
+    /** Forgets the snoozes that ended at or before [now], so old ones do not pile up. */
+    suspend fun forgetEnded(now: Now)
 }
 
 /**
  * Snoozes in the phone's store (table `local_snooze`), so they last across an
  * app restart. Stored by the occurrence's task id and repeat date, which stay
- * the same when the occurrence moves; the end is an instant in [zone].
+ * the same when the occurrence moves; the end is an instant in the zone that
+ * [currentZone] gives, read again on every use so a change of zone shows
+ * without a restart.
  */
 class StoredSnoozes(
     private val store: LocalStore,
-    private val zone: TimeZone,
+    private val currentZone: () -> TimeZone,
 ) : SnoozeKeeper {
+    /** Snoozes always read in [zone]. */
+    constructor(store: LocalStore, zone: TimeZone) : this(store, { zone })
+
+    private val zone: TimeZone get() = currentZone()
+
     override suspend fun snoozes(plan: ShownPlan): List<LocalSnooze> {
         val byKey = plan.occurrences.associateBy { it.taskId to it.repeatDate }
         return store.snoozes().mapNotNull { stored ->
@@ -46,5 +57,10 @@ class StoredSnoozes(
         val occurrence = plan.occurrences.firstOrNull { it.id == snooze.occurrenceId } ?: return
         val until = LocalDateTime(snooze.date, snooze.until).toInstant(zone)
         store.snooze(occurrence.taskId, occurrence.repeatDate, until)
+    }
+
+    override suspend fun forgetEnded(now: Now) {
+        val end = LocalDateTime(now.date, now.time).toInstant(zone)
+        store.snoozes().filter { it.until <= end }.forEach { store.clearSnooze(it.taskId, it.repeatDate) }
     }
 }

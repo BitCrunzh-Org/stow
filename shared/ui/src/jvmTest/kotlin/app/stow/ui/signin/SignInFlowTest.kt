@@ -4,6 +4,9 @@ import app.stow.api.AccountDto
 import app.stow.client.auth.LinkResult
 import app.stow.client.auth.RedeemResult
 import app.stow.ui.OpenedLinks
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -312,5 +315,50 @@ class SignInFlowTest {
 
             assertTrue(redeems.isEmpty())
             assertEquals(SignInState(), state())
+        }
+
+    // Carry-over from the PR 111 review: a second tap while the first request is still waiting for the
+    // server sends nothing more.
+
+    @Test
+    fun `AC-5 tapping send link twice while the first is waiting sends one request`() =
+        runBlocking<Unit> {
+            val answer = CompletableDeferred<LinkResult>()
+            val asks = mutableListOf<String>()
+            val ask: suspend (String) -> LinkResult = { email ->
+                asks += email
+                answer.await()
+            }
+            val slow = SignInFlow(ask, { _, _ -> RedeemResult.Unavailable }, { false })
+
+            val first = launch(start = CoroutineStart.UNDISPATCHED) { slow.sendLink("kim@example.org") }
+            val second = launch(start = CoroutineStart.UNDISPATCHED) { slow.sendLink("kim@example.org") }
+            answer.complete(LinkResult.SENT)
+            first.join()
+            second.join()
+
+            assertEquals(listOf("kim@example.org"), asks)
+            assertEquals(SignInStep.CHECK_MAIL, slow.state.value.step)
+        }
+
+    @Test
+    fun `AC-6 tapping log in with the pasted link twice while the first is waiting redeems once`() =
+        runBlocking<Unit> {
+            val answer = CompletableDeferred<RedeemResult>()
+            val tokens = mutableListOf<String>()
+            val redeem: suspend (String, String?) -> RedeemResult = { t, _ ->
+                tokens += t
+                answer.await()
+            }
+            val slow = SignInFlow({ LinkResult.SENT }, redeem, { false })
+
+            val first = launch(start = CoroutineStart.UNDISPATCHED) { slow.paste(token) }
+            val second = launch(start = CoroutineStart.UNDISPATCHED) { slow.paste(token) }
+            answer.complete(RedeemResult.SignedIn(kim))
+            first.join()
+            second.join()
+
+            assertEquals(listOf(token), tokens)
+            assertTrue(slow.state.value.signedIn)
         }
 }

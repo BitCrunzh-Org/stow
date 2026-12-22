@@ -8,6 +8,7 @@ import app.stow.ui.OpenedLinks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
 
 /** Which sign-in screen is shown (AC-5, AC-6). */
 enum class SignInStep { EMAIL, CHECK_MAIL, NICKNAME, LINK_EXPIRED }
@@ -45,20 +46,28 @@ class SignInFlow(
     /** The token waiting for a nickname (or for a retry after no answer). */
     private var pendingToken: String? = null
 
-    /** Asks for a sign-in link to [email] (AC-5); a blank address is not sent. */
+    /** Held while a tapped request waits for the server; a second tap meanwhile is dropped, not queued. */
+    private val inFlight = Mutex()
+
+    /**
+     * Asks for a sign-in link to [email] (AC-5); a blank address is not sent.
+     * Dropped while an earlier tap still waits for the server.
+     */
     suspend fun sendLink(email: String) {
         val address = email.trim()
         if (address.isEmpty()) {
             showProblem(SignInProblem.INVALID_ADDRESS)
             return
         }
-        mutableState.value =
-            when (requestLink(address)) {
-                LinkResult.SENT -> SignInState(step = SignInStep.CHECK_MAIL)
-                LinkResult.INVALID_ADDRESS -> SignInState(problem = SignInProblem.INVALID_ADDRESS)
-                LinkResult.TOO_MANY_TRIES -> SignInState(problem = SignInProblem.TOO_MANY_TRIES)
-                LinkResult.TRY_LATER -> SignInState(problem = SignInProblem.TRY_LATER)
-            }
+        inFlight.unlessBusy {
+            mutableState.value =
+                when (requestLink(address)) {
+                    LinkResult.SENT -> SignInState(step = SignInStep.CHECK_MAIL)
+                    LinkResult.INVALID_ADDRESS -> SignInState(problem = SignInProblem.INVALID_ADDRESS)
+                    LinkResult.TOO_MANY_TRIES -> SignInState(problem = SignInProblem.TOO_MANY_TRIES)
+                    LinkResult.TRY_LATER -> SignInState(problem = SignInProblem.TRY_LATER)
+                }
+        }
     }
 
     /** Goes to the paste field without asking for a new mail (AC-6). */
@@ -66,14 +75,17 @@ class SignInFlow(
         mutableState.value = SignInState(step = SignInStep.CHECK_MAIL)
     }
 
-    /** Redeems a pasted sign-in link or bare token (AC-6); other text is not sent. */
+    /**
+     * Redeems a pasted sign-in link or bare token (AC-6); other text is not sent.
+     * Dropped while an earlier tap still waits for the server.
+     */
     suspend fun paste(text: String) {
         val token = SignInLink.token(text)
         if (token == null) {
             showProblem(SignInProblem.NOT_A_LINK)
             return
         }
-        show(redeemToken(token, nickname = null))
+        inFlight.unlessBusy { show(redeemToken(token, nickname = null)) }
     }
 
     /** Sends [nickname] with the same token again (AC-6); one the server would refuse ([Nicknames]) is not sent. */
@@ -135,5 +147,15 @@ class SignInFlow(
 
     private fun showProblem(problem: SignInProblem) {
         mutableState.value = mutableState.value.copy(problem = problem)
+    }
+}
+
+/** Runs [request] holding this lock, or drops it (not queued) while the lock is already held. */
+private inline fun Mutex.unlessBusy(request: () -> Unit) {
+    if (!tryLock()) return
+    try {
+        request()
+    } finally {
+        unlock()
     }
 }

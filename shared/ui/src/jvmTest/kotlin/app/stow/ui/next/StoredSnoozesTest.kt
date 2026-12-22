@@ -9,8 +9,10 @@ import app.stow.ui.next.NextFixtures.at
 import app.stow.ui.next.NextFixtures.copyOf
 import app.stow.ui.next.NextFixtures.openTask
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -20,6 +22,10 @@ import app.stow.client.store.LocalSnooze as StoredSnooze
  * T-20 (AC-24, OQ-3 a): "Later today" on a task open for the day is kept on
  * this phone in the store's `local_snooze` table, so it lasts across an app
  * restart. API: see [NextFlowTest].
+ *
+ * Carry-over from the PR 112 review: old `local_snooze` rows are pruned. API expected here:
+ * `SnoozeKeeper.forgetEnded(now: Now)` deletes the stored snoozes that ended at or before [now] (in the keeper's
+ * zone), so rows from earlier days do not pile up; `NextFlow.refresh()` calls it with its "now".
  */
 class StoredSnoozesTest {
     private val zone = TimeZone.of("Europe/Copenhagen")
@@ -44,5 +50,19 @@ class StoredSnoozesTest {
             store.snooze("task-gone", TODAY, Instant.parse("2026-12-15T14:30:00Z"))
 
             assertEquals(listOf(LocalSnooze("occ-dishes", TODAY, LocalTime(15, 30))), snoozes.snoozes(plan))
+        }
+
+    @Test
+    fun `AC-24 snoozes that have ended are deleted from the phone's store`() =
+        runBlocking<Unit> {
+            // Yesterday until 15:30, today until 15:00 (ended) and today until 16:00 (still running).
+            val yesterday = TODAY.minus(1, DateTimeUnit.DAY)
+            store.snooze("task-yesterday", yesterday, Instant.parse("2026-12-14T14:30:00Z"))
+            store.snooze("task-ended", TODAY, Instant.parse("2026-12-15T14:00:00Z"))
+            store.snooze(dishes.id, TODAY, Instant.parse("2026-12-15T15:00:00Z"))
+
+            snoozes.forgetEnded(at(15, 30))
+
+            assertEquals(listOf(StoredSnooze(dishes.id, TODAY, Instant.parse("2026-12-15T15:00:00Z"))), store.snoozes())
         }
 }

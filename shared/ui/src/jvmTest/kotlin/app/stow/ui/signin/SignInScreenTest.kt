@@ -1,5 +1,14 @@
 package app.stow.ui.signin
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
@@ -166,5 +175,59 @@ class SignInScreenTest {
             onNodeWithTag(SignInTags.NEW_LINK).performClick()
 
             assertEquals(1, newLinks)
+        }
+
+    // Carry-over from the PR 111 review: the pasted text holds a sign-in token, so it must not land in the
+    // phone's saved instance state (AC-6; kept out of backups like the session token, AC-8 and AC-44).
+
+    /**
+     * Saves the screen's saveable state, takes the screen away and brings it back from that state, as
+     * Android does after the app was stopped in the background (`StateRestorationTester` is not available
+     * on the JVM target).
+     */
+    private fun ComposeUiTest.restoreAfterTyping(
+        content: @Composable () -> Unit,
+        typing: ComposeUiTest.() -> Unit,
+    ) {
+        var registry by mutableStateOf(SaveableStateRegistry(null) { true })
+        var shown by mutableStateOf(true)
+        setContent { if (shown) CompositionLocalProvider(LocalSaveableStateRegistry provides registry, content) }
+        typing()
+        val saved = registry.performSave()
+        shown = false
+        waitForIdle()
+        registry = SaveableStateRegistry(saved) { true }
+        shown = true
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.typedIn(tag: String): String =
+        onNodeWithTag(tag)
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsProperties.EditableText)
+            ?.text
+            .orEmpty()
+
+    @Test
+    fun `AC-6 a pasted sign-in link is not kept in saved state when the screen is restored`() =
+        runComposeUiTest {
+            val link = "https://stow.example/sign-in?token=AbCdEf123"
+            restoreAfterTyping({ SignInScreen(SignInState(step = SignInStep.CHECK_MAIL), {}, {}, {}, {}, {}) }) {
+                onNodeWithTag(SignInTags.PASTE_FIELD).performTextInput(link)
+                assertEquals(link, typedIn(SignInTags.PASTE_FIELD))
+            }
+
+            assertEquals("", typedIn(SignInTags.PASTE_FIELD))
+        }
+
+    @Test
+    fun `AC-5 a typed email address comes back when the screen is restored`() =
+        runComposeUiTest {
+            restoreAfterTyping({ SignInScreen(SignInState(), {}, {}, {}, {}, {}) }) {
+                onNodeWithTag(SignInTags.EMAIL_FIELD).performTextInput("kim@example.org")
+            }
+
+            assertEquals("kim@example.org", typedIn(SignInTags.EMAIL_FIELD))
         }
 }
