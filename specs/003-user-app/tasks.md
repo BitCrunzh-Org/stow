@@ -211,3 +211,11 @@ to T-37 may be done before the screens that use them.
       30, 60 or 90 minutes, prefilled 60); the busy blocks it sends use the
       answers. Skipping school or work skips this step. *(AC-11, OQ-17)* —
       runs in: CI
+
+### Added after OQ-18 (2026-12-22)
+
+- [ ] **T-27a Detail switches that showed nothing** — Week "Done count"
+      (done of planned per day up to today), Week "Busy time" (time ranges,
+      no titles) and Today list "Busy time" (busy rows with title or
+      "Optaget", not tappable), each shown only while its switch is on and
+      in the live preview. *(AC-35, OQ-18)* — runs in: CI
