@@ -275,3 +275,4 @@ marked; nothing is built on an open question.
   from the bundle time onward so the morning stays quiet; rest after a
   fixed-time task or busy time counts as taken; no slot left = only the
   bundle; the bundle stays.
+  **Answered 2026-12-22 (card): one setting for all** tasks without a time.
