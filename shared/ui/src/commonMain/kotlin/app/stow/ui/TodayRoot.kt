@@ -35,14 +35,12 @@ import kotlin.time.Duration.Companion.minutes
 /** How often Today looks again while it shows: Now follows the time, and the push's Undo goes on a new day. */
 private val TODAY_TICK = 1.minutes
 
-/** The phone's local date and time from [clock], in the phone's time zone. */
-internal fun phoneNow(clock: Clock): () -> Now {
-    val zone = TimeZone.currentSystemDefault()
-    return {
-        val local = clock.now().toLocalDateTime(zone)
+/** The phone's local date and time from [clock], in the phone's current time zone (read on every call). */
+internal fun phoneNow(clock: Clock): () -> Now =
+    {
+        val local = clock.now().toLocalDateTime(TimeZone.currentSystemDefault())
         Now(local.date, local.time)
     }
-}
 
 /**
  * The push screen's state holder over the engine and the API (AC-28, AC-29).
@@ -77,7 +75,7 @@ internal fun TodayRoot(
     val scope = rememberCoroutineScope()
     val flow =
         remember(engine, store, clock, day) {
-            val snoozes = StoredSnoozes(store, TimeZone.currentSystemDefault())
+            val snoozes = StoredSnoozes(store) { TimeZone.currentSystemDefault() }
             TodayFlow(engine.plan, phoneNow(clock), engine::enqueue, engine::cancel, snoozes, day)
         }
     LaunchedEffect(flow) { engine.plan.collect { flow.refresh() } }
