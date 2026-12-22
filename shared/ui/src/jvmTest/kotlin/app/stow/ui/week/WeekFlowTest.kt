@@ -434,4 +434,39 @@ class WeekFlowTest {
                     .map { it.title },
             )
         }
+
+    // Carry-over from the PR 115 review: the waiting list does not stay open, empty, once nothing waits.
+
+    private fun oneWaiting(): ServerCopy {
+        val occurrences = listOf(occurrenceOf(laundry), waiting(mowing, mowingSince))
+        return copyWith(listOf(laundry, mowing), occurrences)
+    }
+
+    @Test
+    fun `AC-32 letting the last waiting task go closes the waiting list and keeps the Undo`() =
+        runBlocking {
+            val flow = flowOver(oneWaiting())
+            flow.refresh()
+            flow.openWaiting()
+
+            flow.letGo(flow.entry("Slå græs"))
+
+            assertEquals(emptyList(), flow.state.value.waiting)
+            assertFalse(flow.state.value.waitingOpen)
+            assertEquals(UndoOffer("action-1"), flow.state.value.undo)
+        }
+
+    @Test
+    fun `AC-32 placing the last waiting task on a day closes the waiting list`() =
+        runBlocking {
+            val flow = flowOver(oneWaiting())
+            flow.refresh()
+            flow.openWaiting()
+            flow.placeChoice(flow.entry("Slå græs"))
+
+            flow.chooseDay(FRIDAY)
+
+            assertEquals(0, flow.week().waitingCount)
+            assertFalse(flow.state.value.waitingOpen)
+        }
 }

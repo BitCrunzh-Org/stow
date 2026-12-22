@@ -362,4 +362,19 @@ class NextFlowTest {
             assertEquals("Vasketøj", restarted.shownTitle())
             assertEquals(listOf(dishes.id to TODAY), store.snoozes().map { it.taskId to it.repeatDate })
         }
+
+    @Test
+    fun `AC-24 a snooze that has ended is pruned from the phone's store when Next looks again`() =
+        runBlocking<Unit> {
+            val flow = flowOver(copyOf(dishes, laundry))
+            flow.refresh()
+            flow.openPostpone()
+            flow.later(15)
+
+            now = at(15, 30)
+            flow.refresh()
+
+            assertEquals(emptyList(), store.snoozes())
+            assertEquals("Opvask", flow.shownTitle())
+        }
 }
