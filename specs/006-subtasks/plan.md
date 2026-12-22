@@ -8,7 +8,7 @@
 | `shared/api` | `SubtaskDto`; `TaskDto.subtasks` (last field, default empty); `OccurrenceDto.subtasksDone: List<String>` (last field, default empty); `Action.MarkSubtask` | AC-1–AC-5 |
 | `server` | migration: `subtasks(task_id, id, title, position)` and `subtask_done(account, task_id, repeat_date, subtask_id)`; `TaskStore`, `ActionService` (`MarkSubtask`, list diff on edit), change log + history rows, feed | AC-2–AC-7 |
 | `shared/client` | `Stow.sq` tables or JSON columns for the list and marks; `LocalApply` for `MarkSubtask` and edits; `SubtaskProgress` (done / total per occurrence) | AC-4, AC-5, AC-9, AC-12 |
-| `shared/ui` | `TaskFormSubtasks` (edit), `SubtaskList` (ticks in the task sheet), `SubtaskProgressBar` (Today, Week), "Er hele opgaven færdig?" dialog, settings switch | AC-8–AC-14 |
+| `shared/ui` | `TaskFormSubtasks` (edit), `SubtaskList` (ticks; task sheet and Next), `SubtaskProgressBar` (Today, Week), "Er hele opgaven færdig?" dialog, settings switch | AC-8–AC-14 |
 
 The progress switch is a field on `ViewSettingsDto` (app-wide, last field,
 default on), so no new settings type is needed.
@@ -19,7 +19,7 @@ default on), so no new settings type is needed.
 - Server (MariaDB / Testcontainers): actions, refusals, migration from the
   previous version, feed, history, no subtask text in logs.
 - Client: store round trip, `LocalApply`, offline queue.
-- Compose UI (jvmTest): edit section, task sheet ticks, no subtasks or
+- Compose UI (jvmTest): edit section, task sheet and Next ticks, no
   bar in Next, the question, the bar on/off in Today and Week,
   screen-reader labels.
 - Manual: on a phone, tick through a task's steps (walk-through).

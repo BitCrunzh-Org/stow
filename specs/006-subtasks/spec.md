@@ -26,8 +26,7 @@ their own and follow the task when it moves.
   change feed, the history entries.
 - `shared/client`: store, sync and `LocalApply` for subtasks; progress.
 - `shared/ui`: editing subtasks in the add and edit sheet, ticking them in
-  the task sheet (the task's detailed view), a progress bar in Today and
-  Week, the "whole task done?" question, the progress setting. Danish
+  the task sheet and in Next, a progress bar in Today and Week, the "whole task done?" question, the progress setting. Danish
   text.
 
 ## Out of scope
@@ -89,10 +88,11 @@ their own and follow the task when it moves.
 - **AC-9** The task sheet (tap a task) lists the subtasks with a round
   tick each, in order. Ticking sends `MarkSubtask` at once (queued while
   offline, shown at once through `LocalApply`), and a second tap unticks.
-- **AC-10** The single subtasks are shown only in the task sheet (the
-  task's detailed view). Next, Today and Week never list them. Next shows
-  no progress either, so it stays the clean single-task view. *(owner,
-  2026-12-22)*
+- **AC-10** The single subtasks, each with its tick, are shown in the task
+  sheet (the task's detailed view) and in Next, under the shown task's
+  title, so the user can work through the steps there. Next shows no
+  progress bar, since every subtask and its state is already visible.
+  Today and Week never list the subtasks. *(owner, 2026-12-22)*
 - **AC-11** When the last unticked subtask is ticked and the main task is
   still open, the app asks "Er hele opgaven færdig?" with "Ja, færdig"
   (marks the main task done, as Done does) and "Ikke endnu" (nothing). The
