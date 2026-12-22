@@ -1,5 +1,6 @@
 package app.stow.client.reminders
 
+import app.stow.api.toBusyBlocks
 import app.stow.api.toUserSettings
 import app.stow.client.sync.ShownPlan
 import app.stow.client.views.LocalSnooze
@@ -31,7 +32,9 @@ const val MAX_PLANNED_NOTIFICATIONS = 50
  * Notifications stay inside the waking hours of their day (AC-5); a
  * postponed reminder fires at its postponed time and the phone's [snoozes]
  * move an open task's own reminder on the snoozed day (AC-6). Ids never
- * change with either.
+ * change with either. With [ReminderSettings.openTaskReminders] on, tasks
+ * without a time also get one in a free slot of their day (AC-4a, see
+ * [OpenTaskSlots]).
  */
 fun planReminders(
     plan: ShownPlan,
@@ -47,7 +50,11 @@ fun planReminders(
         plan.occurrences
             .filter { it.status == OccurrenceStatus.PLANNED }
             .mapNotNull { occurrence -> tasks[occurrence.taskId]?.let { occurrence to it } }
-    val all = planned.flatMap { (occurrence, task) -> rules.forOccurrence(occurrence, task) } + rules.bundles(planned)
+    val openTasks = OpenTaskSlots(user.wakingHours, plan.settings?.toBusyBlocks().orEmpty(), settings, zone)
+    val all =
+        planned.flatMap { (occurrence, task) -> rules.forOccurrence(occurrence, task) } +
+            rules.bundles(planned) +
+            openTasks.notifications(planned, now)
     val end = now + REMINDER_WINDOW
     return all
         .filter { it.at > now && it.at < end }
