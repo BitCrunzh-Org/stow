@@ -87,7 +87,8 @@ Stow on his own phones for a day without opening the app to be reminded.
   10:00), gentle repeats 0 to 3 (default 1), titles on the lock screen
   (default shown), sound (default sound, vibrate only, silent; default the
   default sound), and "let Anchored daily care through Focus / Do Not
-  Disturb" (default off). A Follow-up page offers None, Light (default) and
+  Disturb" (default off), and "remind me of tasks without a time" (default
+  off, AC-4a). A Follow-up page offers None, Light (default) and
   Daily. These are kept on the server and follow the user to a new phone
   (as view settings, slice 003 AC-49). *(Views "Reminders", "Follow-up
   levels"; decided questions 3–6)*
@@ -107,6 +108,20 @@ Stow on his own phones for a day without opening the app to be reminded.
   - a birthday task: in the morning at the start of waking hours, Open.
   A task that is Done, Skipped, Missed, Waiting, Expired or Cancelled gets
   no notification. *(Views "Reminders" table)*
+- **AC-4a** When "remind me of tasks without a time" is on, each task open
+  for the day that is still Planned that day and has no own reminder also
+  gets one notification of its own, with Done and Postpone, in a free
+  30-minute slot of that day. A slot is free when no fixed-time task, busy
+  time, the rest after them (the task's own `restAfter` and the busy
+  block's `restAfter`, as the planner uses them), and no other of these
+  notifications, takes it. Slots are given out from the daily bundle time
+  onward, within waking hours, and later than the `now` passed in to
+  planning (so turning the setting on mid-day uses only the slots still
+  ahead). Tasks with a higher task priority (High, Normal, Low) get the
+  earlier slots; tasks of the same priority keep the planner's order. A task that
+  finds no free slot that day gets no notification of its own (the bundle
+  still counts it). Ids stay stable as in AC-8. *(Owner, 2026-12-22;
+  OQ-4)*
 - **AC-5** Apart from fixed-time tasks the user placed outside them, no
   notification falls outside waking hours: one that would is moved to the
   start of the next waking hours that day, or dropped if that is past its
@@ -254,3 +269,13 @@ marked; nothing is built on an open question.
   tasks (default 1); (b) a separate setting for Anchored tasks (default 2);
   (c) per task. **Recommended: (a)** for the trial. **Proposed default: (a)** —
   approving this spec accepts it.
+- **OQ-4 How do reminders for tasks without a time work?** (#143) The owner asked
+  (2026-12-22) that the user can turn on notifications for tasks without a
+  time on the day they are planned, in time slots not taken by other tasks
+  or busy time, ordered by priority. Asked by card: one setting for all
+  (recommended), per task, or both. The details in AC-4a are **proposed
+  defaults** — approving this spec accepts them: off by default; slots
+  from the bundle time onward so the morning stays quiet; rest after a
+  fixed-time task or busy time counts as taken; no slot left = only the
+  bundle; the bundle stays.
+  **Answered 2026-12-22 (card): one setting for all** tasks without a time.
