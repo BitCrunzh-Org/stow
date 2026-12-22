@@ -3,6 +3,7 @@ package app.stow.client.sync
 import app.stow.api.Action
 import app.stow.api.ActionResult
 import app.stow.api.RejectReason
+import app.stow.api.ReminderSettingsDto
 import app.stow.api.ViewSettingsDto
 import app.stow.client.store.ActionKind
 import app.stow.client.store.FeedKind
@@ -14,6 +15,9 @@ import app.stow.client.store.StoreFixtures.settings
 import app.stow.client.store.StoreFixtures.task
 import app.stow.client.store.openStore
 import app.stow.client.store.storeTest
+import app.stow.domain.CheckInAnswer
+import app.stow.domain.CheckInAnswer.YES
+import app.stow.domain.CheckInKind
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -321,6 +325,11 @@ class SyncEngineSendEdgeCaseTest {
                     Action.PostponeToAnotherDay(placeholder, laundry, MONDAY) to ActionKind.POSTPONE_TO_ANOTHER_DAY,
                     Action.EditOccurrence(placeholder, laundry, MONDAY, energy = 3) to ActionKind.EDIT_OCCURRENCE,
                     Action.UpdateViewSettings(placeholder, ViewSettingsDto()) to ActionKind.UPDATE_VIEW_SETTINGS,
+                    // Slice 004 T-4: a task-bound check-in names its task; reminder settings name none.
+                    Action.UpdateReminderSettings(placeholder, ReminderSettingsDto()) to
+                        ActionKind.UPDATE_REMINDER_SETTINGS,
+                    Action.AnswerCheckIn(placeholder, CheckInKind.KEEPS_SLIDING, laundry, MONDAY, CheckInAnswer.KEEP) to
+                        ActionKind.ANSWER_CHECK_IN,
                 )
             assertEquals(ActionKind.entries.toSet(), everyKind.map { it.second }.toSet(), "one action of every kind")
             val made = phone.make(everyKind.map { it.first })
@@ -335,6 +344,7 @@ class SyncEngineSendEdgeCaseTest {
                     ActionKind.UNDO_MOVES,
                     ActionKind.UPDATE_PLAN_SETTINGS,
                     ActionKind.UPDATE_VIEW_SETTINGS,
+                    ActionKind.UPDATE_REMINDER_SETTINGS,
                 )
             val expected =
                 everyKind.map { (_, kind) ->
@@ -354,6 +364,60 @@ class SyncEngineSendEdgeCaseTest {
                 }
             assertEquals(expected, phone.store.seen())
             assertEquals(emptyList(), phone.queuedIds())
+        }
+
+    // Slice 004 T-4: reminder settings and check-in answers (spec 004 AC-3, AC-20)
+
+    @Test
+    fun `AC-3 a rejected change of reminder settings becomes one notice of its own kind without a task`() =
+        storeTest { harness ->
+            val phone = phone(harness.openStore())
+            val made = phone.make(listOf(Action.UpdateReminderSettings(placeholder, ReminderSettingsDto())))
+            advanceTimeBy(UNDO_HOLD + 1.seconds)
+            phone.server.otherwise = rejecting(mapOf(made.single() to RejectReason.NOT_APPLICABLE))
+
+            phone.engine.sendDue()
+
+            assertEquals(
+                listOf(Seen(RejectReason.NOT_APPLICABLE, ActionKind.UPDATE_REMINDER_SETTINGS, null, null)),
+                phone.store.seen(),
+            )
+            assertEquals(emptyList(), phone.queuedIds())
+        }
+
+    @Test
+    fun `AC-20 a rejected answer about a task names the task by its stored title`() =
+        storeTest { harness ->
+            val phone = phone(harness.openStore())
+            phone.storeCopy("task-dentist" to "Tandlæge")
+            val yes = Action.AnswerCheckIn(placeholder, CheckInKind.APPOINTMENT, "task-dentist", MONDAY, YES)
+            val made = phone.make(listOf(yes))
+            advanceTimeBy(UNDO_HOLD + 1.seconds)
+            phone.server.otherwise = rejecting(mapOf(made.single() to RejectReason.TASK_NOT_FOUND))
+
+            phone.engine.sendDue()
+
+            assertEquals(
+                listOf(Seen(RejectReason.TASK_NOT_FOUND, ActionKind.ANSWER_CHECK_IN, "task-dentist", "Tandlæge")),
+                phone.store.seen(),
+            )
+        }
+
+    @Test
+    fun `AC-20 a rejected end-of-day answer becomes one notice of its own kind without a task`() =
+        storeTest { harness ->
+            val phone = phone(harness.openStore())
+            val dismissed = Action.AnswerCheckIn(placeholder, CheckInKind.DAY_FEELING, null, MONDAY, null)
+            val made = phone.make(listOf(dismissed))
+            advanceTimeBy(UNDO_HOLD + 1.seconds)
+            phone.server.otherwise = rejecting(mapOf(made.single() to RejectReason.NOT_APPLICABLE))
+
+            phone.engine.sendDue()
+
+            assertEquals(
+                listOf(Seen(RejectReason.NOT_APPLICABLE, ActionKind.ANSWER_CHECK_IN, null, null)),
+                phone.store.seen(),
+            )
         }
 
     // 5. A rejected EditTask (OQ-14 #91 default)

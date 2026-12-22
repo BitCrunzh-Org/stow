@@ -74,6 +74,9 @@ class PlainWordsTest {
                 ActionKind.UNDO_MOVES,
                 ActionKind.UPDATE_PLAN_SETTINGS,
                 ActionKind.UPDATE_VIEW_SETTINGS,
+                // Slice 004 T-4 (spec 004 AC-3, AC-20, AC-23): reminder settings and an end-of-day answer.
+                ActionKind.UPDATE_REMINDER_SETTINGS,
+                ActionKind.ANSWER_CHECK_IN,
             )
         assertAllWorded("ActionKind", taskless.associateWith { text(it.noticeWordsWithoutTask()) })
     }
