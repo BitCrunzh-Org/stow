@@ -58,7 +58,8 @@ class ViewDetailsTest {
             Row(ENERGY, next = off, today = off, week = off),
             Row(PRIORITY_MARK, next = off, today = off, week = off),
             Row(THEN_LINE, next = off, today = notUsed, week = notUsed),
-            Row(DONE_COUNT, next = off, today = on, week = off),
+            // AC-35 / OQ-18 owner decision 2026-12-22: Week has no Done count switch.
+            Row(DONE_COUNT, next = off, today = on, week = notUsed),
             Row(DAY_LOAD, next = notUsed, today = off, week = on),
             Row(TASKS_PER_DAY, next = notUsed, today = notUsed, week = on),
             Row(BUSY_TIME, next = notUsed, today = on, week = off),
