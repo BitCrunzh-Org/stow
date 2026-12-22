@@ -233,7 +233,7 @@ to T-37 may be done before the screens that use them.
       for Earlier, not marked and "Nu og senere" for the group with a
       time (Compose resources; Earlier stays closed when Today opens).
       *(AC-25, AC-40)* — runs in: CI
-- [ ] **T-27c Icons in the views** — a "Vis ikoner" switch for Next,
+- [x] **T-27c Icons in the views** — a "Vis ikoner" switch for Next,
       Today and Week (off by default, last field of each view's details
       in `shared/api`, old settings read as off); when on, the task's
       pictogram, or its type icon if it has none, shows with its title in

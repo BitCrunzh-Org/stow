@@ -3,6 +3,9 @@ package app.stow.ui.next
 /** Test tags of the Next view; never shown to the user. */
 object NextTags {
     const val TITLE = "next-title"
+
+    /** The shown task's picture while "Vis ikoner" is on (AC-35 "Icons"). */
+    const val PICTURE = "next-picture"
     const val DUE = "next-due"
     const val ANCHOR = "next-anchor"
     const val ENERGY = "next-energy"

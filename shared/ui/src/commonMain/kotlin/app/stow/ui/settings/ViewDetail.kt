@@ -19,6 +19,9 @@ enum class ViewDetail {
     BUSY_TIME,
     MOVED_MARK,
     TASK_NOTE,
+
+    /** "Vis ikoner" (AC-35 "Icons", owner 2026-12-22): in all three views, off by default. */
+    ICONS,
 }
 
 /**
@@ -69,6 +72,7 @@ private fun NextDetailsDto.valueOf(detail: ViewDetail): Boolean? =
         ViewDetail.DONE_COUNT -> doneCount
         ViewDetail.MOVED_MARK -> movedMark
         ViewDetail.TASK_NOTE -> taskNote
+        ViewDetail.ICONS -> icons
         ViewDetail.DAY_LOAD, ViewDetail.TASKS_PER_DAY, ViewDetail.BUSY_TIME -> null
     }
 
@@ -85,6 +89,7 @@ private fun NextDetailsDto.with(
         ViewDetail.DONE_COUNT -> copy(doneCount = on)
         ViewDetail.MOVED_MARK -> copy(movedMark = on)
         ViewDetail.TASK_NOTE -> copy(taskNote = on)
+        ViewDetail.ICONS -> copy(icons = on)
         ViewDetail.DAY_LOAD, ViewDetail.TASKS_PER_DAY, ViewDetail.BUSY_TIME -> null
     }
 
@@ -99,6 +104,7 @@ private fun TodayDetailsDto.valueOf(detail: ViewDetail): Boolean? =
         ViewDetail.BUSY_TIME -> busyTime
         ViewDetail.MOVED_MARK -> movedMark
         ViewDetail.TASK_NOTE -> taskNote
+        ViewDetail.ICONS -> icons
         ViewDetail.THEN_LINE, ViewDetail.TASKS_PER_DAY -> null
     }
 
@@ -116,6 +122,7 @@ private fun TodayDetailsDto.with(
         ViewDetail.BUSY_TIME -> copy(busyTime = on)
         ViewDetail.MOVED_MARK -> copy(movedMark = on)
         ViewDetail.TASK_NOTE -> copy(taskNote = on)
+        ViewDetail.ICONS -> copy(icons = on)
         ViewDetail.THEN_LINE, ViewDetail.TASKS_PER_DAY -> null
     }
 
@@ -130,6 +137,7 @@ private fun WeekDetailsDto.valueOf(detail: ViewDetail): Boolean? =
         ViewDetail.TASKS_PER_DAY -> tasksPerDay
         ViewDetail.BUSY_TIME -> busyTime
         ViewDetail.MOVED_MARK -> movedMark
+        ViewDetail.ICONS -> icons
         ViewDetail.THEN_LINE, ViewDetail.TASK_NOTE -> null
     }
 
@@ -147,5 +155,6 @@ private fun WeekDetailsDto.with(
         ViewDetail.TASKS_PER_DAY -> copy(tasksPerDay = on)
         ViewDetail.BUSY_TIME -> copy(busyTime = on)
         ViewDetail.MOVED_MARK -> copy(movedMark = on)
+        ViewDetail.ICONS -> copy(icons = on)
         ViewDetail.THEN_LINE, ViewDetail.TASK_NOTE -> null
     }

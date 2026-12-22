@@ -20,20 +20,30 @@ import app.stow.domain.Priority
 import app.stow.ui.next.AnchorIcon
 import app.stow.ui.next.MovedMarkBadge
 import app.stow.ui.next.PriorityMark
+import app.stow.ui.pictogram.PictogramCatalogue
+import app.stow.ui.pictogram.TaskPicture
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.next_energy
 import kotlinx.datetime.format
 import org.jetbrains.compose.resources.stringResource
 
-/** What a Today row shows besides its title (AC-35): the view's detail switches and its moved marks. */
+/**
+ * What a Today row shows besides its title (AC-35): the view's detail switches, its moved marks and the
+ * pictogram set for "Vis ikoner" (null while it loads or the switch is off).
+ */
 internal data class RowLook(
     val details: TodayDetailsDto,
     val marks: Map<String, MovedMark>,
+    val catalogue: PictogramCatalogue? = null,
 )
 
+/** A task's picture in front of its title while "Vis ikoner" is on (AC-35 "Icons"). */
+private val PICTURE_SIZE = 24.dp
+
 /**
- * A task's title with the priority mark on a High task and the anchor icon, then its time, energy and note,
- * each only while its detail is on (AC-35); the moved mark after it while the planner moved it (AC-34).
+ * A task's picture while "Vis ikoner" is on, its title with the priority mark on a High task and the anchor icon,
+ * then its time, energy and note, each only while its detail is on (AC-35); the moved mark after it while the
+ * planner moved it (AC-34).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -44,6 +54,7 @@ internal fun RowScope.RowText(
     val details = look.details
     Column(Modifier.weight(1f)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (details.icons) TaskPicture(row, PICTURE_SIZE, TodayTags.picture(row.occurrenceId), look.catalogue)
             Text(row.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
             val high = row.priority == Priority.HIGH
             if (details.priorityMark && high) PriorityMark(TodayTags.priority(row.occurrenceId))

@@ -17,6 +17,8 @@ enum class AppViewDto { NEXT, TODAY, WEEK }
  * Decisions:
  * - Hidden views are two booleans, [todayHidden] and [weekHidden]: Next
  *   cannot be hidden (Views "Navigation"), so there is no way to say so.
+ * - Each view's `icons` ("Vis ikoner", AC-35 "Icons") is the last field of
+ *   its details, so settings saved before it existed read it as off.
  * - A [startView] that is hidden is accepted as it is; the views fall back to
  *   the first visible one (T-11), so a stored value never has to be refused.
  */
@@ -42,6 +44,7 @@ data class NextDetailsDto(
     val doneCount: Boolean = false,
     val movedMark: Boolean = false,
     val taskNote: Boolean = false,
+    val icons: Boolean = false,
 )
 
 /** The Today view's detail switches; only the details the *Views* table uses there. */
@@ -56,6 +59,7 @@ data class TodayDetailsDto(
     val busyTime: Boolean = true,
     val movedMark: Boolean = false,
     val taskNote: Boolean = false,
+    val icons: Boolean = false,
 )
 
 /** The Week view's detail switches; only the details the *Views* table uses there. */
@@ -70,4 +74,5 @@ data class WeekDetailsDto(
     val tasksPerDay: Boolean = true,
     val busyTime: Boolean = false,
     val movedMark: Boolean = false,
+    val icons: Boolean = false,
 )

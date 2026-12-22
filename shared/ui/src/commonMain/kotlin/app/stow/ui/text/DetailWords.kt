@@ -6,6 +6,7 @@ import app.stow.ui.resources.detail_busy_time
 import app.stow.ui.resources.detail_day_load
 import app.stow.ui.resources.detail_done_count
 import app.stow.ui.resources.detail_energy
+import app.stow.ui.resources.detail_icons
 import app.stow.ui.resources.detail_moved_mark
 import app.stow.ui.resources.detail_priority_mark
 import app.stow.ui.resources.detail_task_note
@@ -29,4 +30,5 @@ fun ViewDetail.label(): StringResource =
         ViewDetail.BUSY_TIME -> Res.string.detail_busy_time
         ViewDetail.MOVED_MARK -> Res.string.detail_moved_mark
         ViewDetail.TASK_NOTE -> Res.string.detail_task_note
+        ViewDetail.ICONS -> Res.string.detail_icons
     }

@@ -109,8 +109,8 @@ interface TodayActions :
 
 /**
  * The Today view (AC-25 … AC-29, with AC-24 and AC-39): the list/calendar switch and the load bar at the
- * top (see [DayContent] and [TodayCalendarView]); the list has the groups "Earlier, not marked", Med
- * tidspunkt, Any time today and Done (see [Groups]; the first and last folded with a count and an arrow;
+ * top (see [DayContent] and [TodayCalendarView]); the list has the groups "Tidligere", "Nu og senere",
+ * Any time today and Done (see [Groups]; the first and last folded with a count and an arrow;
  * an empty group has no heading; busy rows among Nu og senere while Busy time is on, AC-35), each open row with a
  * round tick, the task sheet on a tap (AC-37) and Postpone on a swipe from
  * the end or as a screen reader action, each earlier row with the tick and

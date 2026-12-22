@@ -42,13 +42,9 @@ import app.stow.client.views.DayChip
 import app.stow.client.views.FormScope
 import app.stow.client.views.TaskForm
 import app.stow.domain.TaskType
+import app.stow.ui.pictogram.icon
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.ic_close
-import app.stow.ui.resources.ic_type_appointment
-import app.stow.ui.resources.ic_type_birthday
-import app.stow.ui.resources.ic_type_daily_care
-import app.stow.ui.resources.ic_type_household
-import app.stow.ui.resources.ic_type_other
 import app.stow.ui.resources.task_form_add_time
 import app.stow.ui.resources.task_form_clear_time
 import app.stow.ui.resources.task_form_day_pick
@@ -62,7 +58,6 @@ import app.stow.ui.text.dayName
 import app.stow.ui.text.plainWords
 import app.stow.ui.today.hourMinute
 import kotlinx.datetime.format
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -187,15 +182,6 @@ internal fun TypeIcons(
         }
     }
 }
-
-private fun TaskType.icon(): DrawableResource =
-    when (this) {
-        TaskType.DAILY_CARE -> Res.drawable.ic_type_daily_care
-        TaskType.APPOINTMENT -> Res.drawable.ic_type_appointment
-        TaskType.HOUSEHOLD -> Res.drawable.ic_type_household
-        TaskType.BIRTHDAY -> Res.drawable.ic_type_birthday
-        TaskType.OTHER -> Res.drawable.ic_type_other
-    }
 
 /** "Add time", or the time with a time picker and a button that takes the time away again (AC-36). */
 @Composable

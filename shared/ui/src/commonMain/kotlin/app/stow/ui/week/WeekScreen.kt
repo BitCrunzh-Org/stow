@@ -58,6 +58,9 @@ import app.stow.domain.Priority
 import app.stow.ui.next.AnchorIcon
 import app.stow.ui.next.PriorityMark
 import app.stow.ui.next.UndoBar
+import app.stow.ui.pictogram.PictogramCatalogue
+import app.stow.ui.pictogram.TaskPicture
+import app.stow.ui.pictogram.rememberPictograms
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.next_energy
 import app.stow.ui.resources.week_move_to
@@ -199,6 +202,7 @@ private fun Days(
     val dayBounds = remember { mutableStateMapOf<LocalDate, Rect>() }
     var dragFrom by remember { mutableStateOf<LocalDate?>(null) }
     val dropOn = { point: Offset -> dayBounds.entries.firstOrNull { point in it.value }?.key }
+    val catalogue = rememberPictograms(week.details.icons)
     Column(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -220,7 +224,8 @@ private fun Days(
                     DayHeading(day, week.details.busyTime, actions)
                     day.rows.forEach { row ->
                         val onDragging = { dragging: Boolean -> dragFrom = if (dragging) day.date else null }
-                        TaskItem(row, week.details, marks[row.occurrenceId] != null, dropOn, onDragging, actions)
+                        val look = TaskLook(week.details, marks[row.occurrenceId] != null, catalogue)
+                        TaskItem(row, look, dropOn, onDragging, actions)
                     }
                 }
             }
@@ -300,16 +305,28 @@ private fun DayHeadingContent(
     }
 }
 
+/** A task's picture in front of its title while "Vis ikoner" is on (AC-35 "Icons"). */
+private val PICTURE_SIZE = 24.dp
+
+/**
+ * What a task in a day's row shows besides its title (AC-35): the view's detail switches, whether the planner
+ * [moved] it (AC-34) and the pictogram set for "Vis ikoner" (null while it loads or the switch is off).
+ */
+private data class TaskLook(
+    val details: WeekDetailsDto,
+    val moved: Boolean,
+    val catalogue: PictogramCatalogue?,
+)
+
 /**
  * A task in its day's row: a tap opens the task sheet (AC-37); after a long press it follows the finger,
  * and dropped on another day's row ([dropOn] finds it) it reports the move; [onDragging] lifts its row
- * above the others meanwhile. When the planner [moved] it, it carries the moved mark (AC-34).
+ * above the others meanwhile. When the planner moved it ([TaskLook.moved]), it carries the moved mark (AC-34).
  */
 @Composable
 private fun TaskItem(
     row: TodayRow,
-    details: WeekDetailsDto,
-    moved: Boolean,
+    look: TaskLook,
     dropOn: (Offset) -> LocalDate?,
     onDragging: (Boolean) -> Unit,
     actions: WeekActions,
@@ -365,25 +382,28 @@ private fun TaskItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        TaskItemContent(row, details, moved, actions)
+        TaskItemContent(row, look, actions)
     }
 }
 
 /**
- * A task's title, then the details that are on (AC-35): time, energy, priority mark on a High task and anchor;
- * the moved mark while the planner [moved] it.
+ * A task's picture while "Vis ikoner" is on and its title, then the details that are on (AC-35): time, energy,
+ * priority mark on a High task and anchor; the moved mark while the planner moved it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RowScope.TaskItemContent(
     row: TodayRow,
-    details: WeekDetailsDto,
-    moved: Boolean,
+    look: TaskLook,
     actions: WeekActions,
 ) {
+    val details = look.details
     // The title keeps the row's width; time and energy flow below it, so large fonts never squeeze it (AC-43).
     Column(Modifier.weight(1f)) {
-        Text(row.title, style = MaterialTheme.typography.bodyLarge)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (details.icons) TaskPicture(row, PICTURE_SIZE, WeekTags.picture(row.occurrenceId), look.catalogue)
+            Text(row.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val time = row.time?.takeIf { details.time }
             time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
@@ -394,7 +414,7 @@ private fun RowScope.TaskItemContent(
     }
     if (details.priorityMark && row.priority == Priority.HIGH) PriorityMark(WeekTags.priority(row.occurrenceId))
     if (details.anchorIcon && row.anchored) AnchorIcon()
-    if (moved) MovedMarkIcon(row.occurrenceId, actions)
+    if (look.moved) MovedMarkIcon(row.occurrenceId, actions)
 }
 
 /** "Venter (n)" below the days; a tap opens the waiting list (AC-32). */

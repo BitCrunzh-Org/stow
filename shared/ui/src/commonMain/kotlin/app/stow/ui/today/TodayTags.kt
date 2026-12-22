@@ -45,6 +45,9 @@ object TodayTags {
     /** The priority mark in occurrence [occurrenceId]'s row. */
     fun priority(occurrenceId: String): String = "today-priority-$occurrenceId"
 
+    /** The picture in occurrence [occurrenceId]'s row while "Vis ikoner" is on (AC-35 "Icons"). */
+    fun picture(occurrenceId: String): String = "today-picture-$occurrenceId"
+
     /** The moved mark in occurrence [occurrenceId]'s row. */
     fun movedMark(occurrenceId: String): String = "today-moved-mark-$occurrenceId"
 

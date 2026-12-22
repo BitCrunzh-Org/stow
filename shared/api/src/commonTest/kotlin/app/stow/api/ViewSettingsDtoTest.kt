@@ -37,6 +37,10 @@ import kotlin.test.assertTrue
  *   written with type name `update_view_settings`.
  * - `ChangeFeed.viewSettings: ViewSettingsDto? = null` (null when the view
  *   settings did not change), as the last field so older code keeps building.
+ *
+ * T-27c (spec 003 AC-35 "Icons", owner 2026-12-22): each of the three detail
+ * classes gets `icons: Boolean = false` ("Vis ikoner") as its last field, so
+ * settings saved before it existed read it as off.
  */
 class ViewSettingsDtoTest {
     /** Every switch flipped from its default. */
@@ -56,6 +60,7 @@ class ViewSettingsDtoTest {
                     doneCount = true,
                     movedMark = true,
                     taskNote = true,
+                    icons = true,
                 ),
             today =
                 TodayDetailsDto(
@@ -68,6 +73,7 @@ class ViewSettingsDtoTest {
                     busyTime = false,
                     movedMark = true,
                     taskNote = true,
+                    icons = true,
                 ),
             week =
                 WeekDetailsDto(
@@ -80,6 +86,7 @@ class ViewSettingsDtoTest {
                     tasksPerDay = false,
                     busyTime = true,
                     movedMark = true,
+                    icons = true,
                 ),
         )
 
@@ -151,7 +158,17 @@ class ViewSettingsDtoTest {
     @Test
     fun `AC-35 each view has a switch only for the details the Views table uses there`() {
         assertEquals(
-            setOf("time", "anchorIcon", "energy", "priorityMark", "thenLine", "doneCount", "movedMark", "taskNote"),
+            setOf(
+                "time",
+                "anchorIcon",
+                "energy",
+                "priorityMark",
+                "thenLine",
+                "doneCount",
+                "movedMark",
+                "taskNote",
+                "icons",
+            ),
             fieldNames(NextDetailsDto.serializer().descriptor),
         )
         assertEquals(
@@ -165,6 +182,7 @@ class ViewSettingsDtoTest {
                 "busyTime",
                 "movedMark",
                 "taskNote",
+                "icons",
             ),
             fieldNames(TodayDetailsDto.serializer().descriptor),
         )
@@ -179,6 +197,7 @@ class ViewSettingsDtoTest {
                 "tasksPerDay",
                 "busyTime",
                 "movedMark",
+                "icons",
             ),
             fieldNames(WeekDetailsDto.serializer().descriptor),
         )
@@ -199,6 +218,62 @@ class ViewSettingsDtoTest {
             ViewSettingsDto(startView = AppViewDto.TODAY, week = WeekDetailsDto().copy(time = true)),
             read,
         )
+    }
+
+    // ---- Icons (T-27c) ----
+
+    @Test
+    fun `AC-35 Vis ikoner is off by default in Next Today and Week`() {
+        val defaults = ViewSettingsDto()
+
+        assertFalse(defaults.next.icons)
+        assertFalse(defaults.today.icons)
+        assertFalse(defaults.week.icons)
+    }
+
+    @Test
+    fun `AC-35 Vis ikoner is the last field of each view's details`() {
+        listOf(
+            NextDetailsDto.serializer().descriptor,
+            TodayDetailsDto.serializer().descriptor,
+            WeekDetailsDto.serializer().descriptor,
+        ).forEach { descriptor ->
+            assertEquals("icons", descriptor.getElementName(descriptor.elementsCount - 1), descriptor.serialName)
+        }
+    }
+
+    @Test
+    fun `AC-35 view settings saved before Vis ikoner existed read it as off`() {
+        val json =
+            """{"next":{"time":true,"anchorIcon":true,"energy":true,"priorityMark":false,"thenLine":false,""" +
+                """"doneCount":false,"movedMark":false,"taskNote":false},""" +
+                """"today":{"time":false},"week":{"dayLoad":false}}"""
+
+        val read = StowJson.decodeFromString(ViewSettingsDto.serializer(), json)
+
+        assertTrue(read.next.energy)
+        assertFalse(read.next.icons)
+        assertFalse(read.today.icons)
+        assertFalse(read.week.icons)
+    }
+
+    @Test
+    fun `AC-35 Vis ikoner turned on in one view survives the trip and leaves the others off`() {
+        val settings = ViewSettingsDto(today = TodayDetailsDto(icons = true))
+
+        val read = roundTrip(ViewSettingsDto.serializer(), settings)
+
+        assertEquals(settings, read)
+        assertTrue(read.today.icons)
+        assertFalse(read.next.icons)
+        assertFalse(read.week.icons)
+    }
+
+    @Test
+    fun `AC-35 Vis ikoner is written as the icons field`() {
+        val json = StowJson.encodeToString(NextDetailsDto.serializer(), NextDetailsDto(icons = true))
+
+        assertTrue("\"icons\":true" in json, json)
     }
 
     // ---- JSON ----
