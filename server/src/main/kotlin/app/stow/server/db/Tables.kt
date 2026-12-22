@@ -31,6 +31,7 @@ object Tables {
             AppliedActions,
             ChangeLog,
             ViewSettings,
+            ReminderSettings,
         )
 }
 
@@ -222,6 +223,14 @@ object ChangeLog : Table("change_log") {
 
 /** One row of view settings per account, as `ViewSettingsDto` JSON (V5, spec 003 AC-49). */
 object ViewSettings : Table("view_settings") {
+    val accountId = long("account_id")
+    val settings = text("settings", BIN)
+    val updatedAt = utcInstant("updated_at")
+    override val primaryKey = PrimaryKey(accountId)
+}
+
+/** One row of reminder settings per account, as `ReminderSettingsDto` JSON (V7, spec 004 AC-3). */
+object ReminderSettings : Table("reminder_settings") {
     val accountId = long("account_id")
     val settings = text("settings", BIN)
     val updatedAt = utcInstant("updated_at")

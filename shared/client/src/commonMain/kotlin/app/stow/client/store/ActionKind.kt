@@ -25,7 +25,11 @@ enum class ActionKind {
     UPDATE_VIEW_SETTINGS,
 }
 
-/** The [ActionKind] of this action. */
+/**
+ * The [ActionKind] of this action. `UpdateReminderSettings` shares the view
+ * settings' kind until the client sends it (slice 004 T-4); the server never
+ * rejects it, so no notice is worded for it.
+ */
 val Action.kind: ActionKind
     get() =
         when (this) {
@@ -43,5 +47,5 @@ val Action.kind: ActionKind
             is Action.UpdatePlanSettings -> ActionKind.UPDATE_PLAN_SETTINGS
             is Action.PostponeToAnotherDay -> ActionKind.POSTPONE_TO_ANOTHER_DAY
             is Action.EditOccurrence -> ActionKind.EDIT_OCCURRENCE
-            is Action.UpdateViewSettings -> ActionKind.UPDATE_VIEW_SETTINGS
+            is Action.UpdateViewSettings, is Action.UpdateReminderSettings -> ActionKind.UPDATE_VIEW_SETTINGS
         }

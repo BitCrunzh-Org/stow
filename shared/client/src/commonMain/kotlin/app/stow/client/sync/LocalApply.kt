@@ -70,6 +70,9 @@ private fun ShownPlan.applied(
 
         is Action.UpdateViewSettings -> copy(viewSettings = action.settings)
 
+        // Reminder settings are not part of the shown plan yet (slice 004 T-4).
+        is Action.UpdateReminderSettings -> this
+
         is Action.MarkDone,
         is Action.MarkSkipped,
         is Action.PostponeReminder,

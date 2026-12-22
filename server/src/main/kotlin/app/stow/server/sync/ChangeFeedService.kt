@@ -7,6 +7,7 @@ import app.stow.server.store.ChangeLogRows
 import app.stow.server.store.MoveRows
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
+import app.stow.server.store.ReminderSettingsRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -30,8 +31,8 @@ class ChangeFeedService(
 ) {
     /**
      * Every stored task, occurrence and move of [accountId], its plan
-     * settings, its view settings (the defaults when it never changed them)
-     * and the cursor.
+     * settings, its view and reminder settings (the defaults when it never
+     * changed them) and the cursor.
      */
     fun snapshot(accountId: Long): ChangeFeed =
         read {
@@ -43,6 +44,7 @@ class ChangeFeedService(
                 settings = PlanSettingsRows.get(accountId),
                 tombstones = emptyList(),
                 viewSettings = ViewSettingsRows.get(accountId),
+                reminderSettings = ReminderSettingsRows.get(accountId),
             )
         }
 
@@ -63,7 +65,7 @@ class ChangeFeedService(
             val (deleted, current) = changed.partition { it.deleted }
 
             fun idsOf(kind: EntityKind) = current.filter { it.kind == kind }.map { it.id }
-            // Plan and view settings share the kind SETTINGS and differ by id (see ViewSettingsRows).
+            // Plan, view and reminder settings share the kind SETTINGS and differ by id (see ViewSettingsRows).
             val settingsIds = idsOf(EntityKind.SETTINGS)
             ChangeFeed(
                 cursor = latest,
@@ -76,6 +78,8 @@ class ChangeFeedService(
                         .map { Tombstone(it.kind, it.id) }
                         .sortedWith(compareBy({ it.kind }, { it.id })),
                 viewSettings = if (ViewSettingsRows.ENTITY_ID in settingsIds) ViewSettingsRows.get(accountId) else null,
+                reminderSettings =
+                    if (ReminderSettingsRows.ENTITY_ID in settingsIds) ReminderSettingsRows.get(accountId) else null,
             )
         }
     }
