@@ -122,7 +122,7 @@ class CheckInActionTest : PlanServerTest() {
         return user
     }
 
-    private suspend fun ApplicationTestBuilder.checkInsOf(token: String): List<CheckInDto> = snapshot(token).feed.checkIns
+    private suspend fun ApplicationTestBuilder.checkInsOf(token: String) = snapshot(token).feed.checkIns
 
     // ---- Answers are stored ----
 
