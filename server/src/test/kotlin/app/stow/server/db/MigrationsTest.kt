@@ -55,6 +55,8 @@ class MigrationsTest {
                 "change_log",
                 // T-36 (spec 003 AC-49): one row of view settings per account.
                 "view_settings",
+                // Slice 004 T-2 (spec 004 AC-3): one row of reminder settings per account.
+                "reminder_settings",
             )
 
         const val FLYWAY_HISTORY_TABLE = "flyway_schema_history"
