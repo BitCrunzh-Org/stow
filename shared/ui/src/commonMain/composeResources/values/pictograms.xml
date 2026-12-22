@@ -1,0 +1,658 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Danish search words of the bundled Mulberry pictograms (spec 003 AC-52, ADR-0016).
+     One array per symbol, named pict_<id>; the first word is the symbol's name. -->
+<resources>
+    <string-array name="pict_brush_teeth">
+        <item>Børste tænder</item>
+        <item>tandbørstning</item>
+        <item>tænder</item>
+    </string-array>
+    <string-array name="pict_toothbrush">
+        <item>Tandbørste</item>
+        <item>ny tandbørste</item>
+    </string-array>
+    <string-array name="pict_shower_gel">
+        <item>Brusebad</item>
+        <item>gå i bad</item>
+        <item>bodyshampoo</item>
+    </string-array>
+    <string-array name="pict_bath">
+        <item>Karbad</item>
+        <item>badekar</item>
+    </string-array>
+    <string-array name="pict_toilet">
+        <item>Toilet</item>
+        <item>gå på toilettet</item>
+        <item>wc</item>
+    </string-array>
+    <string-array name="pict_clean_hands">
+        <item>Vaske hænder</item>
+        <item>håndvask</item>
+        <item>rene hænder</item>
+    </string-array>
+    <string-array name="pict_get_dressed">
+        <item>Klæde sig på</item>
+        <item>tøj på</item>
+        <item>påklædning</item>
+    </string-array>
+    <string-array name="pict_change_clothes">
+        <item>Skifte tøj</item>
+        <item>rent tøj</item>
+    </string-array>
+    <string-array name="pict_brush_hair">
+        <item>Rede hår</item>
+        <item>børste hår</item>
+        <item>hår</item>
+    </string-array>
+    <string-array name="pict_shampoo_hair">
+        <item>Vaske hår</item>
+        <item>hårvask</item>
+        <item>shampoo</item>
+    </string-array>
+    <string-array name="pict_haircut">
+        <item>Klipning</item>
+        <item>frisør</item>
+        <item>klippe hår</item>
+    </string-array>
+    <string-array name="pict_shave">
+        <item>Barbere sig</item>
+        <item>barbering</item>
+        <item>skæg</item>
+    </string-array>
+    <string-array name="pict_clip_nails">
+        <item>Klippe negle</item>
+        <item>negle</item>
+    </string-array>
+    <string-array name="pict_deodorant">
+        <item>Deodorant</item>
+        <item>deo</item>
+    </string-array>
+    <string-array name="pict_tampon">
+        <item>Menstruation</item>
+        <item>tampon</item>
+        <item>hygiejnebind</item>
+    </string-array>
+    <string-array name="pict_pyjamas">
+        <item>Nattøj</item>
+        <item>pyjamas</item>
+    </string-array>
+    <string-array name="pict_bed_time">
+        <item>Sengetid</item>
+        <item>gå i seng</item>
+        <item>godnat</item>
+    </string-array>
+    <string-array name="pict_sleep_female">
+        <item>Sove</item>
+        <item>søvn</item>
+        <item>lur</item>
+    </string-array>
+    <string-array name="pict_wake_up">
+        <item>Vågne</item>
+        <item>stå op</item>
+        <item>morgen</item>
+    </string-array>
+    <string-array name="pict_breakfast_1">
+        <item>Morgenmad</item>
+    </string-array>
+    <string-array name="pict_lunch_1">
+        <item>Frokost</item>
+    </string-array>
+    <string-array name="pict_dinner">
+        <item>Aftensmad</item>
+        <item>middag</item>
+    </string-array>
+    <string-array name="pict_cook">
+        <item>Lave mad</item>
+        <item>madlavning</item>
+    </string-array>
+    <string-array name="pict_bake">
+        <item>Bage</item>
+        <item>bagning</item>
+        <item>kage</item>
+    </string-array>
+    <string-array name="pict_eat">
+        <item>Spise</item>
+        <item>måltid</item>
+    </string-array>
+    <string-array name="pict_drink">
+        <item>Drikke</item>
+        <item>tørstig</item>
+    </string-array>
+    <string-array name="pict_water">
+        <item>Vand</item>
+        <item>glas vand</item>
+    </string-array>
+    <string-array name="pict_coffee">
+        <item>Kaffe</item>
+    </string-array>
+    <string-array name="pict_tea">
+        <item>Te</item>
+        <item>kop te</item>
+    </string-array>
+    <string-array name="pict_fruit">
+        <item>Frugt</item>
+    </string-array>
+    <string-array name="pict_vegetables">
+        <item>Grøntsager</item>
+        <item>grønt</item>
+    </string-array>
+    <string-array name="pict_packed_lunch">
+        <item>Madpakke</item>
+        <item>smøre madpakke</item>
+    </string-array>
+    <string-array name="pict_biscuits">
+        <item>Kiks</item>
+        <item>mellemmåltid</item>
+        <item>snack</item>
+    </string-array>
+    <string-array name="pict_recipe">
+        <item>Opskrift</item>
+        <item>kogebog</item>
+    </string-array>
+    <string-array name="pict_takeaway_pizza">
+        <item>Bestille mad</item>
+        <item>takeaway</item>
+        <item>pizza</item>
+    </string-array>
+    <string-array name="pict_food">
+        <item>Mad</item>
+        <item>madvarer</item>
+        <item>indkøb af mad</item>
+    </string-array>
+    <string-array name="pict_wash_up">
+        <item>Vaske op</item>
+        <item>opvask</item>
+    </string-array>
+    <string-array name="pict_dishwasher">
+        <item>Opvaskemaskine</item>
+        <item>tømme opvaskemaskinen</item>
+    </string-array>
+    <string-array name="pict_washing_machine">
+        <item>Vaskemaskine</item>
+        <item>tøjvask</item>
+        <item>vasketøj</item>
+    </string-array>
+    <string-array name="pict_rotary_washing_line">
+        <item>Tørresnor</item>
+        <item>hænge tøj op</item>
+        <item>tørre tøj</item>
+    </string-array>
+    <string-array name="pict_iron">
+        <item>Stryge</item>
+        <item>strygejern</item>
+    </string-array>
+    <string-array name="pict_hoover">
+        <item>Støvsuge</item>
+        <item>støvsuger</item>
+    </string-array>
+    <string-array name="pict_mop">
+        <item>Vaske gulv</item>
+        <item>moppe</item>
+        <item>gulvvask</item>
+    </string-array>
+    <string-array name="pict_clean_window">
+        <item>Pudse vinduer</item>
+        <item>vinduespudsning</item>
+    </string-array>
+    <string-array name="pict_clean_room">
+        <item>Gøre rent</item>
+        <item>rengøring</item>
+    </string-array>
+    <string-array name="pict_tidy_up">
+        <item>Rydde op</item>
+        <item>oprydning</item>
+    </string-array>
+    <string-array name="pict_make_the_bed">
+        <item>Rede seng</item>
+        <item>skifte sengetøj</item>
+    </string-array>
+    <string-array name="pict_put_out_rubbish">
+        <item>Tage skraldet ud</item>
+        <item>skrald</item>
+        <item>affald</item>
+    </string-array>
+    <string-array name="pict_recycling_bins">
+        <item>Sortere affald</item>
+        <item>genbrug</item>
+    </string-array>
+    <string-array name="pict_fridge">
+        <item>Køleskab</item>
+        <item>rydde køleskab</item>
+    </string-array>
+    <string-array name="pict_water_plants">
+        <item>Vande blomster</item>
+        <item>planter</item>
+    </string-array>
+    <string-array name="pict_back_garden">
+        <item>Have</item>
+        <item>havearbejde</item>
+    </string-array>
+    <string-array name="pict_lawnmower">
+        <item>Slå græs</item>
+        <item>plæneklipper</item>
+    </string-array>
+    <string-array name="pict_lightbulb">
+        <item>Pære</item>
+        <item>skifte pære</item>
+        <item>lys</item>
+    </string-array>
+    <string-array name="pict_key_1">
+        <item>Nøgle</item>
+        <item>nøgler</item>
+        <item>låse</item>
+    </string-array>
+    <string-array name="pict_feed_cat">
+        <item>Fodre katten</item>
+        <item>kattemad</item>
+        <item>kat</item>
+    </string-array>
+    <string-array name="pict_feed_dog">
+        <item>Fodre hunden</item>
+        <item>hundemad</item>
+    </string-array>
+    <string-array name="pict_walk_dog">
+        <item>Lufte hunden</item>
+        <item>hund</item>
+        <item>gåtur med hunden</item>
+    </string-array>
+    <string-array name="pict_medicine">
+        <item>Medicin</item>
+        <item>tage medicin</item>
+    </string-array>
+    <string-array name="pict_tablets">
+        <item>Piller</item>
+        <item>tabletter</item>
+    </string-array>
+    <string-array name="pict_doctor_1a">
+        <item>Læge</item>
+        <item>lægebesøg</item>
+    </string-array>
+    <string-array name="pict_dentist_1a">
+        <item>Tandlæge</item>
+        <item>tandlægebesøg</item>
+    </string-array>
+    <string-array name="pict_physio_therapist_1a">
+        <item>Fysioterapeut</item>
+        <item>fys</item>
+        <item>genoptræning</item>
+    </string-array>
+    <string-array name="pict_surgery_health_centre">
+        <item>Lægehus</item>
+        <item>sundhedscenter</item>
+    </string-array>
+    <string-array name="pict_operating_theatre">
+        <item>Hospital</item>
+        <item>operation</item>
+    </string-array>
+    <string-array name="pict_inhaler">
+        <item>Inhalator</item>
+        <item>astma</item>
+    </string-array>
+    <string-array name="pict_eye_drops">
+        <item>Øjendråber</item>
+        <item>øjne</item>
+    </string-array>
+    <string-array name="pict_glasses">
+        <item>Briller</item>
+        <item>optiker</item>
+    </string-array>
+    <string-array name="pict_thermometer">
+        <item>Termometer</item>
+        <item>tage temperatur</item>
+        <item>feber</item>
+    </string-array>
+    <string-array name="pict_blood_pressure">
+        <item>Blodtryk</item>
+        <item>måle blodtryk</item>
+    </string-array>
+    <string-array name="pict_syringe">
+        <item>Sprøjte</item>
+        <item>vaccine</item>
+        <item>blodprøve</item>
+    </string-array>
+    <string-array name="pict_plaster">
+        <item>Plaster</item>
+        <item>sår</item>
+    </string-array>
+    <string-array name="pict_headache">
+        <item>Hovedpine</item>
+        <item>smerter</item>
+    </string-array>
+    <string-array name="pict_exercise">
+        <item>Motion</item>
+        <item>træning</item>
+        <item>træne</item>
+    </string-array>
+    <string-array name="pict_relax">
+        <item>Slappe af</item>
+        <item>hvile</item>
+        <item>afslapning</item>
+    </string-array>
+    <string-array name="pict_wheelchair">
+        <item>Kørestol</item>
+    </string-array>
+    <string-array name="pict_school">
+        <item>Skole</item>
+    </string-array>
+    <string-array name="pict_study">
+        <item>Lektier</item>
+        <item>studere</item>
+        <item>læse op</item>
+    </string-array>
+    <string-array name="pict_work">
+        <item>Arbejde</item>
+        <item>job</item>
+    </string-array>
+    <string-array name="pict_take_a_work_break">
+        <item>Pause</item>
+        <item>arbejdspause</item>
+    </string-array>
+    <string-array name="pict_office_block">
+        <item>Kontor</item>
+        <item>arbejdsplads</item>
+    </string-array>
+    <string-array name="pict_group_work">
+        <item>Møde</item>
+        <item>gruppearbejde</item>
+    </string-array>
+    <string-array name="pict_computer_2">
+        <item>Computer</item>
+        <item>pc</item>
+    </string-array>
+    <string-array name="pict_email">
+        <item>Mail</item>
+        <item>e-mail</item>
+    </string-array>
+    <string-array name="pict_write">
+        <item>Skrive</item>
+        <item>notere</item>
+    </string-array>
+    <string-array name="pict_pen_and_paper">
+        <item>Papir og blyant</item>
+        <item>noter</item>
+        <item>liste</item>
+    </string-array>
+    <string-array name="pict_calendar">
+        <item>Kalender</item>
+        <item>aftale</item>
+        <item>planlægge</item>
+    </string-array>
+    <string-array name="pict_clock">
+        <item>Ur</item>
+        <item>tid</item>
+        <item>klokken</item>
+    </string-array>
+    <string-array name="pict_filing_cabinet">
+        <item>Arkivskab</item>
+        <item>papirer</item>
+        <item>arkiv</item>
+    </string-array>
+    <string-array name="pict_letter">
+        <item>Brev</item>
+        <item>post</item>
+        <item>åbne post</item>
+    </string-array>
+    <string-array name="pict_post_letter">
+        <item>Sende brev</item>
+        <item>postkasse</item>
+    </string-array>
+    <string-array name="pict_money">
+        <item>Penge</item>
+        <item>regning</item>
+        <item>betale</item>
+    </string-array>
+    <string-array name="pict_bank_card">
+        <item>Betalingskort</item>
+        <item>kort</item>
+    </string-array>
+    <string-array name="pict_cash_point">
+        <item>Hæveautomat</item>
+        <item>hæve penge</item>
+    </string-array>
+    <string-array name="pict_family">
+        <item>Familie</item>
+    </string-array>
+    <string-array name="pict_wife">
+        <item>Kone</item>
+        <item>hustru</item>
+    </string-array>
+    <string-array name="pict_husband">
+        <item>Mand</item>
+        <item>ægtemand</item>
+    </string-array>
+    <string-array name="pict_partner">
+        <item>Partner</item>
+        <item>kæreste</item>
+    </string-array>
+    <string-array name="pict_visit">
+        <item>Besøg</item>
+        <item>besøge</item>
+    </string-array>
+    <string-array name="pict_visitor_1a">
+        <item>Gæst</item>
+        <item>gæster</item>
+    </string-array>
+    <string-array name="pict_meet">
+        <item>Mødes</item>
+        <item>ses</item>
+    </string-array>
+    <string-array name="pict_care_assistant_1a">
+        <item>Hjælper</item>
+        <item>hjemmehjælp</item>
+        <item>støtteperson</item>
+    </string-array>
+    <string-array name="pict_mobile_phone">
+        <item>Mobil</item>
+        <item>telefon</item>
+        <item>oplade</item>
+    </string-array>
+    <string-array name="pict_telephone_mobile">
+        <item>Ringe</item>
+        <item>opkald</item>
+    </string-array>
+    <string-array name="pict_talk_1">
+        <item>Snakke</item>
+        <item>samtale</item>
+        <item>tale</item>
+    </string-array>
+    <string-array name="pict_hug">
+        <item>Kram</item>
+        <item>kramme</item>
+    </string-array>
+    <string-array name="pict_celebrate_birthday">
+        <item>Fødselsdag</item>
+        <item>fejre fødselsdag</item>
+    </string-array>
+    <string-array name="pict_present">
+        <item>Gave</item>
+        <item>købe gave</item>
+    </string-array>
+    <string-array name="pict_party_celebration">
+        <item>Fest</item>
+    </string-array>
+    <string-array name="pict_house">
+        <item>Hus</item>
+        <item>hjem</item>
+    </string-array>
+    <string-array name="pict_front_door">
+        <item>Hoveddør</item>
+        <item>dør</item>
+    </string-array>
+    <string-array name="pict_shop">
+        <item>Butik</item>
+        <item>handle</item>
+    </string-array>
+    <string-array name="pict_shop_2">
+        <item>Supermarked</item>
+        <item>indkøb</item>
+    </string-array>
+    <string-array name="pict_cafe">
+        <item>Café</item>
+        <item>kaffebar</item>
+    </string-array>
+    <string-array name="pict_bank">
+        <item>Bank</item>
+    </string-array>
+    <string-array name="pict_church">
+        <item>Kirke</item>
+    </string-array>
+    <string-array name="pict_return_book">
+        <item>Bibliotek</item>
+        <item>aflevere bog</item>
+    </string-array>
+    <string-array name="pict_gym_1">
+        <item>Fitness</item>
+        <item>træningscenter</item>
+    </string-array>
+    <string-array name="pict_beach">
+        <item>Strand</item>
+    </string-array>
+    <string-array name="pict_tree">
+        <item>Skov</item>
+        <item>træ</item>
+        <item>natur</item>
+    </string-array>
+    <string-array name="pict_mountains">
+        <item>Bjerge</item>
+        <item>udsigt</item>
+    </string-array>
+    <string-array name="pict_theme_park">
+        <item>Forlystelsespark</item>
+        <item>tivoli</item>
+    </string-array>
+    <string-array name="pict_outside">
+        <item>Udenfor</item>
+        <item>gå ud</item>
+        <item>frisk luft</item>
+    </string-array>
+    <string-array name="pict_bus">
+        <item>Bus</item>
+    </string-array>
+    <string-array name="pict_get_on_bus">
+        <item>Stige på bussen</item>
+        <item>tage bussen</item>
+    </string-array>
+    <string-array name="pict_train">
+        <item>Tog</item>
+        <item>togrejse</item>
+    </string-array>
+    <string-array name="pict_bicycle">
+        <item>Cykel</item>
+    </string-array>
+    <string-array name="pict_cycle">
+        <item>Cykle</item>
+        <item>cykeltur</item>
+    </string-array>
+    <string-array name="pict_car">
+        <item>Bil</item>
+    </string-array>
+    <string-array name="pict_drive">
+        <item>Køre bil</item>
+        <item>køre</item>
+    </string-array>
+    <string-array name="pict_taxi">
+        <item>Taxa</item>
+        <item>taxi</item>
+    </string-array>
+    <string-array name="pict_aeroplane">
+        <item>Fly</item>
+        <item>flyrejse</item>
+        <item>lufthavn</item>
+    </string-array>
+    <string-array name="pict_ferry">
+        <item>Færge</item>
+    </string-array>
+    <string-array name="pict_walk">
+        <item>Gåtur</item>
+        <item>gå</item>
+    </string-array>
+    <string-array name="pict_travel">
+        <item>Rejse</item>
+        <item>ferie</item>
+    </string-array>
+    <string-array name="pict_pack_suitcase">
+        <item>Pakke kuffert</item>
+        <item>pakke</item>
+    </string-array>
+    <string-array name="pict_passport">
+        <item>Pas</item>
+    </string-array>
+    <string-array name="pict_car_mechanic_1a">
+        <item>Mekaniker</item>
+        <item>værksted</item>
+        <item>bilsyn</item>
+    </string-array>
+    <string-array name="pict_flat_tyre">
+        <item>Punktering</item>
+        <item>lappe dæk</item>
+    </string-array>
+    <string-array name="pict_read_book">
+        <item>Læse bog</item>
+        <item>læsning</item>
+    </string-array>
+    <string-array name="pict_switch_on_television">
+        <item>Se tv</item>
+        <item>fjernsyn</item>
+    </string-array>
+    <string-array name="pict_music">
+        <item>Musik</item>
+        <item>lytte til musik</item>
+    </string-array>
+    <string-array name="pict_computer_game">
+        <item>Computerspil</item>
+        <item>spille</item>
+    </string-array>
+    <string-array name="pict_playing_cards">
+        <item>Kortspil</item>
+        <item>spillekort</item>
+    </string-array>
+    <string-array name="pict_jigsaw_puzzle">
+        <item>Puslespil</item>
+    </string-array>
+    <string-array name="pict_knit">
+        <item>Strikke</item>
+        <item>strikning</item>
+    </string-array>
+    <string-array name="pict_paint">
+        <item>Male</item>
+        <item>maling</item>
+    </string-array>
+    <string-array name="pict_camera">
+        <item>Kamera</item>
+        <item>tage billeder</item>
+        <item>foto</item>
+    </string-array>
+    <string-array name="pict_dance">
+        <item>Danse</item>
+        <item>dans</item>
+    </string-array>
+    <string-array name="pict_swim">
+        <item>Svømme</item>
+        <item>svømning</item>
+        <item>svømmehal</item>
+    </string-array>
+    <string-array name="pict_run">
+        <item>Løbe</item>
+        <item>løbetur</item>
+    </string-array>
+    <string-array name="pict_hike">
+        <item>Vandre</item>
+        <item>vandretur</item>
+    </string-array>
+    <string-array name="pict_fish">
+        <item>Fiske</item>
+        <item>fisketur</item>
+    </string-array>
+    <string-array name="pict_picnic">
+        <item>Picnic</item>
+        <item>skovtur</item>
+    </string-array>
+    <string-array name="pict_christmas_tree">
+        <item>Jul</item>
+        <item>juletræ</item>
+    </string-array>
+    <string-array name="pict_easter_egg">
+        <item>Påske</item>
+        <item>påskeæg</item>
+    </string-array>
+</resources>

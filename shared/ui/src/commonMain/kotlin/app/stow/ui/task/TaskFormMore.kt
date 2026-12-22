@@ -97,12 +97,13 @@ internal fun MoreFields(
     )
 }
 
-/** The fields only a new task or the whole series has. */
+/** The fields only a new task or the whole series has; the pictogram belongs to the whole task (AC-52). */
 @Composable
 private fun SeriesFields(
     form: TaskForm,
     change: (TaskForm) -> Unit,
 ) {
+    PictogramRow(form, change)
     Choices(
         label = Res.string.task_form_priority,
         tag = TaskFormTags.PRIORITY,

@@ -244,7 +244,7 @@ to T-37 may be done before the screens that use them.
       migration, format `[a-z0-9_]{1,64}` checked on the server, client
       store and sync). Not in notifications or logs. *(AC-52)* — runs in:
       sandbox
-- [ ] **T-39 Pictogram set and picker** — about 150 hand-picked Mulberry
+- [x] **T-39 Pictogram set and picker** — about 150 hand-picked Mulberry
       symbols as vector drawables with a catalogue (name, category, Danish
       words), the "Billede" picker in the add and edit sheet, the "Om
       Stow" credit line and a `NOTICE` file. Needs ADR-0016 accepted.

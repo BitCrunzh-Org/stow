@@ -1,0 +1,108 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="850.39"
+    android:viewportHeight="850.39">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M246.84 505.57v58.2h-33.92v-60.01h33.92z m-69.11-1.81v60.02h-32.99v-60.02z m354.21 0v60.02h-33v-60.02z"/>
+    <path
+        android:fillColor="#FF34A047"
+        android:pathData="M435.96 539.24v178.62h-62.04V539.24z"/>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M110.82 563.78h33.92v61.58h-33.92z m490.23-58.2v58.2h-33.92v-60.02h33.92z m-456.31 0v58.2h-33.92v-60.02h33.92z"/>
+    <path
+        android:fillColor="#FF34A047"
+        android:pathData="M373.92 715.65v2.21h-62.05V539.24h62.05v3.7z"/>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M634.04 503.76v60.02h-32.99v-60.02z m-421.13 60.02h33.93v61.58H212.9z m286.03 0h33v61.58h-33z m-252.1 0h32.98v61.58h-32.98z"/>
+    <path
+        android:fillColor="#FF231F20"
+        android:pathData="M631.22 317.63l33.4 100.62-3.59 1.2H82.91v-0.24l33.69-101.58z"/>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M279.82 503.76v60.02h-32.98v-60.02z m219.13 1.81v58.2h-33.91v-60.01h33.9z"/>
+    <path
+        android:fillColor="#FFFFF5B4"
+        android:pathData="M664.9 419.1V719.7H82.92V419.45h578.13l3.58-1.2h0.01l0.28 0.84zM311.88 717.85h124.09V539.24H311.87v178.62z m322.17-92.5v-121.6h-66.9v121.6h66.9z m-102.1 0v-121.6h-66.9v121.6h66.9z m-252.12 0v-121.6h-66.9v121.6h66.9z m-102.1 0v-121.6h-66.9v121.6h66.9z"/>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M465.04 563.78h33.9v61.58h-33.9z m102.1 0h33.91v61.58h-33.92z m33.91 0h32.99v61.58h-32.99z m-456.31 0h32.99v61.58h-32.99z"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="16.58"
+        android:pathData="M82.91 419.45v-0.24l33.69-101.58h514.62l33.4 100.62h0.01l0.28 0.84v300.62h-582z"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="16.58"
+        android:pathData="M373.92 539.24h62.04v178.62H311.87V539.24z m-196.2 24.54v61.58h-66.9v-121.6h66.9z"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="8.29"
+        android:pathData="M110.82 563.78h66.9m-32.98-58.2v119.78"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="16.58"
+        android:pathData="M279.82 563.78v61.58h-66.9v-121.6h66.9z"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="8.29"
+        android:pathData="M212.91 563.78h66.91m-32.98-58.2v119.78"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="16.58"
+        android:pathData="M531.94 563.78v61.58h-66.9v-121.6h66.9z"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="8.29"
+        android:pathData="M465.04 563.78h66.9m-33-58.2v119.78"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="16.58"
+        android:pathData="M634.04 563.78v61.58h-66.9v-121.6h66.9z"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="8.29"
+        android:pathData="M567.13 563.78h66.91m-32.99-58.2v119.78"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="16.58"
+        android:pathData="M373.92 542.94v172.7M81.94 419.45h579.1"/>
+    <path
+        android:pathData="M0 0h850.4v850.4H0z"/>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M767.07 148.96v30.64l-25.17 4.37v32.4l-28.01 5.68v-33.7l-26.48 4.82v-31.3l25.38-4.37v-30.42l27.58-4.38v30.42z"/>
+    <path
+        android:fillColor="#FF231F20"
+        android:pathData="M753.78 69.08l1.39-0.02c7.9 0 14.33 2.04 14.33 4.56 0 2.52-6.42 4.56-14.33 4.56-7.92 0-14.34-2.04-14.34-4.56 0-2.37 5.69-4.32 12.95-4.54z"/>
+    <path
+        android:fillColor="#FF34A047"
+        android:pathData="M637.48 101.2l175.27-19.6v162l-175.27 38.06V101.2z m129.59 78.4v-30.64l-26.7 4.16V122.7l-27.58 4.38v30.42l-25.38 4.37v31.3l26.48-4.82v33.7l28-5.69v-32.39l25.18-4.37z"/>
+    <path
+        android:fillColor="#FF231F20"
+        android:pathData="M658.9 78.7c6.6 0.41 11.57 2.26 11.57 4.48 0 2.52-6.41 4.56-14.33 4.56s-14.33-2.04-14.33-4.56 6.42-4.56 14.33-4.56c0.95 0 1.87 0.03 2.77 0.08z"/>
+    <path
+        android:fillColor="#FF34A047"
+        android:pathData="M753.78 69.08c-7.27 0.23-12.95 2.17-12.95 4.54 0 2.52 6.42 4.56 14.34 4.56 7.9 0 14.33-2.04 14.33-4.56 0-2.52-6.42-4.56-14.33-4.56a39.59 39.59 0 0 0-1.4 0.02z m-6.64-10.28l15.46-1.41 50.81 22.74-0.66 1.47-175.27 19.6v180.46l-38.02-44.97 0.14-164.45 65.38-5.96 82.16-7.48z m-91 19.82c-7.91 0-14.33 2.04-14.33 4.56 0 2.52 6.42 4.56 14.33 4.56 7.92 0 14.33-2.04 14.33-4.56 0-2.22-4.97-4.07-11.56-4.48a43.57 43.57 0 0 0-2.77-0.08z"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="7.4"
+        android:pathData="M637.48 101.2v180.46m177.3-200.92l-1.37-0.61-50.81-22.74-15.46 1.4-82.16 7.49-65.38 5.95-0.14 164.46 38.02 44.97 175.27-38.05V81.6l-175.27 19.6-34.57-25.65"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="4.93"
+        android:pathData="M740.37 153.12V122.7l-27.58 4.38v30.42l-25.38 4.37v31.3l26.48-4.82v33.7l28-5.69v-32.39l25.18-4.37v-30.64z"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="14.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M658.9 78.7l6.08-12.42 12.44-25.45 55.6-3.91 14.12 21.88 6.64 10.28"/>
+    <path
+        android:strokeColor="#FF231F20"
+        android:strokeWidth="2.61"
+        android:pathData="M670.47 83.18c0 2.52-6.41 4.56-14.33 4.56-7.91 0-14.33-2.04-14.33-4.56s6.42-4.56 14.33-4.56c0.95 0 1.87 0.03 2.77 0.08 6.59 0.41 11.56 2.26 11.56 4.48z m99.03-9.56c0 2.52-6.42 4.56-14.33 4.56-7.92 0-14.34-2.04-14.34-4.56 0-2.37 5.68-4.32 12.95-4.54l1.39-0.02c7.9 0 14.33 2.04 14.33 4.56z"/>
+</vector>

@@ -157,5 +157,6 @@ object TaskForms {
             autoMoveOff = task.autoMoveOff,
             private = task.private,
             note = task.note.orEmpty(),
+            pictogram = task.pictogram,
         )
 }

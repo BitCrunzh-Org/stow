@@ -62,7 +62,8 @@ sealed class FormSave {
  * The fields of the add and edit sheets (plan 003 "views/TaskForm.kt").
  * [preferredTime] null means "taken from the time" as in `Task.create`;
  * [day] null means "Pick a day" was tapped and no day picked yet;
- * [repeatDate] is set for [FormScope.ONCE] only.
+ * [repeatDate] is set for [FormScope.ONCE] only; [pictogram] is the
+ * Mulberry name of the task's picture (AC-52), saved with ADD and SERIES.
  */
 @Suppress("LongParameterList") // one property per task field the sheet shows
 data class TaskForm(
@@ -86,6 +87,7 @@ data class TaskForm(
     val autoMoveOff: Boolean,
     val private: Boolean,
     val note: String,
+    val pictogram: String? = null,
 ) {
     /** The form with [type] and its defaults; the time is dropped when the type is open for the day. */
     fun withType(type: TaskType): TaskForm {

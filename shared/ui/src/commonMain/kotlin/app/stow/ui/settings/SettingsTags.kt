@@ -53,4 +53,9 @@ object SettingsTags {
     const val ACCOUNT_NICKNAME = "settings-account-nickname"
     const val ACCOUNT_SAVE = "settings-account-save"
     const val SIGN_OUT = "settings-sign-out"
+
+    // About (T-39)
+
+    /** The "Om Stow" line with the pictogram credit. */
+    const val ABOUT = "settings-about"
 }

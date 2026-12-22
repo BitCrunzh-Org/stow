@@ -48,7 +48,7 @@ internal object TaskFormSaves {
                 note = form.savedNote,
                 timesOfDay = timesOfDay(plan),
             )
-        return FormSave.Send(listOf(Action.AddTask("", task.toDto())))
+        return FormSave.Send(listOf(Action.AddTask("", task.toDto().copy(pictogram = form.pictogram))))
     }
 
     /** `EditTask` with the form's fields over the task's, the helper fields unchanged; nothing when nothing changed. */
@@ -77,6 +77,7 @@ internal object TaskFormSaves {
                 autoMoveOff = form.autoMoveOff,
                 private = form.private,
                 note = form.savedNote,
+                pictogram = form.pictogram,
             )
         val actions = if (edited == task) emptyList() else listOf(Action.EditTask("", edited))
         return FormSave.Send(actions)
