@@ -178,16 +178,33 @@ private class TitleLookup(
 private fun Action.taskId(): String? =
     when (this) {
         is Action.AddTask -> task.id
+
         is Action.EditTask -> task.id
+
         is Action.DeleteTask -> taskId
+
         is Action.MarkDone -> taskId
+
         is Action.MarkSkipped -> taskId
+
         is Action.PostponeReminder -> taskId
+
         is Action.MoveByHand -> taskId
+
         is Action.Unanchor -> taskId
+
         is Action.ReplanExpired -> taskId
+
         is Action.PostponeToAnotherDay -> taskId
+
         is Action.EditOccurrence -> taskId
-        is Action.PushRestOfToday, is Action.UndoMoves, is Action.AnswerCheckIn -> null
-        is Action.UpdatePlanSettings, is Action.UpdateViewSettings, is Action.UpdateReminderSettings -> null
+
+        is Action.AnswerCheckIn -> taskId
+
+        is Action.PushRestOfToday,
+        is Action.UndoMoves,
+        is Action.UpdatePlanSettings,
+        is Action.UpdateViewSettings,
+        is Action.UpdateReminderSettings,
+        -> null
     }

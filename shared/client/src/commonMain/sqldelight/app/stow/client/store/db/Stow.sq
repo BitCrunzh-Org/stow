@@ -31,6 +31,35 @@ CREATE TABLE view_settings (
     json TEXT NOT NULL
 );
 
+-- At most one row: the user's reminder settings and follow-up level (slice
+-- 004 AC-3), as the server sent them. No row until a feed has carried them;
+-- the phone plans with the defaults then.
+CREATE TABLE reminder_settings (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    json TEXT NOT NULL
+);
+
+-- Check-in answers and dismissals (slice 004 AC-20), one per kind, task and
+-- day. task_id is '' for a question about no task (the day question), so the
+-- key also holds it once. Holds ids, a day and enums, never task text.
+CREATE TABLE check_in (
+    kind TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    check_in_date TEXT NOT NULL,
+    json TEXT NOT NULL,
+    PRIMARY KEY (kind, task_id, check_in_date)
+);
+
+-- The planner's signals the feed sends (slice 004 AC-18), kept once per
+-- kind, task and day.
+CREATE TABLE signal (
+    kind TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    signal_date TEXT NOT NULL,
+    json TEXT NOT NULL,
+    PRIMARY KEY (kind, task_id, signal_date)
+);
+
 -- Exactly one row, made with the schema. A null cursor means the next pull
 -- asks for a full plan.
 CREATE TABLE sync_state (
@@ -131,6 +160,33 @@ INSERT OR REPLACE INTO view_settings (id, json) VALUES (1, ?);
 
 deleteViewSettings:
 DELETE FROM view_settings;
+
+reminderSettings:
+SELECT json FROM reminder_settings WHERE id = 1;
+
+putReminderSettings:
+INSERT OR REPLACE INTO reminder_settings (id, json) VALUES (1, ?);
+
+deleteReminderSettings:
+DELETE FROM reminder_settings;
+
+allCheckIns:
+SELECT json FROM check_in;
+
+putCheckIn:
+INSERT OR REPLACE INTO check_in (kind, task_id, check_in_date, json) VALUES (?, ?, ?, ?);
+
+deleteAllCheckIns:
+DELETE FROM check_in;
+
+allSignals:
+SELECT json FROM signal;
+
+putSignal:
+INSERT OR REPLACE INTO signal (kind, task_id, signal_date, json) VALUES (?, ?, ?, ?);
+
+deleteAllSignals:
+DELETE FROM signal;
 
 -- Sync state
 

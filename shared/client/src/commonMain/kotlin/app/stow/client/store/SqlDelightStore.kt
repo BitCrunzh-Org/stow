@@ -3,11 +3,14 @@ package app.stow.client.store
 import app.cash.sqldelight.db.SqlDriver
 import app.stow.api.Action
 import app.stow.api.ChangeFeed
+import app.stow.api.CheckInDto
 import app.stow.api.EntityKind
 import app.stow.api.MoveDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PlanSettingsDto
 import app.stow.api.RejectReason
+import app.stow.api.ReminderSettingsDto
+import app.stow.api.SignalDto
 import app.stow.api.StowJson
 import app.stow.api.TaskDto
 import app.stow.api.ViewSettingsDto
@@ -35,6 +38,9 @@ class SqlDelightStore(
                 moves = queries.allMoves().executeAsList().map { decode<MoveDto>(it) },
                 settings = queries.planSettings().executeAsOneOrNull()?.let { decode<PlanSettingsDto>(it) },
                 viewSettings = queries.viewSettings().executeAsOneOrNull()?.let { decode<ViewSettingsDto>(it) },
+                reminderSettings = queries.reminderSettings().executeAsOneOrNull()?.let(::decodeReminderSettings),
+                checkIns = queries.allCheckIns().executeAsList().map { decode<CheckInDto>(it) },
+                signals = queries.allSignals().executeAsList().map { decode<SignalDto>(it) },
             )
         }
 
@@ -53,21 +59,43 @@ class SqlDelightStore(
         pulledAt: Instant,
     ) {
         queries.transaction {
-            if (kind == FeedKind.SNAPSHOT) {
-                queries.deleteAllTasks()
-                queries.deleteAllOccurrences()
-                queries.deleteAllMoves()
-                queries.deletePlanSettings()
-                queries.deleteViewSettings()
-            }
+            if (kind == FeedKind.SNAPSHOT) deleteServerCopy()
             feed.tasks.forEach { queries.putTask(it.id, StowJson.encodeToString(it)) }
             feed.occurrences.forEach { queries.putOccurrence(it.id, StowJson.encodeToString(it)) }
             feed.moves.forEach { queries.putMove(it.id, StowJson.encodeToString(it)) }
             feed.settings?.let { queries.putPlanSettings(StowJson.encodeToString(it)) }
             feed.viewSettings?.let { queries.putViewSettings(StowJson.encodeToString(it)) }
+            putReminderData(feed)
             if (kind == FeedKind.CHANGES) applyTombstones(feed)
             queries.deleteAllApplied()
             queries.setPulled(feed.cursor, pulledAt.toString())
+        }
+    }
+
+    /** Deletes the whole server copy, but not the sync state, queue, notices or snoozes. */
+    private fun deleteServerCopy() {
+        queries.deleteAllTasks()
+        queries.deleteAllOccurrences()
+        queries.deleteAllMoves()
+        queries.deletePlanSettings()
+        queries.deleteViewSettings()
+        queries.deleteReminderSettings()
+        queries.deleteAllCheckIns()
+        queries.deleteAllSignals()
+    }
+
+    /**
+     * Stores the feed's reminder settings, check-ins and signals (spec 004
+     * AC-3, AC-18, AC-20). A check-in without a task is keyed by '' so the
+     * day question is kept once per day.
+     */
+    private fun putReminderData(feed: ChangeFeed) {
+        feed.reminderSettings?.let { queries.putReminderSettings(StowJson.encodeToString(it)) }
+        feed.checkIns.forEach {
+            queries.putCheckIn(it.kind.name, it.taskId.orEmpty(), it.date.toString(), StowJson.encodeToString(it))
+        }
+        feed.signals.forEach {
+            queries.putSignal(it.kind.name, it.taskId, it.date.toString(), StowJson.encodeToString(it))
         }
     }
 
@@ -190,11 +218,7 @@ class SqlDelightStore(
 
     override suspend fun wipe() {
         queries.transaction {
-            queries.deleteAllTasks()
-            queries.deleteAllOccurrences()
-            queries.deleteAllMoves()
-            queries.deletePlanSettings()
-            queries.deleteViewSettings()
+            deleteServerCopy()
             queries.clearSyncState()
             queries.deleteAllPending()
             queries.deleteAllNotices()
@@ -216,5 +240,7 @@ private fun pendingAction(
     attempts = attempts.toInt(),
     madeAt = Instant.parse(madeAt),
 )
+
+private fun decodeReminderSettings(json: String): ReminderSettingsDto = decode(json)
 
 private inline fun <reified T> decode(json: String): T = StowJson.decodeFromString<T>(json)

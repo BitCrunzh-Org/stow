@@ -18,7 +18,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       (idempotent per key), table (migration `V7`, part 2), feed; the feed
       sends `KEEPS_SLIDING` signals to the phone. *(AC-17 … AC-20)* —
       **needs OQ-2** — runs in: sandbox (with a DB), CI
-- [ ] **T-4 Client store and sync for the new data** — Stow.sq columns and
+- [x] **T-4 Client store and sync for the new data** — Stow.sq columns and
       tables for reminder fields, reminder settings, check-ins and signals;
       `applyFeed`; `LocalApply` for the new actions. *(AC-1, AC-3, AC-20)* —
       runs in: sandbox

@@ -1,20 +1,29 @@
 package app.stow.client.sync
 
 import app.stow.api.Action
+import app.stow.api.CheckInDto
 import app.stow.api.MoveDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PlanSettingsDto
+import app.stow.api.ReminderSettingsDto
+import app.stow.api.SignalDto
 import app.stow.api.TaskDto
 import app.stow.api.ViewSettingsDto
+import app.stow.api.toDomain
 import app.stow.client.store.ServerCopy
+import app.stow.domain.CheckInKind
 import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
+import app.stow.domain.ReminderSettings
+import kotlinx.datetime.LocalDate
 
 /**
  * The plan the views show: the server copy with the still-unsent actions
  * applied on top (AC-13, AC-16). [viewSettings] (spec 003 AC-49) are the
  * copy's with the last unsent `UpdateViewSettings` on top; null when neither
- * has any, and the views use the defaults then (T-11).
+ * has any, and the views use the defaults then (T-11). [reminderSettings]
+ * (spec 004 AC-3) follow the same rule. [checkIns] are the copy's check-ins
+ * with the unsent answers on top (spec 004 AC-20); [signals] are the copy's.
  */
 data class ShownPlan(
     val tasks: List<TaskDto>,
@@ -22,7 +31,27 @@ data class ShownPlan(
     val moves: List<MoveDto>,
     val settings: PlanSettingsDto?,
     val viewSettings: ViewSettingsDto? = null,
-)
+    val reminderSettings: ReminderSettingsDto? = null,
+    val checkIns: List<CheckInDto> = emptyList(),
+    val signals: List<SignalDto> = emptyList(),
+) {
+    /** The shown reminder settings as domain settings; the defaults when there are none (spec 004 AC-3). */
+    val reminders: ReminderSettings get() = reminderSettings?.toDomain() ?: ReminderSettings()
+
+    /** The kept answer or dismissal for this question; null when it was never answered or dismissed (AC-20). */
+    fun checkIn(
+        kind: CheckInKind,
+        taskId: String?,
+        date: LocalDate,
+    ): CheckInDto? = checkIns.firstOrNull { it.kind == kind && it.taskId == taskId && it.date == date }
+
+    /** True when this question was answered or dismissed, so it must not be asked again (AC-20). */
+    fun wasAsked(
+        kind: CheckInKind,
+        taskId: String?,
+        date: LocalDate,
+    ): Boolean = checkIn(kind, taskId, date) != null
+}
 
 /**
  * Local apply (plan 003 "sync/LocalApply.kt"): pure and deterministic.
@@ -43,7 +72,17 @@ object LocalApply {
         unsent: List<Action>,
         now: Now,
     ): ShownPlan {
-        val start = ShownPlan(copy.tasks, copy.occurrences, copy.moves, copy.settings, copy.viewSettings)
+        val start =
+            ShownPlan(
+                tasks = copy.tasks,
+                occurrences = copy.occurrences,
+                moves = copy.moves,
+                settings = copy.settings,
+                viewSettings = copy.viewSettings,
+                reminderSettings = copy.reminderSettings,
+                checkIns = copy.checkIns,
+                signals = copy.signals,
+            )
         return unsent.fold(start) { plan, action -> plan.applied(action, now) ?: plan }
     }
 }
@@ -70,11 +109,9 @@ private fun ShownPlan.applied(
 
         is Action.UpdateViewSettings -> copy(viewSettings = action.settings)
 
-        // Reminder settings are not part of the shown plan yet (slice 004 T-4).
-        is Action.UpdateReminderSettings -> this
+        is Action.UpdateReminderSettings -> updateReminderSettings(action)
 
-        // Check-in answers are not part of the shown plan yet (slice 004 T-4).
-        is Action.AnswerCheckIn -> this
+        is Action.AnswerCheckIn -> answerCheckIn(action)
 
         is Action.MarkDone,
         is Action.MarkSkipped,

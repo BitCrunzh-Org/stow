@@ -115,6 +115,8 @@
     <string name="notice_postpone_to_another_day">En udsættelse til en anden dag blev ikke gemt.</string>
     <string name="notice_edit_occurrence">En ændring for én gang blev ikke gemt.</string>
     <string name="notice_update_view_settings">En ændring af visningerne blev ikke gemt.</string>
+    <string name="notice_update_reminder_settings">En ændring af påmindelserne blev ikke gemt.</string>
+    <string name="notice_answer_check_in">Et svar blev ikke gemt.</string>
 
     <!-- Next view (AC-22, AC-23): %1$s is a task title, %1$d a number -->
     <string name="next_due_today">I dag</string>

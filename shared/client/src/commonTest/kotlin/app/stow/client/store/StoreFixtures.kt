@@ -4,6 +4,7 @@ import app.stow.api.ActorDto
 import app.stow.api.BusyBlockDto
 import app.stow.api.CancelNearNextRepeatDto
 import app.stow.api.ChangeFeed
+import app.stow.api.CheckInDto
 import app.stow.api.DayLimitDto
 import app.stow.api.MoveDto
 import app.stow.api.MoveReasonDto
@@ -12,7 +13,9 @@ import app.stow.api.OccurrenceDto
 import app.stow.api.OccurrenceOverridesDto
 import app.stow.api.PauseDto
 import app.stow.api.PlanSettingsDto
+import app.stow.api.ReminderSettingsDto
 import app.stow.api.RepeatRuleDto
+import app.stow.api.SignalDto
 import app.stow.api.TaskDto
 import app.stow.api.TimeRangeDto
 import app.stow.api.TimesOfDayDto
@@ -232,7 +235,22 @@ object StoreFixtures {
         settings: PlanSettingsDto? = null,
         tombstones: List<Tombstone> = emptyList(),
         viewSettings: ViewSettingsDto? = null,
-    ): ChangeFeed = ChangeFeed(cursor, tasks, occurrences, moves, settings, tombstones, viewSettings)
+        reminderSettings: ReminderSettingsDto? = null,
+        checkIns: List<CheckInDto> = emptyList(),
+        signals: List<SignalDto> = emptyList(),
+    ): ChangeFeed =
+        ChangeFeed(
+            cursor = cursor,
+            tasks = tasks,
+            occurrences = occurrences,
+            moves = moves,
+            settings = settings,
+            tombstones = tombstones,
+            viewSettings = viewSettings,
+            reminderSettings = reminderSettings,
+            checkIns = checkIns,
+            signals = signals,
+        )
 
     /**
      * Monday's plan: laundry and the dentist, three occurrences, two moves and
@@ -263,4 +281,8 @@ fun assertCopyEquals(
     assertEquals(expected.moves.sortedBy { it.id }, actual.moves.sortedBy { it.id }, "moves")
     assertEquals(expected.settings, actual.settings, "plan settings")
     assertEquals(expected.viewSettings, actual.viewSettings, "view settings")
+    // Slice 004 T-4: the copy also keeps reminder settings, check-ins and signals.
+    assertEquals(expected.reminderSettings, actual.reminderSettings, "reminder settings")
+    assertEquals(expected.checkIns.toSet(), actual.checkIns.toSet(), "check-ins")
+    assertEquals(expected.signals.toSet(), actual.signals.toSet(), "signals")
 }
