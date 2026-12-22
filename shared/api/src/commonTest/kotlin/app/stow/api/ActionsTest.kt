@@ -181,7 +181,7 @@ class ActionsTest {
             StowJson.parseToJsonElement(
                 """{"type":"edit_occurrence","clientActionId":"a-14","taskId":"task-dentist",""" +
                     """"repeatDate":"2026-12-15","title":"Tandlæge – tag bussen","energy":3,""" +
-                    """"durationMinutes":90,"note":"Husk kortet"}""",
+                    """"durationMinutes":90,"note":"Husk kortet","ownReminder":null}""",
             )
         assertEquals(expected, json)
     }

@@ -76,7 +76,7 @@ class OccurrenceOverridesTest {
         val expected =
             StowJson.parseToJsonElement(
                 """{"title":"Tandlæge – tag bussen","energy":3,"durationMinutes":90,""" +
-                    """"note":"Husk sygesikringskortet"}""",
+                    """"note":"Husk sygesikringskortet","ownReminder":null}""",
             )
         assertEquals(expected, json)
     }

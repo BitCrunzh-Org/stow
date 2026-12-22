@@ -83,6 +83,7 @@ class StowJsonTest {
     }
 
     private companion object {
+        // Slice 004 AC-1 added "remindBefore" and "ownReminder" to every task.
         val FULL_TASK_JSON =
             """
             {
@@ -105,7 +106,9 @@ class StowJsonTest {
               "alertHelperAfterMinutes": 90,
               "ifNotDone": "TELL_HELPER",
               "private": true,
-              "note": "Husk kortet"
+              "note": "Husk kortet",
+              "remindBefore": "AT_TIME",
+              "ownReminder": null
             }
             """.trimIndent()
 
@@ -131,7 +134,9 @@ class StowJsonTest {
               "alertHelperAfterMinutes": null,
               "ifNotDone": "NOTHING",
               "private": false,
-              "note": null
+              "note": null,
+              "remindBefore": "AT_TIME",
+              "ownReminder": null
             }
             """.trimIndent()
     }
