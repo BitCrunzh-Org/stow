@@ -112,10 +112,13 @@ Stow on his own phones for a day without opening the app to be reminded.
   for the day that is still Planned that day and has no own reminder also
   gets one notification of its own, with Done and Postpone, in a free
   30-minute slot of that day. A slot is free when no fixed-time task, busy
-  time or rest after them, and no other of these notifications, takes it.
-  Slots are given out from the daily bundle time onward, within waking
-  hours, and later than now. Tasks with a higher priority get the earlier
-  slots; tasks of the same priority keep the planner's order. A task that
+  time, the rest after them (the task's own `restAfter` and the busy
+  block's `restAfter`, as the planner uses them), and no other of these
+  notifications, takes it. Slots are given out from the daily bundle time
+  onward, within waking hours, and later than the `now` passed in to
+  planning (so turning the setting on mid-day uses only the slots still
+  ahead). Tasks with a higher task priority (High, Normal, Low) get the
+  earlier slots; tasks of the same priority keep the planner's order. A task that
   finds no free slot that day gets no notification of its own (the bundle
   still counts it). Ids stay stable as in AC-8. *(Owner, 2026-12-22;
   OQ-4)*
