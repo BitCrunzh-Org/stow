@@ -62,6 +62,9 @@ connect two accounts on his own server.
       screen, "Waiting for approval" on the web. *(AC-13)* — runs in: sandbox
       (with a DB), CI; after slice 004 T-10
 
+- [ ] **T-29 Subtasks for helpers** — server rules, form, ticking.
+      *(AC-47)* — runs in: sandbox (with a DB), CI; after slice 006
+
 ### Seeing more
 
 - [ ] **T-17 User's view** — Next, Today and Week read only with the server's

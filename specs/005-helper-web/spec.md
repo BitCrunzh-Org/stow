@@ -31,7 +31,8 @@ himself with two email addresses.
 - Several helpers per user, one helper with several users, children, a helper
   phone app, encouragement (*Helpers* "Later").
 - Web Push (OQ-3) and push nudges to phones (ADR-0015).
-- Subtasks: not built yet for the user either; a later slice adds both sides.
+- Storing subtasks and showing them in the phone app: slice 006. This slice
+  only adds the helper's side (AC-47).
 - A statistics page in the phone app: a later slice. Until then the user sees
   the helper's numbers in "See what <helper> sees" (AC-12).
 - Choosing how to hear about expired tasks (*Tasks* "Expired tasks"): a later
@@ -156,7 +157,7 @@ Danish texts in this file are suggestions for the owner to read.
 
 - **AC-17** All plan data for a helper comes from one server answer built by
   one serializer. It leaves out every private task with its occurrences,
-  moves, alerts and statistics. Where a shared task's history names a private
+  subtasks, moves, alerts and statistics. Where a shared task's history names a private
   one ("Moved to make room for …"), it says "another task". A private busy
   block has no title. An action on a private task's id gets the same answer
   as an id that does not exist. A test fills a plan with private marker texts
@@ -242,6 +243,11 @@ Danish texts in this file are suggestions for the owner to read.
   helper names only shared tasks and gives the number of private ones that
   also move. Undo brings all of them back. *(Helpers "Permissions"; Tasks
   "Push the rest of the day")*
+
+- **AC-47** A helper who may edit a task can add, rename and remove its
+  subtasks. Ticking one needs "Mark tasks done or skipped". Both use the slice
+  006 actions and are logged with the helper as the one who did it. *(Tasks
+  "Subtasks"; slice 006 AC-6)*
 
 ### Alerts
 
