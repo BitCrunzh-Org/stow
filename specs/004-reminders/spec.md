@@ -117,15 +117,17 @@ Stow on his own phones for a day without opening the app to be reminded.
   notifications, takes it. Slots are given out from the daily bundle time
   onward, within waking hours, whatever the time is now, so a task keeps its
   slot through the day; a slot that has already passed is not scheduled
-  again (no later slot is given instead), so each task rings at most once.
+  again (no later slot is given instead), so a task normally rings once.
   Turning the setting on mid-day therefore only gives notifications to tasks
-  whose slot is still ahead. When tasks change during the day, the slots are
-  worked out again in the same way, so other tasks' slots can shift; a slot
-  that has passed is still never given again. Tasks with a higher task
-  priority (High, Normal, Low) get the earlier slots; tasks of the same
-  priority keep the planner's order. A task that finds no free slot that day
-  gets no notification of its own (the bundle still counts it). Ids stay
-  stable as in AC-8. *(Owner, 2026-12-22; OQ-4)*
+  whose slot is still ahead. The phone keeps no record of slots: when tasks
+  change during the day, the slots are worked out again in the same way from
+  the bundle time, so a task can ring a second time only when a change ahead
+  of it (for example a new task with higher priority that day) pushes its
+  slot later. Tasks with a higher task priority (High, Normal, Low) get the
+  earlier slots; tasks of the same priority keep the planner's order. A task
+  that finds no free slot that day gets no notification of its own (the
+  bundle still counts it). Ids stay stable as in AC-8. *(Owner, 2026-12-22;
+  OQ-4)*
 - **AC-5** Apart from fixed-time tasks the user placed outside them, no
   notification falls outside waking hours: one that would is moved to the
   start of the next waking hours that day, or dropped if that is past its
