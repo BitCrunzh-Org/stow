@@ -1,6 +1,6 @@
 # ADR-0016: Mulberry Symbols as the task pictograms
 
-**Status:** Proposed\
+**Status:** Accepted (owner, 2026-12-22)\
 **Date:** 2026-12-22
 
 ## Context
