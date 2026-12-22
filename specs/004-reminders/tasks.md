@@ -14,7 +14,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       `ReminderSettings`, `UpdateReminderSettings`, table, feed, defaults for
       new and existing accounts (migration `V7`, part 1). *(AC-3)* — runs
       in: sandbox (with a DB), CI
-- [ ] **T-3 Check-in answers on the server** — `CheckIn`, `AnswerCheckIn`
+- [x] **T-3 Check-in answers on the server** — `CheckIn`, `AnswerCheckIn`
       (idempotent per key), table (migration `V7`, part 2), feed; the feed
       sends `KEEPS_SLIDING` signals to the phone. *(AC-17 … AC-20)* —
       **needs OQ-2** — runs in: sandbox (with a DB), CI
