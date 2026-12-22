@@ -171,7 +171,7 @@
     <string name="expired_near_next_repeat">Aflyst, næste gang er %1$s</string>
     <string name="expired_next_repeat_arrived">Aflyst, fordi næste gang er kommet</string>
     <!-- Today view (AC-25, AC-40): %1$s is a task title, %1$d a number -->
-    <string name="today_with_time">Med tidspunkt</string>
+    <string name="today_with_time">Nu og senere</string>
     <string name="today_any_time">Når som helst i dag</string>
     <plurals name="today_done">
         <item quantity="one">Færdige (%1$d)</item>
@@ -180,8 +180,8 @@
     <!-- The Done heading while the Done count detail is off (AC-35) -->
     <string name="today_done_heading">Færdige</string>
     <plurals name="today_earlier_not_marked">
-        <item quantity="one">Tidligere, ikke markeret (%1$d)</item>
-        <item quantity="other">Tidligere, ikke markeret (%1$d)</item>
+        <item quantity="one">Tidligere (%1$d)</item>
+        <item quantity="other">Tidligere (%1$d)</item>
     </plurals>
     <string name="today_mark_done">Markér %1$s som færdig</string>
     <string name="today_skip_earlier">Spring over</string>

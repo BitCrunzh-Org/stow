@@ -75,14 +75,15 @@ import kotlin.test.assertTrue
  *   (group headings; Done and Earlier fold on a tap), `fun row(occurrenceId)`, `fun tick(occurrenceId)`,
  *   `UNDO`, `PUSH`, `PUSH_LOADING`, `PUSH_MOVING`, `PUSH_STAYING`, `PUSH_SOURCE_LOCAL`, `PUSH_CONFIRM`,
  *   `PUSH_CANCEL`, `PUSH_UNDO`, `PUSH_MESSAGE`. The Postpone sheet keeps the `NextTags` of the Next view.
- * - Danish strings: `today_with_time` ("Med tidspunkt"), `today_any_time`, plurals `today_done` ("Færdige (%1$d)")
- *   and `today_earlier_not_marked` (with the count), `today_mark_done` ("%1$s" is the title; the tick's label),
+ * - Danish strings: `today_with_time` ("Nu og senere", T-27d), `today_any_time`,
+ *   plurals `today_done` ("Færdige (%1$d)") and `today_earlier_not_marked` ("Tidligere (%1$d)", T-27d),
+ *   `today_mark_done` ("%1$s" is the title; the tick's label),
  *   `today_push`, plurals `push_moving` ("%1$d opgaver flyttes til senere dage."), `push_local_preview`,
  *   `push_confirm`, `push_cancel`, `push_undo`, `push_undone` (TakenOut and Sent), `push_undo_try_again`,
  *   `push_undo_too_late`; `next_postpone` ("Udsæt") labels the row's Postpone action.
  *
  * T-27b (AC-25 and AC-40 as changed by the owner on 2026-12-22): the groups read, top to bottom, Earlier not
- * marked (folded), Med tidspunkt (every task with a time today, the one happening now included, in time
+ * marked (folded), With a time (every task with a time today, the one happening now included, in time
  * order; `Today.withTime`), Any time today and Done (folded). A folded group's heading carries an arrow and
  * tells a screen reader whether it is folded: its state description is `today_folded` (suggested "Foldet
  * sammen") while closed and `today_unfolded` (suggested "Foldet ud") while open.
@@ -156,7 +157,7 @@ class TodayScreenTest {
     // AC-25 groups
 
     @Test
-    fun `AC-25 shows the Med tidspunkt and Any time today headings with their rows`() =
+    fun `AC-25 shows the Nu og senere and Any time today headings with their rows`() =
         runComposeUiTest {
             show()
 
@@ -168,12 +169,34 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `AC-25 the group of tasks with a time is called Med tidspunkt`() {
-        assertEquals("Med tidspunkt", text(Res.string.today_with_time))
+    fun `AC-25 the group of tasks with a time is called Nu og senere`() {
+        assertEquals("Nu og senere", text(Res.string.today_with_time))
     }
 
     @Test
-    fun `AC-25 lists Earlier not marked then Med tidspunkt then Any time today then Done from the top`() =
+    fun `AC-40 the earlier group is called Tidligere with its count`() {
+        assertEquals("Tidligere (1)", runBlocking { getPluralString(Res.plurals.today_earlier_not_marked, 1, 1) })
+        assertEquals("Tidligere (3)", runBlocking { getPluralString(Res.plurals.today_earlier_not_marked, 3, 3) })
+    }
+
+    @Test
+    fun `AC-40 Today shows the earlier heading as Tidligere with its count`() =
+        runComposeUiTest {
+            show()
+
+            assertEquals("Tidligere (1)", onNodeWithTag(TodayTags.GROUP_EARLIER).shownText())
+        }
+
+    @Test
+    fun `AC-25 Today shows the heading of the tasks with a time as Nu og senere`() =
+        runComposeUiTest {
+            show()
+
+            assertEquals("Nu og senere", onNodeWithTag(TodayTags.GROUP_WITH_TIME).shownText())
+        }
+
+    @Test
+    fun `AC-25 lists Tidligere then Nu og senere then Any time today then Done from the top`() =
         runComposeUiTest {
             show()
 
@@ -196,25 +219,25 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `AC-25 the task happening now sits in Med tidspunkt in time order above Any time today`() =
+    fun `AC-25 the task happening now sits in Nu og senere in time order above Any time today`() =
         runComposeUiTest {
             show()
 
             val dentistTop = topOf(TodayTags.row(dentist.occurrenceId))
             val medicineTop = topOf(TodayTags.row(medicine.occurrenceId))
-            assertTrue(topOf(TodayTags.GROUP_WITH_TIME) < dentistTop, "15:20 is under the Med tidspunkt heading")
+            assertTrue(topOf(TodayTags.GROUP_WITH_TIME) < dentistTop, "15:20 is under the Nu og senere heading")
             assertTrue(dentistTop < medicineTop, "15:20 is above 20:00")
             assertTrue(medicineTop < topOf(TodayTags.GROUP_ANY_TIME), "20:00 is above Any time today")
         }
 
     @Test
-    fun `AC-40 the open Earlier not marked rows sit above the tasks with a time`() =
+    fun `AC-40 the open Tidligere rows sit above the tasks with a time`() =
         runComposeUiTest {
             show(TodayState(today(), earlierOpen = true))
 
             val earlierTop = topOf(TodayTags.row(earlier.occurrenceId))
             assertTrue(topOf(TodayTags.GROUP_EARLIER) < earlierTop)
-            assertTrue(earlierTop < topOf(TodayTags.GROUP_WITH_TIME), "earlier rows come before Med tidspunkt")
+            assertTrue(earlierTop < topOf(TodayTags.GROUP_WITH_TIME), "earlier rows come before Nu og senere")
         }
 
     @Test
@@ -248,7 +271,7 @@ class TodayScreenTest {
     }
 
     @Test
-    fun `AC-40 Earlier not marked is folded with its count and a tap on the heading unfolds it`() {
+    fun `AC-40 Tidligere is folded with its count and a tap on the heading unfolds it`() {
         runComposeUiTest {
             show()
 

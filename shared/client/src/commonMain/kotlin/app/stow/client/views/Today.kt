@@ -10,7 +10,7 @@ import kotlinx.datetime.LocalTime
  * What the Today view shows for one day (spec 003 AC-25 … AC-28, AC-40),
  * worked out by [TodayModel].
  *
- * - [withTime]: "Med tidspunkt", every Planned occurrence with a time on the
+ * - [withTime]: "Nu og senere", every Planned occurrence with a time on the
  *   day, the one happening now included, in time order (AC-25 as changed
  *   2026-12-22; there is no separate Now group).
  * - [anyTime]: Planned open-for-the-day occurrences, the one the Next view

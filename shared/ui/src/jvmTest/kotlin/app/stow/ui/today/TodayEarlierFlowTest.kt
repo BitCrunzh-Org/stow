@@ -22,8 +22,10 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * T-26 marking "Earlier, not marked" (spec 003 AC-40, with AC-39's Undo; Tasks "Task status and repetition"
@@ -84,6 +86,30 @@ class TodayEarlierFlowTest {
             flow.refresh()
 
             assertEquals(setOf("Træning", "Vasketøj", "Medicin"), flow.earlierTitles())
+        }
+
+    @Test
+    fun `AC-40 Tidligere is closed when Today opens even with rows in it`() =
+        runBlocking<Unit> {
+            val flow = flow()
+            flow.refresh()
+
+            assertTrue(flow.earlierTitles().isNotEmpty())
+            assertFalse(flow.state.value.earlierOpen)
+        }
+
+    @Test
+    fun `AC-40 Tidligere opened on one visit is closed again when Today opens next time`() =
+        runBlocking<Unit> {
+            val first = flow()
+            first.refresh()
+            first.toggleEarlier()
+            assertTrue(first.state.value.earlierOpen)
+
+            val next = TodayFlow(queue.plan, { now }, queue::enqueue, queue::cancel, StoredSnoozes(store, zone))
+            next.refresh()
+
+            assertFalse(next.state.value.earlierOpen)
         }
 
     @Test

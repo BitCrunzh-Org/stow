@@ -229,3 +229,23 @@ to T-37 may be done before the screens that use them.
       show an arrow and open or close on a tap; Week: days clearly separated
       and day headings clearly different from task titles. *(AC-25, AC-30,
       AC-40)* — runs in: CI
+- [x] **T-27d Today group names** — the owner's names: "Tidligere (n)"
+      for Earlier, not marked and "Nu og senere" for the group with a
+      time (Compose resources; Earlier stays closed when Today opens).
+      *(AC-25, AC-40)* — runs in: CI
+- [ ] **T-27c Icons in the views** — a "Vis ikoner" switch for Next,
+      Today and Week (off by default, last field of each view's details
+      in `shared/api`, old settings read as off); when on, the task's
+      pictogram, or its type icon if it has none, shows with its title in
+      each view and in the settings preview, hidden from screen readers.
+      Needs T-38. *(AC-35)* — runs in: CI
+- [ ] **T-38 Pictogram field** — optional `pictogram` on the task (last
+      field of the task DTO and actions, server column in a new Flyway
+      migration, format `[a-z0-9_]{1,64}` checked on the server, client
+      store and sync). Not in notifications or logs. *(AC-52)* — runs in:
+      sandbox
+- [ ] **T-39 Pictogram set and picker** — about 150 hand-picked Mulberry
+      symbols as vector drawables with a catalogue (name, category, Danish
+      words), the "Billede" picker in the add and edit sheet, the "Om
+      Stow" credit line and a `NOTICE` file. Needs ADR-0016 accepted.
+      *(AC-52)* — runs in: sandbox

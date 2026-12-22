@@ -48,7 +48,7 @@ import kotlin.test.assertTrue
  *   Every action works out the state again itself.
  *
  * Readings chosen: the Postpone sheet behaves as in the Next view (AC-24), so its rules are shared with
- * `NextFlow` (suggested: extract them); Done and "Earlier, not marked" start folded.
+ * `NextFlow` (suggested: extract them); Done and Earlier ("Tidligere", T-27d) start folded.
  */
 class TodayFlowTest {
     private val zone = TimeZone.of("Europe/Copenhagen")
@@ -87,7 +87,7 @@ class TodayFlowTest {
         }
 
     @Test
-    fun `AC-25 groups today as Med tidspunkt and Any time today`() =
+    fun `AC-25 groups today as Nu og senere and Any time today`() =
         runBlocking {
             val flow = flowOver()
             flow.refresh()
@@ -98,7 +98,7 @@ class TodayFlowTest {
         }
 
     @Test
-    fun `AC-25 the timed task the Next view shows stays in Med tidspunkt at its time`() =
+    fun `AC-25 the timed task the Next view shows stays in Nu og senere at its time`() =
         runBlocking {
             val flow = flowOver(copyOf(medicine, dentist))
             val next = NextFlow(queue.plan, { now }, queue::enqueue, queue::cancel, StoredSnoozes(store, zone))
@@ -127,7 +127,7 @@ class TodayFlowTest {
         }
 
     @Test
-    fun `AC-25 Done and Earlier, not marked start folded and open and close on a tap`() =
+    fun `AC-25 AC-40 Done and Tidligere start folded when Today opens and open and close on a tap`() =
         runBlocking {
             val flow = flowOver()
             flow.refresh()
