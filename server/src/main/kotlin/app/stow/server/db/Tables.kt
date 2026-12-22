@@ -123,6 +123,9 @@ object Tasks : Table("tasks") {
     /** When a fixed-time task reminds (V6, spec 004 AC-1); the own reminder is for open tasks only. */
     val remindBefore = code("remind_before", LENGTH_8).default("AT_TIME")
     val ownReminder = time("own_reminder").nullable()
+
+    /** The task's Mulberry pictogram name (V10, spec 003 AC-52); task content, never logged. */
+    val pictogram = code("pictogram", ID_LENGTH).nullable()
     val createdAt = utcInstant("created_at")
     val updatedAt = utcInstant("updated_at")
     override val primaryKey = PrimaryKey(accountId, id)

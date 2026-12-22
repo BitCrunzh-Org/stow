@@ -141,6 +141,7 @@ class TaskStore(
         this[Tasks.isPrivate] = task.private
         this[Tasks.remindBefore] = task.remindBefore.name
         this[Tasks.ownReminder] = task.ownReminder
+        this[Tasks.pictogram] = task.pictogram
     }
 
     private fun ResultRow.toTaskDto(): TaskDto =
@@ -167,6 +168,7 @@ class TaskStore(
             note = this[Tasks.note],
             remindBefore = RemindBefore.valueOf(this[Tasks.remindBefore]),
             ownReminder = this[Tasks.ownReminder],
+            pictogram = this[Tasks.pictogram],
         )
 
     private companion object {
