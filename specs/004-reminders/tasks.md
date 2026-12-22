@@ -46,7 +46,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
 - [x] **T-7 Notification text** — lock-screen rules, private text, hidden
       titles, `NotificationText` in `shared/ui` from resources. *(AC-7,
       AC-23)* — runs in: sandbox
-- [ ] **T-8 ReminderSync and NotificationAnswers** — reschedule triggers,
+- [x] **T-8 ReminderSync and NotificationAnswers** — reschedule triggers,
       stale cancel; Done/Postpone/Snooze into the queue. *(AC-9, AC-13,
       AC-14, AC-22)* — runs in: sandbox
 

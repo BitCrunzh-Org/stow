@@ -56,7 +56,10 @@ class ReminderSyncStaleTest {
     private val dentist = fixedTask("dentist", TUESDAY, 12)
     private val dentistOcc = occurrenceId(dentist)
 
-    private fun dentistWith(status: OccurrenceStatus): ShownPlan = plan(listOf(dentist), listOf(occurrenceOf(dentist, status = status)))
+    private fun dentistWith(status: OccurrenceStatus): ShownPlan {
+        val occurrence = occurrenceOf(dentist, status = status)
+        return plan(listOf(dentist), listOf(occurrence))
+    }
 
     /** A rig on [shown], started, with its first reminders scheduled. */
     private suspend fun TestScope.started(shown: ShownPlan): ReminderRig {
