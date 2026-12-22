@@ -6,6 +6,7 @@ import app.stow.api.PlanSettingsDto
 import app.stow.api.TaskDto
 import app.stow.client.store.StoreFixtures
 import app.stow.client.sync.ShownPlan
+import app.stow.client.views.LocalSnooze
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.RemindBefore
 import app.stow.domain.ReminderSettings
@@ -110,12 +111,16 @@ object ReminderFixtures {
     /** The shown plan with one Planned occurrence of each of [tasks] on its own day and time. */
     fun planOf(vararg tasks: TaskDto): ShownPlan = plan(tasks.toList(), tasks.map { occurrenceOf(it) })
 
-    /** The notifications for [plan] at [now] in [zone] with [settings]. */
+    /** The notifications for [plan] at [now] in [zone] with [settings] and the phone's [snoozes] (T-6). */
     fun remind(
         plan: ShownPlan,
         now: Instant = earlyTuesday,
         settings: ReminderSettings = ReminderSettings(),
-    ): List<PlannedNotification> = planReminders(plan = plan, settings = settings, zone = zone, now = now)
+        snoozes: List<LocalSnooze> = emptyList(),
+    ): List<PlannedNotification> {
+        val result = planReminders(plan = plan, settings = settings, zone = zone, now = now, snoozes = snoozes)
+        return result
+    }
 
     /** The times of the notifications of [kind], in list order. */
     fun List<PlannedNotification>.timesOf(kind: NotificationKind): List<Instant> = ofKind(kind).map { it.at }
