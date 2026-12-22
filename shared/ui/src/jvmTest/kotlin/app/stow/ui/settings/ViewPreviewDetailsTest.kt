@@ -26,6 +26,8 @@ import app.stow.ui.resources.Res
 import app.stow.ui.resources.next_anchored
 import app.stow.ui.resources.next_energy
 import app.stow.ui.resources.priority_mark_high
+import app.stow.ui.resources.today_busy
+import app.stow.ui.today.TodayTags
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -169,6 +171,73 @@ class ViewPreviewDetailsTest {
             show(ViewSettingsDto(), AppViewDto.WEEK)
 
             assertEquals(0, previewCount(hasContentDescription(text(Res.string.priority_mark_high))))
+        }
+
+    // Busy time (T-27a; AC-35 as updated for OQ-18): the preview's sample day has at least one busy block
+
+    private val busyRow = hasTestTag(TodayTags.BUSY_ROW)
+    private val optaget get() = hasText(text(Res.string.today_busy), substring = true)
+
+    @Test
+    fun `AC-35 the Today preview shows busy rows while Busy time is on as by default`() =
+        runComposeUiTest {
+            show(ViewSettingsDto(), AppViewDto.TODAY)
+
+            assertTrue(previewCount(busyRow) > 0)
+        }
+
+    @Test
+    fun `AC-35 the Today preview shows no busy rows while Busy time is off`() =
+        runComposeUiTest {
+            show(ViewSettingsDto(today = TodayDetailsDto(busyTime = false)), AppViewDto.TODAY)
+
+            assertEquals(1, previewCount(eightOClock))
+            assertEquals(0, previewCount(busyRow))
+        }
+
+    @Test
+    fun `AC-35 the Week preview shows no busy time while Busy time is off as by default`() =
+        runComposeUiTest {
+            show(ViewSettingsDto(), AppViewDto.WEEK)
+
+            assertEquals(0, previewCount(optaget))
+        }
+
+    @Test
+    fun `AC-35 the Week preview shows busy time ranges while Busy time is on`() =
+        runComposeUiTest {
+            show(ViewSettingsDto(week = WeekDetailsDto(busyTime = true)), AppViewDto.WEEK)
+
+            assertTrue(previewCount(optaget) > 0)
+        }
+
+    @Test
+    fun `AC-35 flipping the Week Busy time switch on shows busy time in the preview at once`() =
+        runComposeUiTest {
+            val queue = FakeQueue(NextFixtures.copyOf()) { at(12) }
+            val flow = ViewSettingsFlow(queue.plan, queue::enqueue)
+            val live =
+                object : ViewSettingsActions by noActions {
+                    override fun detailsOf(view: AppViewDto) = flow.showDetailsOf(view)
+
+                    override fun detail(
+                        view: AppViewDto,
+                        detail: ViewDetail,
+                        on: Boolean,
+                    ) = runBlocking<Unit> { flow.setDetail(view, detail, on) }
+                }
+            setContent {
+                val state by flow.state.collectAsState()
+                ViewSettingsSection(state, live)
+            }
+            onNodeWithTag(SettingsTags.detailsOf(AppViewDto.WEEK)).performScrollTo().performClick()
+            waitForIdle()
+            assertEquals(0, previewCount(optaget))
+
+            onNodeWithTag(SettingsTags.detail(AppViewDto.WEEK, ViewDetail.BUSY_TIME)).performScrollTo().performClick()
+            waitForIdle()
+
+            assertTrue(previewCount(optaget) > 0)
         }
 
     // Live: the section over the real state holder and the fake queue
