@@ -5,3 +5,7 @@
 /docs/architecture.md @bitcrunzh
 /CLAUDE.md         @bitcrunzh
 /.github/          @bitcrunzh
+# Task PRs only tick checkboxes in tasks.md, so they don't need the owner's review.
+# A pattern with no owner removes the owner. Spec-change PRs that add tasks also
+# change spec.md or plan.md, so the owner is still asked for those.
+/specs/*/tasks.md
