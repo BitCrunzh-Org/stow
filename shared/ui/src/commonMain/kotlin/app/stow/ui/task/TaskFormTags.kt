@@ -3,6 +3,7 @@ package app.stow.ui.task
 import app.stow.client.views.DayChip
 import app.stow.domain.Priority
 import app.stow.domain.TaskType
+import app.stow.ui.pictogram.PictogramCategory
 
 /** Test tags of the add and edit sheet (AC-36, AC-37, AC-48). */
 object TaskFormTags {
@@ -24,6 +25,10 @@ object TaskFormTags {
     const val AUTO_MOVE = "task-form-auto-move"
     const val PRIVATE = "task-form-private"
     const val NOTE = "task-form-note"
+    const val PICTOGRAM = "task-form-pictogram"
+    const val PICTOGRAM_PICKER = "task-form-pictogram-picker"
+    const val PICTOGRAM_SEARCH = "task-form-pictogram-search"
+    const val PICTOGRAM_CLEAR = "task-form-pictogram-clear"
     const val SAVE = "task-form-save"
     const val CLOSE = "task-form-close"
     const val PROBLEM = "task-form-problem"
@@ -46,6 +51,12 @@ object TaskFormTags {
     fun energy(points: Int) = "task-form-energy-$points"
 
     fun repeat(kind: RepeatKind) = "task-form-repeat-${kind.name}"
+
+    /** A pictogram to pick in the picker, by the name the task stores. */
+    fun symbol(id: String) = "task-form-symbol-$id"
+
+    /** A category choice of the pictogram picker. */
+    fun symbolCategory(category: PictogramCategory) = "task-form-symbol-category-${category.name}"
 }
 
 /** The Repeats choices of *Tasks* "Task fields": none, daily, chosen weekdays, every N days, monthly, yearly. */
