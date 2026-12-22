@@ -54,12 +54,16 @@ private val openTaskOrder: Comparator<Pair<OccurrenceDto, TaskDto>> =
  * one notification at the start of a free 30-minute slot of its day.
  *
  * Slots lie on the planner's grid, start at or after the bundle time and the
- * start of that weekday's waking hours, end inside the waking hours and start
- * strictly after now. A slot is taken, as in the planner's `blockedSpans`, by
- * busy time on that day to its end plus its rest after, by a Planned
- * fixed-time occurrence for its duration plus its task's rest after (edges
- * may touch), and by an earlier task of this kind. Tasks take the free slots
- * in [openTaskOrder]; a task left without one gets no notification.
+ * start of that weekday's waking hours and end inside the waking hours. A
+ * slot is taken, as in the planner's `blockedSpans`, by busy time on that
+ * day to its end plus its rest after, by a Planned fixed-time occurrence
+ * for its duration plus its task's rest after (edges may touch), and by an
+ * earlier task of this kind. Tasks take the free slots in [openTaskOrder];
+ * a task left without one gets no notification.
+ *
+ * Slots are handed out whatever the time is now, so a task keeps its slot
+ * through the day; a notification whose slot starts at or before now is
+ * dropped, and the task gets no later slot instead.
  */
 internal class OpenTaskSlots(
     private val wakingHours: WakingHours,
@@ -88,23 +92,23 @@ internal class OpenTaskSlots(
                 .filter { (_, task) -> task.timeMode == TimeMode.OPEN_FOR_DAY }
                 .filterNot { (occurrence, task) -> hasOwnReminder(occurrence, task) }
                 .sortedWith(openTaskOrder)
-        return open.zip(freeSlots(date, day, now)) { (occurrence, task), at ->
-            PlannedNotification(
-                id = "${occurrence.id}/${NotificationKind.OPEN_TASK}/0",
-                at = at,
-                kind = NotificationKind.OPEN_TASK,
-                actions = DONE_POSTPONE,
-                occurrenceId = occurrence.id,
-                textKey = taskTextKey(task, reminders),
-            )
-        }
+        return open
+            .zip(freeSlots(date, day)) { (occurrence, task), at ->
+                PlannedNotification(
+                    id = "${occurrence.id}/${NotificationKind.OPEN_TASK}/0",
+                    at = at,
+                    kind = NotificationKind.OPEN_TASK,
+                    actions = DONE_POSTPONE,
+                    occurrenceId = occurrence.id,
+                    textKey = taskTextKey(task, reminders),
+                )
+            }.filter { it.at > now }
     }
 
     /** The starts of the free slots on [date], earliest first. */
     private fun freeSlots(
         date: LocalDate,
         day: List<Pair<OccurrenceDto, TaskDto>>,
-        now: Instant,
     ): List<Instant> {
         val waking = wakingHours.on(date.dayOfWeek)
         val blocked = blockedSpans(date, day)
@@ -114,7 +118,6 @@ internal class OpenTaskSlots(
             .filter { slot -> slot.end <= waking.end.minuteOfDay && blocked.none { it.overlaps(slot) } }
             .map { LocalDateTime(date, LocalTime(it.start / MINUTES_PER_HOUR, it.start % MINUTES_PER_HOUR)) }
             .map { it.toInstant(zone) }
-            .filter { it > now }
     }
 
     /** Busy time on [date] and the Planned fixed-time occurrences in [day], each with its rest after. */

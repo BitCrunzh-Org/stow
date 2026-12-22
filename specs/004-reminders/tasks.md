@@ -39,7 +39,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       30-minute slots from the bundle time, by priority, inside waking
       hours, stable ids. *(AC-4a, AC-5, AC-8)* — runs in:
       sandbox
-- [ ] **T-6b Keep each task-without-time reminder in its slot** — hand
+- [x] **T-6b Keep each task-without-time reminder in its slot** — hand
       out slots regardless of `now`, drop passed ones; a test pins the
       order to the planner's `placementOrder`. *(AC-4a, AC-8)* — runs in:
       sandbox
