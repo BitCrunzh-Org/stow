@@ -448,6 +448,7 @@
     <string name="detail_busy_time">Optaget tid</string>
     <string name="detail_moved_mark">Flyttet-mærke</string>
     <string name="detail_task_note">Note</string>
+    <string name="detail_icons">Vis ikoner</string>
     <string name="notification_private_task">En privat opgave</string>
     <string name="notification_titles_hidden">Stow: tid til en opgave</string>
     <plurals name="notification_bundle_count">

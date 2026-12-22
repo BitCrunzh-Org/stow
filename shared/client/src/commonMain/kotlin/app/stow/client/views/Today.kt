@@ -2,6 +2,7 @@ package app.stow.client.views
 
 import app.stow.api.TodayDetailsDto
 import app.stow.domain.Priority
+import app.stow.domain.TaskType
 import app.stow.planner.LoadLevel
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -51,7 +52,9 @@ data class Today(
  * One occurrence as a row. [title], [energy], [durationMinutes] and [note]
  * are the values changed for this one time where there are any (AC-48), else
  * the task's. [taskId] and [repeatDate] are what `MarkDone` and
- * `MarkSkipped` need; [time] is null for an open-for-the-day task.
+ * `MarkSkipped` need; [time] is null for an open-for-the-day task. [type]
+ * and [pictogram] are the task's, for the picture the views show while
+ * "Vis ikoner" is on (AC-35 "Icons", AC-52).
  */
 data class TodayRow(
     val occurrenceId: String,
@@ -65,6 +68,8 @@ data class TodayRow(
     val note: String?,
     val priority: Priority,
     val anchored: Boolean,
+    val type: TaskType = TaskType.OTHER,
+    val pictogram: String? = null,
 )
 
 /**

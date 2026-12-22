@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.stow.client.views.Today
+import app.stow.ui.pictogram.rememberPictograms
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.ic_expand
 import app.stow.ui.resources.today_any_time
@@ -38,7 +39,7 @@ private const val OPEN_ARROW_DEGREES = 0f
 private const val FOLDED_ARROW_DEGREES = -90f
 
 /**
- * The list's groups, top to bottom (AC-25, AC-40 as changed 2026-12-22): "Earlier, not marked" (folded),
+ * The list's groups, top to bottom (AC-25, AC-40 as changed 2026-12-22): "Tidligere" (folded),
  * "Nu og senere" (every task with a time, the one happening now included, with the busy rows among them
  * while Busy time is on, AC-35), Any time today and Done (folded). An empty group has no heading.
  */
@@ -48,7 +49,7 @@ internal fun Groups(
     state: TodayState,
     actions: TodayActions,
 ) {
-    val look = RowLook(today.details, state.marks)
+    val look = RowLook(today.details, state.marks, rememberPictograms(today.details.icons))
     EarlierGroup(today, state.earlierOpen, look, actions)
     val busy = today.busy.takeIf { today.details.busyTime }.orEmpty()
     if (today.withTime.isNotEmpty() || busy.isNotEmpty()) {
@@ -62,7 +63,7 @@ internal fun Groups(
     DoneGroup(today, state.doneOpen, look, actions)
 }
 
-/** "Earlier, not marked (n)", folded; open, each row can still be marked done or skipped (AC-40). */
+/** "Tidligere (n)", folded; open, each row can still be marked done or skipped (AC-40). */
 @Composable
 private fun EarlierGroup(
     today: Today,

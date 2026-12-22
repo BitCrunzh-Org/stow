@@ -21,6 +21,7 @@ import app.stow.client.views.TodayRow
 import app.stow.client.views.Week
 import app.stow.client.views.WeekDay
 import app.stow.domain.Priority
+import app.stow.domain.TaskType
 import app.stow.planner.LoadLevel
 import app.stow.ui.next.NextScreen
 import app.stow.ui.next.NextState
@@ -90,14 +91,19 @@ internal fun ViewPreview(
     }
 }
 
-/** Four sample tasks on [SAMPLE_DAY]: two at set times (the first Anchored), two any time; [SAMPLE_BUSY] at noon. */
+/**
+ * Four sample tasks on [SAMPLE_DAY]: two at set times (the first Anchored), two any time; [SAMPLE_BUSY] at noon.
+ * The first two have a pictogram and the last two only a type, so "Vis ikoner" shows both kinds (AC-35 "Icons").
+ */
 @Composable
 private fun sampleRows(): List<TodayRow> =
     listOf(
         sampleRow("1", stringResource(Res.string.sample_medicine), LocalTime(hour = 8, minute = 0), energy = 1)
-            .copy(anchored = true),
-        sampleRow("2", stringResource(Res.string.sample_doctor), LocalTime(hour = 10, minute = 0), energy = 2),
-        sampleRow("3", stringResource(Res.string.sample_laundry), null, energy = 3).copy(priority = Priority.HIGH),
+            .copy(anchored = true, type = TaskType.DAILY_CARE, pictogram = "medicine"),
+        sampleRow("2", stringResource(Res.string.sample_doctor), LocalTime(hour = 10, minute = 0), energy = 2)
+            .copy(type = TaskType.APPOINTMENT, pictogram = "doctor_1a"),
+        sampleRow("3", stringResource(Res.string.sample_laundry), null, energy = 3)
+            .copy(priority = Priority.HIGH, type = TaskType.HOUSEHOLD),
         sampleRow("4", stringResource(Res.string.sample_shopping), null, energy = 2),
     )
 

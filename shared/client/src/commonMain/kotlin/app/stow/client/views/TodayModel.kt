@@ -97,6 +97,8 @@ object TodayModel {
             note = changed?.note ?: task.note,
             priority = task.priority,
             anchored = task.anchored,
+            type = task.type,
+            pictogram = task.pictogram,
         )
     }
 }

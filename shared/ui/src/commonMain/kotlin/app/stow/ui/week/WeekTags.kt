@@ -53,6 +53,9 @@ object WeekTags :
     /** The priority mark on occurrence [occurrenceId] in its day's row. */
     fun priority(occurrenceId: String): String = "week-priority-$occurrenceId"
 
+    /** The picture of occurrence [occurrenceId] in its day's row while "Vis ikoner" is on (AC-35 "Icons"). */
+    fun picture(occurrenceId: String): String = "week-picture-$occurrenceId"
+
     /** The moved mark on occurrence [occurrenceId] in its day's row. */
     fun movedMark(occurrenceId: String): String = "week-moved-mark-$occurrenceId"
 }

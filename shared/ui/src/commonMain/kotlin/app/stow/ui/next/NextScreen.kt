@@ -27,6 +27,8 @@ import app.stow.api.NextDetailsDto
 import app.stow.client.views.Next
 import app.stow.client.views.TodayRow
 import app.stow.domain.Priority
+import app.stow.ui.pictogram.TaskPicture
+import app.stow.ui.pictogram.rememberPictograms
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.img_calm
 import app.stow.ui.resources.next_done
@@ -46,6 +48,9 @@ import org.jetbrains.compose.resources.stringResource
 /** The title in large text (Views "Next task view"); in sp, so it follows the phone's text size. */
 private val TITLE_SIZE = 34.sp
 private val TITLE_LINE = 40.sp
+
+/** The task's picture above the title while "Vis ikoner" is on (AC-35 "Icons"). */
+private val PICTURE_SIZE = 64.dp
 
 private val hourMinute =
     LocalTime.Format {
@@ -67,7 +72,8 @@ interface NextActions : PostponeActions {
 
 /**
  * The Next view (AC-22, AC-23, AC-24, AC-39): one task in large text with
- * Done and Udsæt, or "Nothing more today"; the Postpone sheet over it and the
+ * Done and Udsæt (with its picture above the title while "Vis ikoner" is on,
+ * AC-35), or "Nothing more today"; the Postpone sheet over it and the
  * Undo bar at the bottom, which calls [NextActions.undoGone] after [UNDO_HOLD].
  * Stateless; shows [state] and reports taps to [actions].
  */
@@ -99,6 +105,8 @@ private fun TaskShown(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
+        val catalogue = rememberPictograms(next.details.icons)
+        if (next.details.icons) TaskPicture(row, PICTURE_SIZE, NextTags.PICTURE, catalogue)
         Text(
             row.title,
             Modifier.testTag(NextTags.TITLE).semantics { heading() },
