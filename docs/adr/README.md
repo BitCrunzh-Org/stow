@@ -26,6 +26,6 @@ record; PRs that add or change records are labelled `spec-change`.
 | [0013](0013-android-in-trial.md) | Android app in the first trial | Accepted |
 | [0014](0014-test-targets-and-android-switch.md) | Test-only JVM targets and an Android build switch | Accepted |
 | [0015](0015-background-sync-before-push.md) | Periodic background sync in the trial; push nudges later | Proposed |
-| [0016](0016-mulberry-pictograms.md) | Mulberry Symbols as the task pictograms | Proposed |
+| [0016](0016-mulberry-pictograms.md) | Mulberry Symbols as the task pictograms | Accepted |
 
 Template: [`template.md`](template.md).

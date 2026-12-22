@@ -113,7 +113,7 @@ BSD or similar, and must not send data to third parties.
 | Mail | Jakarta Mail (Eclipse Angus) over SMTP | EPL-2.0 / GPL-2.0 with Classpath exception |
 | Background sync (phone) | Android WorkManager (`androidx.work:work-runtime`); iOS `BackgroundTasks` (platform) ([ADR-0015](adr/0015-background-sync-before-push.md), Proposed) | Apache-2.0 / n/a |
 | Push nudges | Pushy (APNs) and FCM HTTP v1 calls with the Ktor client; postponed until after the trial ([ADR-0015](adr/0015-background-sync-before-push.md)) | MIT / n/a |
-| Task pictograms (images, not code) | Mulberry Symbols, a hand-picked subset bundled as Compose vector drawables ([ADR-0016](adr/0016-mulberry-pictograms.md), Proposed) | CC BY-SA 4.0 |
+| Task pictograms (images, not code) | Mulberry Symbols, a hand-picked subset bundled as Compose vector drawables ([ADR-0016](adr/0016-mulberry-pictograms.md)) | CC BY-SA 4.0 |
 | HTML for print pages | kotlinx.html | Apache-2.0 |
 | Logging (server) | SLF4J + Logback | MIT / EPL-1.0 |
 | Tests | kotlin.test, JUnit 5 (JVM), Kotest assertions, Compose UI tests, Testcontainers (MariaDB), Maestro (phone end-to-end) | Apache-2.0 / EPL-2.0 / MIT |
