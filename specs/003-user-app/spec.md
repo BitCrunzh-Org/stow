@@ -341,16 +341,17 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
     label "Høj prioritet"; Normal and Low get no mark.
   - Next with "Time" off: only the clock time goes; "I dag" on a task that
     is open for the day stays.
-  - "Type icon" (owner, 2026-12-22; proposed default): Next, Today and
-    Week each get a "Vis ikoner" switch, off by default. When it is on,
-    each task shows its type icon (the same five icons as the add sheet,
-    AC-36) in front of its title. The icon is decorative: screen readers
-    skip it, so the title is not read twice. The switch is kept on the
-    server with the other switches; settings saved before it existed read
-    it as off. Pictograms chosen per task (ARASAAC) are still later
-    (design §2, "Left for later").
+  - "Icons" (owner, 2026-12-22; proposed defaults): Next, Today and Week
+    each get a "Vis ikoner" switch, off by default. When it is on, each
+    task shows its pictogram (AC-52) in front of its title. A task with
+    no pictogram shows its type icon instead (the five icons of the add
+    sheet, AC-36). In Next the picture is large (64 dp, above the title);
+    in Today and Week it is 24 dp. The picture is decorative: screen
+    readers skip it, so the title is not read twice. The switch is kept
+    on the server with the other switches; settings saved before it
+    existed read it as off.
   *(Views: "Detail settings", "Navigation"; decided question 7; OQ-7 (b)
-  #76; OQ-18 #121; owner 2026-12-22 type icons)*
+  #76; OQ-18 #121; owner 2026-12-22 icons)*
 
 ### Tasks
 
@@ -362,6 +363,16 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   enough to save, which sends `AddTask`. Titles the user used before are
   offered while typing. *(Views: "Task actions and adding a task" — Adding a
   task; Tasks "Task fields", "Task types")*
+- **AC-52** Under "More", the add and edit sheet has a "Billede" row
+  that opens a picker of Mulberry pictograms (ADR-0016). The picker can be
+  searched by Danish words and browsed by category. Picking one sets the
+  task's pictogram, and "Fjern billede" clears it. The pictogram belongs to
+  the task (all its occurrences), is kept on the server, and is task
+  content: it never appears in notifications, logs or emails, and helpers
+  never get it for a private task. Settings has an "Om Stow" line that
+  credits the pictograms ("Piktogrammer: Mulberry Symbols © Steve Lee,
+  CC BY-SA 4.0"). *(Owner 2026-12-22: pictograms, Mulberry chosen by card
+  instead of ARASAAC; design §8)*
 - **AC-37** Tapping a task opens a sheet with Done and Postpone (as in
   Next), Edit, Anchor or Unanchor (`EditTask` with Anchored on, or
   `Unanchor`), Make private or Make shared (`EditTask`), History, and
