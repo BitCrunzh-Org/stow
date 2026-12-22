@@ -1,0 +1,183 @@
+package app.stow.ui.text
+
+import app.stow.api.OccurrenceDto
+import app.stow.api.OccurrenceOverridesDto
+import app.stow.api.TaskDto
+import app.stow.client.reminders.NotificationAction
+import app.stow.client.reminders.NotificationKind
+import app.stow.client.reminders.NotificationTextKey
+import app.stow.client.reminders.PlannedNotification
+import app.stow.client.sync.ShownPlan
+import app.stow.ui.next.NextFixtures
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+/**
+ * T-7 notification text, the `shared/ui` half (spec 004 AC-7, AC-23; *Views*
+ * "Lock screen"; design §6, §8.2): the phone shells turn a planned
+ * notification into Danish words from Compose resources, looking the title
+ * up in the phone's copy of the plan by occurrence id (plan 004: "the client
+ * stays free of text; Android and iOS shells call a small NotificationText
+ * helper from shared/ui").
+ *
+ * Intended API, package `app.stow.ui.text`:
+ * - `object NotificationText`
+ *   - `suspend fun text(notification: PlannedNotification, plan: ShownPlan): String` - the
+ *     one line the notification shows, chosen by `notification.textKey`
+ *     (see `ReminderPlanTextTest` in `shared/client`)
+ *   - `suspend fun actionLabel(action: NotificationAction): String` - the button words
+ *
+ * Readings chosen where the spec is open:
+ * - The title is the one the user sees in the app: the occurrence's "only
+ *   this time" title when it has one, else the task's.
+ * - A title notification whose occurrence is no longer in the plan (a stale
+ *   alarm) reads the neutral "Stow: tid til en opgave" instead of failing.
+ * - "ting" stays the same for one: "1 ting i dag".
+ * - The buttons read "Færdig", "Udsæt" and "Åbn".
+ *
+ * Runs on the JVM target only: resources are read with the suspend `getString`.
+ */
+class NotificationTextTest {
+    private val dentist: TaskDto =
+        NextFixtures.fixedTask("dentist", "Tandlæge Hansen", LocalTime(9, 0)).copy(note = "Husk sygesikringskort 4711")
+    private val dentistVisit: OccurrenceDto = NextFixtures.occurrenceOf(dentist)
+    private val plan = ShownPlan(listOf(dentist), listOf(dentistVisit), emptyList(), null)
+
+    private fun notification(
+        key: NotificationTextKey,
+        kind: NotificationKind = NotificationKind.FIXED_TIME,
+        occurrenceId: String? = dentistVisit.id,
+        count: Int? = null,
+    ): PlannedNotification =
+        PlannedNotification(
+            id = "n-$kind",
+            at = Instant.parse("2026-12-15T08:00:00Z"),
+            kind = kind,
+            actions = listOf(NotificationAction.DONE, NotificationAction.POSTPONE),
+            occurrenceId = occurrenceId,
+            count = count,
+            textKey = key,
+        )
+
+    private fun bundle(count: Int): PlannedNotification {
+        val key = NotificationTextKey.BUNDLE_COUNT
+        return notification(key, NotificationKind.DAILY_BUNDLE, occurrenceId = null, count = count)
+    }
+
+    private fun text(
+        notification: PlannedNotification,
+        shown: ShownPlan = plan,
+    ): String = runBlocking { NotificationText.text(notification, shown) }
+
+    private fun label(action: NotificationAction): String = runBlocking { NotificationText.actionLabel(action) }
+
+    @Test
+    fun `AC-7 a reminder reads the task title`() {
+        assertEquals("Tandlæge Hansen", text(notification(NotificationTextKey.TASK_TITLE)))
+    }
+
+    @Test
+    fun `AC-7 a reminder reads the only-this-time title when the occurrence has one`() {
+        val changed = dentistVisit.copy(overrides = OccurrenceOverridesDto(title = "Tandlæge i dag"))
+
+        val words = text(notification(NotificationTextKey.TASK_TITLE), plan.copy(occurrences = listOf(changed)))
+
+        assertEquals("Tandlæge i dag", words)
+    }
+
+    @Test
+    fun `AC-7 every kind of task reminder reads the task title`() {
+        val kinds =
+            listOf(
+                NotificationKind.FIXED_TIME,
+                NotificationKind.GENTLE_REPEAT,
+                NotificationKind.OWN_REMINDER,
+                NotificationKind.BIRTHDAY,
+                NotificationKind.OPEN_TASK,
+            )
+
+        kinds.forEach { kind ->
+            assertEquals("Tandlæge Hansen", text(notification(NotificationTextKey.TASK_TITLE, kind)), "$kind")
+        }
+    }
+
+    @Test
+    fun `AC-7 a private task reads En privat opgave and not its title`() {
+        val words = text(notification(NotificationTextKey.PRIVATE_TASK))
+
+        assertEquals("En privat opgave", words)
+    }
+
+    @Test
+    fun `AC-7 with titles hidden a reminder reads Stow tid til en opgave`() {
+        val words = text(notification(NotificationTextKey.TITLES_HIDDEN))
+
+        assertEquals("Stow: tid til en opgave", words)
+    }
+
+    @Test
+    fun `AC-7 the note is never shown`() {
+        NotificationTextKey.entries.forEach { key ->
+            val words = text(if (key == NotificationTextKey.BUNDLE_COUNT) bundle(1) else notification(key))
+            assertFalse("4711" in words, "$key shows the note: $words")
+        }
+    }
+
+    @Test
+    fun `AC-7 the daily bundle reads its count of things today`() {
+        assertEquals("3 ting i dag", text(bundle(3)))
+    }
+
+    @Test
+    fun `AC-7 the daily bundle with one task reads 1 ting i dag`() {
+        assertEquals("1 ting i dag", text(bundle(1)))
+    }
+
+    @Test
+    fun `AC-7 a reminder whose occurrence is gone reads the neutral text`() {
+        val gone = notification(NotificationTextKey.TASK_TITLE, occurrenceId = "occ-deleted")
+
+        assertEquals("Stow: tid til en opgave", text(gone))
+    }
+
+    @Test
+    fun `AC-7 a private reminder whose occurrence is gone still reads En privat opgave`() {
+        val gone = notification(NotificationTextKey.PRIVATE_TASK, occurrenceId = "occ-deleted")
+
+        assertEquals("En privat opgave", text(gone))
+    }
+
+    @Test
+    fun `AC-23 the notification buttons read Faerdig Udsaet and Aabn`() {
+        assertEquals("Færdig", label(NotificationAction.DONE))
+        assertEquals("Udsæt", label(NotificationAction.POSTPONE))
+        assertEquals("Åbn", label(NotificationAction.OPEN))
+    }
+
+    @Test
+    fun `AC-23 every text key has its own Danish words without a placeholder`() {
+        val words =
+            NotificationTextKey.entries.associateWith { key ->
+                text(if (key == NotificationTextKey.BUNDLE_COUNT) bundle(2) else notification(key))
+            }
+
+        words.forEach { (key, line) ->
+            assertTrue(line.isNotBlank(), "$key has no words")
+            assertFalse("%" in line, "$key has an unfilled placeholder: $line")
+        }
+        assertEquals(words.size, words.values.toSet().size, "two text keys share the same words: $words")
+    }
+
+    @Test
+    fun `AC-23 every notification button has its own words`() {
+        val labels = NotificationAction.entries.associateWith { label(it) }
+
+        labels.forEach { (action, words) -> assertTrue(words.isNotBlank(), "$action has no words") }
+        assertEquals(labels.size, labels.values.toSet().size, "two buttons share the same words: $labels")
+    }
+}

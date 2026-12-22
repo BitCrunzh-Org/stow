@@ -39,7 +39,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       30-minute slots from the bundle time, by priority, inside waking
       hours, stable ids. *(AC-4a, AC-5, AC-8)* — runs in:
       sandbox
-- [ ] **T-7 Notification text** — lock-screen rules, private text, hidden
+- [x] **T-7 Notification text** — lock-screen rules, private text, hidden
       titles, `NotificationText` in `shared/ui` from resources. *(AC-7,
       AC-23)* — runs in: sandbox
 - [ ] **T-8 ReminderSync and NotificationAnswers** — reschedule triggers,

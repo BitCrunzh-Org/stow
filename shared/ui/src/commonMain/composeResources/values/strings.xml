@@ -431,6 +431,13 @@
     <string name="detail_busy_time">Optaget tid</string>
     <string name="detail_moved_mark">Flyttet-mærke</string>
     <string name="detail_task_note">Note</string>
+    <string name="notification_private_task">En privat opgave</string>
+    <string name="notification_titles_hidden">Stow: tid til en opgave</string>
+    <plurals name="notification_bundle_count">
+        <item quantity="one">%1$d ting i dag</item>
+        <item quantity="other">%1$d ting i dag</item>
+    </plurals>
+    <string name="notification_open">Åbn</string>
     <string name="sample_medicine">Tag medicin</string>
     <string name="sample_doctor">Ring til lægen</string>
     <string name="sample_laundry">Vask tøj</string>
