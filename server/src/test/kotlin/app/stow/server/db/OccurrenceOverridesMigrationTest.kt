@@ -29,7 +29,9 @@ import kotlin.test.Test
  *
  * Every test starts from an empty test database. The schema "before" is
  * Flyway at target 3, "after" is target 4, so later migrations (V5 …) do not
- * change what is checked here.
+ * change what is checked here. Rows stored at V3 are read through the
+ * current stores only after migrating to the latest version, as the stores
+ * select every current column.
  */
 class OccurrenceOverridesMigrationTest {
     companion object {
@@ -53,6 +55,16 @@ class OccurrenceOverridesMigrationTest {
             .dataSource(TestDatabase.dataSource())
             .locations(LOCATION)
             .target(version)
+            .load()
+            .migrate()
+    }
+
+    /** Migrates to the latest version, so the current stores can read the rows stored at an older one. */
+    private fun migrateToLatest() {
+        Flyway
+            .configure()
+            .dataSource(TestDatabase.dataSource())
+            .locations(LOCATION)
             .load()
             .migrate()
     }
@@ -138,7 +150,7 @@ class OccurrenceOverridesMigrationTest {
         migrateTo("3")
         val accountId = storeOneOccurrenceAtV3()
 
-        migrateTo("4")
+        migrateToLatest()
 
         val stored = PlanTestSupport.plans.occurrences(accountId)
         stored shouldHaveSize 1

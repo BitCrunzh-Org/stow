@@ -33,7 +33,9 @@ import kotlin.test.Test
  *
  * Every test starts from an empty test database. "Before" is Flyway at
  * target 5, "after" is target 6, so later migrations (V7 …) do not change
- * what is checked here.
+ * what is checked here. Rows stored at V5 are read through the current
+ * stores only after migrating to the latest version, as the stores select
+ * every current column.
  */
 class TaskRemindersMigrationTest {
     companion object {
@@ -57,6 +59,16 @@ class TaskRemindersMigrationTest {
             .dataSource(TestDatabase.dataSource())
             .locations(LOCATION)
             .target(version)
+            .load()
+            .migrate()
+    }
+
+    /** Migrates to the latest version, so the current stores can read the rows stored at an older one. */
+    private fun migrateToLatest() {
+        Flyway
+            .configure()
+            .dataSource(TestDatabase.dataSource())
+            .locations(LOCATION)
             .load()
             .migrate()
     }
@@ -165,7 +177,7 @@ class TaskRemindersMigrationTest {
         migrateTo("5")
         val accountId = storeOneTaskAtV5()
 
-        migrateTo("6")
+        migrateToLatest()
 
         val task = ActionTestSupport.tasks.get(accountId, "w").shouldNotBeNull()
         task.remindBefore shouldBe RemindBefore.AT_TIME
@@ -177,7 +189,7 @@ class TaskRemindersMigrationTest {
         migrateTo("5")
         val accountId = storeOneTaskAtV5()
 
-        migrateTo("6")
+        migrateToLatest()
 
         val stored = PlanTestSupport.plans.occurrences(accountId)
         stored shouldHaveSize 1
