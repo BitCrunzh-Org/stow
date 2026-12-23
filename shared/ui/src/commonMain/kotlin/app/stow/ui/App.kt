@@ -45,7 +45,10 @@ import app.stow.ui.setup.SetupScreen
 import app.stow.ui.signin.SignInFlow
 import app.stow.ui.signin.SignInScreen
 import app.stow.ui.task.HistoryFlow
+import app.stow.ui.task.TaskFormFlow
+import app.stow.ui.task.TaskSheetFlow
 import app.stow.ui.theme.StowTheme
+import app.stow.ui.today.PushScreenFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
@@ -205,28 +208,46 @@ private fun MainScreen(
                     dismissed++
                 }
             },
-            content = { view ->
-                Box(Modifier.fillMaxSize()) {
-                    when (view) {
-                        AppViewDto.NEXT -> {
-                            NextRoot(engine, store)
-                        }
-
-                        AppViewDto.TODAY -> {
-                            TodayRoot(engine, store, push, onAddAt = taskForm::openAddAt, onOpenTask = taskSheet::open)
-                        }
-
-                        AppViewDto.WEEK -> {
-                            WeekRoot(engine, store, push, onAddAt = taskForm::openAddAt, onOpenTask = taskSheet::open)
-                        }
-                    }
-                    TaskSheetRoot(taskSheet)
-                }
-            },
+            content = { view -> ViewContent(view, engine, store, push, taskForm, taskSheet) },
         )
         TaskFormRoot(taskForm)
         HistoryRoot(history)
         if (settingsOpen) SettingsRoot(engine, onClose = { settingsOpen = false })
+    }
+}
+
+/** The chosen [view] with the task sheet over it (AC-21, AC-37); Today's Make smaller opens [taskForm]. */
+@Composable
+private fun ViewContent(
+    view: AppViewDto,
+    engine: SyncEngine,
+    store: LocalStore,
+    push: PushScreenFlow,
+    taskForm: TaskFormFlow,
+    taskSheet: TaskSheetFlow,
+) {
+    Box(Modifier.fillMaxSize()) {
+        when (view) {
+            AppViewDto.NEXT -> {
+                NextRoot(engine, store)
+            }
+
+            AppViewDto.TODAY -> {
+                TodayRoot(
+                    engine,
+                    store,
+                    push,
+                    onAddAt = taskForm::openAddAt,
+                    onOpenTask = taskSheet::open,
+                    onSmaller = { taskForm.openSmaller(it) },
+                )
+            }
+
+            AppViewDto.WEEK -> {
+                WeekRoot(engine, store, push, onAddAt = taskForm::openAddAt, onOpenTask = taskSheet::open)
+            }
+        }
+        TaskSheetRoot(taskSheet)
     }
 }
 

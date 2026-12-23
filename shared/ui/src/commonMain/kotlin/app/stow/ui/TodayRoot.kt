@@ -1,5 +1,8 @@
 package app.stow.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -7,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import app.stow.client.net.StowApi
 import app.stow.client.store.LocalStore
 import app.stow.client.sync.SyncEngine
@@ -60,6 +64,8 @@ internal fun rememberPushScreenFlow(engine: SyncEngine): PushScreenFlow {
  * A tapped empty calendar slot goes to [onAddAt] with its day and time (the add sheet, AC-26); a tapped task
  * goes to [onOpenTask] (the task sheet, AC-37).
  * With a [day], that day opened from the Week view shows in the Today layout, with [onBack] to the week (AC-30).
+ * Today itself (no [day]) has the check-in cards on top (spec 004 AC-17 … AC-19); Make smaller goes to
+ * [onSmaller] with the occurrence id.
  */
 @Composable
 internal fun TodayRoot(
@@ -70,6 +76,7 @@ internal fun TodayRoot(
     onBack: () -> Unit = {},
     onAddAt: (LocalDate, LocalTime) -> Unit,
     onOpenTask: (TodayRow) -> Unit,
+    onSmaller: (String) -> Unit = {},
 ) {
     val clock = koinInject<Clock>()
     val scope = rememberCoroutineScope()
@@ -94,7 +101,14 @@ internal fun TodayRoot(
         remember(flow, push) {
             TodayActionsOf(flow, push, { day, time -> addAt(day, time) }, { openTask(it) }) { scope.launch { it() } }
         }
-    if (day == null) TodayScreen(state, pushState, actions) else OpenDayScreen(state, pushState, actions, onBack)
+    if (day == null) {
+        Column(Modifier.fillMaxSize()) {
+            CheckInRoot(engine, onSmaller)
+            Box(Modifier.weight(1f)) { TodayScreen(state, pushState, actions) }
+        }
+    } else {
+        OpenDayScreen(state, pushState, actions, onBack)
+    }
 }
 
 /**
