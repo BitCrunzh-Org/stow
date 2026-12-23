@@ -9,8 +9,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.stow.android.reminders.PermissionPrompt
 import app.stow.android.reminders.PrefsPermissionMarks
+import app.stow.android.reminders.ReminderIntents
+import app.stow.android.reminders.ReminderTaps
 import app.stow.client.sync.SyncEngine
 import app.stow.ui.StowApp
+import app.stow.ui.handleOpenRequest
 import app.stow.ui.handleOpenedUrl
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -21,22 +24,37 @@ import org.koin.mp.KoinPlatform
  * AC-7). While on screen it explains and asks for the reminder permissions once a reminder is due (spec 004
  * AC-10).
  *
- * A tapped reminder opens this activity with the occurrence id (or Today) as an extra (spec 004 AC-15).
- * TODO(spec 004 AC-15): route that extra into the shared UI (open the task sheet, or Today); `StowShell` and
- * `TaskSheetFlow` have no entry point for it yet, so for now the tap opens the app on its start view.
+ * A tapped reminder opens this activity with the occurrence id (or Today) as an extra; it goes to the shared
+ * app, which opens that task's sheet or Today (spec 004 AC-15). The activity is `singleTask`, so a tap while
+ * the app runs arrives in [onNewIntent].
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // A recreated activity (rotation) has handled its link already.
-        if (savedInstanceState == null) openLink(intent)
+        // A recreated activity (rotation) has handled its link or tap already.
+        if (savedInstanceState == null) {
+            openTap(intent)
+            openLink(intent)
+        }
         setContent { StowApp() }
         askReminderPermissions()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        openTap(intent)
         openLink(intent)
+    }
+
+    private fun openTap(intent: Intent?) {
+        // Reopened from the recent apps, the old tap is not a new one.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val request =
+            ReminderTaps.requestOf(
+                intent.getStringExtra(ReminderIntents.EXTRA_OCCURRENCE),
+                intent.getBooleanExtra(ReminderIntents.EXTRA_TODAY, false),
+            )
+        request?.let { handleOpenRequest(it) }
     }
 
     private fun openLink(intent: Intent?) {
