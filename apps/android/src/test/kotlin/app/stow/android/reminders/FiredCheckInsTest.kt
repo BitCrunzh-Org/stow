@@ -173,7 +173,12 @@ class FiredCheckInsTest {
 
             rig.fired.fire(list.first(NotificationKind.APPOINTMENT_QUESTION).id)
 
-            assertEquals("text:QUESTION_HIDDEN", rig.notifications.shown.single().text)
+            assertEquals(
+                "text:QUESTION_HIDDEN",
+                rig.notifications.shown
+                    .single()
+                    .text,
+            )
         }
 
     @Test
