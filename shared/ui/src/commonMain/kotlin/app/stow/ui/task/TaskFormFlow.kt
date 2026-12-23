@@ -143,9 +143,13 @@ class TaskFormFlow private constructor(
         if (form == null) core.close() else core.open(form)
     }
 
-    /** Sends the form's actions and closes, or keeps the sheet open with why it cannot be saved. */
+    /**
+     * Sends the form's actions and closes, or keeps the sheet open with why it cannot be saved. Text left in
+     * the "Tilføj delopgave" field is saved as the last subtask when it could have been added (spec 006 AC-8).
+     */
     suspend fun save() {
-        val form = core.shown.value.form ?: return
+        val shown = core.shown.value
+        val form = shown.form?.withPendingSubtask(shown.newSubtaskText) ?: return
         when (val result = form.save(core.current(), core.now())) {
             is FormSave.Send -> {
                 core.close()

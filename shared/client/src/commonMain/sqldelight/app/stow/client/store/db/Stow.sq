@@ -145,6 +145,9 @@ SELECT json FROM occurrence;
 putOccurrence:
 INSERT OR REPLACE INTO occurrence (id, json) VALUES (?, ?);
 
+occurrenceById:
+SELECT json FROM occurrence WHERE id = ?;
+
 deleteOccurrence:
 DELETE FROM occurrence WHERE id = ?;
 

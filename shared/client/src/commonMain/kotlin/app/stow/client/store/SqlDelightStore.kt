@@ -115,6 +115,9 @@ class SqlDelightStore(
                 }
 
                 EntityKind.OCCURRENCE -> {
+                    queries.occurrenceById(tombstone.id).executeAsOneOrNull()?.let {
+                        subtasks.dropMarksOf(decode<OccurrenceDto>(it), keptBy = feed.occurrences)
+                    }
                     queries.deleteOccurrence(tombstone.id)
                 }
 

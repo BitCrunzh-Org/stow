@@ -173,5 +173,9 @@ fun SubtaskProgressBar(
                 .height(BAR_HEIGHT)
                 .testTag(SubtaskTags.progress(occurrenceId))
                 .semantics { contentDescription = label },
+        // AC-12: a plain thin bar, without Material 3's stop-indicator dot at the right end.
+        strokeCap = StrokeCap.Butt,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
     )
 }
