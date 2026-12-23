@@ -15,6 +15,7 @@ internal object ReminderIntents {
     const val EXTRA_NOTIFICATION = "notification"
     const val EXTRA_OCCURRENCE = "occurrence"
     const val EXTRA_TODAY = "today"
+    const val EXTRA_WEEK = "week"
     private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
     fun alarm(
@@ -49,6 +50,7 @@ internal object ReminderIntents {
         when (val tap = reminder.tap) {
             is ReminderTap.TaskSheet -> intent.putExtra(EXTRA_OCCURRENCE, tap.occurrenceId)
             ReminderTap.Today -> intent.putExtra(EXTRA_TODAY, true)
+            ReminderTap.Week -> intent.putExtra(EXTRA_WEEK, true)
         }
         return PendingIntent.getActivity(context, reminder.requestCode, intent, FLAGS)
     }

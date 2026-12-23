@@ -40,12 +40,25 @@ object ReminderChannels {
             )
         }
 
-    /** The channel [notification] rings on: Anchored daily care, the daily bundle, else the reminders channel. */
+    /**
+     * The channel [notification] rings on: the daily bundle and the morning note on "daily bundle and notes",
+     * the check-in questions on "questions", Anchored daily care on its own, else the reminders channel.
+     */
     fun of(
         notification: PlannedNotification,
         plan: ShownPlan?,
+    ): ReminderChannel =
+        when (notification.kind) {
+            NotificationKind.DAILY_BUNDLE, NotificationKind.MORNING_NOTE -> ReminderChannel.BUNDLE_AND_NOTES
+            NotificationKind.APPOINTMENT_QUESTION, NotificationKind.DAY_FEELING_QUESTION -> ReminderChannel.QUESTIONS
+            else -> taskChannel(notification, plan)
+        }
+
+    /** Anchored daily care on its own channel, every other task reminder on the reminders channel. */
+    private fun taskChannel(
+        notification: PlannedNotification,
+        plan: ShownPlan?,
     ): ReminderChannel {
-        if (notification.kind == NotificationKind.DAILY_BUNDLE) return ReminderChannel.BUNDLE_AND_NOTES
         val occurrence = plan?.occurrences?.firstOrNull { it.id == notification.occurrenceId }
         val task = occurrence?.let { found -> plan.tasks.firstOrNull { it.id == found.taskId } }
         val anchoredCare = task != null && task.anchored && task.type == TaskType.DAILY_CARE

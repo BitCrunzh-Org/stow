@@ -35,6 +35,10 @@ const val MAX_PLANNED_NOTIFICATIONS = 50
  * change with either. With [ReminderSettings.openTaskReminders] on, tasks
  * without a time also get one in a free slot of their day (AC-4a, see
  * [OpenTaskSlots]).
+ *
+ * The morning note and the check-in questions (AC-16, AC-17, AC-19; OQ-5)
+ * come on top of the [MAX_PLANNED_NOTIFICATIONS] task reminders, at the
+ * plan's follow-up level, in the same window (see [checkInNotifications]).
  */
 fun planReminders(
     plan: ShownPlan,
@@ -56,8 +60,9 @@ fun planReminders(
             rules.bundles(planned) +
             openTasks.notifications(planned, now)
     val end = now + REMINDER_WINDOW
-    return all
-        .filter { it.at > now && it.at < end }
-        .sortedWith(compareBy<PlannedNotification> { it.at }.thenBy { it.id })
-        .take(MAX_PLANNED_NOTIFICATIONS)
+    val order = compareBy<PlannedNotification> { it.at }.thenBy { it.id }
+    val inWindow = { notification: PlannedNotification -> notification.at > now && notification.at < end }
+    val reminders = all.filter(inWindow).sortedWith(order).take(MAX_PLANNED_NOTIFICATIONS)
+    val checkIns = checkInNotifications(plan, settings, zone, now, end).filter(inWindow)
+    return (reminders + checkIns).sortedWith(order)
 }

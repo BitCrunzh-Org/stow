@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
             ReminderTaps.requestOf(
                 intent.getStringExtra(ReminderIntents.EXTRA_OCCURRENCE),
                 intent.getBooleanExtra(ReminderIntents.EXTRA_TODAY, false),
+                intent.getBooleanExtra(ReminderIntents.EXTRA_WEEK, false),
             )
         request?.let { handleOpenRequest(it) }
     }
