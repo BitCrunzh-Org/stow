@@ -81,7 +81,10 @@ class LocalApplySubtasksTest {
 
     private fun ShownPlan.laundryMarks(date: LocalDate = MONDAY): Set<String> = subtasksDone("task-laundry", date)
 
-    private fun ShownPlan.laundryOccurrence(date: LocalDate) = occurrences.single { it.taskId == "task-laundry" && it.repeatDate == date }
+    private fun ShownPlan.laundryOccurrence(date: LocalDate): OccurrenceDto {
+        val laundry = occurrences.filter { it.taskId == "task-laundry" }
+        return laundry.single { it.repeatDate == date }
+    }
 
     private fun copyWith(vararg occurrences: OccurrenceDto): ServerCopy = copy.copy(occurrences = occurrences.toList())
 
