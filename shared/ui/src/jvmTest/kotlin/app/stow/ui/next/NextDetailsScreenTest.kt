@@ -70,6 +70,10 @@ class NextDetailsScreenTest {
             override fun undo() = Unit
 
             override fun undoGone() = Unit
+
+            override fun tickSubtask(subtaskId: String) = Unit
+
+            override fun answerDone(done: Boolean) = Unit
         }
 
     private fun text(resource: StringResource): String = runBlocking { getString(resource) }

@@ -63,6 +63,10 @@ class NextIconsScreenTest {
             override fun undo() = Unit
 
             override fun undoGone() = Unit
+
+            override fun tickSubtask(subtaskId: String) = Unit
+
+            override fun answerDone(done: Boolean) = Unit
         }
 
     /** Morning pills at 08:00 with the Mulberry "medicine" pictogram (words "Medicin", "tage medicin"). */

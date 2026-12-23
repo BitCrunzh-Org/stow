@@ -125,7 +125,7 @@ object NextFixtures {
  * [takeBack] takes any unsent action back (the push, T-21).
  */
 class FakeQueue(
-    private val copy: ServerCopy,
+    private var copy: ServerCopy,
     private val now: () -> Now,
 ) {
     private val unsent = mutableListOf<Action>()
@@ -158,6 +158,15 @@ class FakeQueue(
             shown.value = LocalApply.shownPlan(copy, unsent, now())
         }
         return canTakeBack
+    }
+
+    /**
+     * A sync pull (spec 006 AC-11): the server copy becomes [change] of it, for example a tick made by a helper
+     * or on another device; the unsent actions stay on top. Nothing is enqueued.
+     */
+    fun arrive(change: (ServerCopy) -> ServerCopy) {
+        copy = change(copy)
+        shown.value = LocalApply.shownPlan(copy, unsent, now())
     }
 
     /** Takes an unsent action back at once, held or not (a push not sent yet, AC-29); false when it is not queued. */
