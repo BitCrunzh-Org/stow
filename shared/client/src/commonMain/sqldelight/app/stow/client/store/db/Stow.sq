@@ -18,6 +18,26 @@ CREATE TABLE move (
     json TEXT NOT NULL
 );
 
+-- The subtask list of each task (spec 006 AC-1, AC-5), position 0 first;
+-- the server's `subtasks` shape without the account. The task's json row
+-- keeps no list: this table is the one place it lives.
+CREATE TABLE subtask (
+    task_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (task_id, id)
+);
+
+-- The done marks per occurrence (spec 006 AC-4): task, repeat date (ISO
+-- text) and subtask. A mark goes with its subtask, as on the server.
+CREATE TABLE subtask_done (
+    task_id TEXT NOT NULL,
+    repeat_date TEXT NOT NULL,
+    subtask_id TEXT NOT NULL,
+    PRIMARY KEY (task_id, repeat_date, subtask_id)
+);
+
 -- At most one row: the user's plan settings.
 CREATE TABLE plan_settings (
     id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
@@ -187,6 +207,38 @@ INSERT OR REPLACE INTO signal (kind, task_id, signal_date, json) VALUES (?, ?, ?
 
 deleteAllSignals:
 DELETE FROM signal;
+
+-- Subtasks and their done marks (spec 006)
+
+subtasksInOrder:
+SELECT task_id, id, title FROM subtask ORDER BY task_id, position;
+
+putSubtask:
+INSERT OR REPLACE INTO subtask (task_id, id, title, position) VALUES (?, ?, ?, ?);
+
+deleteSubtasksOf:
+DELETE FROM subtask WHERE task_id = ?;
+
+deleteAllSubtasks:
+DELETE FROM subtask;
+
+allSubtaskDone:
+SELECT task_id, repeat_date, subtask_id FROM subtask_done ORDER BY task_id, repeat_date, rowid;
+
+putSubtaskDone:
+INSERT OR REPLACE INTO subtask_done (task_id, repeat_date, subtask_id) VALUES (?, ?, ?);
+
+deleteSubtaskDoneOf:
+DELETE FROM subtask_done WHERE task_id = ? AND repeat_date = ?;
+
+-- A mark goes with its subtask: marks of subtasks no task has are dropped.
+deleteOrphanSubtaskDone:
+DELETE FROM subtask_done WHERE NOT EXISTS (
+    SELECT 1 FROM subtask WHERE subtask.task_id = subtask_done.task_id AND subtask.id = subtask_done.subtask_id
+);
+
+deleteAllSubtaskDone:
+DELETE FROM subtask_done;
 
 -- Sync state
 

@@ -23,7 +23,9 @@ enum class FeedKind { SNAPSHOT, CHANGES }
  * views use the defaults then (T-11). [reminderSettings] (spec 004 AC-3)
  * follow the same rule. [checkIns] are the answered and dismissed check-ins,
  * one per kind, task and day (spec 004 AC-20); [signals] the planner's
- * signals the feed sent (spec 004 AC-18).
+ * signals the feed sent (spec 004 AC-18). Each task carries its subtask list
+ * in order and each occurrence its done marks (spec 006 AC-4, AC-5); a mark
+ * goes with its subtask, so a stored list that drops one drops its marks.
  */
 data class ServerCopy(
     val tasks: List<TaskDto>,

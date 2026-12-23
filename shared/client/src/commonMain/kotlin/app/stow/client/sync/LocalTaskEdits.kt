@@ -36,8 +36,11 @@ internal fun ShownPlan.addTask(
 /**
  * Replaces the task, if the plan has it. Its occurrences from today on that
  * nothing has touched yet are made again from the edited task (as the server
- * does), keeping their ids; all others stay as they are. Without plan
- * settings nothing is made again.
+ * does), keeping their ids and subtask marks (ticks alone do not count as a
+ * touch); all others stay as they are. Without plan settings nothing is made
+ * again. Marks of subtasks the edited list no longer has are dropped on every
+ * occurrence (spec 006 AC-2); a list the domain refuses (two subtasks under
+ * one id) is not applied.
  */
 internal fun ShownPlan.editTask(
     task: TaskDto,
@@ -48,11 +51,13 @@ internal fun ShownPlan.editTask(
     val untouched =
         occurrences.filter {
             settings != null && it.taskId == task.id && it.repeatDate >= now.date &&
-                it == fresh(it.id, it.taskId, it.repeatDate, it.time)
+                it.copy(subtasksDone = emptyList()) == fresh(it.id, it.taskId, it.repeatDate, it.time)
         }
     val kept = copy(tasks = tasks.map { if (it.id == task.id) task else it }, occurrences = occurrences - untouched)
     val ids = untouched.associate { it.repeatDate to it.id }
-    return kept.copy(occurrences = kept.occurrences + kept.windowOf(domain, ids, now))
+    val marks = untouched.associate { it.repeatDate to it.subtasksDone }
+    val remade = kept.windowOf(domain, ids, now).map { it.copy(subtasksDone = marks[it.repeatDate].orEmpty()) }
+    return kept.copy(occurrences = kept.occurrences + remade).withMarksKeptFor(task)
 }
 
 /** Removes the task and its occurrences, if the plan has it. */

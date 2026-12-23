@@ -33,6 +33,9 @@ object ViewPrefs {
     /** The bottom bar is gone when only Next is left (AC-21). */
     fun showsBottomBar(settings: ViewSettingsDto?): Boolean = visibleViews(settings).size > 1
 
+    /** Whether Today and Week show the subtask progress bar: the app-wide switch, on by default (spec 006 AC-12). */
+    fun showsSubtaskProgress(settings: ViewSettingsDto?): Boolean = of(settings).subtaskProgress
+
     /** Sends the whole settings after [edit] (AC-35, AC-49); the queue fills in the client action id. */
     fun change(
         settings: ViewSettingsDto?,

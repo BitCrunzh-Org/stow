@@ -29,12 +29,14 @@ class SqlDelightStore(
     driver: SqlDriver,
 ) : LocalStore {
     private val queries: StowQueries = StowDatabase(driver).stowQueries
+    private val subtasks = SubtaskRows(queries)
 
     override suspend fun serverCopy(): ServerCopy =
         queries.transactionWithResult {
             ServerCopy(
-                tasks = queries.allTasks().executeAsList().map { decode<TaskDto>(it) },
-                occurrences = queries.allOccurrences().executeAsList().map { decode<OccurrenceDto>(it) },
+                tasks = subtasks.withLists(queries.allTasks().executeAsList().map { decode<TaskDto>(it) }),
+                occurrences =
+                    subtasks.withMarks(queries.allOccurrences().executeAsList().map { decode<OccurrenceDto>(it) }),
                 moves = queries.allMoves().executeAsList().map { decode<MoveDto>(it) },
                 settings = queries.planSettings().executeAsOneOrNull()?.let { decode<PlanSettingsDto>(it) },
                 viewSettings = queries.viewSettings().executeAsOneOrNull()?.let { decode<ViewSettingsDto>(it) },
@@ -60,19 +62,23 @@ class SqlDelightStore(
     ) {
         queries.transaction {
             if (kind == FeedKind.SNAPSHOT) deleteServerCopy()
-            feed.tasks.forEach { queries.putTask(it.id, StowJson.encodeToString(it)) }
-            feed.occurrences.forEach { queries.putOccurrence(it.id, StowJson.encodeToString(it)) }
+            feed.tasks.forEach { queries.putTask(it.id, StowJson.encodeToString(subtasks.putListOf(it))) }
+            feed.occurrences.forEach { queries.putOccurrence(it.id, StowJson.encodeToString(subtasks.putMarksOf(it))) }
             feed.moves.forEach { queries.putMove(it.id, StowJson.encodeToString(it)) }
             feed.settings?.let { queries.putPlanSettings(StowJson.encodeToString(it)) }
             feed.viewSettings?.let { queries.putViewSettings(StowJson.encodeToString(it)) }
             putReminderData(feed)
             if (kind == FeedKind.CHANGES) applyTombstones(feed)
+            subtasks.dropOrphanMarks()
             queries.deleteAllApplied()
             queries.setPulled(feed.cursor, pulledAt.toString())
         }
     }
 
-    /** Deletes the whole server copy, but not the sync state, queue, notices or snoozes. */
+    /**
+     * Deletes the whole server copy (subtask lists and marks too), but not the
+     * sync state, queue, notices or snoozes.
+     */
     private fun deleteServerCopy() {
         queries.deleteAllTasks()
         queries.deleteAllOccurrences()
@@ -82,6 +88,7 @@ class SqlDelightStore(
         queries.deleteReminderSettings()
         queries.deleteAllCheckIns()
         queries.deleteAllSignals()
+        subtasks.deleteAll()
     }
 
     /**
@@ -102,15 +109,24 @@ class SqlDelightStore(
     private fun applyTombstones(feed: ChangeFeed) {
         feed.tombstones.forEach { tombstone ->
             when (tombstone.kind) {
-                EntityKind.TASK -> queries.deleteTask(tombstone.id)
+                EntityKind.TASK -> {
+                    queries.deleteTask(tombstone.id)
+                    subtasks.deleteListOf(tombstone.id)
+                }
 
-                EntityKind.OCCURRENCE -> queries.deleteOccurrence(tombstone.id)
+                EntityKind.OCCURRENCE -> {
+                    queries.deleteOccurrence(tombstone.id)
+                }
 
                 // Move ids are numbers sent as text; one that is not a number names nothing stored.
-                EntityKind.MOVE -> tombstone.id.toLongOrNull()?.let { queries.deleteMove(it) }
+                EntityKind.MOVE -> {
+                    tombstone.id.toLongOrNull()?.let { queries.deleteMove(it) }
+                }
 
                 // Always the plan settings: view settings are never deleted, so they get no tombstone (T-36).
-                EntityKind.SETTINGS -> queries.deletePlanSettings()
+                EntityKind.SETTINGS -> {
+                    queries.deletePlanSettings()
+                }
             }
         }
     }

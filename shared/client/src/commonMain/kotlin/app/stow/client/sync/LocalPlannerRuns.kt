@@ -72,7 +72,7 @@ private fun ShownPlan.load(now: Now): Loaded? {
 
 /**
  * The plan with the planner's [after] (in the order of [loaded]) in place of
- * the planned occurrences, ids kept. The Anchored guard (AC-18): an
+ * the planned occurrences, ids and subtask marks kept. The Anchored guard (AC-18): an
  * occurrence of an Anchored task keeps its day and time whatever it is given.
  */
 private fun ShownPlan.withPlanned(
@@ -84,7 +84,8 @@ private fun ShownPlan.withPlanned(
         val before = updated[index]
         val given = after[position]
         val kept = if (given.taskId in loaded.anchored) given.copy(date = before.date, time = before.time) else given
-        updated[index] = kept.toDto(before.id, before.repeatDate)
+        // The marks are kept by repeat date, which a move does not change (spec 006 AC-4).
+        updated[index] = kept.toDto(before.id, before.repeatDate).copy(subtasksDone = before.subtasksDone)
     }
     return copy(occurrences = updated)
 }
