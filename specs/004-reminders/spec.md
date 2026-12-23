@@ -160,7 +160,7 @@ Stow on his own phones for a day without opening the app to be reminded.
   settings) if refused. Notification permission (Android 13+) is asked the
   first time a reminder is due to be scheduled, with an explanation first.
   *(Views "Getting through Focus modes", "Sound"; ADR-0008)*
-- **AC-11** iPhone: the same with UNUserNotificationCenter; Anchored daily
+- **AC-11** *(postponed, ADR-0017)* iPhone: the same with UNUserNotificationCenter; Anchored daily
   care uses the time-sensitive interruption level when the user allowed
   it; categories carry Done and Postpone. *(macOS; ADR-0008)*
 - **AC-12** Sound follows the setting on both platforms (default, vibrate

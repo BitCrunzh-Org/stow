@@ -77,7 +77,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       15–30 minutes) that reschedules reminders; iOS background refresh
       hook. *(AC-21)* — needs ADR-0015 accepted — runs in: CI (Android),
       macOS (iOS)
-- [ ] **T-15 iOS scheduler** — `IosReminderScheduler`, categories,
+- [ ] **T-15 iOS scheduler** — *postponed (ADR-0017)* — — `IosReminderScheduler`, categories,
       time-sensitive level, background refresh. *(AC-11 … AC-15)* — needs
       slice 003 T-18 — runs in: macOS
 

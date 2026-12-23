@@ -28,7 +28,7 @@ What the app must do is defined in [`specs/000-product/`](../specs/000-product/)
 | Part | What it is | Decision |
 | --- | --- | --- |
 | Language | Kotlin 2.5 everywhere except the thin Apple Watch UI | [ADR-0002](adr/0002-kotlin-multiplatform.md) |
-| User app | Compose Multiplatform app for iPhone and Android, sharing UI and logic | [ADR-0003](adr/0003-compose-multiplatform-user-app.md) |
+| User app | Compose Multiplatform app for iPhone and Android, sharing UI and logic; first trial on Android only ([ADR-0017](adr/0017-iphone-postponed.md), Proposed) | [ADR-0003](adr/0003-compose-multiplatform-user-app.md) |
 | Helper app | Compose Multiplatform for Web (Kotlin/Wasm), reusing the user screens | [ADR-0004](adr/0004-helper-web-app.md) |
 | Backend | Ktor server on the JVM, MariaDB, Exposed, Flyway, db-scheduler | [ADR-0005](adr/0005-backend.md) |
 | Planner | Pure, deterministic Kotlin module in common code; the server decides | [ADR-0006](adr/0006-shared-planner.md) |
