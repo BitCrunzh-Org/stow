@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spike_heading">Prøveside med eksempeldata</string>
+    <string name="spike_add_task">Tilføj opgave</string>
+</resources>

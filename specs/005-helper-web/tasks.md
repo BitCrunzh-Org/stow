@@ -8,7 +8,7 @@ connect two accounts on his own server.
 
 ### Foundation
 
-- [ ] **T-1 Spike: Compose in the browser** — `apps/helper-web` with one real
+- [x] **T-1 Spike: Compose in the browser** — `apps/helper-web` with one real
       screen and sample data, `spike.md` with the findings and screenshots.
       *(AC-1)* — runs in: CI, manual (Safari, screen reader)
 - [ ] **T-2 Permissions in the domain** — `Permission`, presets,

@@ -40,6 +40,7 @@ include(":shared:api")
 include(":shared:client")
 include(":shared:ui")
 include(":server")
+include(":apps:helper-web")
 
 // The Android build switch (ADR-0014 decision 2): `apps/android` is included
 // only where it is on. Settings scripts cannot call build-logic, so this repeats
