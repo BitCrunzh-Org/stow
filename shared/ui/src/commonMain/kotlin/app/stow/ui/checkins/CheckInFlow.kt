@@ -74,11 +74,15 @@ class CheckInFlow(
         shown.update { it.copy(cards = cards) }
     }
 
-    /** One answer to [card]; Let it go on a one-off task first asks for confirmation. */
+    /**
+     * One answer to [card]; Let it go on a one-off task first asks for confirmation. A card that is no longer
+     * shown (a quick second tap) is ignored, so a question is answered once (AC-17, AC-18, AC-20).
+     */
     suspend fun answer(
         card: CheckInCard,
         answer: CheckInAnswer,
     ) {
+        if (card !in shown.value.cards) return
         val question = card.question
         val task = question.taskId?.let { plan.value?.task(it) }
         if (answer == CheckInAnswer.LET_GO && task != null && task.repeat == RepeatRuleDto.None) {
@@ -86,6 +90,16 @@ class CheckInFlow(
             return
         }
         record(question, answer)
+        follow(question, answer, task)
+        refresh()
+    }
+
+    /** What [answer] to [question] on [task] does after it is recorded. */
+    private suspend fun follow(
+        question: CheckInQuestion,
+        answer: CheckInAnswer,
+        task: TaskDto?,
+    ) {
         val occurrence = question.occurrenceId?.let { id -> plan.value?.occurrences?.firstOrNull { it.id == id } }
         when (answer) {
             CheckInAnswer.YES -> occurrence?.let { enqueue(Action.MarkDone("", it.taskId, it.repeatDate)) }
@@ -94,7 +108,6 @@ class CheckInFlow(
             CheckInAnswer.LET_GO -> occurrence?.let { enqueue(Action.MarkSkipped("", it.taskId, it.repeatDate)) }
             else -> Unit
         }
-        refresh()
     }
 
     /** Closes [card] without an answer; the dismissal is kept so it is not asked again (AC-20). */

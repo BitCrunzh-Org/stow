@@ -33,6 +33,18 @@ internal class SubtaskRows(
         return occurrence.copy(subtasksDone = emptyList())
     }
 
+    /**
+     * Deletes the marks of a deleted [occurrence] (spec 006 AC-5), unless one of [keptBy] (the same feed's
+     * occurrences) has its task and repeat date: then the marks are that occurrence's.
+     */
+    fun dropMarksOf(
+        occurrence: OccurrenceDto,
+        keptBy: List<OccurrenceDto>,
+    ) {
+        if (keptBy.any { it.taskId == occurrence.taskId && it.repeatDate == occurrence.repeatDate }) return
+        queries.deleteSubtaskDoneOf(occurrence.taskId, occurrence.repeatDate.toString())
+    }
+
     /** Deletes the list of a deleted task; its marks go with [dropOrphanMarks]. */
     fun deleteListOf(taskId: String) {
         queries.deleteSubtasksOf(taskId)

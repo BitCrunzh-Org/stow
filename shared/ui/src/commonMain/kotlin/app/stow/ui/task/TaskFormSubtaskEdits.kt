@@ -33,11 +33,9 @@ internal class SubtaskEdits(
 
     override fun addSubtask() {
         val form = core.shown.value.form ?: return
-        val title =
-            core.shown.value.newSubtaskText
-                .trim()
-        if (!fits(title) || form.subtasks.size >= Subtask.MAX_PER_TASK) return
-        core.update(form.copy(subtasks = form.subtasks + SubtaskDto(freshId(form), title)))
+        val added = form.withPendingSubtask(core.shown.value.newSubtaskText)
+        if (added === form) return
+        core.update(added)
         core.shown.value = core.shown.value.copy(newSubtaskText = "")
     }
 
@@ -55,11 +53,21 @@ internal class SubtaskEdits(
         val form = core.shown.value.form ?: return
         if (form.subtasks.any { it.id == id }) core.update(form.copy(subtasks = form.subtasks.filter { it.id != id }))
     }
-
-    private fun fits(title: String): Boolean = title.length in 1..Subtask.MAX_TITLE_LENGTH
-
-    /** A random id no subtask of [form] has. */
-    @OptIn(ExperimentalUuidApi::class)
-    private fun freshId(form: TaskForm): String =
-        generateSequence { Uuid.random().toString() }.first { id -> form.subtasks.none { it.id == id } }
 }
+
+/**
+ * This form with [text], trimmed, added as its last subtask with a fresh id; this same form when [text] is not
+ * a valid subtask title or the task already has the most subtasks (spec 006 AC-1, AC-8).
+ */
+internal fun TaskForm.withPendingSubtask(text: String): TaskForm {
+    val title = text.trim()
+    if (!fits(title) || subtasks.size >= Subtask.MAX_PER_TASK) return this
+    return copy(subtasks = subtasks + SubtaskDto(freshId(this), title))
+}
+
+private fun fits(title: String): Boolean = title.length in 1..Subtask.MAX_TITLE_LENGTH
+
+/** A random id no subtask of [form] has. */
+@OptIn(ExperimentalUuidApi::class)
+private fun freshId(form: TaskForm): String =
+    generateSequence { Uuid.random().toString() }.first { id -> form.subtasks.none { it.id == id } }
