@@ -1,0 +1,190 @@
+package app.stow.server.helper
+
+import app.stow.api.MoveDto
+import app.stow.api.MoveReasonDto
+import app.stow.api.OccurrenceDto
+import app.stow.api.PauseDto
+import app.stow.api.TaskDto
+import app.stow.api.ViewSettingsDto
+import app.stow.api.helper.DayLevelDto
+import app.stow.api.helper.HelperBusyDto
+import app.stow.api.helper.HelperDayDto
+import app.stow.api.helper.HelperMoveDto
+import app.stow.api.helper.HelperMoveReasonDto
+import app.stow.api.helper.HelperMoveReasonKind
+import app.stow.api.helper.HelperOccurrenceDto
+import app.stow.api.helper.HelperPlan
+import app.stow.api.helper.HelperTaskDto
+import app.stow.api.helper.HelperWaitingDto
+import app.stow.domain.BusyBlock
+import app.stow.domain.OccurrenceStatus
+import app.stow.domain.forHelper
+import app.stow.domain.helper.Permission
+import app.stow.planner.LoadLevel
+import app.stow.planner.PlanInput
+import app.stow.planner.Planner
+import app.stow.server.actions.LoadedPlan
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+
+/** A user's whole plan as stored, private tasks included. Only for [HelperSerializer]. */
+internal class StoredForHelper(
+    val today: LocalDate,
+    val tasks: List<TaskDto>,
+    /** Null before the user has plan settings. */
+    val plan: LoadedPlan?,
+    val moves: List<MoveDto>,
+    val viewSettings: ViewSettingsDto,
+)
+
+/**
+ * The one serializer for plan data that goes to a helper (spec 005 AC-17;
+ * design §8.2). Everything is chosen from the tasks that are shared now, so
+ * what belongs to a private task, or to a task that is gone, is left out
+ * without having to be recognised. Of private tasks only their share of each
+ * day's load is in the answer (AC-18).
+ */
+internal object HelperSerializer {
+    fun serialize(
+        stored: StoredForHelper,
+        permissions: Set<Permission>,
+    ): HelperPlan {
+        val shared = stored.tasks.filterNot { it.private }.sortedBy { it.id }
+        val sharedIds = shared.map { it.id }.toSet()
+        val days = stored.plan?.let { daysOf(it.input) }.orEmpty()
+        val dates = days.map { it.date }.toSet()
+        val (waiting, others) =
+            stored.plan
+                ?.occurrences
+                .orEmpty()
+                .filter { it.taskId in sharedIds }
+                .partition { it.status == OccurrenceStatus.WAITING }
+        val seesHistory = Permission.SEE_HISTORY in permissions
+        return HelperPlan(
+            today = stored.today,
+            permissions = permissions.sorted(),
+            tasks = shared.map { it.toHelper() },
+            occurrences = others.filter { it.date in dates }.map { it.toHelper() },
+            days = days,
+            busy =
+                stored.plan
+                    ?.input
+                    ?.busy
+                    .orEmpty()
+                    .map { forHelper(it).toHelper() },
+            waiting = if (seesHistory) waiting.map { it.toHelperWaiting() } else null,
+            moves =
+                if (seesHistory) {
+                    stored.moves.filter { it.taskId in sharedIds }.map { it.toHelper(sharedIds) }
+                } else {
+                    null
+                },
+            viewSettings = stored.viewSettings,
+        )
+    }
+
+    /** Each day from today to the look-ahead limit, its load counted with private tasks. */
+    private fun daysOf(input: PlanInput): List<HelperDayDto> =
+        (0..input.settings.lookAheadDays).map { offset ->
+            val date = input.now.date.plus(offset, DateTimeUnit.DAY)
+            val share = Planner.dayShare(input, date)
+            val limit = input.limits.on(date.dayOfWeek)
+            HelperDayDto(
+                date = date,
+                energy = share.load.energy,
+                energyLimit = limit.energy,
+                privateEnergy = share.privateEnergy,
+                tasks = share.load.count,
+                taskLimit = limit.tasks,
+                privateTasks = share.privateCount,
+                level =
+                    when (share.load.level) {
+                        LoadLevel.ROOM_LEFT -> DayLevelDto.ROOM_LEFT
+                        LoadLevel.FULL -> DayLevelDto.FULL
+                        LoadLevel.OVER -> DayLevelDto.OVER
+                    },
+            )
+        }
+}
+
+private fun TaskDto.toHelper(): HelperTaskDto =
+    HelperTaskDto(
+        id = id,
+        title = title,
+        date = date,
+        type = type,
+        timeMode = timeMode,
+        time = time,
+        preferredTime = preferredTime,
+        durationMinutes = durationMinutes,
+        anchored = anchored,
+        priority = priority,
+        energy = energy,
+        restAfterMinutes = restAfterMinutes,
+        repeat = repeat,
+        cancelNearNextRepeat = cancelNearNextRepeat,
+        doneBy = doneBy,
+        autoMoveOff = autoMoveOff,
+        alertHelperAfterMinutes = alertHelperAfterMinutes,
+        ifNotDone = ifNotDone,
+        note = note,
+        remindBefore = remindBefore,
+        ownReminder = ownReminder,
+        pictogram = pictogram,
+    )
+
+private fun OccurrenceDto.toHelper(): HelperOccurrenceDto =
+    HelperOccurrenceDto(
+        taskId = taskId,
+        repeatDate = repeatDate,
+        date = date,
+        time = time,
+        status = status,
+        moved = moveCount > 0,
+        notMoved = notMoved,
+        overrides = overrides,
+    )
+
+private fun OccurrenceDto.toHelperWaiting(): HelperWaitingDto =
+    HelperWaitingDto(taskId = taskId, repeatDate = repeatDate, waitingSince = waitingSince, overrides = overrides)
+
+private fun BusyBlock.toHelper(): HelperBusyDto =
+    HelperBusyDto(
+        days = days.sorted(),
+        start = start,
+        end = end,
+        energy = energy,
+        restAfterMinutes = restAfter.inWholeMinutes.toInt(),
+        pauses = pauses.map { PauseDto(it.start, it.endInclusive) },
+        title = title,
+    )
+
+private fun MoveDto.toHelper(sharedIds: Set<String>): HelperMoveDto =
+    HelperMoveDto(
+        id = id,
+        taskId = taskId,
+        fromDate = fromDate,
+        fromTime = fromTime,
+        to = to,
+        reason = reason.toHelper(sharedIds),
+        actor = actor,
+        madeAt = madeAt,
+    )
+
+/** The reason, naming the task that got the room only when it is among [sharedIds]. */
+private fun MoveReasonDto.toHelper(sharedIds: Set<String>): HelperMoveReasonDto =
+    when (this) {
+        MoveReasonDto.Automatic -> HelperMoveReasonDto(HelperMoveReasonKind.AUTOMATIC)
+        MoveReasonDto.Push -> HelperMoveReasonDto(HelperMoveReasonKind.PUSH)
+        MoveReasonDto.ByHand -> HelperMoveReasonDto(HelperMoveReasonKind.BY_HAND)
+        MoveReasonDto.Undo -> HelperMoveReasonDto(HelperMoveReasonKind.UNDO)
+        MoveReasonDto.NextRepeatArrived -> HelperMoveReasonDto(HelperMoveReasonKind.NEXT_REPEAT_ARRIVED)
+        MoveReasonDto.DoneByPassed -> HelperMoveReasonDto(HelperMoveReasonKind.DONE_BY_PASSED)
+        is MoveReasonDto.NearNextRepeat -> HelperMoveReasonDto(HelperMoveReasonKind.NEAR_NEXT_REPEAT, nextDate)
+        MoveReasonDto.Postponed -> HelperMoveReasonDto(HelperMoveReasonKind.POSTPONED)
+        is MoveReasonDto.MadeRoomFor -> madeRoomFor(taskId.takeIf { it in sharedIds })
+    }
+
+private fun madeRoomFor(sharedTaskId: String?): HelperMoveReasonDto =
+    HelperMoveReasonDto(HelperMoveReasonKind.MADE_ROOM_FOR, taskId = sharedTaskId)

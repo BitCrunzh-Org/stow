@@ -12,6 +12,9 @@ import app.stow.server.auth.stowSession
 import app.stow.server.config.ServerConfig
 import app.stow.server.db.Db
 import app.stow.server.db.Migrations
+import app.stow.server.helper.HelperConnections
+import app.stow.server.helper.HelperPlans
+import app.stow.server.helper.helperGate
 import app.stow.server.jobs.ReplanJobs
 import app.stow.server.logging.RequestLog
 import app.stow.server.mail.Mailer
@@ -22,6 +25,7 @@ import app.stow.server.routes.authLinkRoute
 import app.stow.server.routes.authSessionRoutes
 import app.stow.server.routes.changesRoute
 import app.stow.server.routes.healthRoute
+import app.stow.server.routes.helperPlanRoute
 import app.stow.server.routes.meRoutes
 import app.stow.server.routes.planReadRoutes
 import app.stow.server.routes.signInLinkFilesRoutes
@@ -109,6 +113,8 @@ fun Application.module(
         val actions = ActionService(db.database, accounts, tasks, AppliedActionStore(), clock, jobs::schedule)
         val feed = ChangeFeedService(db.database, tasks)
         val reads = PlanReads(db.database, tasks, clock)
+        val connections = HelperConnections(db.database, clock)
+        val helperPlans = HelperPlans(db.database, tasks, clock)
 
         // Every /api route goes in here, so none can be reached without a session (AC-13).
         authenticate(SESSION_AUTH) {
@@ -117,6 +123,12 @@ fun Application.module(
                 actionsRoute(actions)
                 changesRoute(feed)
                 planReadRoutes(reads)
+                // Every route to a user's plan for their helper goes behind this gate (spec 005 AC-10).
+                route("/helper") {
+                    helperGate(connections::ofHelper, helperPlans::timeZoneOf, clock) {
+                        helperPlanRoute(helperPlans)
+                    }
+                }
             }
         }
     }

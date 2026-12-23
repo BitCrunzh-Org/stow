@@ -23,7 +23,7 @@ connect two accounts on his own server.
 - [x] **T-3 Connections on the server** — connection, invitation and request
       tables, stores, tokens and code. *(AC-6, AC-7, AC-9)* — runs in:
       sandbox (with a DB), CI
-- [ ] **T-4 Helper plan and the one serializer** — `HelperPlan`, `DayShare`,
+- [x] **T-4 Helper plan and the one serializer** — `HelperPlan`, `DayShare`,
       the route gate, `GET /api/helper/plan`, the private marker test.
       *(AC-17 … AC-20, AC-45)* — runs in: sandbox (with a DB), CI
 

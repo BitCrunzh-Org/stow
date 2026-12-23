@@ -1,0 +1,93 @@
+package app.stow.server.helper
+
+import app.stow.api.ResultResponse
+import app.stow.api.helper.PausedResponse
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.application.install
+import io.ktor.server.application.isHandled
+import io.ktor.server.auth.AuthenticationChecked
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.RouteSelector
+import io.ktor.server.routing.RouteSelectorEvaluation
+import io.ktor.server.routing.RoutingResolveContext
+import io.ktor.util.AttributeKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import java.time.Clock
+import app.stow.server.auth.accountId as signedInAccountId
+
+private val connectionKey = AttributeKey<HelperConnection>("stow.helper.connection")
+private val notConnected = ResultResponse(ResultResponse.NOT_CONNECTED)
+
+/**
+ * The connection [helperGate] let this request through with. Handlers take the
+ * user's account id from here and nowhere else; on a route outside the gate it
+ * fails.
+ */
+val ApplicationCall.helperConnection: HelperConnection
+    get() = checkNotNull(attributes.getOrNull(connectionKey)) { "Route is not inside helperGate" }
+
+/**
+ * The one gate in front of the routes to a user's plan for their helper (plan
+ * 005 "One gate"; spec 005 AC-10, AC-15, AC-16). It must be inside
+ * `authenticate(SESSION_AUTH)`.
+ *
+ * It looks up the connection of the signed-in helper with [connectionOf] for
+ * every request, so a change by the user takes effect at once. The routes in
+ * [build] run only with a connection that is settled and not paused, and find
+ * it in [helperConnection]. Which permission a route needs is its own check.
+ *
+ * Refusals are `403`: `not_connected`, the same whether there never was a
+ * connection, it waits for the user or it has ended, or `paused` with the day
+ * the pause ends in the user's time zone ([zoneOf]).
+ */
+fun Route.helperGate(
+    connectionOf: (helperId: Long) -> HelperConnection?,
+    zoneOf: (userId: Long) -> TimeZone,
+    clock: Clock,
+    build: Route.() -> Unit,
+): Route {
+    val gate =
+        createRouteScopedPlugin("StowHelperGate") {
+            on(AuthenticationChecked) { call ->
+                // Already answered: the request has no valid session.
+                if (call.isHandled) return@on
+                val connection = withContext(Dispatchers.IO) { connectionOf(call.signedInAccountId) }
+                val pausedUntil = connection?.access?.pausedUntil
+                when {
+                    connection == null || connection.waiting -> {
+                        call.respond(HttpStatusCode.Forbidden, notConnected)
+                    }
+
+                    pausedUntil != null && clock.now() < pausedUntil -> {
+                        val zone = withContext(Dispatchers.IO) { zoneOf(connection.userId) }
+                        val until = pausedUntil.toLocalDateTime(zone).date
+                        call.respond(HttpStatusCode.Forbidden, PausedResponse(PausedResponse.PAUSED, until))
+                    }
+
+                    else -> {
+                        call.attributes.put(connectionKey, connection)
+                    }
+                }
+            }
+        }
+    return createChild(HelperGateSelector).apply {
+        install(gate)
+        build()
+    }
+}
+
+/** Matches every request without using up any of its path, so the gate covers only the routes inside it. */
+private object HelperGateSelector : RouteSelector() {
+    override suspend fun evaluate(
+        context: RoutingResolveContext,
+        segmentIndex: Int,
+    ): RouteSelectorEvaluation = RouteSelectorEvaluation.Transparent
+
+    override fun toString(): String = "(helper gate)"
+}
