@@ -2,6 +2,7 @@ package app.stow.server.db
 
 import app.stow.server.config.ServerConfig
 import app.stow.server.module
+import app.stow.server.testing.SessionTestSupport
 import app.stow.server.testing.TestDatabase
 import app.stow.server.testing.TestEnv
 import io.kotest.assertions.withClue
@@ -63,6 +64,10 @@ class MigrationsTest {
                 "subtasks",
                 "subtask_done",
                 "subtask_history",
+                // Slice 005 T-3 (spec 005 AC-6 to AC-9): invitations, connections and requests for permissions.
+                "helper_connections",
+                "helper_invitations",
+                "helper_requests",
             )
 
         const val FLYWAY_HISTORY_TABLE = "flyway_schema_history"
@@ -216,6 +221,21 @@ class MigrationsTest {
             }
         scripts shouldContain ("9" to "V9__open_task_reminders.sql")
         tableNames() shouldContain "reminder_settings"
+    }
+
+    @Test
+    fun `AC-6 migration V12 creates the helper tables and none of them has room for an email`() {
+        migrate()
+
+        val scripts = query("SELECT script FROM `$FLYWAY_HISTORY_TABLE` WHERE version = '12'") { it.getString(1) }
+        scripts.single() shouldStartWith "V12__helper"
+        listOf("helper_connections", "helper_invitations", "helper_requests").forEach { table ->
+            val columns = SessionTestSupport.columnsOf(table)
+            withClue("$table $columns") {
+                columns.shouldNotBeEmpty()
+                columns.filter { "email" in it.lowercase() }.shouldBeEmpty()
+            }
+        }
     }
 
     // --- Reading the schema from information_schema --------------------------------------------

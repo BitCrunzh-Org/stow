@@ -36,6 +36,9 @@ object Tables {
             Subtasks,
             SubtaskDone,
             SubtaskHistory,
+            HelperInvitationsTable,
+            HelperConnectionsTable,
+            HelperRequestsTable,
         )
 }
 
@@ -53,6 +56,7 @@ private const val LENGTH_24 = 24
 private const val LENGTH_32 = 32
 private const val LENGTH_40 = 40
 private const val SUBTASK_TITLE_LENGTH = 80
+private const val PERMISSIONS_LENGTH = 255
 
 /**
  * A point in time in a UTC `DATETIME(6)` column. Stored as its UTC wall time,
@@ -286,5 +290,43 @@ object SubtaskHistory : Table("subtask_history") {
     val actor = code("actor", LENGTH_16)
     val repeatDate = date("repeat_date").nullable()
     val madeAt = utcInstant("made_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** The one invitation of a user that can still be used (V12, spec 005 AC-6, AC-7); hashes only. */
+object HelperInvitationsTable : Table("helper_invitations") {
+    val id = long("id").autoIncrement()
+    val accountId = long("account_id")
+    val tokenHash = binary("token_hash", HASH_LENGTH)
+    val codeHash = binary("code_hash", HASH_LENGTH)
+    val permissions = code("permissions", PERMISSIONS_LENGTH)
+    val wrongCodes = integer("wrong_codes")
+
+    /** The helper who typed the right code; the invitation is then for them only. */
+    val helperId = long("helper_id").nullable()
+    val createdAt = utcInstant("created_at")
+    val expiresAt = utcInstant("expires_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** The connection between a user and their helper, at most one for each of them (V12, spec 005 AC-9). */
+object HelperConnectionsTable : Table("helper_connections") {
+    val id = long("id").autoIncrement()
+    val accountId = long("account_id")
+    val helperId = long("helper_id")
+
+    /** While [waiting], only what was offered: it gives no access yet. */
+    val permissions = code("permissions", PERMISSIONS_LENGTH)
+    val waiting = bool("waiting")
+    val createdAt = utcInstant("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** The permissions a helper has asked for and the user has not answered (V12, spec 005 AC-8). */
+object HelperRequestsTable : Table("helper_requests") {
+    val id = long("id").autoIncrement()
+    val connectionId = long("connection_id")
+    val permissions = code("permissions", PERMISSIONS_LENGTH)
+    val createdAt = utcInstant("created_at")
     override val primaryKey = PrimaryKey(id)
 }
