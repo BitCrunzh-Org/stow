@@ -57,7 +57,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The add and edit sheet (AC-36, AC-37 Edit, AC-48): nothing while no sheet is open, the Edit question while
- * it asks, else the form, with the unanchor question over it while that is asked.
+ * it asks, else the form, with the unanchor question over it while that is asked. What is shown has the
+ * keyboard, and Escape closes it (spec 005 AC-44).
  */
 @Composable
 fun TaskFormScreen(
@@ -67,13 +68,15 @@ fun TaskFormScreen(
     val form = state.form
     when {
         state.askScopeFor != null -> {
-            ScopeQuestion(actions)
+            KeyboardStaysIn(actions::close) { ScopeQuestion(actions) }
         }
 
         form != null -> {
-            Box(Modifier.fillMaxSize()) {
+            KeyboardStaysIn(actions::close, covered = state.askUnanchor != null) {
                 FormSheet(state, form, actions)
-                state.askUnanchor?.let { UnanchorQuestion(it, actions) }
+                state.askUnanchor?.let { ask ->
+                    KeyboardStaysIn(actions::close) { UnanchorQuestion(ask, actions) }
+                }
             }
         }
     }

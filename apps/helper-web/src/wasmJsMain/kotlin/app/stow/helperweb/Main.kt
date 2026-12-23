@@ -14,6 +14,6 @@ fun main() {
         viewportContainerId = "stow",
         configure = { fontFallbackUrl = null },
     ) {
-        StowTheme { SpikeScreen() }
+        StowTheme { FocusVoice { SpikeScreen() } }
     }
 }
