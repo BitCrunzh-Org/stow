@@ -9,6 +9,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 private const val MAX_BODY_BYTES = 2_048L
 
@@ -24,6 +25,9 @@ internal suspend fun readJsonObject(call: ApplicationCall): JsonObject? {
 
 /** The text of the string field [key], or null when it is missing or not a string. */
 internal fun JsonObject.string(key: String): String? = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/** Whether the field [key] is true; false when it is missing or something else. */
+internal fun JsonObject.flag(key: String): Boolean = (get(key) as? JsonPrimitive)?.booleanOrNull == true
 
 /**
  * The body as UTF-8 text, or null when it is over [maxBytes].

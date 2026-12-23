@@ -4,6 +4,7 @@ import app.stow.api.StowJson
 import app.stow.server.actions.ActionService
 import app.stow.server.actions.PlanReads
 import app.stow.server.auth.LinkRateLimiter
+import app.stow.server.auth.OriginCheck
 import app.stow.server.auth.SESSION_AUTH
 import app.stow.server.auth.SessionStore
 import app.stow.server.auth.SignIn
@@ -17,11 +18,13 @@ import app.stow.server.logging.RequestLog
 import app.stow.server.mail.Mailer
 import app.stow.server.mail.SignInMail
 import app.stow.server.mail.SmtpMailer
+import app.stow.server.routes.HelperWebFiles
 import app.stow.server.routes.actionsRoute
 import app.stow.server.routes.authLinkRoute
 import app.stow.server.routes.authSessionRoutes
 import app.stow.server.routes.changesRoute
 import app.stow.server.routes.healthRoute
+import app.stow.server.routes.helperWebRoutes
 import app.stow.server.routes.meRoutes
 import app.stow.server.routes.planReadRoutes
 import app.stow.server.routes.signInLinkFilesRoutes
@@ -90,7 +93,8 @@ fun Application.module(
 
     val links = SignInLinks(db.database, clock)
     val sessions = SessionStore(db.database, clock)
-    install(Authentication) { stowSession(sessions) }
+    val origins = OriginCheck(config.publicOrigin)
+    install(Authentication) { stowSession(sessions, origins) }
 
     routing {
         healthRoute(db)
@@ -101,8 +105,9 @@ fun Application.module(
             mailer = mailer,
             mail = SignInMail.load(),
         )
-        authSessionRoutes(SignIn(db.database, links, sessions, clock), sessions)
+        authSessionRoutes(SignIn(db.database, links, sessions, clock), sessions, origins)
         signInLinkFilesRoutes(config)
+        config.helperWebDir?.let { helperWebRoutes(HelperWebFiles.load(it)) }
 
         val accounts = AccountStore(db.database)
         val tasks = TaskStore(db.database)

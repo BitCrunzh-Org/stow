@@ -41,7 +41,9 @@ private val log = LoggerFactory.getLogger("app.stow.server.routes.AuthLinkRoute"
  *
  * Neither the address nor the token is ever logged.
  *
- * The link is `<publicBaseUrl>/sign-in?token=<token>`.
+ * The link is `<publicBaseUrl>/sign-in?token=<token>`, or with `"web": true`
+ * `<publicBaseUrl>/helper#token=<token>`: browsers send nothing after `#` to
+ * servers or in `Referer` (slice 005 AC-4, AC-5).
  */
 fun Route.authLinkRoute(
     publicBaseUrl: String,
@@ -50,9 +52,12 @@ fun Route.authLinkRoute(
     mailer: Mailer,
     mail: SignInMail,
 ) {
-    val linkBase = publicBaseUrl.trimEnd('/') + Routes.SIGN_IN + "?token="
+    val phoneLinkBase = publicBaseUrl.trimEnd('/') + Routes.SIGN_IN + "?token="
+    val webLinkBase = publicBaseUrl.trimEnd('/') + Routes.HELPER + "#token="
     post(Routes.AUTH_LINK) {
-        val email = readEmail(call)
+        val body = readJsonObject(call)
+        val email = body?.string("email")?.let(EmailAddresses::normalise)
+        val linkBase = if (body?.flag("web") == true) webLinkBase else phoneLinkBase
         when {
             email == null -> {
                 call.respond(HttpStatusCode.BadRequest, invalidEmail)
@@ -76,12 +81,6 @@ fun Route.authLinkRoute(
             }
         }
     }
-}
-
-/** The normalised address from the JSON body, or null when there is none. */
-private suspend fun readEmail(call: ApplicationCall): String? {
-    val raw = readJsonObject(call)?.string("email") ?: return null
-    return EmailAddresses.normalise(raw)
 }
 
 /**

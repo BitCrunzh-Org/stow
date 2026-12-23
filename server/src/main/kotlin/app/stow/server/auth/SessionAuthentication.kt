@@ -87,6 +87,10 @@ fun ApplicationRequest.sessionCredential(): SessionCredential? {
  * [SignedIn]. Every failure, whatever the reason, gets the same
  * `401 {"result":"unauthorized"}`, so it reveals nothing about the account.
  *
+ * A request by cookie that changes something must also carry this server's own
+ * `Origin` ([OriginCheck]); otherwise it gets `403` and sets no cookie (slice
+ * 005 AC-5). A dead cookie gets the `401` first.
+ *
  * A request accepted by cookie gets the same cookie back with a fresh
  * Max-Age, so the browser keeps it for 90 days from its last use (AC-8).
  * A request accepted by bearer token, or rejected, sets no cookie.
@@ -95,17 +99,26 @@ class SessionAuthProvider internal constructor(
     config: Config,
 ) : AuthenticationProvider(config) {
     private val sessions = config.sessions
+    private val origins = config.origins
 
     class Config internal constructor(
         name: String?,
     ) : AuthenticationProvider.Config(name) {
         lateinit var sessions: SessionStore
+        lateinit var origins: OriginCheck
     }
 
     override suspend fun onAuthenticate(context: AuthenticationContext) {
         val credential = context.call.request.sessionCredential()
         val accountId = credential?.let { withContext(Dispatchers.IO) { sessions.authenticate(it.token) } }
         if (credential != null && accountId != null) {
+            if (credential.fromCookie && !origins.allowsCookie(context.call.request)) {
+                context.challenge(CHALLENGE_KEY, AuthenticationFailedCause.InvalidCredentials) { challenge, call ->
+                    call.respondWrongOrigin()
+                    challenge.complete()
+                }
+                return
+            }
             context.principal(name, SignedIn(accountId))
             if (credential.fromCookie) {
                 context.call.response.headers
@@ -126,6 +139,12 @@ class SessionAuthProvider internal constructor(
 }
 
 /** Registers [SessionAuthProvider] as [SESSION_AUTH]. */
-fun AuthenticationConfig.stowSession(sessions: SessionStore) {
-    register(SessionAuthProvider(SessionAuthProvider.Config(SESSION_AUTH).apply { this.sessions = sessions }))
+fun AuthenticationConfig.stowSession(
+    sessions: SessionStore,
+    origins: OriginCheck,
+) {
+    val config = SessionAuthProvider.Config(SESSION_AUTH)
+    config.sessions = sessions
+    config.origins = origins
+    register(SessionAuthProvider(config))
 }
