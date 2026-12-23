@@ -25,6 +25,7 @@ enum class ActionKind {
     UPDATE_VIEW_SETTINGS,
     UPDATE_REMINDER_SETTINGS,
     ANSWER_CHECK_IN,
+    MARK_SUBTASK,
 }
 
 /** The [ActionKind] of this action. */
@@ -48,4 +49,5 @@ val Action.kind: ActionKind
             is Action.UpdateViewSettings -> ActionKind.UPDATE_VIEW_SETTINGS
             is Action.UpdateReminderSettings -> ActionKind.UPDATE_REMINDER_SETTINGS
             is Action.AnswerCheckIn -> ActionKind.ANSWER_CHECK_IN
+            is Action.MarkSubtask -> ActionKind.MARK_SUBTASK
         }

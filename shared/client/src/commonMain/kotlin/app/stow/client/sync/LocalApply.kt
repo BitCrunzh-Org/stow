@@ -113,6 +113,9 @@ private fun ShownPlan.applied(
 
         is Action.AnswerCheckIn -> answerCheckIn(action)
 
+        // The phone does not keep subtask marks yet (spec 006 T-3), so there is nothing to show.
+        is Action.MarkSubtask -> this
+
         is Action.MarkDone,
         is Action.MarkSkipped,
         is Action.PostponeReminder,

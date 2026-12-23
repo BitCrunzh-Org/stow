@@ -121,7 +121,9 @@ data class TypeDefaults(
  * auto-move is off for this task (false follows the user's default).
  * [remindBefore] is when a fixed-time task reminds; [ownReminder] is the clock
  * time of a reminder the user chose and is only allowed on a task open for
- * the day (spec 004 AC-1).
+ * the day (spec 004 AC-1). [subtasks] is the task's ordered list of at most
+ * [Subtask.MAX_PER_TASK] steps with unique ids; it belongs to the task, not to
+ * one occurrence (spec 006 AC-1).
  */
 @Suppress("LongParameterList")
 data class Task(
@@ -147,12 +149,15 @@ data class Task(
     val note: String?,
     val remindBefore: RemindBefore = RemindBefore.AT_TIME,
     val ownReminder: LocalTime? = null,
+    val subtasks: List<Subtask> = emptyList(),
 ) {
     init {
         require(title.isNotBlank()) { "A task needs a title" }
         require(ownReminder == null || timeMode == TimeMode.OPEN_FOR_DAY) {
             "Only a task open for the day can have an own reminder"
         }
+        require(subtasks.size <= Subtask.MAX_PER_TASK) { "A task has at most ${Subtask.MAX_PER_TASK} subtasks" }
+        require(subtasks.distinctBy { it.id }.size == subtasks.size) { "Each subtask of a task needs its own id" }
     }
 
     companion object {
@@ -188,6 +193,7 @@ data class Task(
             timesOfDay: TimesOfDay = TimesOfDay.DEFAULT,
             remindBefore: RemindBefore = RemindBefore.AT_TIME,
             ownReminder: LocalTime? = null,
+            subtasks: List<Subtask> = emptyList(),
         ): Task {
             val defaults = TypeDefaults.of(type)
             val mode = timeMode ?: defaults.timeMode
@@ -215,6 +221,7 @@ data class Task(
                 note = note,
                 remindBefore = remindBefore,
                 ownReminder = ownReminder,
+                subtasks = subtasks,
             )
         }
     }

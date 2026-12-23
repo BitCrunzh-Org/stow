@@ -26,7 +26,7 @@ import kotlin.time.Instant
  * requests at once.
  *
  * After a batch in which at least one action that touches the plan (any but
- * `UpdateViewSettings`, `UpdateReminderSettings` and `AnswerCheckIn`) was newly applied, the planner
+ * `UpdateViewSettings`, `UpdateReminderSettings`, `AnswerCheckIn` and `MarkSubtask`) was newly applied, the planner
  * runs for the account at the server clock's "now" in the user's time zone,
  * in one more transaction (AC-17), and then [onReplanned] is called with the
  * account id, so its scheduled re-plan follows the new plan (AC-22).
@@ -70,6 +70,10 @@ class ActionService(
         transaction(database) {
             if (!accounts.lockInTransaction(accountId)) return@transaction null
             applied.findInTransaction(accountId, action.clientActionId)?.let { return@transaction it to false }
+            if (action is Action.MarkSubtask) {
+                // Subtasks are not stored yet (spec 006 T-2): refused and not recorded, so a resend is applied later.
+                return@transaction ActionResult.Rejected(action.clientActionId, RejectReason.NOT_APPLICABLE) to true
+            }
             val result =
                 taskAction(accountId, action)
                     ?: viewSettingsAction(accountId, action)
@@ -116,7 +120,12 @@ class ActionService(
     /** Whether applying this action can change the plan, so the planner must run after it. */
     private fun Action.touchesPlan(): Boolean =
         when (this) {
-            is Action.UpdateViewSettings, is Action.UpdateReminderSettings, is Action.AnswerCheckIn -> false
+            is Action.UpdateViewSettings,
+            is Action.UpdateReminderSettings,
+            is Action.AnswerCheckIn,
+            is Action.MarkSubtask,
+            -> false
+
             else -> true
         }
 

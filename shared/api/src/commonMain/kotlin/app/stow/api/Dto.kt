@@ -12,6 +12,7 @@ import app.stow.domain.PreferredTime
 import app.stow.domain.Priority
 import app.stow.domain.RemindBefore
 import app.stow.domain.RepeatRule
+import app.stow.domain.Subtask
 import app.stow.domain.Task
 import app.stow.domain.TaskId
 import app.stow.domain.TaskType
@@ -36,6 +37,11 @@ import kotlin.time.Instant
  * [pictogram] is the Mulberry file name of the task's picture (spec 003
  * AC-52, ADR-0016), `[a-z0-9_]{1,64}`, or null for none; any other value
  * throws [IllegalArgumentException]. It is task content: never log it.
+ *
+ * [subtasks] is the task's ordered list (spec 006 AC-1); more than
+ * [Subtask.MAX_PER_TASK] throws [IllegalArgumentException] when read, so a bad
+ * batch is refused as a whole (AC-2). Duplicate ids are refused by the domain
+ * in [toDomain].
  */
 @Serializable
 data class TaskDto(
@@ -62,9 +68,11 @@ data class TaskDto(
     val remindBefore: RemindBefore = RemindBefore.AT_TIME,
     val ownReminder: LocalTime? = null,
     val pictogram: String? = null,
+    val subtasks: List<SubtaskDto> = emptyList(),
 ) {
     init {
         require(pictogram == null || PICTOGRAM_NAME.matches(pictogram)) { "A pictogram name is [a-z0-9_]{1,64}" }
+        require(subtasks.size <= Subtask.MAX_PER_TASK) { "A task has at most ${Subtask.MAX_PER_TASK} subtasks" }
     }
 }
 
@@ -149,6 +157,7 @@ fun Task.toDto(): TaskDto =
         note = note,
         remindBefore = remindBefore,
         ownReminder = ownReminder,
+        subtasks = subtasks.map { it.toDto() },
     )
 
 /** The domain task; throws [IllegalArgumentException] for values the domain refuses, such as energy 4. */
@@ -176,6 +185,7 @@ fun TaskDto.toDomain(): Task =
         note = note,
         remindBefore = remindBefore,
         ownReminder = ownReminder,
+        subtasks = subtasks.map { it.toDomain() },
     )
 
 fun RepeatRule.toDto(): RepeatRuleDto =
@@ -221,6 +231,8 @@ fun CancelNearNextRepeatDto.toDomain(): CancelNearNextRepeat =
  * gave it. [ignoresDoneBy] is false when left out (older clients).
  * [overrides] are the values changed for this one time (spec 003 AC-48),
  * null when left out or when it is the same as its series.
+ * [subtasksDone] holds the ids of the task's subtasks ticked for this
+ * occurrence, empty when left out (spec 006 AC-4, AC-5).
  */
 @Serializable
 data class OccurrenceDto(
@@ -237,6 +249,7 @@ data class OccurrenceDto(
     val postponedTo: LocalTime?,
     val ignoresDoneBy: Boolean = false,
     val overrides: OccurrenceOverridesDto? = null,
+    val subtasksDone: List<String> = emptyList(),
 )
 
 fun Occurrence.toDto(

@@ -203,6 +203,20 @@ sealed class Action {
         val date: LocalDate,
         val answer: CheckInAnswer? = null,
     ) : Action()
+
+    /**
+     * Sets ([done] true) or clears one subtask's done mark for the occurrence
+     * of [taskId] on [repeatDate] (spec 006 AC-3). It never marks the main task.
+     */
+    @Serializable
+    @SerialName("mark_subtask")
+    data class MarkSubtask(
+        override val clientActionId: String,
+        val taskId: String,
+        val repeatDate: LocalDate,
+        val subtaskId: String,
+        val done: Boolean,
+    ) : Action()
 }
 
 /** The outcome of one action (AC-16). */
