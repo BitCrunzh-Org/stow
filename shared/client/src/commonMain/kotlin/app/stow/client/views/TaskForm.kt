@@ -3,6 +3,7 @@ package app.stow.client.views
 import app.stow.api.Action
 import app.stow.api.CancelNearNextRepeatDto
 import app.stow.api.RepeatRuleDto
+import app.stow.api.SubtaskDto
 import app.stow.api.toDto
 import app.stow.client.sync.ShownPlan
 import app.stow.domain.Now
@@ -40,20 +41,23 @@ sealed class FormSave {
     /**
      * "Only this time" moves an Anchored task: first ask whether to unanchor
      * it. [title] is the title the task shows; [edit] is the change for this
-     * time (if any), [move] the move that needs the task unanchored.
+     * time (if any), [move] the move that needs the task unanchored;
+     * [subtasks] the subtask change for the whole task (if any), sent with
+     * either answer since it moves nothing (spec 006 AC-8).
      */
     data class AskUnanchor(
         val taskId: String,
         val title: String,
         val edit: Action.EditOccurrence?,
         val move: Action.MoveByHand,
+        val subtasks: Action.EditTask? = null,
     ) : FormSave() {
-        /** The actions to send: with [unanchor] the task is unanchored and moved, else only [edit] is sent. */
+        /** The actions to send: with [unanchor] the task is unanchored and moved, else only the changes are sent. */
         fun answer(unanchor: Boolean): List<Action> =
             if (unanchor) {
-                listOfNotNull(edit) + Action.Unanchor("", taskId) + move
+                listOfNotNull(edit, subtasks) + Action.Unanchor("", taskId) + move
             } else {
-                listOfNotNull(edit)
+                listOfNotNull(edit, subtasks)
             }
     }
 }
@@ -63,7 +67,9 @@ sealed class FormSave {
  * [preferredTime] null means "taken from the time" as in `Task.create`;
  * [day] null means "Pick a day" was tapped and no day picked yet;
  * [repeatDate] is set for [FormScope.ONCE] only; [pictogram] is the
- * Mulberry name of the task's picture (AC-52), saved with ADD and SERIES.
+ * Mulberry name of the task's picture (AC-52), saved with ADD and SERIES;
+ * [subtasks] is the task's ordered list (spec 006 AC-8), saved for the whole
+ * task in every scope.
  */
 @Suppress("LongParameterList") // one property per task field the sheet shows
 data class TaskForm(
@@ -88,6 +94,7 @@ data class TaskForm(
     val private: Boolean,
     val note: String,
     val pictogram: String? = null,
+    val subtasks: List<SubtaskDto> = emptyList(),
 ) {
     /** The form with [type] and its defaults; the time is dropped when the type is open for the day. */
     fun withType(type: TaskType): TaskForm {

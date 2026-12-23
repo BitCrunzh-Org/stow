@@ -141,6 +141,7 @@ private fun FormSheet(
         TimeRow(form, state.timeShown, actions)
         if (state.moreShown) {
             MoreFields(form, actions)
+            SubtaskSection(form, state.newSubtaskText, actions)
         } else {
             OutlinedButton(onClick = actions::showMore, modifier = Modifier.testTag(TaskFormTags.MORE)) {
                 Text(stringResource(Res.string.task_form_more))
