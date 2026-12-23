@@ -121,6 +121,8 @@ class PlanSettingsScreenTest {
                 onClose = {},
                 account = AccountState(),
                 accountActions = NoAccountActions,
+                reminders = ReminderSettingsState(),
+                reminderActions = RecordingReminderActions(),
             )
         }
         onNodeWithTag(SettingsTags.page(page)).performClick()

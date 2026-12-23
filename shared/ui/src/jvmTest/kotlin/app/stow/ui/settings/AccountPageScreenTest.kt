@@ -91,6 +91,8 @@ class AccountPageScreenTest {
                 onClose = {},
                 account = account,
                 accountActions = accountActions,
+                reminders = ReminderSettingsState(),
+                reminderActions = RecordingReminderActions(),
             )
         }
         onNodeWithTag(SettingsTags.page(SettingsPage.ACCOUNT)).performScrollTo().performClick()

@@ -55,6 +55,8 @@ class AboutStowScreenTest {
                     onClose = {},
                     account = AccountState(),
                     accountActions = NoAccountActions,
+                    reminders = ReminderSettingsState(),
+                    reminderActions = RecordingReminderActions(),
                 )
             }
         }

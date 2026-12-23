@@ -70,6 +70,8 @@ class SettingsScreenTest {
                 onClose = { closed++ },
                 account = AccountState(),
                 accountActions = NoAccountActions,
+                reminders = ReminderSettingsState(),
+                reminderActions = RecordingReminderActions(),
             )
         }
 
