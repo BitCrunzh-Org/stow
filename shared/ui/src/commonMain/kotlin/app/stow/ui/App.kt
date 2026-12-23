@@ -68,6 +68,14 @@ import kotlin.time.Duration.Companion.minutes
 fun handleOpenedUrl(url: String): Boolean = KoinPlatform.getKoin().get<OpenedLinks>().open(url)
 
 /**
+ * The app shells call this with a tapped reminder (spec 004 AC-15): the main screen opens that task's sheet,
+ * or Today. Koin must be started first.
+ */
+fun handleOpenRequest(request: OpenRequest) {
+    KoinPlatform.getKoin().get<OpenRequests>().open(request)
+}
+
+/**
  * The whole app (plan 003 `App.kt`; AC-2, AC-11): restores the session, then
  * shows the root screen [rootScreen] picks. While signed in, the sync engine
  * runs, so the first pull arrives and setup or the plan can follow.
@@ -208,6 +216,8 @@ private fun MainScreen(
                     dismissed++
                 }
             },
+            requests = koinInject<OpenRequests>(),
+            onOpenTask = { taskSheet.openOccurrence(it) },
             content = { view -> ViewContent(view, engine, store, push, taskForm, taskSheet) },
         )
         TaskFormRoot(taskForm)

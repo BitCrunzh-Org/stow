@@ -7,6 +7,7 @@ import app.stow.client.store.LocalStore
 import app.stow.client.store.SqlDelightStore
 import app.stow.client.sync.ActionQueue
 import app.stow.client.sync.SyncEngine
+import app.stow.ui.OpenRequests
 import app.stow.ui.OpenedLinks
 import app.stow.ui.task.HistoryFlow
 import org.koin.core.module.Module
@@ -32,6 +33,7 @@ private fun clientModule(baseUrl: String): Module =
         single { SyncEngine(get(), get(), get(), get()) }
         single { SessionManager(get(), get(), get()) }
         single { OpenedLinks() }
+        single { OpenRequests() }
         // A task's move history (AC-38): the server's moves online, the local copy's offline. Opened by T-26.
         factory {
             val engine = get<SyncEngine>()

@@ -16,6 +16,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 /**
  * T-13 `AndroidReminderScheduler` (spec 004 AC-9, AC-10, AC-12, AC-22; ADR-0008): the Android `actual` of
@@ -207,5 +209,33 @@ class AndroidReminderSchedulerTest {
 
             assertTrue(notifications.channels.isNotEmpty())
             assertTrue(notifications.channels.none { it.sound || it.vibrate })
+        }
+
+    private fun schedulerAt(now: Instant): AndroidReminderScheduler {
+        val clock = Kit.clockAt(now)
+        return AndroidReminderScheduler(alarms, notifications, store, clock) { settings }
+    }
+
+    @Test
+    fun `AC-13 a notification that went off an hour ago and drops out of the list stays in the store`() =
+        runBlocking<Unit> {
+            scheduler.replace(today)
+            val gone = today.first()
+
+            schedulerAt(gone.at + 1.hours).replace(today - gone)
+
+            assertTrue(store.saved.any { it.id == gone.id }, "its buttons must still find it")
+            assertTrue(RequestCodes.of(gone.id) !in alarms.pending, "its alarm is not set again")
+        }
+
+    @Test
+    fun `AC-13 a notification older than 24 hours is forgotten`() =
+        runBlocking<Unit> {
+            scheduler.replace(today)
+            val gone = today.first()
+
+            schedulerAt(gone.at + 25.hours).replace(today - gone)
+
+            assertTrue(store.saved.none { it.id == gone.id })
         }
 }

@@ -78,6 +78,18 @@ object TodayModel {
             .sortedWith(TodayOrder.byDateTimeTitle)
     }
 
+    /**
+     * The row of the occurrence [occurrenceId] on any day of [plan], as Today would show it, or null when it or
+     * its task is not in the plan (a tapped reminder opens its task sheet from this; spec 004 AC-15).
+     */
+    fun row(
+        plan: ShownPlan,
+        occurrenceId: String,
+    ): TodayRow? {
+        val occurrence = plan.occurrences.firstOrNull { it.id == occurrenceId } ?: return null
+        return rowOf(occurrence, plan.tasks.associateBy { it.id })
+    }
+
     /** The row of [occurrence] with its changed values (AC-48), or null when its task is not in the plan. */
     private fun rowOf(
         occurrence: OccurrenceDto,
