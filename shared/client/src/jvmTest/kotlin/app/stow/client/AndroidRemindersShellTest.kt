@@ -23,6 +23,9 @@ import kotlin.test.assertTrue
  *   start"), provide it as the `ExactAlarms` answer for the Reminders settings page (AC-10), build the
  *   notification text with `NotificationText` from `shared/ui` (AC-7, AC-23), and answer buttons through
  *   `NotificationAnswers` (AC-13, AC-14).
+ * - `MainActivity` hands a tapped reminder to the shared app (AC-15): it turns the tap's extras into an
+ *   `OpenRequest` with `ReminderTaps.requestOf` and passes it to `handleOpenRequest`, both in `onCreate` (only
+ *   for a fresh start, so a rotation does not open the sheet again) and in `onNewIntent` (the app was open).
  */
 class AndroidRemindersShellTest {
     private fun repoRoot(): File {
@@ -117,6 +120,61 @@ class AndroidRemindersShellTest {
     fun `AC-7 the Android notifications take their words from NotificationText`() {
         val text = Regex("""\bNotificationText\b""")
         assertTrue(text.containsMatchIn(mainSources), "the app takes notification words from NotificationText")
+    }
+
+    private val mainActivity: String by lazy {
+        File(app, "src/main/kotlin/app/stow/android/MainActivity.kt").readText()
+    }
+
+    /** The body of each function in [mainActivity], by name (up to the next function). */
+    private val activityFunctions: Map<String, String> by lazy {
+        val starts = Regex("""\bfun\s+(\w+)\s*\(""").findAll(mainActivity).toList()
+        starts.withIndex().associate { (i, match) ->
+            val end = starts.getOrNull(i + 1)?.range?.first ?: mainActivity.length
+            match.groupValues[1] to mainActivity.substring(match.range.first, end)
+        }
+    }
+
+    /** Whether [body] hands a tap to the shared app, itself or through one of the activity's own functions. */
+    private fun routesTap(body: String): Boolean {
+        fun calls(
+            text: String,
+            names: Set<String>,
+        ) = names.any { Regex("""\b$it\b""").containsMatchIn(text) }
+        var routing = setOf("handleOpenRequest")
+        while (true) {
+            val more = activityFunctions.filterValues { calls(it, routing) }.keys + routing
+            if (more == routing) break
+            routing = more
+        }
+        return calls(body, routing)
+    }
+
+    @Test
+    fun `AC-15 MainActivity turns a tapped reminder into the shared app's open request`() {
+        assertTrue(
+            Regex("""\bReminderTaps\.requestOf\b""").containsMatchIn(mainActivity),
+            "MainActivity reads the tap extras with ReminderTaps.requestOf",
+        )
+        assertTrue(Regex("""\bEXTRA_OCCURRENCE\b""").containsMatchIn(mainActivity), "it reads the occurrence id")
+        assertTrue(Regex("""\bEXTRA_TODAY\b""").containsMatchIn(mainActivity), "it reads the Today flag")
+        assertTrue(
+            Regex("""\bhandleOpenRequest\b""").containsMatchIn(mainActivity),
+            "MainActivity hands the request to handleOpenRequest",
+        )
+    }
+
+    @Test
+    fun `AC-15 a reminder tapped while the app is closed or open reaches the shared app`() {
+        val onCreate = activityFunctions["onCreate"] ?: error("MainActivity has no onCreate")
+        val onNewIntent = activityFunctions["onNewIntent"] ?: error("MainActivity has no onNewIntent")
+
+        assertTrue(routesTap(onCreate), "onCreate hands the tap to the shared app")
+        assertTrue(routesTap(onNewIntent), "onNewIntent hands the tap to the shared app")
+        assertTrue(
+            Regex("""savedInstanceState\s*==\s*null""").containsMatchIn(onCreate),
+            "onCreate hands the tap over on a fresh start only, so a rotation does not open it again",
+        )
     }
 
     private companion object {
