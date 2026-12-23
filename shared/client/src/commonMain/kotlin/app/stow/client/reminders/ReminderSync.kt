@@ -51,10 +51,17 @@ class ReminderSync(
      * notification with the same id at the same time. Without a plan the phone
      * knows nothing newer, so the notification fires.
      */
-    suspend fun shouldFire(notification: PlannedNotification): Boolean {
-        val plan = plans.value ?: return true
+    suspend fun shouldFire(notification: PlannedNotification): Boolean = current(notification) != null
+
+    /**
+     * The notification as the current plan gives it when its alarm goes off: planned again just before its
+     * time, with the same id at the same time, so its text key follows the current settings and task (AC-7);
+     * null when it should not fire any more (AC-22). Without a plan it is [notification] as scheduled.
+     */
+    suspend fun current(notification: PlannedNotification): PlannedNotification? {
+        val plan = plans.value ?: return notification
         val justBefore = notification.at - 1.milliseconds
-        return plan(plan, justBefore).any { it.id == notification.id && it.at == notification.at }
+        return plan(plan, justBefore).firstOrNull { it.id == notification.id && it.at == notification.at }
     }
 
     private suspend fun scheduleFor(plan: ShownPlan) {
