@@ -26,6 +26,7 @@ import app.stow.client.views.TaskForms
 import app.stow.domain.Priority
 import app.stow.domain.TaskType
 import app.stow.domain.TimeMode
+import app.stow.ui.A11yFixtures.noActions
 import app.stow.ui.next.NextFixtures.TODAY
 import app.stow.ui.next.NextFixtures.at
 import app.stow.ui.resources.Res
@@ -128,7 +129,7 @@ class TaskFormScreenTest {
     private val changes = mutableListOf<TaskForm>()
 
     private val recorder =
-        object : TaskFormActions {
+        object : TaskFormActions by noActions<TaskFormActions>() {
             override fun title(text: String) {
                 taps += "title $text"
             }
