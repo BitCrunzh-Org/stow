@@ -117,6 +117,10 @@ to T-37 may be done before the screens that use them.
 - [x] **T-21 Today list and push** — list groups, tick, swipe to Postpone,
       push screen with preview, confirm, Undo. *(AC-25, AC-28, AC-29)* —
       runs in: CI
+- [ ] **T-21b Push Undo survives a restart** — the push's Undo stays
+      available until midnight even if the app is closed and opened again
+      (today it is kept in memory only). *(AC-29; #26 answer 6)* — runs in:
+      sandbox
 - [x] **T-22 Today calendar and load** — list/calendar switch, timeline,
       busy blocks, open strip, tap empty slot to add, load bar. *(AC-26,
       AC-27)* — runs in: CI
