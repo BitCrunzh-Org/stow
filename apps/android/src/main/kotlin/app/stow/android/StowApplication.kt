@@ -2,6 +2,9 @@ package app.stow.android
 
 import android.app.Application
 import android.content.Context
+import app.stow.android.auth.KeystoreTokenCipher
+import app.stow.android.auth.KeystoreTokenStore
+import app.stow.android.auth.PrivateTokenPrefs
 import app.stow.android.reminders.reminderModule
 import app.stow.client.auth.TokenStore
 import app.stow.client.reminders.ReminderSync
@@ -35,8 +38,7 @@ private fun androidModule(context: Context): Module =
     module {
         includes(reminderModule(context))
         single { DriverFactory(context) }
-        // Until T-5 brings the Keystore-backed store, the session lives only while the app runs.
-        single<TokenStore> { MemoryTokenStore() }
+        single<TokenStore> { KeystoreTokenStore(KeystoreTokenCipher(), PrivateTokenPrefs(context)) }
         single<HttpClientEngine> { Android.create() }
         single<Clock> { Clock.System }
     }
