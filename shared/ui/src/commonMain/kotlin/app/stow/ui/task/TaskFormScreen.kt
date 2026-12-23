@@ -134,7 +134,7 @@ private fun FormSheet(
             }
         },
     ) {
-        TitleField(form, state.recentTitles, actions)
+        TitleField(form, state.recentTitles, actions, state.focusTitle)
         DayChips(form, state.dayChip, actions)
         // "Only this time" changes only the title, energy, duration, note, day and time (OQ-4).
         if (form.scope != FormScope.ONCE) TypeIcons(form.type, actions)

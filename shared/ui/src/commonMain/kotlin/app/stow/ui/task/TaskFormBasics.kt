@@ -61,12 +61,16 @@ import kotlinx.datetime.format
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The title with the keyboard ready on a new task, and the titles used before that match it (AC-36). */
+/**
+ * The title with the keyboard ready on a new task or after Make smaller ([focusTitle], spec 004 AC-18), and
+ * the titles used before that match it (AC-36).
+ */
 @Composable
 internal fun TitleField(
     form: TaskForm,
     recentTitles: List<String>,
     actions: TaskFormActions,
+    focusTitle: Boolean = false,
 ) {
     val focus = remember { FocusRequester() }
     OutlinedTextField(
@@ -78,8 +82,8 @@ internal fun TitleField(
         keyboardOptions =
             KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
     )
-    LaunchedEffect(form.taskId, form.scope) {
-        if (form.scope == FormScope.ADD) focus.requestFocus()
+    LaunchedEffect(form.taskId, form.scope, focusTitle) {
+        if (form.scope == FormScope.ADD || focusTitle) focus.requestFocus()
     }
     if (recentTitles.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
