@@ -15,6 +15,9 @@ import kotlin.time.Duration.Companion.hours
  * the list again, exact when the phone allows it, since a reboot clears Android's alarms. The store also keeps
  * the notifications that went off in the last [KEEP_FIRED], so their buttons still work after a reschedule
  * (AC-13, AC-14); their alarms are not set again.
+ *
+ * Known limit: the store is one read-modify-write blob shared with the receivers, so a reschedule that races
+ * a Done press can lose a fired entry; the press then finds nothing and the notification is only removed.
  */
 class AndroidReminderScheduler(
     private val alarms: ReminderAlarms,

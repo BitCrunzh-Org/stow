@@ -68,7 +68,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
 
 ### Platforms
 
-- [x] **T-13 Android scheduler** — `AndroidReminderScheduler`, channels,
+- [ ] **T-13 Android scheduler** — `AndroidReminderScheduler`, channels,
       exact alarms with fallback, permission flow, action receiver, boot
       and time-change receivers, sound, Do Not Disturb channel. *(AC-9 …
       AC-15, AC-22)* — runs in: CI
