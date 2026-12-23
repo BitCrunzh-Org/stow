@@ -1,0 +1,246 @@
+package app.stow.ui.helper
+
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.runComposeUiTest
+import app.stow.api.Routes
+import app.stow.client.helper.HelperApi
+import app.stow.client.helper.HelperLink
+import app.stow.client.helper.HelperSession
+import app.stow.ui.OpenedLinks
+import app.stow.ui.resources.Res
+import app.stow.ui.resources.settings_sign_out
+import app.stow.ui.resources.sign_in_check_mail_web
+import app.stow.ui.shownText
+import app.stow.ui.signin.SignInPlace
+import app.stow.ui.signin.SignInProblem
+import app.stow.ui.signin.SignInScreen
+import app.stow.ui.signin.SignInState
+import app.stow.ui.signin.SignInStep
+import app.stow.ui.signin.SignInTags
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * Slice 005 T-5 (AC-4): what the web app opens with, over a fake server.
+ *
+ * API (names chosen here):
+ * - `@Composable fun HelperApp(session: HelperSession, links: OpenedLinks)` in `app.stow.ui.helper`: restores the
+ *   session, redeems an opened link after that, and shows the sign-in screens, the start page or, when the server
+ *   cannot be reached at start, that and a way to try again
+ * - `object HelperTags { NICKNAME, SIGN_OUT, PROBLEM, RETRY }`
+ * - `class OpenedLinks(readToken: (String) -> String? = SignInLink::token)`; `SignInFlow` takes the same as its
+ *   last parameter for the paste field, so the web can use `HelperLink::token` in both
+ * - `enum class SignInPlace { PHONE, WEB }` in `app.stow.ui.signin` and `SignInScreen(…, place = SignInPlace.PHONE)`;
+ *   Danish string `sign_in_check_mail_web`
+ */
+@OptIn(ExperimentalTestApi::class)
+class HelperAppTest {
+    private val token = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdE"
+    private val webLink = "https://stow.example.org/helper/#token=$token"
+    private val account = """{"email":"hanne@example.org","nickname":"Hanne"}"""
+    private val signedIn = HttpStatusCode.OK to """{"account":$account}"""
+    private val unauthorized = HttpStatusCode.Unauthorized to """{"result":"unauthorized"}"""
+
+    /** What the fake server answers on each path; a path without an answer gets 503. */
+    private val answers = mutableMapOf(Routes.ME to unauthorized)
+    private val redeemed = mutableListOf<String>()
+    private val engine =
+        MockEngine { request ->
+            val path = request.url.encodedPath
+            val body = request.body.toByteArray().decodeToString()
+            if (path == Routes.AUTH_SESSION) redeemed += body
+            if (path == Routes.ME) meAnswer.await()
+            val asksName = path == Routes.AUTH_SESSION && "nickname\":\"" !in body && newHelper
+            val nicknameRequired = HttpStatusCode.BadRequest to """{"result":"nickname_required"}"""
+            val unavailable = HttpStatusCode.ServiceUnavailable to ""
+            val (status, json) = if (asksName) nicknameRequired else answers[path] ?: unavailable
+            respond(json, status, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+    private var newHelper = false
+
+    /** `GET /api/me` is answered once this is complete. */
+    @Volatile
+    private var meAnswer = CompletableDeferred(Unit)
+    private val links = OpenedLinks(HelperLink::token)
+
+    private fun ComposeUiTest.open() {
+        val session = HelperSession(HelperApi("https://stow.example.org", engine))
+        setContent { HelperApp(session, links) }
+    }
+
+    private fun ComposeUiTest.isShown(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    private fun ComposeUiTest.await(tag: String) = waitUntil("$tag shows", TIMEOUT) { isShown(tag) }
+
+    private fun ComposeUiTest.assertStartPage() {
+        await(HelperTags.NICKNAME)
+        assertTrue("Hanne" in onNodeWithTag(HelperTags.NICKNAME).shownText())
+        assertEquals(runBlocking { getString(Res.string.settings_sign_out) }, shown(HelperTags.SIGN_OUT))
+        assertFalse(isShown(SignInTags.EMAIL_FIELD))
+    }
+
+    private fun ComposeUiTest.shown(tag: String) = onNodeWithTag(tag).shownText()
+
+    @Test
+    fun `AC-4 signed out the web app opens with sign-in and says the link opens on the web`() =
+        runComposeUiTest {
+            answers[Routes.AUTH_LINK] = HttpStatusCode.Accepted to """{"result":"link_sent"}"""
+            open()
+            await(SignInTags.EMAIL_FIELD)
+
+            onNodeWithTag(SignInTags.EMAIL_FIELD).performTextInput("hanne@example.org")
+            onNodeWithTag(SignInTags.SEND_LINK).performClick()
+            await(SignInTags.CHECK_MAIL_TEXT)
+
+            val expected = runBlocking { getString(Res.string.sign_in_check_mail_web) }
+            assertEquals(expected, shown(SignInTags.CHECK_MAIL_TEXT))
+        }
+
+    @Test
+    fun `AC-4 a pasted web link signs in`() =
+        runComposeUiTest {
+            answers[Routes.AUTH_SESSION] = signedIn
+            open()
+            await(SignInTags.HAVE_LINK)
+            onNodeWithTag(SignInTags.HAVE_LINK).performClick()
+            await(SignInTags.PASTE_FIELD)
+
+            onNodeWithTag(SignInTags.PASTE_FIELD).performTextInput(webLink)
+            onNodeWithTag(SignInTags.PASTE_SEND).performClick()
+
+            assertStartPage()
+        }
+
+    @Test
+    fun `AC-4 a cookie that still signs in opens the start page`() =
+        runComposeUiTest {
+            answers[Routes.ME] = HttpStatusCode.OK to account
+            open()
+
+            assertStartPage()
+        }
+
+    @Test
+    fun `AC-4 a new helper who opens a link gives a nickname and is signed in`() =
+        runComposeUiTest {
+            newHelper = true
+            answers[Routes.AUTH_SESSION] = signedIn
+            links.open(webLink)
+            open()
+            await(SignInTags.NICKNAME_FIELD)
+
+            onNodeWithTag(SignInTags.NICKNAME_FIELD).performTextInput("Hanne")
+            onNodeWithTag(SignInTags.NICKNAME_SEND).performClick()
+
+            assertStartPage()
+            assertEquals(2, redeemed.size)
+            assertTrue(redeemed.all { token in it }, "both requests carry the link's token")
+        }
+
+    @Test
+    fun `AC-4 a used link opened while signed in keeps the start page`() =
+        runComposeUiTest {
+            answers[Routes.ME] = HttpStatusCode.OK to account
+            answers[Routes.AUTH_SESSION] = HttpStatusCode.Unauthorized to """{"result":"invalid_token"}"""
+            links.open(webLink)
+            open()
+
+            waitUntil("the link is used", TIMEOUT) { links.token.value == null }
+            assertStartPage()
+        }
+
+    @Test
+    fun `AC-4 Log ud goes back to sign-in and says so when it could not`() =
+        runComposeUiTest {
+            answers[Routes.ME] = HttpStatusCode.OK to account
+            open()
+            await(HelperTags.SIGN_OUT)
+
+            onNodeWithTag(HelperTags.SIGN_OUT).performClick()
+            await(HelperTags.PROBLEM)
+            assertTrue(shown(HelperTags.PROBLEM).isNotBlank())
+            assertStartPage()
+
+            answers[Routes.AUTH_SIGN_OUT] = HttpStatusCode.NoContent to ""
+            onNodeWithTag(HelperTags.SIGN_OUT).performClick()
+            await(SignInTags.EMAIL_FIELD)
+            assertFalse(isShown(HelperTags.NICKNAME))
+        }
+
+    @Test
+    fun `AC-4 a server that cannot be reached at start is said and can be tried again`() =
+        runComposeUiTest {
+            answers.remove(Routes.ME)
+            open()
+            await(HelperTags.RETRY)
+            assertTrue(shown(HelperTags.PROBLEM).isNotBlank())
+            assertFalse(isShown(SignInTags.EMAIL_FIELD))
+
+            answers[Routes.ME] = HttpStatusCode.OK to account
+            onNodeWithTag(HelperTags.RETRY).performClick()
+
+            assertStartPage()
+        }
+
+    @Test
+    fun `AC-4 trying again finishes when the server answers after the page has changed`() =
+        runComposeUiTest {
+            answers.remove(Routes.ME)
+            open()
+            await(HelperTags.RETRY)
+
+            answers[Routes.ME] = HttpStatusCode.OK to account
+            meAnswer = CompletableDeferred()
+            onNodeWithTag(HelperTags.RETRY).performClick()
+            waitUntil("the page with try again is gone", TIMEOUT) { !isShown(HelperTags.RETRY) }
+            meAnswer.complete(Unit)
+
+            assertStartPage()
+        }
+
+    @Test
+    fun `AC-4 no sign-in text on the web speaks of a phone or an app`() {
+        val phoneWords = Regex("""\b(telefon\w*|mobil\w*|app(en|'en)?)\b""", RegexOption.IGNORE_CASE)
+        val states =
+            SignInStep.entries.map { SignInState(step = it) } + SignInProblem.entries.map { SignInState(problem = it) }
+        states.forEach { state ->
+            runComposeUiTest {
+                setContent { SignInScreen(state, {}, {}, {}, {}, {}, place = SignInPlace.WEB) }
+
+                val text = texts(onRoot(useUnmergedTree = true).fetchSemanticsNode())
+                assertTrue(text.isNotEmpty(), "nothing shown for $state")
+                assertEquals(emptyList(), text.filter { phoneWords.containsMatchIn(it) }, "$state")
+            }
+        }
+    }
+
+    private fun texts(node: SemanticsNode): List<String> =
+        node.config
+            .getOrNull(SemanticsProperties.Text)
+            .orEmpty()
+            .map { it.text } + node.children.flatMap(::texts)
+
+    private companion object {
+        const val TIMEOUT = 10_000L
+    }
+}
