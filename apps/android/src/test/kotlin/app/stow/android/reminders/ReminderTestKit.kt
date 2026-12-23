@@ -237,7 +237,8 @@ internal class LastListScheduler : ReminderScheduler {
  * The receiver side wired as the app wires it: the real [ReminderSync] (the AC-22 check) and
  * [NotificationAnswers] (Done and Postpone into the action queue, here a list), over [plan], with fake ports.
  * [text] stands in for `NotificationText.text` from `shared/ui` and returns the text key's name, so tests
- * can see which text was chosen without Compose resources.
+ * can see which text was chosen without Compose resources. [syncRequests] counts the background syncs asked
+ * for after an answer (T-14).
  */
 internal class FiringRig(
     plan: ShownPlan,
@@ -249,6 +250,9 @@ internal class FiringRig(
     val store = FakeScheduledStore()
     val queue = mutableListOf<Action>()
     val snoozes = mutableListOf<LocalSnooze>()
+
+    /** How many times a background sync was asked for soon (T-14: `SyncSchedule.requestSoon`). */
+    var syncRequests = 0
     private val clock = Kit.clockAt(now)
     val sync = ReminderSync(plans, LastListScheduler(), clock, { Kit.zone }, { snoozes.toList() })
     val answers =
@@ -269,6 +273,7 @@ internal class FiringRig(
             alarms = alarms,
             notifications = notifications,
             text = { notification, _ -> "text:${notification.textKey}" },
+            syncSoon = { syncRequests++ },
         )
 
     /** Schedules [notifications] as the scheduler would, so the receiver finds them. */
