@@ -1,5 +1,11 @@
 package app.stow.server.config
 
+import java.net.URI
+import java.net.URISyntaxException
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
+import kotlin.io.path.isRegularFile
+
 /**
  * All server configuration, read from environment variables (AC-2, design §8.8).
  * Secrets never appear in [toString].
@@ -27,14 +33,22 @@ data class ServerConfig(
     val androidPackageName: String? = null,
     /** SHA-256 fingerprint of the Android signing certificate (`AB:CD:…`) for `assetlinks.json` (AC-51). */
     val androidCertSha256: String? = null,
+    /** The folder with the built helper web app, served under `/helper`; null = not served. */
+    val helperWebDir: Path? = null,
 ) {
+    /**
+     * The origin of [publicBaseUrl] as browsers write it in `Origin`: scheme
+     * and host in lower case, and the port only when it is not the usual one.
+     */
+    val publicOrigin: String = originOf(publicBaseUrl)
+
     override fun toString(): String =
         "ServerConfig(databaseUrl=$databaseUrl, databaseUser=$databaseUser, databasePassword=$MASK, " +
             "smtpHost=$smtpHost, smtpPort=$smtpPort, smtpUser=$smtpUser, smtpPassword=$MASK, " +
             "smtpSecurity=$smtpSecurity, mailFrom=$mailFrom, publicBaseUrl=$publicBaseUrl, " +
             "linkLimitPerAddress=$linkLimitPerAddress, linkLimitPerIp=$linkLimitPerIp, " +
             "appleTeamId=$appleTeamId, iosBundleId=$iosBundleId, androidPackageName=$androidPackageName, " +
-            "androidCertSha256=$androidCertSha256)"
+            "androidCertSha256=$androidCertSha256, helperWebDir=$helperWebDir)"
 
     companion object {
         const val DB_URL = "STOW_DB_URL"
@@ -54,11 +68,39 @@ data class ServerConfig(
         const val ANDROID_PACKAGE_NAME = "STOW_ANDROID_PACKAGE_NAME"
         const val ANDROID_CERT_SHA256 = "STOW_ANDROID_CERT_SHA256"
 
+        const val HELPER_WEB_DIR = "STOW_HELPER_WEB_DIR"
+
         const val DEFAULT_LINK_LIMIT_PER_ADDRESS = 5
         const val DEFAULT_LINK_LIMIT_PER_IP = 20
 
         private const val MASK = "***"
         private val PORTS = 1..65535
+        private val DEFAULT_PORTS = mapOf("http" to 80, "https" to 443)
+
+        private fun originOf(baseUrl: String): String {
+            val url =
+                try {
+                    URI(baseUrl.trim())
+                } catch (ignored: URISyntaxException) {
+                    null
+                }
+            val scheme = url?.scheme?.lowercase()
+            val host = url?.host?.lowercase()
+            if (scheme !in DEFAULT_PORTS || host == null) {
+                throw ConfigException("Environment variable $PUBLIC_BASE_URL must be an http or https address")
+            }
+            val port = url.port.takeIf { it != -1 && it != DEFAULT_PORTS[scheme] }
+            return "$scheme://$host" + port?.let { ":$it" }.orEmpty()
+        }
+
+        private fun webAppFolder(raw: String): Path =
+            try {
+                Path.of(raw).takeIf { it.resolve("index.html").isRegularFile() }
+            } catch (ignored: InvalidPathException) {
+                null
+            } ?: throw ConfigException(
+                "Environment variable $HELPER_WEB_DIR must name a folder with the built helper web app (index.html)",
+            )
 
         /**
          * Builds the configuration from [env]. Throws [ConfigException] naming the
@@ -105,6 +147,7 @@ data class ServerConfig(
                 iosBundleId = optional(IOS_BUNDLE_ID),
                 androidPackageName = optional(ANDROID_PACKAGE_NAME),
                 androidCertSha256 = optional(ANDROID_CERT_SHA256),
+                helperWebDir = optional(HELPER_WEB_DIR)?.let(::webAppFolder),
             )
         }
     }

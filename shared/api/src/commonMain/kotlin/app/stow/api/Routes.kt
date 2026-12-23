@@ -9,6 +9,9 @@ object Routes {
     /** The page a sign-in link opens, with `?token=…`. */
     const val SIGN_IN = "/sign-in"
 
+    /** The helper web app; a sign-in link asked for there opens it with `#token=…`. */
+    const val HELPER = "/helper"
+
     /** iOS universal links file for the sign-in link (served only when configured). */
     const val APPLE_APP_SITE_ASSOCIATION = "/.well-known/apple-app-site-association"
 

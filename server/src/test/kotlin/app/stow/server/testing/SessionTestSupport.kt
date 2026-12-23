@@ -134,6 +134,7 @@ object SessionTestSupport {
             contentType(ContentType.Application.Json)
             bearer?.let { header(HttpHeaders.Authorization, "Bearer $it") }
             cookie?.let { header(HttpHeaders.Cookie, "$COOKIE_NAME=$it") }
+            cookie?.let { header(HttpHeaders.Origin, "https://stow.example.test") }
             setBody(json)
         }
 
@@ -144,6 +145,7 @@ object SessionTestSupport {
         client.post("/auth/sign-out") {
             bearer?.let { header(HttpHeaders.Authorization, "Bearer $it") }
             cookie?.let { header(HttpHeaders.Cookie, "$COOKIE_NAME=$it") }
+            cookie?.let { header(HttpHeaders.Origin, "https://stow.example.test") }
         }
 
     /** One `Set-Cookie` header: its name, value and attributes (attribute names lower-cased). */

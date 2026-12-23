@@ -125,6 +125,20 @@ them: `docker compose up -d stow`.
 The `/sign-in` page shows nothing about any account, never shows the token
 and loads nothing from other sites. The server does not log the token.
 
+## The helper web app
+
+The server can serve the built helper web app under
+`https://<your domain>/helper`. The page loads nothing from other sites. The
+image does not hold the web app yet. To try it, build the files with
+`./gradlew :apps:helper-web:wasmJsBrowserDistribution` and point
+`STOW_HELPER_WEB_DIR` at
+`apps/helper-web/build/dist/wasmJs/productionExecutable`. Without the setting
+`/helper` does not exist, and the server does not start if the folder is
+missing.
+
+`STOW_PUBLIC_BASE_URL` must be the exact address people open: the server refuses
+changes from the web app when the browser names another address.
+
 ## Logs
 
 The server writes its logs to the folder in `STOW_LOG_DIR`. The image sets it

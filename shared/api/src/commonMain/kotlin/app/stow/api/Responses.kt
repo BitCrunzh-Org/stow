@@ -16,6 +16,15 @@ data class SessionResponse(
 )
 
 /**
+ * The answer to a sign-in with a link on the web: the account only. The
+ * session token is in the HttpOnly cookie and never reaches the page's code.
+ */
+@Serializable
+data class WebSessionResponse(
+    val account: AccountDto,
+)
+
+/**
  * The answer to `GET /api/push-preview` (AC-28): the moves and changed
  * occurrences a push would store, and the Anchored occurrences that stay.
  */
@@ -51,6 +60,7 @@ data class ResultResponse(
         const val TOO_LARGE = "too_large"
         const val NOT_FOUND = "not_found"
         const val UNAUTHORIZED = "unauthorized"
+        const val WRONG_ORIGIN = "wrong_origin"
         const val INTERNAL_ERROR = "internal_error"
 
         /** The helper helps nobody now: never connected, still waiting for the user, or ended (spec 005 AC-16). */
