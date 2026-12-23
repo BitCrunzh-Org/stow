@@ -456,6 +456,25 @@
         <item quantity="other">%1$d ting i dag</item>
     </plurals>
     <string name="notification_open">Åbn</string>
+    <string name="checkin_appointment_question">Var du til %1$s?</string>
+    <string name="checkin_yes">Ja</string>
+    <string name="checkin_no">Nej</string>
+    <string name="checkin_follow_up_title">Ny tid: %1$s</string>
+    <string name="checkin_follow_up_offer">Vil du tilføje en opgave om at finde en ny tid?</string>
+    <string name="checkin_follow_up_add">Tilføj</string>
+    <string name="checkin_follow_up_close">Nej tak</string>
+    <string name="checkin_keeps_sliding_question">Den her bliver ved med at glide. Behold, gør mindre eller lad gå?</string>
+    <string name="checkin_keep">Behold</string>
+    <string name="checkin_smaller">Gør mindre</string>
+    <string name="checkin_let_go">Lad gå</string>
+    <string name="checkin_let_go_question">Vil du slette %1$s?</string>
+    <string name="checkin_let_go_yes">Ja, slet den</string>
+    <string name="checkin_let_go_no">Nej, behold den</string>
+    <string name="checkin_day_question">Hvordan føltes i dag i forhold til planen?</string>
+    <string name="checkin_lighter">Lettere</string>
+    <string name="checkin_as_planned">Som planlagt</string>
+    <string name="checkin_heavier">Tungere</string>
+    <string name="checkin_dismiss">Spring spørgsmålet over</string>
     <string name="sample_medicine">Tag medicin</string>
     <string name="sample_doctor">Ring til lægen</string>
     <string name="sample_laundry">Vask tøj</string>

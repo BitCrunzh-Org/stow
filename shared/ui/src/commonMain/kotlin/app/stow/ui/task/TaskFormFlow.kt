@@ -22,7 +22,8 @@ import kotlinx.datetime.LocalTime
  * the occurrence id while Edit asks "Only this time" or "This and all later times"; [dayChip] the chip shown
  * as chosen; [recentTitles] the titles used before that match what is typed; [timeShown] after "Add time"
  * (or when the form has a time); [moreShown] after "More"; [problems] why the last save was refused;
- * [askUnanchor] the question before "Only this time" moves an Anchored task.
+ * [askUnanchor] the question before "Only this time" moves an Anchored task; [focusTitle] puts the keyboard on
+ * the title after Make smaller (spec 004 AC-18).
  */
 data class TaskFormState(
     val form: TaskForm? = null,
@@ -33,6 +34,7 @@ data class TaskFormState(
     val moreShown: Boolean = false,
     val problems: Set<FormProblem> = emptySet(),
     val askUnanchor: FormSave.AskUnanchor? = null,
+    val focusTitle: Boolean = false,
 )
 
 /** The sheet's fields as the user changes them (AC-36); the screen's [TaskFormActions] report the same. */
@@ -92,6 +94,7 @@ class TaskFormFlow private constructor(
 
     /** The plus button: an empty form on Today with the Other type's defaults. */
     fun openAdd() {
+        core.smaller = false
         core.open(TaskForms.add(core.current(), core.now(), newTaskId()))
     }
 
@@ -101,12 +104,25 @@ class TaskFormFlow private constructor(
         time: LocalTime,
     ) {
         val form = TaskForms.add(core.current(), core.now(), newTaskId())
+        core.smaller = false
         core.open(form.copy(day = day, timeMode = TimeMode.FIXED_TIME, time = time))
     }
 
     /** Edit on [occurrenceId]: a repeating task first asks for the scope, any other opens its fields. */
-    fun openEdit(occurrenceId: String) {
+    fun openEdit(occurrenceId: String) = edit(occurrenceId, smaller = false)
+
+    /**
+     * Make smaller (spec 004 AC-18): Edit on [occurrenceId] as [openEdit] does, opened with one energy point
+     * less (never below 1) and the keyboard on the title. Nothing is sent until the user saves.
+     */
+    fun openSmaller(occurrenceId: String) = edit(occurrenceId, smaller = true)
+
+    private fun edit(
+        occurrenceId: String,
+        smaller: Boolean,
+    ) {
         val plan = core.current()
+        core.smaller = smaller
         if (TaskForms.editAsks(plan, occurrenceId)) {
             core.shown.value = TaskFormState(askScopeFor = occurrenceId)
         } else {
@@ -162,13 +178,25 @@ internal class FormCore(
 ) {
     val shown = MutableStateFlow(TaskFormState())
 
+    /** True while the form being opened is Make smaller's (spec 004 AC-18), also across the Edit question. */
+    var smaller = false
+
     fun current(): ShownPlan = plan.value ?: EMPTY_PLAN
 
     fun open(form: TaskForm) {
-        shown.value = TaskFormState(form = form, dayChip = form.dayChip(now()), timeShown = form.time != null)
+        val opened = if (smaller) form.copy(energy = (form.energy - 1).coerceAtLeast(LIGHTEST)) else form
+        shown.value =
+            TaskFormState(
+                form = opened,
+                dayChip = opened.dayChip(now()),
+                timeShown = opened.time != null,
+                focusTitle = smaller,
+            )
+        smaller = false
     }
 
     fun close() {
+        smaller = false
         shown.value = TaskFormState()
     }
 
@@ -180,6 +208,9 @@ internal class FormCore(
     private companion object {
         /** Before the plan is loaded: no tasks. */
         val EMPTY_PLAN = ShownPlan(emptyList(), emptyList(), emptyList(), null)
+
+        /** The lightest energy a task can have. */
+        const val LIGHTEST = 1
     }
 }
 
