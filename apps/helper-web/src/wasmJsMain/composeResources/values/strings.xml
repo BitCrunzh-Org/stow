@@ -2,4 +2,11 @@
 <resources>
     <string name="spike_heading">Prøveside med eksempeldata</string>
     <string name="spike_add_task">Tilføj opgave</string>
+    <!-- Said after a control's name when Tab moves to it: what kind of control it is. -->
+    <string name="role_button">knap</string>
+    <string name="role_checkbox">afkrydsningsfelt</string>
+    <string name="role_switch">til/fra-knap</string>
+    <string name="role_radio">valgknap</string>
+    <string name="role_tab">fane</string>
+    <string name="role_textbox">tekstfelt</string>
 </resources>
