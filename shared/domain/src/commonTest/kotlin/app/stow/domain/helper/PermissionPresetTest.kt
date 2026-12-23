@@ -34,7 +34,10 @@ import kotlin.test.assertTrue
  */
 class PermissionPresetTest {
     /** The preset as the table shows it: one value in the row "Edit and delete tasks". */
-    private fun table(preset: PermissionPreset): Set<Permission> = preset.permissions.let { if (EDIT_ALL in it) it - EDIT_ADDED else it }
+    private fun table(preset: PermissionPreset): Set<Permission> {
+        val listed = preset.permissions
+        return if (EDIT_ALL in listed) listed - EDIT_ADDED else listed
+    }
 
     @Test
     fun `AC-10 the permissions are the twelve named in the plan`() {

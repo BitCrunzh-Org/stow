@@ -66,7 +66,7 @@ class HelperRulesTest {
 
     private val everything = Permission.entries.toSet()
 
-    private fun access(permissions: Set<Permission>) = HelperAccess(permissions = permissions, setupRightsUntil = null, pausedUntil = null)
+    private fun access(chosen: Set<Permission>) = HelperAccess(chosen, setupRightsUntil = null, pausedUntil = null)
 
     private fun allows(
         action: HelperAction,
