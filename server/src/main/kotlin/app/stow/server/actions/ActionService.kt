@@ -72,6 +72,10 @@ class ActionService(
         transaction(database) {
             if (!accounts.lockInTransaction(accountId)) return@transaction null
             applied.findInTransaction(accountId, action.clientActionId)?.let { return@transaction it to false }
+            if (action is Action.MarkSubtask) {
+                // Subtasks are not stored yet (spec 006 T-2): refused and not recorded, so a resend is applied later.
+                return@transaction ActionResult.Rejected(action.clientActionId, RejectReason.NOT_APPLICABLE) to true
+            }
             val result =
                 taskAction(accountId, action)
                     ?: viewSettingsAction(accountId, action)
