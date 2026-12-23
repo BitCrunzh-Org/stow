@@ -48,7 +48,7 @@ class HelperWebPageTest {
     fun `AC-3 a browser that can run the app starts it and shows no plain page`() {
         val seen = open()
 
-        assertTrue(seen.started, "the app was not started; the page shows: ${seen.text}")
+        assertTrue(seen.started, "the app was not started; found ${seen.found}; the page shows: ${seen.text}")
         assertFalse("Firefox" in seen.text, "the plain page still shows: ${seen.text}")
     }
 
@@ -75,7 +75,12 @@ class HelperWebPageTest {
     }
 
     @Test
-    fun `AC-3 a browser without WebGL gets the plain page`() = assertPlainPage(open("--disable-3d-apis"))
+    fun `AC-3 a browser without WebGL gets the plain page`() {
+        val seen = open("--disable-3d-apis")
+
+        assertTrue("WebGL 2: none" in seen.found, "this browser has WebGL: ${seen.found}")
+        assertPlainPage(seen)
+    }
 
     @Test
     fun `AC-3 a browser with JavaScript off gets the plain page`() {
@@ -98,15 +103,20 @@ class HelperWebPageTest {
     private class Seen(
         val started: Boolean,
         val language: String,
+        /** What the browser has, to explain a failure. */
+        val found: String,
         val text: String,
     )
 
-    /** Opens the page in a frame of `/outer.html`, which writes down what a person sees in it. */
+    /**
+     * Opens the page in a frame of `/outer.html`, which writes down what a person sees in it. Without a GPU, as on
+     * CI, Chrome has WebGL only with `--enable-unsafe-swiftshader`; `--disable-3d-apis` still switches it off.
+     */
     private fun open(vararg flags: String): Seen {
         val address = "http://127.0.0.1:${server.address.port}/outer.html"
         val command =
             listOf(chrome(), "--headless", "--no-sandbox", "--user-data-dir=$profile", "--virtual-time-budget=5000") +
-                flags + listOf("--dump-dom", address)
+                "--enable-unsafe-swiftshader" + flags + listOf("--dump-dom", address)
         val out = File(profile, "dom.html")
         val process =
             ProcessBuilder(command).redirectOutput(out).redirectError(ProcessBuilder.Redirect.DISCARD).start()
@@ -115,9 +125,10 @@ class HelperWebPageTest {
             error("Chrome did not finish")
         }
         val dom = out.readText()
-        val seen = Regex("""<pre id="seen">(\w+)\|(\w*)\|([\s\S]*?)</pre>""").find(dom) ?: error("Not opened: $dom")
-        val (started, language, text) = seen.destructured
-        return Seen(started.toBoolean(), language, text)
+        val seen =
+            Regex("""<pre id="seen">(\w+)\|(\w*)\|([^|]*)\|([\s\S]*?)</pre>""").find(dom) ?: error("Not opened: $dom")
+        val parts = seen.groupValues
+        return Seen(started = parts[1].toBoolean(), language = parts[2], found = parts[3], text = parts[4])
     }
 
     private fun chrome(): String =
@@ -151,13 +162,20 @@ class HelperWebPageTest {
         exchange.responseBody.use { if (bytes.isNotEmpty()) it.write(bytes) }
     }
 
+    /** Looks 3 s after the page and its scripts have loaded, so a slow machine does not look too early. */
     private fun outerPage() =
         """<!DOCTYPE html><iframe $frameAttributes src="/helper/" width="1000" height="800"></iframe>
-        <pre id="seen"></pre><script>setTimeout(() => {
+        <pre id="seen"></pre><script>document.querySelector('iframe').onload = () => setTimeout(() => {
             const page = frames[0].document;
             const root = page.documentElement;
+            const canvas = document.createElement('canvas');
+            let webGl = 'none';
+            canvas.addEventListener('webglcontextcreationerror', (event) => webGl += ', ' + event.statusMessage);
+            if (canvas.getContext('webgl2')) webGl = 'yes';
+            const found = 'Wasm: ' + typeof frames[0].WebAssembly + ', WebGL 2: ' + webGl +
+                ', page class: "' + root.className + '", ' + navigator.userAgent;
             document.getElementById('seen').textContent =
-                [root.dataset.started === 'yes', root.lang, page.body.innerText].join('|');
+                [root.dataset.started === 'yes', root.lang, found, page.body.innerText].join('|');
         }, 3000);</script>"""
 
     /** A browser whose WebAssembly does not know what the module [bytes] uses when [condition] holds. */
