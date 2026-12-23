@@ -61,7 +61,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
 
 ### Screens
 
-- [ ] **T-11 Reminder fields in the task form** *(AC-2, AC-23)* — runs in:
+- [x] **T-11 Reminder fields in the task form** *(AC-2, AC-23)* — runs in:
       sandbox
 - [ ] **T-12 Reminders and Follow-up settings pages** *(AC-3, AC-10
       fallback note, AC-23)* — runs in: sandbox

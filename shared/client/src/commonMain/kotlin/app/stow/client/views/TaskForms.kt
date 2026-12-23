@@ -103,6 +103,7 @@ object TaskForms {
             note = overrides?.note ?: task.note.orEmpty(),
             day = occurrence.date,
             time = occurrence.time,
+            ownReminder = overrides?.ownReminder ?: task.ownReminder,
         )
     }
 
@@ -159,5 +160,7 @@ object TaskForms {
             note = task.note.orEmpty(),
             pictogram = task.pictogram,
             subtasks = task.subtasks,
+            remindBefore = task.remindBefore,
+            ownReminder = task.ownReminder,
         )
 }

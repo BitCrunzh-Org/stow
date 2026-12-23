@@ -61,7 +61,7 @@ private val ENERGY_WORDS =
 /**
  * The fields behind "More" (AC-36): every field of *Tasks* "Task fields" but the two helper fields (spec 003
  * Out of scope). Each reports the whole form with its field changed. "Only this time" shows only what it can
- * change: energy, duration and note (OQ-4).
+ * change: energy, duration, note and the own reminder (OQ-4; spec 004 AC-2).
  */
 @Composable
 internal fun MoreFields(
@@ -87,6 +87,7 @@ internal fun MoreFields(
         chosen = form.energy,
         optionTag = TaskFormTags::energy,
     ) { change(form.copy(energy = it)) }
+    ReminderFields(form, change)
     if (form.scope != FormScope.ONCE) SeriesFields(form, change)
     OutlinedTextField(
         value = form.note,

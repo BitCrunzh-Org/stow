@@ -47,6 +47,8 @@ internal object TaskFormSaves {
                 private = form.private,
                 note = form.savedNote,
                 timesOfDay = timesOfDay(plan),
+                remindBefore = form.remindBefore,
+                ownReminder = form.savedOwnReminder,
             )
         val dto = task.toDto().copy(pictogram = form.pictogram, subtasks = form.subtasks)
         return FormSave.Send(listOf(Action.AddTask("", dto)))
@@ -80,6 +82,8 @@ internal object TaskFormSaves {
                 note = form.savedNote,
                 pictogram = form.pictogram,
                 subtasks = form.subtasks,
+                remindBefore = form.remindBefore,
+                ownReminder = form.savedOwnReminder,
             )
         val actions = if (edited == task) emptyList() else listOf(Action.EditTask("", edited))
         return FormSave.Send(actions)
@@ -113,6 +117,7 @@ internal object TaskFormSaves {
                     energy = overrides.energy,
                     durationMinutes = overrides.durationMinutes,
                     note = overrides.note,
+                    ownReminder = overrides.ownReminder,
                 )
             }
         val subtasks =
@@ -141,7 +146,11 @@ internal object TaskFormSaves {
             energy = form.energy.takeIf { it != task.energy },
             durationMinutes = form.durationMinutes.takeIf { it != task.durationMinutes },
             note = form.savedNote.takeIf { it != task.note },
+            ownReminder = form.savedOwnReminder.takeIf { it != task.ownReminder },
         )
+
+    /** The own reminder as saved: only on a task open for the day (the domain refuses it with a fixed time). */
+    private val TaskForm.savedOwnReminder get() = ownReminder.takeIf { timeMode == TimeMode.OPEN_FOR_DAY }
 
     private fun timesOfDay(plan: ShownPlan): TimesOfDay =
         try {

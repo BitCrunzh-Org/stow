@@ -9,6 +9,7 @@ import app.stow.client.sync.ShownPlan
 import app.stow.domain.Now
 import app.stow.domain.PreferredTime
 import app.stow.domain.Priority
+import app.stow.domain.RemindBefore
 import app.stow.domain.TaskType
 import app.stow.domain.TimeMode
 import app.stow.domain.TypeDefaults
@@ -69,7 +70,9 @@ sealed class FormSave {
  * [repeatDate] is set for [FormScope.ONCE] only; [pictogram] is the
  * Mulberry name of the task's picture (AC-52), saved with ADD and SERIES;
  * [subtasks] is the task's ordered list (spec 006 AC-8), saved for the whole
- * task in every scope.
+ * task in every scope; [remindBefore] is when a task with a fixed time
+ * reminds and [ownReminder] the own reminder of a task open for the day
+ * (spec 004 AC-1, AC-2).
  */
 @Suppress("LongParameterList") // one property per task field the sheet shows
 data class TaskForm(
@@ -95,6 +98,8 @@ data class TaskForm(
     val note: String,
     val pictogram: String? = null,
     val subtasks: List<SubtaskDto> = emptyList(),
+    val remindBefore: RemindBefore = RemindBefore.AT_TIME,
+    val ownReminder: LocalTime? = null,
 ) {
     /** The form with [type] and its defaults; the time is dropped when the type is open for the day. */
     fun withType(type: TaskType): TaskForm {

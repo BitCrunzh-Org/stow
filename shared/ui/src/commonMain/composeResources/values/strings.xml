@@ -331,6 +331,15 @@
     <string name="task_form_auto_move">Flyt ikke automatisk</string>
     <string name="task_form_private">Privat</string>
     <string name="task_form_note">Note</string>
+    <string name="task_form_remind">Påmindelse</string>
+    <string name="task_form_remind_at_time">På tidspunktet</string>
+    <string name="task_form_remind_min_5">5 minutter før</string>
+    <string name="task_form_remind_min_15">15 minutter før</string>
+    <string name="task_form_remind_min_30">30 minutter før</string>
+    <string name="task_form_remind_min_60">1 time før</string>
+    <string name="task_form_own_reminder">Egen påmindelse</string>
+    <string name="task_form_own_reminder_add">Tilføj påmindelse</string>
+    <string name="task_form_own_reminder_clear">Fjern påmindelse</string>
     <!-- Subtasks in the add and edit sheet (spec 006 AC-8): %1$s is the subtask's title -->
     <string name="task_form_subtasks">Delopgaver</string>
     <string name="task_form_subtask_new">Tilføj delopgave</string>
