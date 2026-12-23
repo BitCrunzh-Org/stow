@@ -57,6 +57,29 @@ internal class SyncSender(
     }
 
     /**
+     * Sends every due action once (a background run, spec 004 AC-21): an action that failed before is sent at
+     * once, and the first batch held back ends the sending with [SendOutcome.HELD] instead of waiting out the
+     * backoff.
+     */
+    suspend fun sendOnce(): SendOutcome {
+        var round = Round.SENT
+        var batch = queue.claim(retryNow = true, max = MAX_ACTIONS_PER_REQUEST)
+        while (batch.isNotEmpty() && round == Round.SENT) {
+            round = sendClaimed(batch)
+            if (round == Round.SENT) {
+                backoff = FIRST_BACKOFF
+                batch = queue.claim(retryNow = true, max = MAX_ACTIONS_PER_REQUEST)
+            }
+        }
+        if (round == Round.HELD) backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF)
+        return when (round) {
+            Round.SENT -> SendOutcome.NOTHING_DUE
+            Round.UNAUTHORIZED -> SendOutcome.UNAUTHORIZED
+            Round.HELD -> SendOutcome.HELD
+        }
+    }
+
+    /**
      * Sends a claimed [batch] and then releases the claim. When the send is cancelled once the batch is on its
      * way, the server may have it (review note on PR 113; AC-14, AC-29): the actions not yet answered get a
      * recorded attempt before the claim ends, so [ActionQueue.takeBack] refuses them and they are sent again

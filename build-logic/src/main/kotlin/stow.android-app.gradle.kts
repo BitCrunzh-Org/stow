@@ -49,6 +49,7 @@ extensions.configure<KotlinAndroidProjectExtension> {
 dependencies {
     "implementation"(project(":shared:ui"))
     "implementation"(libs.findLibrary("androidx-activity-compose").get())
+    "implementation"(libs.findLibrary("androidx-work-runtime").get())
     "implementation"(libs.findLibrary("koin-core").get())
     "implementation"(libs.findLibrary("ktor-client-android").get())
     // AGP 9 built-in Kotlin does not pick a kotlin-test variant itself, so the

@@ -14,7 +14,8 @@ import app.stow.client.sync.ShownPlan
  * the text key, channel and sound of now. Done cancels the occurrence's pending alarms and removes its
  * notifications before it queues `MarkDone`; Postpone shows the same notification with the three choices; a
  * choice answers through [answers] and removes the notification. [text] makes the words on the phone; they
- * are never logged.
+ * are never logged. After an answer that queued something, [syncSoon] asks for a background sync soon, so it
+ * reaches the server with the app closed (spec 004 AC-13, AC-14, AC-21).
  */
 @Suppress("LongParameterList") // the API the tests pin: the store, the plan and one port per Android service
 class FiredReminders(
@@ -25,6 +26,7 @@ class FiredReminders(
     private val alarms: ReminderAlarms,
     private val notifications: ReminderNotifications,
     private val text: suspend (PlannedNotification, ShownPlan) -> String,
+    private val syncSoon: () -> Unit,
 ) {
     /** The alarm of [notificationId] went off. */
     suspend fun fire(notificationId: String) {
@@ -73,7 +75,7 @@ class FiredReminders(
             notifications.removeFor(occurrence)
         }
         notifications.remove(notification.id)
-        val _ = answers.done(notification)
+        if (answers.done(notification)) syncSoon()
     }
 
     private suspend fun offerPostpone(notification: PlannedNotification) {
@@ -91,7 +93,7 @@ class FiredReminders(
     ) {
         val _ = plan()
         notifications.remove(notification.id)
-        val _ = answers.postpone(notification, minutes)
+        if (answers.postpone(notification, minutes)) syncSoon()
     }
 
     private companion object {

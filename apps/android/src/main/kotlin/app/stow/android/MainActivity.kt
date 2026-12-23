@@ -11,6 +11,7 @@ import app.stow.android.reminders.PermissionPrompt
 import app.stow.android.reminders.PrefsPermissionMarks
 import app.stow.android.reminders.ReminderIntents
 import app.stow.android.reminders.ReminderTaps
+import app.stow.android.sync.ForegroundSync
 import app.stow.client.sync.SyncEngine
 import app.stow.ui.StowApp
 import app.stow.ui.handleOpenRequest
@@ -27,6 +28,8 @@ import org.koin.mp.KoinPlatform
  * A tapped reminder opens this activity with the occurrence id (or Today) as an extra; it goes to the shared
  * app, which opens that task's sheet or Today (spec 004 AC-15). The activity is `singleTask`, so a tap while
  * the app runs arrives in [onNewIntent].
+ *
+ * Coming to the foreground and getting the network back sync at once ([ForegroundSync], spec 004 AC-21).
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,6 +41,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent { StowApp() }
         askReminderPermissions()
+        lifecycle.addObserver(ForegroundSync(this, KoinPlatform.getKoin().get<SyncEngine>()))
     }
 
     override fun onNewIntent(intent: Intent) {
