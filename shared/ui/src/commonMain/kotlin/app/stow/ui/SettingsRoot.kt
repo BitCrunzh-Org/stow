@@ -142,6 +142,8 @@ private class ViewSettingsActionsOf(
 
     override fun calendar(on: Boolean) = launch { flow.setCalendarOn(on) }
 
+    override fun subtaskProgress(on: Boolean) = launch { flow.setSubtaskProgress(on) }
+
     override fun detailsOf(view: AppViewDto) = flow.showDetailsOf(view)
 
     override fun detail(

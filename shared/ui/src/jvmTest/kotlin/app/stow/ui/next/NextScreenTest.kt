@@ -82,6 +82,10 @@ class NextScreenTest {
             override fun undo() = tap("undo")
 
             override fun undoGone() = tap("undo gone")
+
+            override fun tickSubtask(subtaskId: String) = tap("tick $subtaskId")
+
+            override fun answerDone(done: Boolean) = tap("answer $done")
         }
 
     private fun text(resource: StringResource): String = runBlocking { getString(resource) }

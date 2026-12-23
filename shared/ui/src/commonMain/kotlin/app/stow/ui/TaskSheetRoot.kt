@@ -1,6 +1,7 @@
 package app.stow.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -49,10 +50,17 @@ internal fun rememberTaskSheetFlow(
     }
 }
 
-/** The task sheet, its Postpone sheet and its Undo bar while [flow] has one to show. */
+/**
+ * The task sheet, its Postpone sheet and its Undo bar while [flow] has one to show; the open sheet's ticks follow
+ * [engine]'s plan (spec 006 AC-9).
+ */
 @Composable
-internal fun TaskSheetRoot(flow: TaskSheetFlow) {
+internal fun TaskSheetRoot(
+    flow: TaskSheetFlow,
+    engine: SyncEngine,
+) {
     val scope = rememberCoroutineScope()
+    LaunchedEffect(flow, engine) { engine.plan.collect { flow.refresh() } }
     val state by flow.state.collectAsState()
     val actions = remember(flow) { TaskSheetActionsOf(flow) { scope.launch { it() } } }
     TaskSheetView(state, actions)
@@ -96,6 +104,10 @@ private class TaskSheetActionsOf(
     override fun undo() = launch { flow.undo() }
 
     override fun undoGone() = flow.undoGone()
+
+    override fun tickSubtask(subtaskId: String) = launch { flow.tickSubtask(subtaskId) }
+
+    override fun answerDone(done: Boolean) = launch { flow.answerDone(done) }
 }
 
 /** The task sheet's Postpone sheet onto [flow]. */

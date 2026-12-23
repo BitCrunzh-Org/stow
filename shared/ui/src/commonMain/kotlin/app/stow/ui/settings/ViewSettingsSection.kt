@@ -31,6 +31,7 @@ import app.stow.ui.resources.settings_calendar
 import app.stow.ui.resources.settings_details
 import app.stow.ui.resources.settings_show_view
 import app.stow.ui.resources.settings_start_view
+import app.stow.ui.resources.settings_subtask_progress
 import app.stow.ui.resources.settings_views
 import app.stow.ui.text.label
 import org.jetbrains.compose.resources.StringResource
@@ -74,6 +75,10 @@ fun ViewSettingsSection(
         }
         SwitchRow(stringResource(Res.string.settings_calendar), SettingsTags.CALENDAR, settings.calendarOn) {
             actions.calendar(it)
+        }
+        val progressOn = settings.subtaskProgress
+        SwitchRow(stringResource(Res.string.settings_subtask_progress), SettingsTags.SUBTASK_PROGRESS, progressOn) {
+            actions.subtaskProgress(it)
         }
         DetailSwitches(state, actions)
     }

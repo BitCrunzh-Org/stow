@@ -38,6 +38,10 @@ import app.stow.ui.resources.next_energy
 import app.stow.ui.resources.next_nothing_more_today
 import app.stow.ui.resources.next_postpone
 import app.stow.ui.resources.next_then
+import app.stow.ui.task.DoneQuestion
+import app.stow.ui.task.SubtaskActions
+import app.stow.ui.task.SubtaskList
+import app.stow.ui.task.SubtaskTick
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.format
 import kotlinx.datetime.format.char
@@ -60,7 +64,9 @@ private val hourMinute =
     }
 
 /** What the Next view reports; [NextFlow] does the work. */
-interface NextActions : PostponeActions {
+interface NextActions :
+    PostponeActions,
+    SubtaskActions {
     fun done()
 
     fun postpone()
@@ -74,7 +80,8 @@ interface NextActions : PostponeActions {
  * The Next view (AC-22, AC-23, AC-24, AC-39): one task in large text with
  * Done and Udsæt (with its picture above the title while "Vis ikoner" is on,
  * AC-35), or "Nothing more today"; the Postpone sheet over it and the
- * Undo bar at the bottom, which calls [NextActions.undoGone] after [UNDO_HOLD].
+ * Undo bar at the bottom, which calls [NextActions.undoGone] after [UNDO_HOLD]. The task's subtasks with
+ * their ticks sit under the title, and "Er hele opgaven færdig?" goes over the view while asked (spec 006).
  * Stateless; shows [state] and reports taps to [actions].
  */
 @Composable
@@ -85,7 +92,14 @@ fun NextScreen(
     Box(Modifier.fillMaxSize()) {
         state.next?.let { next ->
             val task = next.task
-            if (task == null) NothingLeft(next) else TaskShown(next, task, task.occurrenceId in state.marks, actions)
+            if (task == null) {
+                NothingLeft(next)
+            } else {
+                TaskShown(next, task, task.occurrenceId in state.marks, state.subtasks, actions)
+            }
+        }
+        if (state.next?.task != null && state.askDone) {
+            DoneQuestion(actions, Modifier.align(Alignment.BottomCenter).padding(16.dp))
         }
         state.undo?.let { offer ->
             UndoBar(offer, NextTags.UNDO, actions::undo, actions::undoGone, Modifier.align(Alignment.BottomCenter))
@@ -99,6 +113,7 @@ private fun TaskShown(
     next: Next,
     row: TodayRow,
     moved: Boolean,
+    subtasks: List<SubtaskTick>,
     actions: NextActions,
 ) {
     Column(
@@ -112,6 +127,8 @@ private fun TaskShown(
             Modifier.testTag(NextTags.TITLE).semantics { heading() },
             style = MaterialTheme.typography.headlineLarge.copy(fontSize = TITLE_SIZE, lineHeight = TITLE_LINE),
         )
+        // Each step with its tick under the title, so the user works through them here; no progress bar (AC-10).
+        SubtaskList(subtasks, actions)
         DueLine(next.details, row, moved)
         val note = row.note?.takeIf { next.details.taskNote }
         note?.let { Text(it, Modifier.testTag(NextTags.NOTE), style = MaterialTheme.typography.bodyLarge) }

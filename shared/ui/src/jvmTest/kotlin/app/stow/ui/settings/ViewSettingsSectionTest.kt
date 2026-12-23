@@ -131,6 +131,8 @@ class ViewSettingsSectionTest {
                 taps += "details of $view"
             }
 
+            override fun subtaskProgress(on: Boolean) = Unit
+
             override fun detail(
                 view: AppViewDto,
                 detail: ViewDetail,
@@ -545,6 +547,8 @@ class ViewSettingsSectionTest {
                 override fun calendar(on: Boolean) = runBlocking<Unit> { flow.setCalendarOn(on) }
 
                 override fun detailsOf(view: AppViewDto) = flow.showDetailsOf(view)
+
+                override fun subtaskProgress(on: Boolean) = Unit
 
                 override fun detail(
                     view: AppViewDto,

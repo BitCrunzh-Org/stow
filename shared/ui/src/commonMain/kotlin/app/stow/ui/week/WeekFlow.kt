@@ -9,12 +9,14 @@ import app.stow.client.views.HandMove
 import app.stow.client.views.Lists
 import app.stow.client.views.MovedMark
 import app.stow.client.views.Moves
+import app.stow.client.views.SubtaskProgress
 import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
 import app.stow.client.views.Week
 import app.stow.client.views.WeekModel
 import app.stow.domain.Now
 import app.stow.ui.next.UndoOffer
+import app.stow.ui.task.SubtaskTicking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +33,9 @@ import kotlinx.datetime.LocalDate
  * longest waiting first, shown while [waitingOpen]; [undo] the Undo bar after
  * letting a task go. [expired] is the expired list through [expiredFilter],
  * shown while [expiredOpen] (AC-33); [marks] the moved marks by occurrence id
- * while Week's Moved mark detail is on, and [openMark] the tapped one (AC-34).
+ * while Week's Moved mark detail is on, and [openMark] the tapped one (AC-34);
+ * [progress] the subtask progress by occurrence id, empty while "Vis
+ * fremskridt for delopgaver" is off (spec 006 AC-12).
  */
 data class WeekState(
     val week: Week? = null,
@@ -46,6 +50,7 @@ data class WeekState(
     val expiredFilter: ExpiredFilter = ExpiredFilter(),
     val marks: Map<String, MovedMark> = emptyMap(),
     val openMark: MovedMark? = null,
+    val progress: Map<String, SubtaskProgress> = emptyMap(),
 )
 
 /** A choice of day: where to move a task to, or where to place a waiting one. */
@@ -80,9 +85,10 @@ internal class WeekCore(
         val week = current?.let { WeekModel.of(it, now()) }
         val waiting = current?.let { Lists.waiting(it) }.orEmpty()
         val marks = current?.let { Moves.marks(it, AppViewDto.WEEK) }.orEmpty()
+        val progress = SubtaskTicking.progressOf(current)
         shown.update { state ->
             val expired = current?.let { Lists.expired(it, now(), state.expiredFilter) }.orEmpty()
-            state.copy(week = week, waiting = waiting, expired = expired, marks = marks)
+            state.copy(week = week, waiting = waiting, expired = expired, marks = marks, progress = progress)
         }
     }
 

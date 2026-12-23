@@ -290,7 +290,10 @@ class TaskSheetScreenTest {
         }
 }
 
-/** [TaskSheetActions] that write down every tap in [taps] as a short line, such as `done` or `later 30`. */
+/**
+ * [TaskSheetActions] that write down every tap in [taps] as a short line, such as `done`, `later 30`,
+ * `tick s2` or `answer true` (spec 006 T-5).
+ */
 class RecordingTaskSheetActions : TaskSheetActions {
     val taps = mutableListOf<String>()
 
@@ -331,4 +334,8 @@ class RecordingTaskSheetActions : TaskSheetActions {
     override fun anotherDay() = tap("another day")
 
     override fun skip() = tap("skip")
+
+    override fun tickSubtask(subtaskId: String) = tap("tick $subtaskId")
+
+    override fun answerDone(done: Boolean) = tap("answer $done")
 }

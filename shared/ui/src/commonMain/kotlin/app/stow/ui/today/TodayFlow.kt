@@ -6,6 +6,7 @@ import app.stow.client.sync.ShownPlan
 import app.stow.client.views.MovedMark
 import app.stow.client.views.Moves
 import app.stow.client.views.NextTask
+import app.stow.client.views.SubtaskProgress
 import app.stow.client.views.Today
 import app.stow.client.views.TodayModel
 import app.stow.client.views.TodayRow
@@ -16,6 +17,7 @@ import app.stow.ui.next.PostponeSheet
 import app.stow.ui.next.Postponer
 import app.stow.ui.next.SnoozeKeeper
 import app.stow.ui.next.UndoOffer
+import app.stow.ui.task.SubtaskTicking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +34,8 @@ import kotlinx.datetime.LocalTime
  * [problem], as in the Next view; [calendarShown] is the list/calendar
  * switch (the list by default), kept while the app runs; [marks] the moved
  * marks by occurrence id, empty while Today's Moved mark detail is off
- * (AC-34, AC-35).
+ * (AC-34, AC-35); [progress] the subtask progress by occurrence id, empty
+ * while "Vis fremskridt for delopgaver" is off (spec 006 AC-12).
  */
 data class TodayState(
     val today: Today? = null,
@@ -43,6 +46,7 @@ data class TodayState(
     val problem: NextProblem? = null,
     val calendarShown: Boolean = false,
     val marks: Map<String, MovedMark> = emptyMap(),
+    val progress: Map<String, SubtaskProgress> = emptyMap(),
 )
 
 /**
@@ -165,6 +169,7 @@ class TodayFlow(
                 TodayModel.of(it, at, next.task?.occurrenceId, day = day ?: at.date)
             }
         val marks = current?.let { Moves.marks(it, AppViewDto.TODAY) }.orEmpty()
-        shown.update { it.copy(today = today, marks = marks) }
+        val progress = SubtaskTicking.progressOf(current)
+        shown.update { it.copy(today = today, marks = marks, progress = progress) }
     }
 }

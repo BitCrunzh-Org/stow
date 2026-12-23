@@ -20,22 +20,28 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalTime
 
-/** The task the sheet is open for (AC-37): [anchored] and [private] are the task's when the sheet opened. */
+/**
+ * The task the sheet is open for (AC-37): [anchored] and [private] are the task's when the sheet opened;
+ * [subtasks] the occurrence's subtasks with their ticks (spec 006 AC-9), read again after each tick.
+ */
 data class TaskSheet(
     val row: TodayRow,
     val anchored: Boolean,
     val private: Boolean,
+    val subtasks: List<SubtaskTick> = emptyList(),
 )
 
 /**
  * What the task sheet shows (AC-37, AC-39): [sheet] is null while no task sheet is open; the Postpone sheet,
- * the Undo bar and a refused choice's [problem] are the Next view's.
+ * the Undo bar and a refused choice's [problem] are the Next view's; [askDone] while "Er hele opgaven færdig?"
+ * shows (spec 006 AC-11).
  */
 data class TaskSheetState(
     val sheet: TaskSheet? = null,
     val postpone: PostponeSheet? = null,
     val undo: UndoOffer? = null,
     val problem: NextProblem? = null,
+    val askDone: Boolean = false,
 )
 
 /** The Postpone sheet opened from the task sheet; the choices follow the [Postponer] rules (AC-24). */
@@ -77,7 +83,8 @@ class TaskSheetFlow private constructor(
     private val openEdit: (String) -> Unit,
     private val openHistory: suspend (String) -> Unit,
 ) : TaskSheetPostpone by TaskSheetPostponeOf(core),
-    TaskSheetChanges by TaskSheetChangesOf(core) {
+    TaskSheetChanges by TaskSheetChangesOf(core),
+    TaskSheetSubtasks by TaskSheetSubtasksOf(core) {
     @Suppress("LongParameterList") // the API the tests pin: the views' flow parameters plus Edit and History
     constructor(
         plan: StateFlow<ShownPlan?>,
@@ -99,14 +106,14 @@ class TaskSheetFlow private constructor(
                     .firstOrNull { it.id == row.occurrenceId }
                     ?.let { occurrence -> current.tasks.firstOrNull { it.id == occurrence.taskId } }
             } ?: return
-        core.shown.update {
-            it.copy(sheet = TaskSheet(row, task.anchored, task.private), postpone = null, problem = null)
-        }
+        val subtasks = SubtaskTicking.ticksOf(core.plan.value, row)
+        val sheet = TaskSheet(row, task.anchored, task.private, subtasks)
+        core.shown.update { it.copy(sheet = sheet, postpone = null, problem = null, askDone = false) }
     }
 
     /** Closes the sheet; nothing is sent. */
     fun close() {
-        core.shown.update { it.copy(sheet = null) }
+        core.shown.update { it.copy(sheet = null, askDone = false) }
     }
 
     /** Done on that time of the task, with Undo (AC-39). */
@@ -155,8 +162,8 @@ class TaskSheetFlow private constructor(
 /** What the parts of [TaskSheetFlow] share; callers take turns through [lock]. */
 internal class TaskSheetCore(
     val plan: StateFlow<ShownPlan?>,
-    now: () -> Now,
-    private val enqueue: suspend (Action) -> Action,
+    val now: () -> Now,
+    val enqueue: suspend (Action) -> Action,
     val cancel: suspend (String) -> Boolean,
     snoozes: SnoozeKeeper,
 ) {
@@ -180,7 +187,9 @@ internal class TaskSheetCore(
     ) {
         val queued = enqueue(action)
         val offer = if (held) UndoOffer(queued.clientActionId) else null
-        shown.update { it.copy(sheet = null, postpone = null, undo = offer ?: it.undo, problem = null) }
+        shown.update {
+            it.copy(sheet = null, postpone = null, undo = offer ?: it.undo, problem = null, askDone = false)
+        }
     }
 }
 

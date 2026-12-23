@@ -336,6 +336,14 @@
     <string name="task_form_subtask_new">Tilføj delopgave</string>
     <string name="task_form_subtask_remove">Fjern delopgave %1$s</string>
     <string name="task_form_subtasks_all_times">Gælder alle gange</string>
+    <!-- Ticking subtasks in the task sheet and Next, the progress bar (spec 006 AC-9 … AC-14) -->
+    <string name="subtask_done_question">Er hele opgaven færdig?</string>
+    <string name="subtask_done_yes">Ja, færdig</string>
+    <string name="subtask_done_not_yet">Ikke endnu</string>
+    <string name="subtask_state_done">færdig</string>
+    <string name="subtask_state_not_done">ikke færdig</string>
+    <!-- %1$d ticked of %2$d subtasks, read by the screen reader for the progress bar -->
+    <string name="subtask_progress">%1$d af %2$d delopgaver færdige</string>
     <string name="task_form_pictogram">Billede</string>
     <string name="task_form_pictogram_clear">Fjern billede</string>
     <string name="task_form_pictogram_search">Søg efter billede</string>
@@ -369,6 +377,7 @@
     <string name="settings_views">Visninger</string>
     <string name="settings_show_view">Vis %1$s</string>
     <string name="settings_calendar">Kalender i »I dag«</string>
+    <string name="settings_subtask_progress">Vis fremskridt for delopgaver</string>
     <string name="settings_details">Detaljer i visningen</string>
     <string name="settings_preview">Sådan ser det ud</string>
     <!-- Plan settings (T-28; AC-41, AC-50, AC-19): pages, day limits, busy time, planner settings -->

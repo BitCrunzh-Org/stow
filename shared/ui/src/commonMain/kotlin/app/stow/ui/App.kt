@@ -247,7 +247,7 @@ private fun ViewContent(
                 WeekRoot(engine, store, push, onAddAt = taskForm::openAddAt, onOpenTask = taskSheet::open)
             }
         }
-        TaskSheetRoot(taskSheet)
+        TaskSheetRoot(taskSheet, engine)
     }
 }
 
@@ -307,6 +307,14 @@ private fun NextRoot(
                 }
 
                 override fun undoGone() = flow.undoGone()
+
+                override fun tickSubtask(subtaskId: String) {
+                    scope.launch { flow.tickSubtask(subtaskId) }
+                }
+
+                override fun answerDone(done: Boolean) {
+                    scope.launch { flow.answerDone(done) }
+                }
             }
         }
     NextScreen(state, actions)

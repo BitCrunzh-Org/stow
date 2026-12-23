@@ -94,6 +94,8 @@ class PlanSettingsScreenTest {
 
             override fun detailsOf(view: AppViewDto) = Unit
 
+            override fun subtaskProgress(on: Boolean) = Unit
+
             override fun detail(
                 view: AppViewDto,
                 detail: ViewDetail,

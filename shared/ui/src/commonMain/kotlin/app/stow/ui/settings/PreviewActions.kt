@@ -39,6 +39,10 @@ internal object NoNextActions : NextActions, PostponeActions by NoPostponeAction
     override fun undo() = Unit
 
     override fun undoGone() = Unit
+
+    override fun tickSubtask(subtaskId: String) = Unit
+
+    override fun answerDone(done: Boolean) = Unit
 }
 
 private object NoPushActions : PushActions {
