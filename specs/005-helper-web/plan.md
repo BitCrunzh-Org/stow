@@ -56,7 +56,7 @@ is small (50 to 150 tasks). An `ETag` keeps the once-a-minute poll cheap.
 | --- | --- | --- |
 | `POST/DELETE /api/helpers/invitation`, `GET /api/helpers`, `PATCH /api/helpers/connection`, `POST …/pause`, `…/setup`, `…/requests/{id}`, `DELETE …/connection` | user | AC-6, AC-8, AC-11 … AC-16 |
 | `GET /api/helpers/preview`, `/activity`, `/alerts`, `/proposals` | user | AC-12, AC-13, AC-40 |
-| `POST /api/helper/invitation` (token and code), `…/answer`, `…/requests`, `DELETE /api/helper/connection` | helper | AC-7, AC-8, AC-11, AC-16 |
+| `POST /api/helper/invitation` (token and code), `POST /api/helper/answer`, `GET /api/helper/connection` (waiting, connected or neither; what changed), `POST /api/helper/requests`, `POST /api/helper/connection/seen` (the change has been shown), `DELETE /api/helper/connection` | helper | AC-7, AC-8, AC-11, AC-16 |
 | `GET /api/helper/plan`, `POST /api/helper/actions`, `GET /api/helper/push-preview`, `POST /api/helper/handled`, `PATCH /api/helper/alert-settings` | helper | AC-17 … AC-39 |
 | `GET /helper`, `/helper/*` | anyone | AC-2, AC-3 |
 
