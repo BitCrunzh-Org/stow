@@ -37,6 +37,7 @@ import app.stow.client.views.PushPreviewText
 import app.stow.client.views.PushScreen
 import app.stow.client.views.StayingTask
 import app.stow.client.views.TaskForms
+import app.stow.domain.TimeMode
 import app.stow.ui.A11yFixtures.noActions
 import app.stow.ui.nav.ShellState
 import app.stow.ui.nav.ShellTags
@@ -253,6 +254,26 @@ class ScreenReaderLabelTest {
             show { TaskFormScreen(state, noActions<TaskFormActions>()) }
 
             assertEveryControlIsLabelled("the add form")
+        }
+
+    @Test
+    fun `AC-23 every control in the add form with an own reminder has a screen reader label`() =
+        runComposeUiTest {
+            val form = TaskForms.add(ShownPlan(emptyList(), emptyList(), emptyList(), null), at(15, 0), "task-new-1")
+            val state = TaskFormState(form = form.copy(ownReminder = LocalTime(9, 30)), moreShown = true)
+            show { TaskFormScreen(state, noActions<TaskFormActions>()) }
+
+            assertEveryControlIsLabelled("the add form with an own reminder")
+        }
+
+    @Test
+    fun `AC-23 every control in the add form with a time and its Remind choices has a screen reader label`() =
+        runComposeUiTest {
+            val form = TaskForms.add(ShownPlan(emptyList(), emptyList(), emptyList(), null), at(15, 0), "task-new-1")
+            val fixed = form.copy(timeMode = TimeMode.FIXED_TIME, time = LocalTime(10, 0))
+            show { TaskFormScreen(TaskFormState(form = fixed, timeShown = true, moreShown = true), noActions()) }
+
+            assertEveryControlIsLabelled("the add form with Remind")
         }
 
     @Test
