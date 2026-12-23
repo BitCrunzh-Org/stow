@@ -56,6 +56,8 @@ class ActionsTest {
                 date = MONDAY,
                 answer = CheckInAnswer.YES,
             ),
+            // Slice 006 T-1 (AC-3).
+            Action.MarkSubtask("a-18", taskId = "task-laundry", repeatDate = MONDAY, subtaskId = "s-1", done = true),
         )
 
     private val actionList = ListSerializer(Action.serializer())
@@ -77,7 +79,7 @@ class ActionsTest {
     fun `AC-12 every action carries the id the client chose`() {
         val back = roundTrip(actionList, allActions)
 
-        assertEquals((1..17).map { "a-$it" }, back.map { it.clientActionId })
+        assertEquals((1..18).map { "a-$it" }, back.map { it.clientActionId })
     }
 
     @Test
@@ -301,5 +303,6 @@ class ActionsTest {
             is Action.UpdateViewSettings -> "update_view_settings"
             is Action.UpdateReminderSettings -> "update_reminder_settings"
             is Action.AnswerCheckIn -> "answer_check_in"
+            is Action.MarkSubtask -> "mark_subtask"
         }
 }

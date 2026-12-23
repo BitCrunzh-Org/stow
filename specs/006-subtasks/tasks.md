@@ -1,6 +1,6 @@
 # 006 — Subtasks: tasks
 
-- [ ] **T-1 Subtasks in domain and API** — `Subtask`, `SubtaskDto`,
+- [x] **T-1 Subtasks in domain and API** — `Subtask`, `SubtaskDto`,
       `TaskDto.subtasks`, `OccurrenceDto.subtasksDone`, `MarkSubtask`,
       `ViewSettingsDto.subtaskProgress` (default on), validation.
       *(AC-1, AC-2, AC-3, AC-5, AC-12 field)* — runs in: sandbox

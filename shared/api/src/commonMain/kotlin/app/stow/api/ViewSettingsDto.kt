@@ -19,6 +19,9 @@ enum class AppViewDto { NEXT, TODAY, WEEK }
  *   cannot be hidden (Views "Navigation"), so there is no way to say so.
  * - Each view's `icons` ("Vis ikoner", AC-35 "Icons") is the last field of
  *   its details, so settings saved before it existed read it as off.
+ * - [subtaskProgress] ("Vis fremskridt for delopgaver", spec 006 AC-12) is
+ *   app-wide and the last field, so settings saved before it existed, and a
+ *   client that sends no value, read it as on.
  * - A [startView] that is hidden is accepted as it is; the views fall back to
  *   the first visible one (T-11), so a stored value never has to be refused.
  */
@@ -31,6 +34,7 @@ data class ViewSettingsDto(
     val next: NextDetailsDto = NextDetailsDto(),
     val today: TodayDetailsDto = TodayDetailsDto(),
     val week: WeekDetailsDto = WeekDetailsDto(),
+    val subtaskProgress: Boolean = true,
 )
 
 /** The Next view's detail switches; only the details the *Views* table uses there. */

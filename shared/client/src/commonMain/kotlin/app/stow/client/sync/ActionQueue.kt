@@ -150,6 +150,8 @@ internal fun Action.withClientActionId(id: String): Action =
 
         is Action.AnswerCheckIn -> copy(clientActionId = id)
 
+        is Action.MarkSubtask -> copy(clientActionId = id)
+
         is Action.MarkDone,
         is Action.MarkSkipped,
         is Action.PostponeReminder,

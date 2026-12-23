@@ -324,6 +324,7 @@ class SyncEngineSendEdgeCaseTest {
                     Action.UpdatePlanSettings(placeholder, settings()) to ActionKind.UPDATE_PLAN_SETTINGS,
                     Action.PostponeToAnotherDay(placeholder, laundry, MONDAY) to ActionKind.POSTPONE_TO_ANOTHER_DAY,
                     Action.EditOccurrence(placeholder, laundry, MONDAY, energy = 3) to ActionKind.EDIT_OCCURRENCE,
+                    Action.MarkSubtask(placeholder, laundry, MONDAY, "s1", true) to ActionKind.MARK_SUBTASK,
                     Action.UpdateViewSettings(placeholder, ViewSettingsDto()) to ActionKind.UPDATE_VIEW_SETTINGS,
                     // Slice 004 T-4: a task-bound check-in names its task; reminder settings name none.
                     Action.UpdateReminderSettings(placeholder, ReminderSettingsDto()) to

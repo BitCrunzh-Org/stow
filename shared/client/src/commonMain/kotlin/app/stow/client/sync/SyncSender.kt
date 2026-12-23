@@ -183,23 +183,19 @@ private fun Action.taskId(): String? =
 
         is Action.DeleteTask -> taskId
 
-        is Action.MarkDone -> taskId
-
-        is Action.MarkSkipped -> taskId
-
-        is Action.PostponeReminder -> taskId
-
-        is Action.MoveByHand -> taskId
-
         is Action.Unanchor -> taskId
 
-        is Action.ReplanExpired -> taskId
-
-        is Action.PostponeToAnotherDay -> taskId
-
-        is Action.EditOccurrence -> taskId
-
         is Action.AnswerCheckIn -> taskId
+
+        is Action.MarkDone,
+        is Action.MarkSkipped,
+        is Action.PostponeReminder,
+        is Action.MoveByHand,
+        is Action.ReplanExpired,
+        is Action.PostponeToAnotherDay,
+        is Action.EditOccurrence,
+        is Action.MarkSubtask,
+        -> occurrenceTaskId()
 
         is Action.PushRestOfToday,
         is Action.UndoMoves,
@@ -207,4 +203,18 @@ private fun Action.taskId(): String? =
         is Action.UpdateViewSettings,
         is Action.UpdateReminderSettings,
         -> null
+    }
+
+/** The task of an action that names one occurrence, or null for any other action. */
+private fun Action.occurrenceTaskId(): String? =
+    when (this) {
+        is Action.MarkDone -> taskId
+        is Action.MarkSkipped -> taskId
+        is Action.PostponeReminder -> taskId
+        is Action.MoveByHand -> taskId
+        is Action.ReplanExpired -> taskId
+        is Action.PostponeToAnotherDay -> taskId
+        is Action.EditOccurrence -> taskId
+        is Action.MarkSubtask -> taskId
+        else -> null
     }

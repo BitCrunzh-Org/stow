@@ -9,6 +9,7 @@ import app.stow.ui.resources.notice_edit_occurrence
 import app.stow.ui.resources.notice_edit_task
 import app.stow.ui.resources.notice_mark_done
 import app.stow.ui.resources.notice_mark_skipped
+import app.stow.ui.resources.notice_mark_subtask
 import app.stow.ui.resources.notice_move_by_hand
 import app.stow.ui.resources.notice_postpone_reminder
 import app.stow.ui.resources.notice_postpone_to_another_day
@@ -21,7 +22,7 @@ import app.stow.ui.resources.notice_update_reminder_settings
 import app.stow.ui.resources.notice_update_view_settings
 import org.jetbrains.compose.resources.StringResource
 
-// A map rather than one `when`: seventeen branches are over detekt's complexity
+// A map rather than one `when`: eighteen branches are over detekt's complexity
 // limit. PlainWordsTest checks that every kind has its words.
 private val wordsWithoutTask: Map<ActionKind, StringResource> =
     mapOf(
@@ -42,6 +43,7 @@ private val wordsWithoutTask: Map<ActionKind, StringResource> =
         ActionKind.UPDATE_VIEW_SETTINGS to Res.string.notice_update_view_settings,
         ActionKind.UPDATE_REMINDER_SETTINGS to Res.string.notice_update_reminder_settings,
         ActionKind.ANSWER_CHECK_IN to Res.string.notice_answer_check_in,
+        ActionKind.MARK_SUBTASK to Res.string.notice_mark_subtask,
     )
 
 /**
