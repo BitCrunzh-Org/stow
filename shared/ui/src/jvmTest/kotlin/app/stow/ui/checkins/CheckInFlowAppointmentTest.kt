@@ -73,7 +73,10 @@ class CheckInFlowAppointmentTest {
         }
     }
 
-    private fun CheckInFlow.card(): CheckInCard = state.value.cards.single { it.question.kind == CheckInKind.APPOINTMENT }
+    private fun CheckInFlow.card(): CheckInCard {
+        val cards = state.value.cards
+        return cards.single { it.question.kind == CheckInKind.APPOINTMENT }
+    }
 
     private fun shown(): ShownPlan = assertNotNull(queue.plan.value)
 

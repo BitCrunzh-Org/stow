@@ -29,7 +29,10 @@ class TaskFormSmallerScreenTest {
     private val editForm: TaskForm =
         TaskForms.add(noPlan, at(15, 0), "task-laundry").copy(scope = FormScope.SERIES, title = "Vasketøj")
 
-    private fun ComposeUiTest.show(state: TaskFormState) = setContent { TaskFormScreen(state, noActions<TaskFormActions>()) }
+    private fun ComposeUiTest.show(state: TaskFormState) {
+        val actions = noActions<TaskFormActions>()
+        setContent { TaskFormScreen(state, actions) }
+    }
 
     @Test
     fun `AC-18 after Make smaller the title field of the edit form has the focus`() =

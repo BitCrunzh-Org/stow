@@ -38,7 +38,10 @@ class CheckInFlowDayFeelingTest {
         return CheckInFlow(queue.plan, { instant(hour, minute) }, { zone }, queue::enqueue, { "task-new-1" }) {}
     }
 
-    private fun CheckInFlow.dayCards(): List<CheckInCard> = state.value.cards.filter { it.question.kind == CheckInKind.DAY_FEELING }
+    private fun CheckInFlow.dayCards(): List<CheckInCard> {
+        val cards = state.value.cards
+        return cards.filter { it.question.kind == CheckInKind.DAY_FEELING }
+    }
 
     @Test
     fun `AC-19 at Daily the end-of-day question shows an hour before waking hours end`() =
