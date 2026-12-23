@@ -15,6 +15,7 @@ import io.kotest.assertions.withClue
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import java.time.Duration
 import java.time.Instant
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -29,6 +30,7 @@ import kotlin.test.Test
  */
 class HelperConnectionsTest {
     private val now = "2026-12-14T18:00:00Z"
+    private val clock = MutableClock(Instant.parse(now))
     private lateinit var support: HelperTestSupport
     private lateinit var connections: HelperConnections
     private var alma = 0L
@@ -38,7 +40,8 @@ class HelperConnectionsTest {
 
     @BeforeTest
     fun freshDatabase() {
-        support = HelperTestSupport(MutableClock(Instant.parse(now)))
+        clock.setTo(Instant.parse(now))
+        support = HelperTestSupport(clock)
         connections = support.connections
         alma = support.account("alma")
         carl = support.account("carl")
@@ -88,6 +91,50 @@ class HelperConnectionsTest {
         val connected = connections.connect(offer.invitationId, bo).shouldBeInstanceOf<ConnectResult.Connected>()
         connections.end(connected.connection.id)
         connections.connect(offer.invitationId, bo) shouldBe ConnectResult.NotValid
+    }
+
+    @Test
+    fun `AC-6 an offer cannot be answered after the invitation has expired`() {
+        val offer = support.offer(alma, bo)
+
+        clock.advanceBy(Duration.ofHours(49))
+
+        connections.connect(offer.invitationId, bo) shouldBe ConnectResult.NotValid
+        connections.ofUser(alma) shouldBe null
+        connections.ofHelper(bo) shouldBe null
+    }
+
+    @Test
+    fun `AC-7 the helper who has the offer can type the right code again`() {
+        val invitation = support.invite(alma)
+        val first = support.invitations.redeem(invitation.token, invitation.code, bo)
+
+        val again = support.invitations.redeem(invitation.token, invitation.code, bo)
+
+        first.shouldBeInstanceOf<RedeemInvitationResult.Offered>()
+        again shouldBe first
+    }
+
+    @Test
+    fun `AC-9 a user whose connection waits cannot invite another helper`() {
+        connections.connect(support.offer(alma, bo).invitationId, bo, PermissionPreset.CO_PLANNER.permissions)
+        connections.ofUser(alma)?.waiting shouldBe true
+
+        support.invitations.create(alma) shouldBe CreateInvitationResult.Refused(USER_HAS_HELPER)
+        support.invitations.open(alma) shouldBe null
+    }
+
+    @Test
+    fun `AC-9 a helper whose connection waits is refused a second user`() {
+        val forCarl = support.offer(carl, bo)
+        connections.connect(support.offer(alma, bo).invitationId, bo, PermissionPreset.CO_PLANNER.permissions)
+        connections.ofHelper(bo)?.waiting shouldBe true
+
+        connections.connect(forCarl.invitationId, bo) shouldBe ConnectResult.Refused(HELPER_HAS_USER)
+        val fresh = support.invite(carl)
+        support.invitations.redeem(fresh.token, fresh.code, bo) shouldBe
+            RedeemInvitationResult.Refused(HELPER_HAS_USER)
+        connections.ofUser(carl) shouldBe null
     }
 
     @Test
