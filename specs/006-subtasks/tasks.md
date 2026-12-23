@@ -10,7 +10,7 @@
       `MarkSubtask` (helper permission tests land with slice 005's
       helper sessions); planner-ignores-subtasks test. *(AC-2 … AC-7,
       AC-3a, AC-12 server side, AC-13 logs)* — runs in: sandbox
-- [ ] **T-3 Phone store and sync** — store, `LocalApply`, progress.
+- [x] **T-3 Phone store and sync** — store, `LocalApply`, progress.
       *(AC-4, AC-5, AC-9, AC-12)* — runs in: sandbox
 - [ ] **T-4 Editing subtasks** — the "Delopgaver" section in the add and
       edit sheet. *(AC-8)* — runs in: sandbox

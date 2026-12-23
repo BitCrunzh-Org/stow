@@ -114,7 +114,8 @@ internal fun ShownPlan.moveByHand(
         val applies = !target.task.anchored && stored.status in MOVABLE_BY_HAND && action.toDate >= now.date
         if (applies) {
             val after = stored.toDomain().movedTo(action.toDate, time).copy(handPlaced = true)
-            after.toDto(stored.id, stored.repeatDate)
+            // The marks are kept by repeat date, which a move does not change (spec 006 AC-4).
+            after.toDto(stored.id, stored.repeatDate).copy(subtasksDone = stored.subtasksDone)
         } else {
             null
         }
