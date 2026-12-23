@@ -115,11 +115,15 @@ class BackgroundSyncTest {
         return ClosedApp(phone, scheduler, reminders, answers, background)
     }
 
-    /** The dentist's reminder as the phone scheduled it, read in the receiver's fresh process (engine.load). */
+    /**
+     * The dentist's reminder as the phone scheduled it, read in the receiver's fresh process (engine.load).
+     * It was planned a minute before it fired, so it is planned from just before now (its time is now).
+     */
     private suspend fun ClosedApp.dentistReminder(): PlannedNotification {
         phone.engine.load()
         val plan = phone.engine.plan.value ?: error("the stored plan should load")
-        return planReminders(plan, plan.reminders, ReminderFixtures.zone, phone.clock.now(), emptyList())
+        val scheduledAt = phone.clock.now() - 1.minutes
+        return planReminders(plan, plan.reminders, ReminderFixtures.zone, scheduledAt, emptyList())
             .ofKind(NotificationKind.FIXED_TIME)
             .single { it.occurrenceId == dentistOcc }
     }
