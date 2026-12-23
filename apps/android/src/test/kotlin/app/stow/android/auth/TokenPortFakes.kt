@@ -37,7 +37,7 @@ internal class FakeCipher(
     }
 
     override fun encrypt(plaintext: ByteArray): SealedToken {
-        if (failEncrypt) throw IllegalStateException("keystore unavailable")
+        check(!failEncrypt) { "keystore unavailable" }
         counter += 1
         val iv = ByteArray(IV_BYTES) { (counter * 31 + it * 7).toByte() }
         madeIvs += iv.toList()
