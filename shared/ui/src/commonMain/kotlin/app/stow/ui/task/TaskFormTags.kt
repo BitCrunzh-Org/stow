@@ -39,6 +39,15 @@ object TaskFormTags {
     const val UNANCHOR_YES = "task-form-unanchor-yes"
     const val UNANCHOR_NO = "task-form-unanchor-no"
 
+    /** The "Påmindelse" choices of a task with a time, by their heading (spec 004 AC-2). */
+    const val REMIND_BEFORE = "task-form-remind-before"
+
+    /** The own reminder's time button of a task open for the day. */
+    const val OWN_REMINDER = "task-form-own-reminder"
+
+    /** The "Fjern påmindelse" button. */
+    const val OWN_REMINDER_CLEAR = "task-form-own-reminder-clear"
+
     /** The "Delopgaver" section under More, by its heading (spec 006 AC-8). */
     const val SUBTASKS = "task-form-subtasks"
 
