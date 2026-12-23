@@ -14,6 +14,7 @@ import app.stow.server.testing.RequestLogSupport.withServer
 import app.stow.server.testing.SessionTestSupport.signIn
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.header
 import io.ktor.client.request.request
@@ -57,6 +58,16 @@ class HelperGateTest : HelperServerTest() {
         const val PROBE = "/test/gate"
         const val NOT_CONNECTED = """{"result":"not_connected"}"""
         const val PAUSED = """{"result":"paused","until":"2026-12-22"}"""
+
+        /** The routes a helper uses before there is a connection, with what a stranger gets there (T-7). */
+        val OUTSIDE_GATE =
+            mapOf(
+                "POST /api/helper/invitation" to HttpStatusCode.BadRequest,
+                "POST /api/helper/answer" to HttpStatusCode.BadRequest,
+                "GET /api/helper/connection" to HttpStatusCode.OK,
+            )
+        const val NO_CONNECTION =
+            """{"state":"NONE","nickname":null,"permissions":[],"asked":null,"changed":null}"""
     }
 
     private suspend fun ApplicationTestBuilder.call(
@@ -162,14 +173,24 @@ class HelperGateTest : HelperServerTest() {
 
     @Test
     fun `AC-10 every helper route refuses someone without a connection`() {
-        // T-7 adds the few routes a helper uses before or to end a connection; only those may be left out here.
+        // Only the routes a helper uses before or to end a connection may be left out here, each by name.
         var routes = emptyList<ServedRoute>()
         withServer(clock, testRoutes = { routes = servedRoutes().filter { it.isForHelpers } }) {
             signedIn(plan, planTask("s"))
             val stranger = signIn(HELPER_EMAIL, clock)
 
             routes shouldContain ServedRoute("GET", PLAN)
-            routes.forEach { route ->
+            val (outside, gated) = routes.partition { it.toString() in OUTSIDE_GATE }
+            outside.map { it.toString() } shouldContainExactlyInAnyOrder OUTSIDE_GATE.keys
+            outside.forEach { route ->
+                withClue("$route tells a stranger nothing") {
+                    val answer = call(route.path, stranger, route.method)
+                    answer.status shouldBe OUTSIDE_GATE[route.toString()]
+                    answer.bodyAsText() shouldBe
+                        if (route.method == "GET") NO_CONNECTION else """{"result":"invalid_request"}"""
+                }
+            }
+            gated.forEach { route ->
                 withClue(route) {
                     call(route.path.replace("{id}", "s"), stranger, route.method).shouldRefuseWith(NOT_CONNECTED)
                 }

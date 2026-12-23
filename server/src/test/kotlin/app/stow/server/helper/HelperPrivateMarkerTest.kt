@@ -10,6 +10,8 @@ import app.stow.domain.helper.Permission
 import app.stow.server.testing.ChangeFeedTestSupport.getChanges
 import app.stow.server.testing.FakeMailer
 import app.stow.server.testing.HelperServerTest
+import app.stow.server.testing.HelperTestSupport.Companion.wrong
+import app.stow.server.testing.HelperWebTestSupport.send
 import app.stow.server.testing.LogCapture
 import app.stow.server.testing.PlanTestSupport.D
 import app.stow.server.testing.PlanTestSupport.day
@@ -18,6 +20,7 @@ import app.stow.server.testing.PlanTestSupport.time
 import app.stow.server.testing.RequestLogSupport.requestLines
 import app.stow.server.testing.RequestLogSupport.withServer
 import app.stow.server.testing.RequestLogSupport.withoutDuration
+import app.stow.server.testing.SessionTestSupport.signIn
 import app.stow.server.testing.SubtaskTestSupport.mark
 import app.stow.server.testing.SubtaskTestSupport.shouldApply
 import io.kotest.assertions.withClue
@@ -36,6 +39,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.server.testing.ApplicationTestBuilder
@@ -77,7 +81,24 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         val PEOPLE = listOf("NickMarker", "alice@example.test", HELPER_EMAIL, SHARED, "shared-id")
 
         /** A valid body for each helper route that takes one, with `{id}` where a task id goes. */
-        val bodies: Map<String, String> = emptyMap()
+        val bodies: Map<String, String> =
+            mapOf(
+                "POST /api/helper/invitation" to """{"token":"${"A".repeat(43)}","code":"123456"}""",
+                "POST /api/helper/answer" to """{"invitationId":999999}""",
+                "POST /api/helper/requests" to """{"permissions":["SEE_PLAN"]}""",
+                "POST /api/helper/connection/seen" to """{"permissions":["SEE_PLAN"]}""",
+            )
+
+        /**
+         * Routes that cannot succeed for a helper who is connected, with the
+         * status they give one. Their successful answers are in the test of
+         * connecting below.
+         */
+        val BEFORE_CONNECTING =
+            mapOf(
+                "POST /api/helper/invitation" to HttpStatusCode.NotFound,
+                "POST /api/helper/answer" to HttpStatusCode.NotFound,
+            )
     }
 
     private val mailer = FakeMailer()
@@ -158,7 +179,12 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                     val shared = call(route, helper, "shared-id")
                     val private = call(route, helper, PRIVATE_ID)
                     val unknown = call(route, helper, "no-such-id")
-                    if (route.isForHelpers) withClue("$route works") { shared.status.isSuccess() shouldBe true }
+                    val refused = BEFORE_CONNECTING[route.toString()]
+                    if (refused != null) {
+                        withClue("$route") { shared.status shouldBe refused }
+                    } else if (route.isForHelpers) {
+                        withClue("$route works") { shared.status.isSuccess() shouldBe true }
+                    }
                     withClue("$route answers a private id as an unknown one") {
                         private.status shouldBe unknown.status
                         private.bodyAsText() shouldBe unknown.bodyAsText()
@@ -177,5 +203,60 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         }
         mailer.sent.shouldNotBeEmpty()
         mailer.sent.forEach { "${it.subject} ${it.body}".shouldHoldNone(PRIVATE + SHARED, "an email") }
+    }
+
+    /** One step of connecting: who sends what where. */
+    private suspend fun ApplicationTestBuilder.step(
+        method: HttpMethod,
+        path: String,
+        bearer: String,
+        json: String = "{}",
+    ): String {
+        val answer = send(method, path, json, bearer = bearer)
+        return answer.bodyAsText().also { withClue("$path $it") { answer.status.isSuccess() shouldBe true } }
+    }
+
+    @Test
+    fun `AC-17 connecting and asking and changing permissions show the helper and the log nothing private`() {
+        val forHelper = mutableListOf<String>()
+        val secrets = mutableListOf<String>()
+        LogCapture().use { logs ->
+            withServer(clock, mailer) {
+                val user = markedPlan()
+                val helper = signIn(HELPER_EMAIL, clock)
+                execute("UPDATE accounts SET nickname = CONCAT('NickMarker', id)")
+                val post = HttpMethod.Post
+
+                fun field(
+                    json: String,
+                    name: String,
+                ) = Regex(""""$name":"?([^",}]+)""").find(json)!!.groupValues[1]
+
+                val made = step(post, "/api/helpers/invitation", user.token)
+                val token = field(made, "link").substringAfter("#invitation=")
+                val code = field(made, "code")
+                secrets += listOf(token, code, user.token, helper)
+                val wrong = """{"token":"$token","code":"${wrong(code)}"}"""
+                forHelper += send(post, "/api/helper/invitation", wrong, bearer = helper).bodyAsText()
+                withClue("before the right code nothing about the user") {
+                    forHelper.last() shouldBe """{"result":"wrong_code"}"""
+                }
+                val right = """{"token":"$token","code":"$code"}"""
+                forHelper += step(post, "/api/helper/invitation", helper, right)
+                val id = field(forHelper.last(), "invitationId")
+                val asked = """"permissions":["SEE_PLAN","MARK"]"""
+                forHelper += step(post, "/api/helper/answer", helper, """{"invitationId":$id,$asked}""")
+                val path = "/api/helpers/requests/${field(step(HttpMethod.Get, "/api/helpers", user.token), "id")}"
+                step(post, path, user.token, """{"approve":true,$asked}""")
+                step(HttpMethod.Patch, "/api/helpers/connection", user.token, """{"permissions":["SEE_PLAN"]}""")
+                forHelper += step(post, "/api/helper/requests", helper, "{$asked}")
+                forHelper += step(HttpMethod.Get, "/api/helper/connection", helper)
+            }
+            forHelper.joinToString().shouldHoldNone(PRIVATE + PRIVATE_FACTS + "alice@example.test", "an answer")
+            withClue("the requests were logged") {
+                logs.requestLines().map(::withoutDuration) shouldContain "POST /api/helpers/requests/{id} 200"
+            }
+            logs.text().shouldHoldNone(PRIVATE + PEOPLE + secrets, "the log")
+        }
     }
 }
