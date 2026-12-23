@@ -28,8 +28,8 @@ data class SignInState(
 
 /**
  * The state holder behind the sign-in screens (plan 003 `signin`; AC-5,
- * AC-6, AC-7). Wired as
- * `SignInFlow(session::requestLink, session::redeem) { session.state.value == SIGNED_IN }`.
+ * AC-6, AC-7). [readToken] finds the token in pasted text: the phone's links
+ * or the web app's (slice 005 AC-4).
  *
  * The token of the link being redeemed is kept here only until the server
  * has answered, so a nickname can be sent with the same token. Neither the
@@ -39,6 +39,7 @@ class SignInFlow(
     private val requestLink: suspend (String) -> LinkResult,
     private val redeem: suspend (String, String?) -> RedeemResult,
     private val isSignedIn: () -> Boolean,
+    private val readToken: (String) -> String? = SignInLink::token,
 ) {
     private val mutableState = MutableStateFlow(SignInState())
     val state: StateFlow<SignInState> = mutableState.asStateFlow()
@@ -80,7 +81,7 @@ class SignInFlow(
      * Dropped while an earlier tap still waits for the server.
      */
     suspend fun paste(text: String) {
-        val token = SignInLink.token(text)
+        val token = readToken(text)
         if (token == null) {
             showProblem(SignInProblem.NOT_A_LINK)
             return

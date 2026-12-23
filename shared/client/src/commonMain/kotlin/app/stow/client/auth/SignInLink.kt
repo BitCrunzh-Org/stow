@@ -8,6 +8,9 @@ private const val MIN_BARE_TOKEN_LENGTH = 32
 
 private val BARE_TOKEN = Regex("[A-Za-z0-9_-]+")
 
+/** [text] is a sign-in token by itself, not a link. */
+internal fun isBareToken(text: String): Boolean = text.length >= MIN_BARE_TOKEN_LENGTH && BARE_TOKEN.matches(text)
+
 /**
  * Reads the sign-in token from text the user pasted (AC-6) or a link the
  * phone opened (AC-7) (plan 003 `auth/SignInLink.kt`).
@@ -23,10 +26,7 @@ object SignInLink {
     /** The token in [text], or null when it holds neither a sign-in link with a token nor a bare token. */
     fun token(text: String): String? {
         val trimmed = text.trim()
-        return when {
-            trimmed.length >= MIN_BARE_TOKEN_LENGTH && BARE_TOKEN.matches(trimmed) -> trimmed
-            else -> linkToken(trimmed)
-        }
+        return if (isBareToken(trimmed)) trimmed else linkToken(trimmed)
     }
 
     private fun linkToken(text: String): String? =

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.sign_in_check_mail
 import app.stow.ui.resources.sign_in_check_mail_title
+import app.stow.ui.resources.sign_in_check_mail_web
 import app.stow.ui.resources.sign_in_email_intro
 import app.stow.ui.resources.sign_in_email_label
 import app.stow.ui.resources.sign_in_have_link
@@ -65,6 +66,7 @@ fun SignInScreen(
     onPaste: (String) -> Unit,
     onNickname: (String) -> Unit,
     onNewLink: () -> Unit,
+    place: SignInPlace = SignInPlace.PHONE,
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -72,7 +74,7 @@ fun SignInScreen(
     ) {
         when (state.step) {
             SignInStep.EMAIL -> EmailStep(state.problem, onSendLink, onHaveLink)
-            SignInStep.CHECK_MAIL -> CheckMailStep(state.problem, onPaste, onNewLink)
+            SignInStep.CHECK_MAIL -> CheckMailStep(state.problem, place, onPaste, onNewLink)
             SignInStep.NICKNAME -> NicknameStep(state.problem, onNickname)
             SignInStep.LINK_EXPIRED -> LinkExpiredStep(state.problem, onNewLink)
         }
@@ -109,13 +111,14 @@ private fun ColumnScope.EmailStep(
 @Composable
 private fun ColumnScope.CheckMailStep(
     problem: SignInProblem?,
+    place: SignInPlace,
     onPaste: (String) -> Unit,
     onNewLink: () -> Unit,
 ) {
     // Plain remember: the pasted text holds a sign-in token, which must not land in saved state (AC-6).
     var pasted by remember { mutableStateOf("") }
     Title(Res.string.sign_in_check_mail_title)
-    Body(Res.string.sign_in_check_mail, Modifier.testTag(SignInTags.CHECK_MAIL_TEXT))
+    Body(place.checkMailWords(), Modifier.testTag(SignInTags.CHECK_MAIL_TEXT))
     OutlinedTextField(
         value = pasted,
         onValueChange = { pasted = it },
@@ -133,6 +136,12 @@ private fun ColumnScope.CheckMailStep(
         Text(stringResource(Res.string.sign_in_other_address))
     }
 }
+
+private fun SignInPlace.checkMailWords(): StringResource =
+    when (this) {
+        SignInPlace.PHONE -> Res.string.sign_in_check_mail
+        SignInPlace.WEB -> Res.string.sign_in_check_mail_web
+    }
 
 @Composable
 private fun ColumnScope.NicknameStep(

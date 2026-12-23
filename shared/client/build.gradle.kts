@@ -49,3 +49,15 @@ sqldelight {
         }
     }
 }
+
+// HelperWebPageTest and HelperWebSourceTest (slice 005 T-5) read the helper web app's page and sources.
+tasks.named<Test>("jvmTest") {
+    // Failure messages in the CI log, not only in the report.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    inputs
+        .files(
+            rootProject.fileTree("apps/helper-web/src/wasmJsMain"),
+            rootProject.fileTree("shared/ui/src") { exclude("*Test/**") },
+        ).withPropertyName("helperWebSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
