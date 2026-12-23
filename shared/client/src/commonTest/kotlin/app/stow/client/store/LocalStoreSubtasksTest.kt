@@ -378,6 +378,86 @@ class LocalStoreSubtasksTest {
             assertEquals(listOf(HANG), store.storedTask("task-laundry").subtasks)
         }
 
+    // Occurrence tombstones (review follow-up): the marks are keyed by task and repeat date, so an occurrence
+    // tombstone deletes the marks of the stored occurrence it names, unless the same feed brings an occurrence
+    // with that task and repeat date again (then the marks are the ones that occurrence carries).
+
+    @Test
+    fun `AC-5 an occurrence tombstone deletes the marks of that occurrence`() =
+        storeTest { harness ->
+            val driver = harness.openDriver()
+            val store = SqlDelightStore(driver)
+            store.applyFeed(plan, FeedKind.SNAPSHOT, FIRST_PULL)
+
+            store.applyFeed(
+                feed(cursor = 11, tombstones = listOf(Tombstone(EntityKind.OCCURRENCE, "occ-laundry-2026-12-14"))),
+                FeedKind.CHANGES,
+                SECOND_PULL,
+            )
+
+            assertEquals(emptyList(), driver.doneRows())
+            assertEquals(listOf(SORT, FILL, HANG), store.storedTask("task-laundry").subtasks)
+        }
+
+    @Test
+    fun `AC-4 an occurrence tombstone keeps the marks of the task's other occurrences`() =
+        storeTest { harness ->
+            val driver = harness.openDriver()
+            val store = SqlDelightStore(driver)
+            val tuesdayTicked = plan.copy(occurrences = listOf(laundryOn(MONDAY, SORT), laundryOn(TUESDAY, HANG)))
+            store.applyFeed(tuesdayTicked, FeedKind.SNAPSHOT, FIRST_PULL)
+
+            store.applyFeed(
+                feed(cursor = 11, tombstones = listOf(Tombstone(EntityKind.OCCURRENCE, "occ-laundry-2026-12-14"))),
+                FeedKind.CHANGES,
+                SECOND_PULL,
+            )
+
+            assertEquals(listOf(mark("task-laundry", "2026-12-15", HANG)), driver.doneRows())
+            assertEquals(setOf(HANG.id), store.marksOf("occ-laundry-2026-12-15"))
+        }
+
+    @Test
+    fun `AC-5 an occurrence tombstone keeps the marks a new occurrence with the same task and repeat date brings`() =
+        storeTest { harness ->
+            val driver = harness.openDriver()
+            val store = SqlDelightStore(driver)
+            store.applyFeed(plan, FeedKind.SNAPSHOT, FIRST_PULL)
+            val again = laundryOn(MONDAY, HANG).copy(id = "occ-laundry-mon-again")
+
+            store.applyFeed(
+                feed(
+                    cursor = 11,
+                    occurrences = listOf(again),
+                    tombstones = listOf(Tombstone(EntityKind.OCCURRENCE, "occ-laundry-2026-12-14")),
+                ),
+                FeedKind.CHANGES,
+                SECOND_PULL,
+            )
+
+            assertEquals(listOf(mark("task-laundry", "2026-12-14", HANG)), driver.doneRows())
+            assertEquals(setOf(HANG.id), store.marksOf("occ-laundry-mon-again"))
+        }
+
+    @Test
+    fun `AC-5 a tombstone for an occurrence the phone does not have leaves every mark`() =
+        storeTest { harness ->
+            val driver = harness.openDriver()
+            val store = SqlDelightStore(driver)
+            store.applyFeed(plan, FeedKind.SNAPSHOT, FIRST_PULL)
+
+            store.applyFeed(
+                feed(cursor = 11, tombstones = listOf(Tombstone(EntityKind.OCCURRENCE, "occ-unknown"))),
+                FeedKind.CHANGES,
+                SECOND_PULL,
+            )
+
+            assertEquals(
+                listOf(mark("task-laundry", "2026-12-14", FILL), mark("task-laundry", "2026-12-14", SORT)),
+                driver.doneRows(),
+            )
+        }
+
     // Restart, old rows, sign-out
 
     @Test
