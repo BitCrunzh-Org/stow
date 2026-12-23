@@ -3,14 +3,20 @@ package app.stow.ui.text
 import app.stow.api.OccurrenceDto
 import app.stow.api.OccurrenceOverridesDto
 import app.stow.api.TaskDto
+import app.stow.client.checkins.MorningNote
 import app.stow.client.reminders.NotificationAction
 import app.stow.client.reminders.NotificationKind
 import app.stow.client.reminders.NotificationTextKey
 import app.stow.client.reminders.PlannedNotification
 import app.stow.client.sync.ShownPlan
 import app.stow.ui.next.NextFixtures
+import app.stow.ui.resources.Res
+import app.stow.ui.resources.notification_note_moved
+import app.stow.ui.resources.notification_note_today
+import app.stow.ui.resources.notification_note_waiting
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalTime
+import org.jetbrains.compose.resources.getPluralString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,6 +46,18 @@ import kotlin.time.Instant
  * - "ting" stays the same for one: "1 ting i dag".
  * - The buttons read "Færdig", "Udsæt" and "Åbn".
  *
+ * T-13a (spec 004 AC-7, AC-16, AC-17, AC-19, AC-23; OQ-5, issue 180) adds the morning note and the
+ * question notifications:
+ * - `MORNING_NOTE` reads the note's three counts from `PlannedNotification.note`, each from its own new
+ *   plural resource (`notification_note_moved`, `notification_note_waiting`, `notification_note_today`),
+ *   joined by one space, as in the spec's "2 opgaver er flyttet. 1 venter på plads. 5 i dag."; all three
+ *   parts are always there, also with a count of 0 (Daily sends the note every morning).
+ * - `APPOINTMENT_QUESTION` reads "Var du til <titel>?" (the existing `checkin_appointment_question`) with the
+ *   title looked up as for a reminder; when the occurrence is gone it reads the neutral question text.
+ * - `DAY_FEELING_QUESTION` reads the existing `checkin_day_question`.
+ * - `QUESTION_HIDDEN` reads "Stow: et spørgsmål" (a new resource); a private task's question uses
+ *   `PRIVATE_TASK`, "En privat opgave".
+ *
  * Runs on the JVM target only: resources are read with the suspend `getString`.
  */
 class NotificationTextTest {
@@ -68,6 +86,25 @@ class NotificationTextTest {
         val key = NotificationTextKey.BUNDLE_COUNT
         return notification(key, NotificationKind.DAILY_BUNDLE, occurrenceId = null, count = count)
     }
+
+    private fun morningNote(
+        moved: Int,
+        waiting: Int,
+        today: Int,
+    ): PlannedNotification {
+        val at = Instant.parse("2026-12-16T07:00:00Z")
+        val note = MorningNote(at = at, moved = moved, waiting = waiting, today = today)
+        return notification(NotificationTextKey.MORNING_NOTE, NotificationKind.MORNING_NOTE, occurrenceId = null)
+            .copy(note = note, actions = listOf(NotificationAction.OPEN))
+    }
+
+    /** A notification of [key] filled in as planning makes it: a count for the bundle, counts for the note. */
+    private fun sample(key: NotificationTextKey): PlannedNotification =
+        when (key) {
+            NotificationTextKey.BUNDLE_COUNT -> bundle(2)
+            NotificationTextKey.MORNING_NOTE -> morningNote(2, 1, 5)
+            else -> notification(key)
+        }
 
     private fun text(
         notification: PlannedNotification,
@@ -123,7 +160,7 @@ class NotificationTextTest {
     @Test
     fun `AC-7 the note is never shown`() {
         NotificationTextKey.entries.forEach { key ->
-            val words = text(if (key == NotificationTextKey.BUNDLE_COUNT) bundle(1) else notification(key))
+            val words = text(sample(key))
             assertFalse("4711" in words, "$key shows the note: $words")
         }
     }
@@ -163,7 +200,7 @@ class NotificationTextTest {
     fun `AC-23 every text key has its own Danish words without a placeholder`() {
         val words =
             NotificationTextKey.entries.associateWith { key ->
-                text(if (key == NotificationTextKey.BUNDLE_COUNT) bundle(2) else notification(key))
+                text(sample(key))
             }
 
         words.forEach { (key, line) ->
@@ -179,5 +216,110 @@ class NotificationTextTest {
 
         labels.forEach { (action, words) -> assertTrue(words.isNotBlank(), "$action has no words") }
         assertEquals(labels.size, labels.values.toSet().size, "two buttons share the same words: $labels")
+    }
+
+    // T-13a morning note and questions
+
+    private fun noteWords(
+        moved: Int,
+        waiting: Int,
+        today: Int,
+    ): String =
+        runBlocking {
+            listOf(
+                getPluralString(Res.plurals.notification_note_moved, moved, moved),
+                getPluralString(Res.plurals.notification_note_waiting, waiting, waiting),
+                getPluralString(Res.plurals.notification_note_today, today, today),
+            ).joinToString(" ")
+        }
+
+    private fun question(
+        key: NotificationTextKey,
+        kind: NotificationKind = NotificationKind.APPOINTMENT_QUESTION,
+        occurrenceId: String? = dentistVisit.id,
+    ): PlannedNotification {
+        val open = listOf(NotificationAction.OPEN)
+        return notification(key, kind, occurrenceId = occurrenceId).copy(actions = open)
+    }
+
+    @Test
+    fun `AC-16 the morning note reads the spec's example sentence`() {
+        assertEquals("2 opgaver er flyttet. 1 venter på plads. 5 i dag.", text(morningNote(2, 1, 5)))
+    }
+
+    @Test
+    fun `AC-16 the morning note is made of its three counts from the resources`() {
+        assertEquals(noteWords(moved = 1, waiting = 3, today = 1), text(morningNote(1, 3, 1)))
+    }
+
+    @Test
+    fun `AC-16 the morning note on a quiet Daily morning still gives all three counts`() {
+        assertEquals(noteWords(moved = 0, waiting = 0, today = 4), text(morningNote(0, 0, 4)))
+    }
+
+    @Test
+    fun `AC-23 the three parts of the morning note are different words`() {
+        val parts =
+            runBlocking {
+                listOf(
+                    getPluralString(Res.plurals.notification_note_moved, 2, 2),
+                    getPluralString(Res.plurals.notification_note_waiting, 2, 2),
+                    getPluralString(Res.plurals.notification_note_today, 2, 2),
+                )
+            }
+
+        assertEquals(3, parts.toSet().size, "$parts")
+        parts.forEach { assertFalse("%" in it, "unfilled placeholder: $it") }
+    }
+
+    @Test
+    fun `AC-17 the appointment question reads Var du til and the title`() {
+        assertEquals("Var du til Tandlæge Hansen?", text(question(NotificationTextKey.APPOINTMENT_QUESTION)))
+    }
+
+    @Test
+    fun `AC-17 the appointment question uses the only-this-time title`() {
+        val changed = dentistVisit.copy(overrides = OccurrenceOverridesDto(title = "Tandlæge i dag"))
+        val shown = plan.copy(occurrences = listOf(changed))
+
+        assertEquals("Var du til Tandlæge i dag?", text(question(NotificationTextKey.APPOINTMENT_QUESTION), shown))
+    }
+
+    @Test
+    fun `AC-7 an appointment question whose occurrence is gone reads Stow et spoergsmaal`() {
+        val gone = question(NotificationTextKey.APPOINTMENT_QUESTION, occurrenceId = "occ-deleted")
+
+        assertEquals("Stow: et spørgsmål", text(gone))
+    }
+
+    @Test
+    fun `AC-7 a private task's question reads En privat opgave`() {
+        assertEquals("En privat opgave", text(question(NotificationTextKey.PRIVATE_TASK)))
+    }
+
+    @Test
+    fun `AC-7 with titles hidden a question reads Stow et spoergsmaal`() {
+        assertEquals("Stow: et spørgsmål", text(question(NotificationTextKey.QUESTION_HIDDEN)))
+        val day = question(NotificationTextKey.QUESTION_HIDDEN, NotificationKind.DAY_FEELING_QUESTION, null)
+        assertEquals("Stow: et spørgsmål", text(day))
+    }
+
+    @Test
+    fun `AC-19 the end-of-day question reads the question about the day`() {
+        val day = question(NotificationTextKey.DAY_FEELING_QUESTION, NotificationKind.DAY_FEELING_QUESTION, null)
+
+        assertEquals("Hvordan føltes i dag i forhold til planen?", text(day))
+    }
+
+    @Test
+    fun `AC-7 no question shows the note`() {
+        val keys =
+            listOf(
+                NotificationTextKey.APPOINTMENT_QUESTION,
+                NotificationTextKey.PRIVATE_TASK,
+                NotificationTextKey.QUESTION_HIDDEN,
+            )
+
+        keys.forEach { key -> assertFalse("4711" in text(question(key)), "$key") }
     }
 }

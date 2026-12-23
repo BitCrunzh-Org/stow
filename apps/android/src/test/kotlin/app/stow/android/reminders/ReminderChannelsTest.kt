@@ -32,8 +32,8 @@ import kotlin.test.assertTrue
  *   and only when "let Anchored daily care through" is on. Whether Android honours it is the user's system
  *   setting (manual, AC-25).
  * - A birthday and every other task reminder go to the reminders channel; the daily bundle to "daily bundle
- *   and notes". Questions get their channel now, though no planned notification uses it yet (the morning note
- *   and questions are not planned as notifications by any slice 004 task so far).
+ *   and notes". The morning note (T-13a) also goes to "daily bundle and notes" and the questions to
+ *   "questions" (see [FiredCheckInsTest]).
  * - Default sound plays the sound; vibrate only vibrates without sound; silent does neither.
  * - Android does not let an app change a channel's sound or Do Not Disturb flag after it has created it, so a
  *   channel's id changes with those settings (a new channel replaces the old one).

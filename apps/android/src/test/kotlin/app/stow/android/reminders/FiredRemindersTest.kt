@@ -52,8 +52,8 @@ import kotlin.time.Instant
  *   is needed; the words come only from the phone's own copy of the plan (design §8.5).
  * - The channel and its sound are those of the current settings (AC-10, AC-12).
  * - Tapping a task's reminder (also a birthday's or an own reminder's) opens that occurrence's sheet; tapping
- *   the daily bundle opens Today (AC-15). Opening Week from the morning note is not testable here: no slice
- *   004 task plans the morning note as a notification yet. How `MainActivity` routes a tap into the shared UI
+ *   the daily bundle opens Today (AC-15). Opening Week from the morning note and Today from a question are
+ *   tested in [FiredCheckInsTest] (T-13a). How `MainActivity` routes a tap into the shared UI
  *   is Android code and is checked in the walk-through (AC-25).
  */
 class FiredRemindersTest {

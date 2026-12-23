@@ -29,6 +29,10 @@ import kotlin.test.assertNull
  * gone). The shell then marks the request taken, so recomposing or showing the shell again does not open it
  * a second time.
  *
+ * T-13a (OQ-5, issue 180): "tapping the morning note opens Week" (AC-15): an `OpenRequest.Week` selects Week
+ * and opens no sheet; a tapped question is an `OpenRequest.Today`. When Week is hidden in the view settings,
+ * the shell falls back to its start view as for any hidden view.
+ *
  * API (names chosen by these tests): `StowShell` gains `requests: OpenRequests` and
  * `onOpenTask: (occurrenceId: String) -> Unit`, both with defaults so the other callers stay as they are,
  * before the trailing `content`.
@@ -145,5 +149,49 @@ class StowShellOpenRequestsTest {
 
             assertShows(AppViewDto.NEXT)
             assertEquals(emptyList(), openedTasks)
+        }
+
+    @Test
+    fun `AC-15 tapping the morning note opens the app on Week`() =
+        runComposeUiTest {
+            requests.open(OpenRequest.Week)
+
+            showShell()
+
+            assertShows(AppViewDto.WEEK)
+            assertEquals(emptyList(), openedTasks)
+        }
+
+    @Test
+    fun `AC-15 a morning note tapped while the app shows Today switches to Week`() =
+        runComposeUiTest {
+            showShell(ViewSettingsDto(startView = AppViewDto.TODAY))
+
+            runOnIdle { requests.open(OpenRequest.Week) }
+            waitForIdle()
+
+            assertShows(AppViewDto.WEEK)
+        }
+
+    @Test
+    fun `AC-15 an opened Week request is marked taken`() =
+        runComposeUiTest {
+            requests.open(OpenRequest.Week)
+
+            showShell()
+            waitForIdle()
+
+            assertNull(requests.pending.value)
+        }
+
+    @Test
+    fun `AC-15 with Week hidden the morning note opens the start view`() =
+        runComposeUiTest {
+            requests.open(OpenRequest.Week)
+
+            showShell(ViewSettingsDto(startView = AppViewDto.TODAY, weekHidden = true))
+
+            assertShows(AppViewDto.TODAY)
+            onNodeWithText("content-WEEK").assertDoesNotExist()
         }
 }
