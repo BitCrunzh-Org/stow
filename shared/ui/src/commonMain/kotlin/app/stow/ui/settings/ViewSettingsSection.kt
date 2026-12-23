@@ -122,7 +122,7 @@ internal fun Heading(text: StringResource) {
 
 /** A radio choice with its words, tapped as one row. */
 @Composable
-private fun ChoiceRow(
+internal fun ChoiceRow(
     text: String,
     tag: String,
     selected: Boolean,

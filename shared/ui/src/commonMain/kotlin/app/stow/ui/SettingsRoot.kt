@@ -10,13 +10,17 @@ import app.stow.api.AppViewDto
 import app.stow.api.BusyBlockDto
 import app.stow.client.auth.SessionManager
 import app.stow.client.sync.SyncEngine
+import app.stow.domain.FollowUpLevel
 import app.stow.domain.PreferredTime
+import app.stow.domain.ReminderSound
 import app.stow.ui.settings.AccountActions
 import app.stow.ui.settings.AccountFlow
 import app.stow.ui.settings.BusyTimeActions
 import app.stow.ui.settings.PlanSettingsActions
 import app.stow.ui.settings.PlanSettingsFlow
 import app.stow.ui.settings.PlannerSettingsActions
+import app.stow.ui.settings.ReminderSettingsActions
+import app.stow.ui.settings.ReminderSettingsFlow
 import app.stow.ui.settings.SettingsScreen
 import app.stow.ui.settings.ViewDetail
 import app.stow.ui.settings.ViewSettingsActions
@@ -29,9 +33,9 @@ import kotlinx.datetime.LocalTime
 import org.koin.compose.koinInject
 
 /**
- * The settings over the main screen (AC-21, AC-35, AC-41, AC-49): the view and plan settings change through the
- * engine's queue, so the views and the bottom bar show each change at once; the account and Sign out go through
- * the session (AC-9, AC-10); [onClose] closes them.
+ * The settings over the main screen (AC-21, AC-35, AC-41, AC-49): the view, plan and reminder settings (spec 004
+ * AC-3) change through the engine's queue, so the views and the bottom bar show each change at once; the account
+ * and Sign out go through the session (AC-9, AC-10); [onClose] closes them.
  */
 @Composable
 internal fun SettingsRoot(
@@ -47,12 +51,36 @@ internal fun SettingsRoot(
     LaunchedEffect(planFlow) { engine.plan.collect { planFlow.refresh() } }
     val planState by planFlow.state.collectAsState()
     val planActions = remember(planFlow) { PlanSettingsActionsOf(planFlow) { scope.launch { it() } } }
+    val reminderFlow = remember(engine) { ReminderSettingsFlow(engine.plan, engine::enqueue) }
+    LaunchedEffect(reminderFlow) { engine.plan.collect { reminderFlow.refresh() } }
+    val reminders by reminderFlow.state.collectAsState()
+    val reminderActions = remember(reminderFlow) { ReminderSettingsActionsOf(reminderFlow) { scope.launch { it() } } }
     val session = koinInject<SessionManager>()
     val accountFlow = remember(session) { AccountFlow(session::account, session::changeNickname, session::signOut) }
     LaunchedEffect(accountFlow) { accountFlow.load() }
     val account by accountFlow.state.collectAsState()
     val accountActions = remember(accountFlow) { AccountActionsOf(accountFlow) { scope.launch { it() } } }
-    SettingsScreen(state, actions, planState, planActions, onClose, account, accountActions)
+    SettingsScreen(state, actions, planState, planActions, onClose, account, accountActions, reminders, reminderActions)
+}
+
+/** [ReminderSettingsActions] onto [flow]; suspending work goes to [launch]. */
+private class ReminderSettingsActionsOf(
+    private val flow: ReminderSettingsFlow,
+    private val launch: (suspend () -> Unit) -> Unit,
+) : ReminderSettingsActions {
+    override fun bundleTime(time: LocalTime) = launch { flow.setBundleTime(time) }
+
+    override fun gentleRepeats(repeats: Int) = launch { flow.setGentleRepeats(repeats) }
+
+    override fun showTitles(on: Boolean) = launch { flow.setShowTitles(on) }
+
+    override fun sound(sound: ReminderSound) = launch { flow.setSound(sound) }
+
+    override fun anchoredThroughFocus(on: Boolean) = launch { flow.setAnchoredThroughFocus(on) }
+
+    override fun openTaskReminders(on: Boolean) = launch { flow.setOpenTaskReminders(on) }
+
+    override fun followUp(level: FollowUpLevel) = launch { flow.setFollowUp(level) }
 }
 
 /** [AccountActions] onto [flow]; suspending work goes to [launch]. */

@@ -52,6 +52,8 @@ import app.stow.ui.settings.AccountState
 import app.stow.ui.settings.PlanSettingsActions
 import app.stow.ui.settings.PlanSettingsFixtures.SETTINGS
 import app.stow.ui.settings.PlanSettingsState
+import app.stow.ui.settings.ReminderSettingsActions
+import app.stow.ui.settings.ReminderSettingsState
 import app.stow.ui.settings.SettingsPage
 import app.stow.ui.settings.SettingsScreen
 import app.stow.ui.settings.SettingsTags
@@ -299,6 +301,7 @@ class ScreenReaderLabelTest {
     private fun ComposeUiTest.showSettings(
         planSettings: PlanSettingsState = PlanSettingsState(settings = SETTINGS),
         account: AccountState = AccountState(),
+        reminders: ReminderSettingsState = ReminderSettingsState(),
     ) = show {
         SettingsScreen(
             views = ViewSettingsState(),
@@ -308,6 +311,8 @@ class ScreenReaderLabelTest {
             account = account,
             accountActions = noActions<AccountActions>(),
             onClose = {},
+            reminders = reminders,
+            reminderActions = noActions<ReminderSettingsActions>(),
         )
     }
 
@@ -328,6 +333,24 @@ class ScreenReaderLabelTest {
                 onNodeWithTag(SettingsTags.page(page)).performScrollTo().performClick()
                 assertEveryControlIsLabelled("the $page settings page")
             }
+        }
+
+    @Test
+    fun `AC-23 every control on the Reminders settings page has a screen reader label`() =
+        runComposeUiTest {
+            showSettings(reminders = ReminderSettingsState(exactAlarms = false))
+            onNodeWithTag(SettingsTags.page(SettingsPage.REMINDERS)).performScrollTo().performClick()
+
+            assertEveryControlIsLabelled("the Reminders settings page")
+        }
+
+    @Test
+    fun `AC-23 every control on the Follow-up settings page has a screen reader label`() =
+        runComposeUiTest {
+            showSettings()
+            onNodeWithTag(SettingsTags.page(SettingsPage.FOLLOW_UP)).performScrollTo().performClick()
+
+            assertEveryControlIsLabelled("the Follow-up settings page")
         }
 
     @Test
