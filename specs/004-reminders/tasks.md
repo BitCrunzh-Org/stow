@@ -83,7 +83,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
 
 ### Checks and walk-through
 
-- [ ] **T-16 Scan and accessibility checks** — extend slice 003 scans to
+- [x] **T-16 Scan and accessibility checks** — extend slice 003 scans to
       the new code (no task text in logs or push payloads, labels on new
       controls). *(AC-23, AC-24)* — runs in: sandbox, CI
 - [ ] **T-17 Walk-through** — `specs/004-reminders/walkthrough.md`; the
