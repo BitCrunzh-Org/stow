@@ -4,6 +4,7 @@ import app.stow.api.Action
 import app.stow.api.TaskDto
 import app.stow.client.sync.ShownPlan
 import app.stow.client.views.NextTask
+import app.stow.client.views.TodayModel
 import app.stow.client.views.TodayRow
 import app.stow.domain.Now
 import app.stow.ui.next.NextProblem
@@ -109,6 +110,16 @@ class TaskSheetFlow private constructor(
         val subtasks = SubtaskTicking.ticksOf(core.plan.value, row)
         val sheet = TaskSheet(row, task.anchored, task.private, subtasks)
         core.shown.update { it.copy(sheet = sheet, postpone = null, problem = null, askDone = false) }
+    }
+
+    /**
+     * Opens the sheet for the occurrence [occurrenceId] on any day of the shown plan, as a tap on its row would
+     * (a tapped reminder; spec 004 AC-15). Returns whether it was in the plan; when not, nothing opens.
+     */
+    fun openOccurrence(occurrenceId: String): Boolean {
+        val row = core.plan.value?.let { TodayModel.row(it, occurrenceId) } ?: return false
+        open(row)
+        return true
     }
 
     /** Closes the sheet; nothing is sent. */

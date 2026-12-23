@@ -189,4 +189,20 @@ class SyncEnginePlanTest {
             assertEquals("Vasketøj", shown.title("task-laundry"))
             assertEquals(OccurrenceStatus.DONE, shown.laundryToday())
         }
+
+    @Test
+    fun `AC-16 load gives a fresh engine the stored plan without telling the listeners`() =
+        storeTest { harness ->
+            val store = harness.openStore()
+            phone(store)
+            val fresh = Phone(store, FakeActionsServer(testScheduler), testScheduler)
+            val listener = RecordingListener()
+            fresh.listeners.add(listener)
+            assertNull(fresh.engine.plan.value)
+
+            fresh.engine.load()
+
+            assertEquals("Vasketøj", fresh.shown().title("task-laundry"))
+            assertEquals(emptyList(), listener.plans)
+        }
 }

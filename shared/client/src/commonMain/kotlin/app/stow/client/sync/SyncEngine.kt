@@ -168,6 +168,12 @@ class SyncEngine(
         return takenBack
     }
 
+    /**
+     * Reads the shown plan from the store if it has not been read yet, without syncing: a receiver woken in a
+     * fresh process (a reminder's alarm or button, spec 004 AC-9, AC-13) needs the phone's copy.
+     */
+    suspend fun load() = shown.load()
+
     /** What the quiet sync line shows now (AC-17); see [syncStatus]. */
     suspend fun status(): SyncStatus = store.syncStatus(clock.now(), since = createdAt)
 

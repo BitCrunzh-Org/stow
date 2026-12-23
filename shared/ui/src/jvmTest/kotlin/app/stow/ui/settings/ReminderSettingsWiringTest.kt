@@ -33,4 +33,19 @@ class ReminderSettingsWiringTest {
         val what = "the app makes ReminderSettingsFlow(engine.plan, engine::enqueue)"
         assertTrue(wired.containsMatchIn(appSources()), what)
     }
+
+    /**
+     * T-13 (spec 004 AC-10): the Reminders page says so when the phone refused exact alarms, so the app hands
+     * `ReminderSettingsFlow` the platform's answer as its third argument, from the `ExactAlarms` the platform
+     * provides (`app.stow.client.reminders.ExactAlarms`; on Android the `AndroidReminderScheduler`). Where no
+     * platform provides one (iOS, web), the answer is "allowed" and no note shows.
+     */
+    @Test
+    fun `AC-10 the Reminders page is told whether the phone allows exact alarms`() {
+        val sources = appSources()
+        val withAnswer = Regex("""\bReminderSettingsFlow\s*\(\s*engine\.plan\s*,\s*engine::enqueue\s*,\s*[^\s)]""")
+
+        assertTrue(withAnswer.containsMatchIn(sources), "ReminderSettingsFlow should get the exact-alarm answer")
+        assertTrue(Regex("""\bExactAlarms\b""").containsMatchIn(sources), "the answer should come from ExactAlarms")
+    }
 }

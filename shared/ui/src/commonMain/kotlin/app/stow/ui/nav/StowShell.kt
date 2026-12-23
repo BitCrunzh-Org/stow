@@ -15,15 +15,19 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.stow.api.AppViewDto
+import app.stow.ui.OpenRequest
+import app.stow.ui.OpenRequests
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.add_task
 import app.stow.ui.resources.ic_add
@@ -33,6 +37,7 @@ import app.stow.ui.resources.ic_today
 import app.stow.ui.resources.ic_week
 import app.stow.ui.resources.open_settings
 import app.stow.ui.text.label
+import kotlinx.coroutines.flow.filterNotNull
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -42,7 +47,8 @@ import org.jetbrains.compose.resources.stringResource
  * button at the top, one notice at a time, the selected view, a plus button,
  * and the bottom bar while more than Next is visible. The shell keeps which
  * view is selected; it starts at [startView], and a view that gets hidden
- * falls back to it.
+ * falls back to it. A reminder tapped in [requests] selects Today and, for one
+ * task, hands its occurrence id to [onOpenTask] (spec 004 AC-15).
  */
 @Composable
 fun StowShell(
@@ -50,10 +56,21 @@ fun StowShell(
     onAdd: () -> Unit,
     onSettings: () -> Unit,
     onDismissNotice: (Long) -> Unit,
+    requests: OpenRequests = remember { OpenRequests() },
+    onOpenTask: (occurrenceId: String) -> Unit = {},
     content: @Composable (AppViewDto) -> Unit,
 ) {
     val views = visibleViews(state.settings)
     var selected by remember { mutableStateOf(startView(state.settings)) }
+    val open by rememberUpdatedState(onOpenTask)
+    LaunchedEffect(requests) {
+        // A tapped reminder (spec 004 AC-15) opens Today, with its task's sheet; taken, so it opens once only.
+        requests.pending.filterNotNull().collect { request ->
+            selected = AppViewDto.TODAY
+            if (request is OpenRequest.TaskSheet) open(request.occurrenceId)
+            requests.taken(request)
+        }
+    }
     val shown = if (selected in views) selected else startView(state.settings)
     Scaffold(
         topBar = { TopLine(state, onSettings) },

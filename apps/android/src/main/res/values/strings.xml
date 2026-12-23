@@ -1,5 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launcher name only; the app's own texts are Compose resources in shared/ui (AC-42). -->
+<!--
+  The launcher name and the words Android itself shows outside the shared UI: notification channels,
+  notification buttons and the permission explanations (spec 004 AC-10, AC-14, AC-23). The words inside a
+  notification and the app's own screens are Compose resources in shared/ui (AC-42).
+-->
 <resources>
     <string name="app_name">Stow</string>
+
+    <string name="channel_reminders">Påmindelser</string>
+    <string name="channel_anchored_care">Fast daglig omsorg</string>
+    <string name="channel_bundle_and_notes">Dagens opgaver og beskeder</string>
+    <string name="channel_questions">Spørgsmål</string>
+
+    <string name="button_done">Færdig</string>
+    <string name="button_postpone">Udsæt</string>
+    <string name="button_postpone_15">Om 15 minutter</string>
+    <string name="button_postpone_30">Om 30 minutter</string>
+    <string name="button_postpone_60">Om 1 time</string>
+    <string name="button_open">Åbn</string>
+
+    <string name="permission_notifications_title">Påmindelser</string>
+    <string name="permission_notifications_text">Stow kan minde dig om dine opgaver, også når appen er lukket. Det kræver, at Stow må sende notifikationer. Du kan altid ændre det i telefonens indstillinger.</string>
+    <string name="permission_exact_alarms_title">Påmindelser til tiden</string>
+    <string name="permission_exact_alarms_text">For at påmindelser kommer præcis til tiden, skal Stow have lov til at bruge alarmer og påmindelser. Uden det kan de komme lidt for sent.</string>
+    <string name="permission_continue">Fortsæt</string>
+    <string name="permission_not_now">Ikke nu</string>
 </resources>

@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import app.stow.api.AppViewDto
 import app.stow.api.BusyBlockDto
 import app.stow.client.auth.SessionManager
+import app.stow.client.reminders.ExactAlarms
 import app.stow.client.sync.SyncEngine
 import app.stow.domain.FollowUpLevel
 import app.stow.domain.PreferredTime
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 
 /**
@@ -51,7 +53,10 @@ internal fun SettingsRoot(
     LaunchedEffect(planFlow) { engine.plan.collect { planFlow.refresh() } }
     val planState by planFlow.state.collectAsState()
     val planActions = remember(planFlow) { PlanSettingsActionsOf(planFlow) { scope.launch { it() } } }
-    val reminderFlow = remember(engine) { ReminderSettingsFlow(engine.plan, engine::enqueue) }
+    // Android provides the exact-alarm answer (spec 004 AC-10); elsewhere exact alarms count as allowed.
+    val koin = getKoin()
+    val exactAlarms = remember(koin) { koin.getOrNull<ExactAlarms>() ?: ExactAlarms { true } }
+    val reminderFlow = remember(engine) { ReminderSettingsFlow(engine.plan, engine::enqueue, exactAlarms::allowed) }
     LaunchedEffect(reminderFlow) { engine.plan.collect { reminderFlow.refresh() } }
     val reminders by reminderFlow.state.collectAsState()
     val reminderActions = remember(reminderFlow) { ReminderSettingsActionsOf(reminderFlow) { scope.launch { it() } } }
