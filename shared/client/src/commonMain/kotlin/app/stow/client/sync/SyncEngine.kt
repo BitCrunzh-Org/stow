@@ -9,6 +9,7 @@ import app.stow.client.store.FeedKind
 import app.stow.client.store.LocalStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,6 +33,9 @@ enum class SendOutcome {
 
     /** The server answered 401: sending stopped and the queue is kept (AC-9). */
     UNAUTHORIZED,
+
+    /** Only from [SyncEngine.syncOnce]: a batch was held back and is still queued for a later try. */
+    HELD,
 }
 
 /** How [SyncEngine.pull] or [SyncEngine.syncNow] ended. */
@@ -138,6 +142,25 @@ class SyncEngine(
         return outcome
     }
 
+    /**
+     * One background run (spec 004 AC-13, AC-21): waits out the Undo hold of actions queued just before (a
+     * notification's Done has no Undo), sends every due action once without waiting out a send backoff, then
+     * pulls, as [syncNow]. Returns the pull's outcome; [hasQueued] tells whether something is left to send.
+     */
+    suspend fun syncOnce(): PullOutcome {
+        shown.load()
+        waitOutUndoHold()
+        val outcome =
+            syncLock.withLock {
+                if (sender.sendOnce() == SendOutcome.UNAUTHORIZED) PullOutcome.UNAUTHORIZED else pullOnce()
+            }
+        shown.refresh()
+        return outcome
+    }
+
+    /** Whether an action is still queued to be sent. */
+    suspend fun hasQueued(): Boolean = store.pendingActions().isNotEmpty()
+
     /** A local change (AC-13): queued, shown at once, and (once started) sent by the next sync. */
     suspend fun enqueue(action: Action): Action {
         shown.load()
@@ -194,6 +217,12 @@ class SyncEngine(
 
     /** Pull-to-refresh: syncs at once. */
     fun refresh() = loop.trigger()
+
+    private suspend fun waitOutUndoHold() {
+        val held = store.pendingActions().filter { it.attempts == 0 }.maxOfOrNull { it.notBefore } ?: return
+        val wait = (held - clock.now()).coerceAtMost(UNDO_HOLD)
+        if (wait.isPositive()) delay(wait)
+    }
 
     private suspend fun pullOnce(): PullOutcome {
         val cursor = store.syncState().cursor
