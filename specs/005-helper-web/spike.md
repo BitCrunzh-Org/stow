@@ -71,6 +71,10 @@ library; an emoji font would need its licence noted.
 
 ## The choice
 
+**The owner chose on 2026-12-23 to continue with Compose for Web and fix the
+gaps.** T-1a does findings 1 to 3; findings 4 and 5 go with the server's `/helper`
+page (AC-2, AC-3). The two options were:
+
 - **Continue with Compose for Web** (recommended): the phone's screens are
   reused, "User's view" is the real thing, and findings 2 to 5 are fixed on the
   way. For finding 1 we try to announce the focused item ourselves. That is not

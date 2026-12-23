@@ -11,6 +11,12 @@ connect two accounts on his own server.
 - [x] **T-1 Spike: Compose in the browser** — `apps/helper-web` with one real
       screen and sample data, `spike.md` with the findings and screenshots.
       *(AC-1)* — runs in: CI, manual (Safari, screen reader)
+- [ ] **T-1a Keyboard and screen reader on the web** — the focused control is
+      announced on Tab (tried first, as it is not proven), the task form takes
+      the keyboard and closes on Escape, emoji from our own server. If the
+      announcement cannot be made to work, the owner is asked again.
+      *(AC-2, AC-44; `spike.md` findings 1 to 3)* — runs in: sandbox, CI,
+      manual (screen reader)
 - [x] **T-2 Permissions in the domain** — `Permission`, presets,
       `HelperAccess`, `HelperRules`. *(AC-10, AC-14, AC-15)* — runs in:
       sandbox
