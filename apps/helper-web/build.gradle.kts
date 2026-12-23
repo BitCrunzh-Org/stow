@@ -27,8 +27,9 @@ kotlin {
         wasmJsMain.dependencies {
             implementation(project(":shared:ui"))
             implementation(libs.compose.foundation)
-            implementation(libs.compose.material3)
             implementation(libs.compose.components.resources)
+            // T-5: the browser's fetch, which also sends the session cookie.
+            implementation(libs.ktor.client.js)
         }
         wasmJsTest.dependencies {
             implementation(kotlin("test"))

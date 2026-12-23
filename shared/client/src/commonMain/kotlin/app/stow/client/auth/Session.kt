@@ -51,9 +51,6 @@ sealed interface AccountResult {
     data object Unavailable : AccountResult
 }
 
-/** The server's fixed `result` value for a 429 from `POST /auth/link`. */
-private const val TOO_MANY_REQUESTS = "too_many_requests"
-
 /**
  * The session (plan 003 `auth/Session.kt`; AC-5, AC-6, AC-9, AC-10).
  *
@@ -94,56 +91,17 @@ class SessionManager(
     }
 
     /** `POST /auth/link` (AC-5). The answer never tells whether the address has an account. */
-    suspend fun requestLink(email: String): LinkResult =
-        when (val result = api.requestLink(email)) {
-            is ApiResult.Ok -> {
-                LinkResult.SENT
-            }
+    suspend fun requestLink(email: String): LinkResult = linkResult(api.requestLink(email))
 
-            is ApiResult.Rejected -> {
-                if (result.code == TOO_MANY_REQUESTS) LinkResult.TOO_MANY_TRIES else LinkResult.INVALID_ADDRESS
-            }
-
-            ApiResult.TooLarge -> {
-                LinkResult.INVALID_ADDRESS
-            }
-
-            ApiResult.Unauthorized, ApiResult.NetworkError, ApiResult.ServerError -> {
-                LinkResult.TRY_LATER
-            }
-        }
-
-    /**
-     * `POST /auth/session` (AC-6) with the link [token], and the [nickname]
-     * when the server asked for one. Any other 4xx than the nickname answers
-     * is shown as an expired link, so the user can ask for a new one.
-     */
+    /** `POST /auth/session` (AC-6) with the link [token], and the [nickname] when the server asked for one. */
     suspend fun redeem(
         token: String,
         nickname: String? = null,
-    ): RedeemResult =
-        when (val result = api.redeem(token, nickname)) {
-            is ApiResult.Ok -> {
-                signedIn(result.value)
-                RedeemResult.SignedIn(result.value.account)
-            }
-
-            is ApiResult.Rejected -> {
-                when (result.code) {
-                    ResultResponse.NICKNAME_REQUIRED -> RedeemResult.NicknameRequired
-                    ResultResponse.INVALID_NICKNAME -> RedeemResult.InvalidNickname
-                    else -> RedeemResult.LinkExpired
-                }
-            }
-
-            ApiResult.Unauthorized, ApiResult.TooLarge -> {
-                RedeemResult.LinkExpired
-            }
-
-            ApiResult.NetworkError, ApiResult.ServerError -> {
-                RedeemResult.Unavailable
-            }
-        }
+    ): RedeemResult {
+        val result = api.redeem(token, nickname)
+        if (result is ApiResult.Ok) signedIn(result.value)
+        return redeemResult(result) { it.account }
+    }
 
     /** The server answered 401 to an `/api` call (AC-9): sign-in screen; the plan and the queue stay. */
     suspend fun onUnauthorized() = guard.signOut()

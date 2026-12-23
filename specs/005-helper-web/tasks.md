@@ -29,7 +29,7 @@ connect two accounts on his own server.
 
 ### First look in the browser
 
-- [ ] **T-5 Web shell and sign-in** — serving `/helper`, headers, the plain
+- [x] **T-5 Web shell and sign-in** — serving `/helper`, headers, the plain
       fallback page, web sign-in with cookie. *(AC-2 … AC-5)* — runs in:
       sandbox, CI
 - [ ] **T-6 Helper view frame and Plan** — the six areas' navigation, Plan,
