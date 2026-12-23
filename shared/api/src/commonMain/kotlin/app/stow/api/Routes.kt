@@ -27,4 +27,19 @@ object Routes {
 
     /** Everything a helper sees of the plan of the user they help. */
     const val HELPER_PLAN = "/api/helper/plan"
+
+    /** The user's own side of the connection: their invitation, their helper and what the helper asks for. */
+    const val HELPERS = "/api/helpers"
+    const val HELPERS_INVITATION = "/api/helpers/invitation"
+    const val HELPERS_CONNECTION = "/api/helpers/connection"
+
+    /** The user's answer to a request for permissions; `{id}` is the request id. */
+    const val HELPERS_REQUEST = "/api/helpers/requests/{id}"
+
+    /** The helper's side: typing the code, answering the offer, the connection and asking for more. */
+    const val HELPER_INVITATION = "/api/helper/invitation"
+    const val HELPER_ANSWER = "/api/helper/answer"
+    const val HELPER_CONNECTION = "/api/helper/connection"
+    const val HELPER_CONNECTION_SEEN = "/api/helper/connection/seen"
+    const val HELPER_REQUESTS = "/api/helper/requests"
 }
