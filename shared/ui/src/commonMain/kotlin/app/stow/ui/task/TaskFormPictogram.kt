@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -52,6 +54,9 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val PICKER_HEIGHT = 0.9f
+
+/** Shrinks a too-wide name a little more than the exact ratio, so rounding never pushes a letter onto a new line. */
+private const val WORD_FIT_MARGIN = 0.95f
 
 /**
  * The "Billede" row under More (AC-52): shows the task's pictogram by picture and name when the app knows it,
@@ -140,7 +145,13 @@ private fun PictogramPicker(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { CategoryChips(category) { category = it } }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        // While searching the results come from every category, so no chip is shown as chosen.
+                        CategoryChips(category.takeIf { query.isBlank() }) {
+                            query = ""
+                            category = it
+                        }
+                    }
                     if (chosen != null) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             TextButton(onClick = { onPick(null) }, Modifier.testTag(TaskFormTags.PICTOGRAM_CLEAR)) {
@@ -158,10 +169,10 @@ private fun PictogramPicker(
     }
 }
 
-/** The category choices, one row that scrolls sideways. */
+/** The category choices, one row that scrolls sideways; none is selected when [chosen] is null (searching). */
 @Composable
 private fun CategoryChips(
-    chosen: PictogramCategory,
+    chosen: PictogramCategory?,
     onChoose: (PictogramCategory) -> Unit,
 ) {
     Row(
@@ -194,6 +205,30 @@ private fun Symbol(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(painterResource(pictogram.drawable), contentDescription = null, modifier = Modifier.size(56.dp))
-        Text(pictogram.words.first(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        WholeWordsLabel(pictogram.words.first())
+    }
+}
+
+/**
+ * A name that wraps only between words: when its longest word is wider than the cell, the font is made smaller
+ * until that word fits on one line, so no word is broken or cut off at any cell width.
+ */
+@Composable
+private fun WholeWordsLabel(name: String) {
+    val style = MaterialTheme.typography.bodySmall
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val available = constraints.maxWidth
+        val longest =
+            name.split(' ').maxOf { word ->
+                measurer.measure(word, style, softWrap = false, maxLines = 1).size.width
+            }
+        val fitted =
+            if (longest <= available || longest == 0) {
+                style
+            } else {
+                style.copy(fontSize = style.fontSize * (available.toFloat() / longest * WORD_FIT_MARGIN))
+            }
+        Text(name, style = fitted, textAlign = TextAlign.Center)
     }
 }
