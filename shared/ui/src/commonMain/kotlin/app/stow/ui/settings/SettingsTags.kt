@@ -55,6 +55,16 @@ object SettingsTags {
     const val ACCOUNT_SAVE = "settings-account-save"
     const val SIGN_OUT = "settings-sign-out"
 
+    // Reminders (spec 004 T-12)
+
+    const val BUNDLE_TIME = "settings-bundle-time"
+    const val SHOW_TITLES = "settings-show-titles"
+    const val ANCHORED_FOCUS = "settings-anchored-focus"
+    const val OPEN_TASK_REMINDERS = "settings-open-task-reminders"
+
+    /** The AC-10 note that reminders may come a little late. */
+    const val INEXACT_ALARMS = "settings-inexact-alarms"
+
     // About (T-39)
 
     /** The "Om Stow" line with the pictogram credit. */
