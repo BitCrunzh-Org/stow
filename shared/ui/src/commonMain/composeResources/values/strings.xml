@@ -16,6 +16,7 @@
     <string name="sign_in_have_link">Jeg har allerede et link</string>
     <string name="sign_in_check_mail_title">Tjek din mail</string>
     <string name="sign_in_check_mail">Vi har sendt en mail med et link. Tryk på linket på denne telefon, eller kopiér det og sæt det ind herunder.</string>
+    <string name="sign_in_check_mail_web">Vi har sendt en mail med et link. Åbn linket i denne browser, eller kopiér det og sæt det ind herunder.</string>
     <string name="sign_in_paste_label">Link fra mailen</string>
     <string name="sign_in_paste_send">Log ind</string>
     <string name="sign_in_other_address">Få et nyt link</string>
@@ -26,6 +27,11 @@
     <string name="sign_in_link_expired_title">Linket virker ikke længere</string>
     <string name="sign_in_link_expired">Linket er udløbet eller allerede brugt. Du kan få et nyt.</string>
     <string name="sign_in_new_link">Send et nyt link</string>
+    <!-- The helper web app's start (slice 005 AC-4). -->
+    <string name="helper_checking">Et øjeblik …</string>
+    <string name="helper_try_again">Prøv igen</string>
+    <string name="helper_signed_in_as">Logget ind som %1$s</string>
+    <string name="helper_sign_out_problem">Du er stadig logget ind. Stow kunne ikke logge dig ud lige nu. Prøv igen om lidt.</string>
     <string name="sign_in_problem_invalid_address">Det ligner ikke en e-mailadresse, vi kan sende til. Prøv at skrive den igen.</string>
     <string name="sign_in_problem_too_many_tries">Der er sendt mange links lige nu. Vent lidt, og prøv så igen.</string>
     <string name="sign_in_problem_try_later">Vi kan ikke komme i kontakt med Stow lige nu. Prøv igen om lidt.</string>

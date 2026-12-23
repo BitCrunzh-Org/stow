@@ -43,6 +43,7 @@ import app.stow.ui.resources.root_waiting
 import app.stow.ui.setup.SetupFlow
 import app.stow.ui.setup.SetupScreen
 import app.stow.ui.signin.SignInFlow
+import app.stow.ui.signin.SignInPlace
 import app.stow.ui.signin.SignInScreen
 import app.stow.ui.task.HistoryFlow
 import app.stow.ui.task.TaskFormFlow
@@ -132,7 +133,10 @@ fun StowApp() {
 
 /** The sign-in screens (AC-5, AC-6) driven by [flow]. */
 @Composable
-private fun SignInRoot(flow: SignInFlow) {
+internal fun SignInRoot(
+    flow: SignInFlow,
+    place: SignInPlace = SignInPlace.PHONE,
+) {
     val scope = rememberCoroutineScope()
     val state by flow.state.collectAsState()
     SignInScreen(
@@ -142,6 +146,7 @@ private fun SignInRoot(flow: SignInFlow) {
         onPaste = { text -> scope.launch { flow.paste(text) } },
         onNickname = { nickname -> scope.launch { flow.sendNickname(nickname) } },
         onNewLink = flow::askForNewLink,
+        place = place,
     )
 }
 
@@ -167,7 +172,7 @@ private fun SetupRoot(firstStart: FirstStart) {
 
 /** A calm screen with one line of text, shown while the first pull is on its way. */
 @Composable
-private fun QuietScreen(text: StringResource) {
+internal fun QuietScreen(text: StringResource) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
     }

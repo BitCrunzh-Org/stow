@@ -7,11 +7,31 @@
     <link rel="icon" href="data:,">
     <style>
         html, body { margin: 0; height: 100%; }
-        #stow { width: 100%; height: 100%; }
+        #stow { display: none; width: 100%; height: 100%; }
+        .runs-app #stow { display: block; }
+        .runs-app #plain { display: none; }
+        #plain { max-width: 32rem; margin: 0 auto; padding: 1.5rem; font: 1.125rem/1.5 system-ui, sans-serif; }
+        #plain h1 { font-size: 1.5rem; line-height: 1.3; font-weight: 500; }
     </style>
-    <script src="helper-web.js" defer></script>
+    <!-- Not deferred: it decides what shows before anything is drawn. -->
+    <script src="start.js"></script>
 </head>
 <body>
 <main id="stow"></main>
+<!-- For a browser that cannot run the app, or has JavaScript off (spec 005 AC-3). -->
+<main id="plain">
+    <h1>Stow kan ikke vises i denne browser</h1>
+    <p>Stow virker i disse browsere:</p>
+    <ul>
+        <li>Chrome 119 eller nyere</li>
+        <li>Firefox 121 eller nyere</li>
+        <li>Safari 18.2 eller nyere</li>
+    </ul>
+    <p>Opdatér din browser, eller åbn siden i en af de andre.</p>
+    <p>
+        Er din browser ny nok? Så kan JavaScript eller grafik (WebGL) være slået fra.
+        Stow har brug for begge dele.
+    </p>
+</main>
 </body>
 </html>
