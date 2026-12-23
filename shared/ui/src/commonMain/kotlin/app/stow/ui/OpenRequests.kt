@@ -11,8 +11,11 @@ sealed interface OpenRequest {
         val occurrenceId: String,
     ) : OpenRequest
 
-    /** The daily bundle: Today. */
+    /** The daily bundle or a check-in question: Today. */
     data object Today : OpenRequest
+
+    /** The morning note: Week. */
+    data object Week : OpenRequest
 }
 
 /**

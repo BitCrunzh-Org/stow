@@ -17,7 +17,9 @@ import kotlin.test.assertNull
  *   stays pending
  * - `fun handleOpenRequest(request: OpenRequest)` next to `handleOpenedUrl` in `App.kt`, for the app shells
  *
- * The morning note (opens Week) is not a notification yet (issue 180), so there is no Week request.
+ * T-13a (OQ-5, issue 180): the morning note is a notification now, and tapping it opens Week, so
+ * `OpenRequest` gains `data object Week`. A tapped question opens Today (`OpenRequest.Today`), where its card
+ * is answered.
  */
 class OpenRequestsTest {
     @Test
@@ -72,5 +74,34 @@ class OpenRequestsTest {
         requests.taken(OpenRequest.TaskSheet("occ-laundry"))
 
         assertEquals(OpenRequest.Today, requests.pending.value)
+    }
+
+    @Test
+    fun `AC-15 a tapped morning note keeps the request for Week`() {
+        val requests = OpenRequests()
+
+        requests.open(OpenRequest.Week)
+
+        assertEquals(OpenRequest.Week, requests.pending.value)
+    }
+
+    @Test
+    fun `AC-15 a question tapped after the morning note wins and asks for Today`() {
+        val requests = OpenRequests()
+
+        requests.open(OpenRequest.Week)
+        requests.open(OpenRequest.Today)
+
+        assertEquals(OpenRequest.Today, requests.pending.value)
+    }
+
+    @Test
+    fun `AC-15 taking the Week request clears it`() {
+        val requests = OpenRequests()
+        requests.open(OpenRequest.Week)
+
+        requests.taken(OpenRequest.Week)
+
+        assertNull(requests.pending.value)
     }
 }

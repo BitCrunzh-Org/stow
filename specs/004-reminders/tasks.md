@@ -72,7 +72,7 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       exact alarms with fallback, permission flow, action receiver, boot
       and time-change receivers, sound, Do Not Disturb channel. *(AC-9 …
       AC-15, AC-22)* — runs in: CI
-- [ ] **T-13a Morning note and question notifications** — new
+- [x] **T-13a Morning note and question notifications** — new
       notification kinds for the morning note, the appointment question and
       the end-of-day question in `planReminders`; Android channels, Open
       only, tap opens Week (note) or Today (question). *(AC-8, AC-15 …

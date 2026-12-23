@@ -498,6 +498,20 @@
         <item quantity="other">%1$d ting i dag</item>
     </plurals>
     <string name="notification_open">Åbn</string>
+    <!-- The morning note notification (spec 004 AC-16): the three parts are joined by one space -->
+    <plurals name="notification_note_moved">
+        <item quantity="one">%1$d opgave er flyttet.</item>
+        <item quantity="other">%1$d opgaver er flyttet.</item>
+    </plurals>
+    <plurals name="notification_note_waiting">
+        <item quantity="one">%1$d venter på plads.</item>
+        <item quantity="other">%1$d venter på plads.</item>
+    </plurals>
+    <plurals name="notification_note_today">
+        <item quantity="one">%1$d i dag.</item>
+        <item quantity="other">%1$d i dag.</item>
+    </plurals>
+    <string name="notification_question_hidden">Stow: et spørgsmål</string>
     <string name="checkin_appointment_question">Var du til %1$s?</string>
     <string name="checkin_yes">Ja</string>
     <string name="checkin_no">Nej</string>

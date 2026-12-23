@@ -2,6 +2,7 @@ package app.stow.android.reminders
 
 import app.stow.client.reminders.NotificationAction
 import app.stow.client.reminders.NotificationAnswers
+import app.stow.client.reminders.NotificationKind
 import app.stow.client.reminders.PlannedNotification
 import app.stow.client.reminders.ReminderSync
 import app.stow.client.sync.ShownPlan
@@ -64,9 +65,17 @@ class FiredReminders(
             channelId = channel.id,
             text = text(notification, plan),
             buttons = notification.actions.map { BUTTONS.getValue(it) },
-            tap = notification.occurrenceId?.let { ReminderTap.TaskSheet(it) } ?: ReminderTap.Today,
+            tap = tapOf(notification),
         )
     }
+
+    /** The morning note opens Week, a question Today (where its card is answered), a task reminder its sheet. */
+    private fun tapOf(notification: PlannedNotification): ReminderTap =
+        when (notification.kind) {
+            NotificationKind.MORNING_NOTE -> ReminderTap.Week
+            NotificationKind.APPOINTMENT_QUESTION, NotificationKind.DAY_FEELING_QUESTION -> ReminderTap.Today
+            else -> notification.occurrenceId?.let { ReminderTap.TaskSheet(it) } ?: ReminderTap.Today
+        }
 
     private suspend fun done(notification: PlannedNotification) {
         val _ = plan()

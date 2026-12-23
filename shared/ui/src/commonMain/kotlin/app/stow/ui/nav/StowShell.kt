@@ -48,7 +48,8 @@ import org.jetbrains.compose.resources.stringResource
  * and the bottom bar while more than Next is visible. The shell keeps which
  * view is selected; it starts at [startView], and a view that gets hidden
  * falls back to it. A reminder tapped in [requests] selects Today and, for one
- * task, hands its occurrence id to [onOpenTask] (spec 004 AC-15).
+ * task, hands its occurrence id to [onOpenTask]; the morning note selects
+ * Week, or the start view while Week is hidden (spec 004 AC-15).
  */
 @Composable
 fun StowShell(
@@ -64,9 +65,10 @@ fun StowShell(
     var selected by remember { mutableStateOf(startView(state.settings)) }
     val open by rememberUpdatedState(onOpenTask)
     LaunchedEffect(requests) {
-        // A tapped reminder (spec 004 AC-15) opens Today, with its task's sheet; taken, so it opens once only.
+        // A tapped reminder (spec 004 AC-15) opens Today, with its task's sheet, or Week for the morning note;
+        // taken, so it opens once only.
         requests.pending.filterNotNull().collect { request ->
-            selected = AppViewDto.TODAY
+            selected = if (request == OpenRequest.Week) AppViewDto.WEEK else AppViewDto.TODAY
             if (request is OpenRequest.TaskSheet) open(request.occurrenceId)
             requests.taken(request)
         }

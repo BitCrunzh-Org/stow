@@ -10,6 +10,8 @@ sealed interface ReminderTap {
     ) : ReminderTap
 
     data object Today : ReminderTap
+
+    data object Week : ReminderTap
 }
 
 /**
