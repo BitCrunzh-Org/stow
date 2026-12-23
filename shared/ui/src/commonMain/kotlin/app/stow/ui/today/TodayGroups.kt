@@ -49,7 +49,7 @@ internal fun Groups(
     state: TodayState,
     actions: TodayActions,
 ) {
-    val look = RowLook(today.details, state.marks, rememberPictograms(today.details.icons))
+    val look = RowLook(today.details, state.marks, rememberPictograms(today.details.icons), state.progress)
     EarlierGroup(today, state.earlierOpen, look, actions)
     val busy = today.busy.takeIf { today.details.busyTime }.orEmpty()
     if (today.withTime.isNotEmpty() || busy.isNotEmpty()) {

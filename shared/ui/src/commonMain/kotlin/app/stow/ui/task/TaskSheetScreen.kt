@@ -63,7 +63,8 @@ interface TaskChangeActions {
 /** What the task sheet, its Postpone sheet and its Undo bar report; [TaskSheetFlow] does the work. */
 interface TaskSheetActions :
     PostponeActions,
-    TaskChangeActions {
+    TaskChangeActions,
+    SubtaskActions {
     fun done()
 
     fun postpone()
@@ -82,7 +83,8 @@ interface TaskSheetActions :
 /**
  * The task sheet over a view (AC-37, AC-39): the task's title, Done and Postpone as in the Next view, Edit,
  * Anchor or Unanchor, Make private or Make shared, History, and Delete at the bottom; the dimmed view behind
- * it and its close button close it. The Postpone sheet and the Undo bar go over it. Stateless; shows [state]
+ * it and its close button close it. The subtasks' ticks sit under the title, and "Er hele opgaven færdig?"
+ * goes over the sheet while asked (spec 006 AC-9, AC-11). The Postpone sheet and the Undo bar go over it. Stateless; shows [state]
  * and reports taps to [actions].
  */
 @Composable
@@ -93,6 +95,7 @@ fun TaskSheetView(
     if (state.sheet == null && state.postpone == null && state.undo == null) return
     Box(Modifier.fillMaxSize()) {
         state.sheet?.let { sheet -> SheetPanel(sheet, actions) }
+        if (state.sheet != null && state.askDone) DoneQuestion(actions, Modifier.align(Alignment.BottomCenter))
         state.postpone?.let { sheet -> PostponeSheetView(sheet, state.problem, actions) }
         state.undo?.let { offer ->
             UndoBar(offer, TaskSheetTags.UNDO, actions::undo, actions::undoGone, Modifier.align(Alignment.BottomCenter))
@@ -137,6 +140,7 @@ private fun SheetPanel(
                         )
                     }
                 }
+                SubtaskList(sheet.subtasks, actions)
                 SheetActions(sheet, actions)
             }
         }

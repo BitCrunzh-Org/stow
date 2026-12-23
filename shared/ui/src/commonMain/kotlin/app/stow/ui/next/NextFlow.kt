@@ -8,6 +8,8 @@ import app.stow.client.views.Moves
 import app.stow.client.views.Next
 import app.stow.client.views.NextTask
 import app.stow.domain.Now
+import app.stow.ui.task.SubtaskTick
+import app.stow.ui.task.SubtaskTicking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +22,8 @@ import kotlinx.datetime.LocalTime
  * What the Next view shows: [next] is null until the plan is loaded; the
  * open Postpone sheet, the Undo bar and a refused choice's [problem]; [marks]
  * the moved marks by occurrence id, empty while Next's Moved mark detail is
- * off (AC-34, AC-35).
+ * off (AC-34, AC-35); [subtasks] the shown task's subtasks with their ticks and [askDone] while
+ * "Er hele opgaven færdig?" shows (spec 006 AC-10, AC-11).
  */
 data class NextState(
     val next: Next? = null,
@@ -28,6 +31,8 @@ data class NextState(
     val undo: UndoOffer? = null,
     val problem: NextProblem? = null,
     val marks: Map<String, MovedMark> = emptyMap(),
+    val subtasks: List<SubtaskTick> = emptyList(),
+    val askDone: Boolean = false,
 )
 
 /**
@@ -61,12 +66,29 @@ class NextFlow(
         }
 
     /** Done on the shown task (AC-23), with Undo (AC-39). */
-    suspend fun done() =
+    suspend fun done() = lock.withLock { markDone() }
+
+    /**
+     * Ticks or unticks [subtaskId] on the shown task, by the task sheet's rules (spec 006 AC-9, AC-11): sends
+     * `MarkSubtask` with the opposite of the shown tick, and asks "Er hele opgaven færdig?" when this tick made
+     * every subtask of a Planned occurrence ticked; sends nothing where the server would refuse it.
+     */
+    suspend fun tickSubtask(subtaskId: String) =
         lock.withLock {
             val row = shown.value.next?.task ?: return@withLock
-            val queued = enqueue(NextTask.done(row))
-            shown.update { it.copy(postpone = null, undo = UndoOffer(queued.clientActionId), problem = null) }
+            val mark = SubtaskTicking.markFor(plan.value, now(), row, subtaskId) ?: return@withLock
+            enqueue(mark)
+            val asks = SubtaskTicking.asksDone(plan.value, mark)
             recompute()
+            shown.update { it.copy(askDone = asks) }
+        }
+
+    /** "Ja, færdig" ([done]) does what Done does; "Ikke endnu" only closes the question; no question, nothing. */
+    suspend fun answerDone(done: Boolean) =
+        lock.withLock {
+            if (!shown.value.askDone) return@withLock
+            shown.update { it.copy(askDone = false) }
+            if (done) markDone()
         }
 
     /** Opens the Postpone sheet for the shown task (AC-24). */
@@ -107,6 +129,15 @@ class NextFlow(
         shown.update { it.copy(undo = null) }
     }
 
+    private suspend fun markDone() {
+        val row = shown.value.next?.task ?: return
+        val queued = enqueue(NextTask.done(row))
+        shown.update {
+            it.copy(postpone = null, undo = UndoOffer(queued.clientActionId), problem = null, askDone = false)
+        }
+        recompute()
+    }
+
     private suspend fun settle(outcome: PostponeOutcome) {
         when (outcome) {
             PostponeOutcome.Ignored -> {
@@ -128,6 +159,11 @@ class NextFlow(
         val current = plan.value
         val next = current?.let { NextTask.of(it, now(), snoozes.snoozes(it)) }
         val marks = current?.let { Moves.marks(it, AppViewDto.NEXT) }.orEmpty()
-        shown.update { it.copy(next = next, marks = marks) }
+        val subtasks = next?.task?.let { SubtaskTicking.ticksOf(current, it) }.orEmpty()
+        shown.update { state ->
+            // The question belongs to the task it was asked for; it goes when another task is shown.
+            val asked = state.askDone && state.next?.task?.occurrenceId == next?.task?.occurrenceId
+            state.copy(next = next, marks = marks, subtasks = subtasks, askDone = asked)
+        }
     }
 }

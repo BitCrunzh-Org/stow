@@ -8,6 +8,7 @@ object SettingsTags {
     const val CLOSE = "settings-close"
     const val PREVIEW = "settings-preview"
     const val CALENDAR = "settings-calendar"
+    const val SUBTASK_PROGRESS = "settings-subtask-progress"
 
     /** The choice of [view] as the start view. */
     fun startView(view: AppViewDto): String = "settings-start-view-$view"

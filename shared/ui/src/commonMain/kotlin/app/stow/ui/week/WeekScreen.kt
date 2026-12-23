@@ -50,6 +50,7 @@ import app.stow.api.WeekDetailsDto
 import app.stow.client.views.ExpiredEntry
 import app.stow.client.views.ExpiredFilter
 import app.stow.client.views.MovedMark
+import app.stow.client.views.SubtaskProgress
 import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
 import app.stow.client.views.Week
@@ -66,6 +67,7 @@ import app.stow.ui.resources.next_energy
 import app.stow.ui.resources.week_move_to
 import app.stow.ui.resources.week_task_count
 import app.stow.ui.resources.week_waiting
+import app.stow.ui.task.SubtaskProgressBar
 import app.stow.ui.text.dayName
 import app.stow.ui.text.plainWords
 import app.stow.ui.today.hourMinute
@@ -173,7 +175,7 @@ fun WeekScreen(
     actions: WeekActions,
 ) {
     Box(Modifier.fillMaxSize()) {
-        state.week?.let { week -> Days(week, state.marks, actions) }
+        state.week?.let { week -> Days(week, state.marks, state.progress, actions) }
         if (state.waitingOpen) WaitingListView(state.waiting, actions)
         if (state.expiredOpen) {
             val today =
@@ -196,6 +198,7 @@ fun WeekScreen(
 private fun Days(
     week: Week,
     marks: Map<String, MovedMark>,
+    progress: Map<String, SubtaskProgress>,
     actions: WeekActions,
 ) {
     // Where each day's row is on the screen, so a dragged task knows which day it is dropped on.
@@ -224,7 +227,8 @@ private fun Days(
                     DayHeading(day, week.details.busyTime, actions)
                     day.rows.forEach { row ->
                         val onDragging = { dragging: Boolean -> dragFrom = if (dragging) day.date else null }
-                        val look = TaskLook(week.details, marks[row.occurrenceId] != null, catalogue)
+                        val moved = marks[row.occurrenceId] != null
+                        val look = TaskLook(week.details, moved, catalogue, progress[row.occurrenceId])
                         TaskItem(row, look, dropOn, onDragging, actions)
                     }
                 }
@@ -316,6 +320,7 @@ private data class TaskLook(
     val details: WeekDetailsDto,
     val moved: Boolean,
     val catalogue: PictogramCatalogue?,
+    val progress: SubtaskProgress? = null,
 )
 
 /**
@@ -404,6 +409,7 @@ private fun RowScope.TaskItemContent(
             if (details.icons) TaskPicture(row, PICTURE_SIZE, WeekTags.picture(row.occurrenceId), look.catalogue)
             Text(row.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
         }
+        look.progress?.let { SubtaskProgressBar(row.occurrenceId, it) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val time = row.time?.takeIf { details.time }
             time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }

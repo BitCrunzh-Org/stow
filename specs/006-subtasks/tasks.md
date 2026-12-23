@@ -14,7 +14,7 @@
       *(AC-4, AC-5, AC-9, AC-12)* — runs in: sandbox
 - [x] **T-4 Editing subtasks** — the "Delopgaver" section in the add and
       edit sheet. *(AC-8)* — runs in: sandbox
-- [ ] **T-5 Ticking, progress and the done question** — tick list in the
+- [x] **T-5 Ticking, progress and the done question** — tick list in the
       task sheet and Next, progress bar in Today and Week, "Er hele opgaven
       færdig?", the progress switch, screen-reader labels, no subtask in
       notification text. *(AC-9 … AC-14)*

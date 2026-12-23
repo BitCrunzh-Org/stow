@@ -13,6 +13,9 @@ interface ViewSettingsActions {
 
     fun calendar(on: Boolean)
 
+    /** "Vis fremskridt for delopgaver", app-wide (spec 006 AC-12). */
+    fun subtaskProgress(on: Boolean)
+
     /** Which view's detail switches and preview to show; nothing is saved. */
     fun detailsOf(view: AppViewDto)
 

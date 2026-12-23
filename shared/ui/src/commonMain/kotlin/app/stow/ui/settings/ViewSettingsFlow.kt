@@ -65,6 +65,9 @@ class ViewSettingsFlow(
     /** Turns the Today calendar on or off (AC-35). */
     suspend fun setCalendarOn(on: Boolean) = change { it.copy(calendarOn = on) }
 
+    /** Turns the subtask progress bar in Today and Week on or off, app-wide (spec 006 AC-12). */
+    suspend fun setSubtaskProgress(on: Boolean) = change { it.copy(subtaskProgress = on) }
+
     /** Sets one detail switch of [view] (AC-35). */
     suspend fun setDetail(
         view: AppViewDto,
