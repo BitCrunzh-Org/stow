@@ -4,7 +4,7 @@
       `TaskDto.subtasks`, `OccurrenceDto.subtasksDone`, `MarkSubtask`,
       `ViewSettingsDto.subtaskProgress` (default on), validation.
       *(AC-1, AC-2, AC-3, AC-5, AC-12 field)* — runs in: sandbox
-- [ ] **T-2 Server: storing, actions, feed, history** — migration, store,
+- [x] **T-2 Server: storing, actions, feed, history** — migration, store,
       `MarkSubtask`, edit diff, history rows, no text in logs; store and
       return the progress switch, old rows read as on; permission check on
       `MarkSubtask` (helper permission tests land with slice 005's
