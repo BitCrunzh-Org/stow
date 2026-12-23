@@ -317,6 +317,9 @@ object HelperConnectionsTable : Table("helper_connections") {
 
     /** While [waiting], only what was offered: it gives no access yet. */
     val permissions = code("permissions", PERMISSIONS_LENGTH)
+
+    /** The permissions last shown to the helper; the difference is what they are told has changed (V13, AC-11). */
+    val shownPermissions = code("shown_permissions", PERMISSIONS_LENGTH)
     val waiting = bool("waiting")
     val createdAt = utcInstant("created_at")
     override val primaryKey = PrimaryKey(id)

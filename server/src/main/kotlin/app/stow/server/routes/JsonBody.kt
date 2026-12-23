@@ -1,10 +1,12 @@
 package app.stow.server.routes
 
+import app.stow.api.StowJson
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.contentLength
 import io.ktor.server.request.receiveChannel
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -19,6 +21,20 @@ internal suspend fun readJsonObject(call: ApplicationCall): JsonObject? {
     return try {
         Json.parseToJsonElement(text) as? JsonObject
     } catch (ignored: SerializationException) {
+        null
+    }
+}
+
+/** The small request body read as [format] with the shared [StowJson], or null when it is not one or is too big. */
+internal suspend fun <T> readBody(
+    call: ApplicationCall,
+    format: DeserializationStrategy<T>,
+): T? {
+    val text = readBoundedBody(call, MAX_BODY_BYTES) ?: return null
+    return try {
+        StowJson.decodeFromString(format, text)
+    } catch (ignored: IllegalArgumentException) {
+        // SerializationException is one too.
         null
     }
 }

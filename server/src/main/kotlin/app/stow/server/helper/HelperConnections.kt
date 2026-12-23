@@ -1,11 +1,10 @@
 package app.stow.server.helper
 
+import app.stow.api.helper.PermissionsChanged
 import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
 import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.db.HelperInvitationsTable
-import app.stow.server.db.HelperRequestsTable
-import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
@@ -47,6 +46,12 @@ data class HelperConnection(
     val asked: Set<Permission>?,
     /** What the helper may do; nothing while [waiting]. */
     val access: HelperAccess,
+    /** The id of the open request, whose permissions are [asked]. */
+    val requestId: Long? = null,
+    /** What the user offered, only while [waiting]; it gives no access. */
+    val offered: Set<Permission>? = null,
+    /** What the user has changed since the helper was last shown their permissions; null for nothing. */
+    val changed: PermissionsChanged? = null,
 )
 
 /**
@@ -130,42 +135,16 @@ class HelperConnections(
                 it[accountId] = offer[HelperInvitationsTable.accountId]
                 it[HelperConnectionsTable.helperId] = helperId
                 it[permissions] = offer[HelperInvitationsTable.permissions]
+                it[shownPermissions] = offer[HelperInvitationsTable.permissions]
                 it[waiting] = asked != null
                 it[createdAt] = now
             } get HelperConnectionsTable.id
         if (asked != null) {
-            HelperRequestsTable.insert {
-                it[HelperRequestsTable.connectionId] = connectionId
-                it[permissions] = asked.toStored()
-                it[createdAt] = now
-            }
+            insertRequest(connectionId, asked, now)
         }
         HelperInvitationsTable.deleteWhere { id eq offer[HelperInvitationsTable.id] }
-        return checkNotNull(find(HelperConnectionsTable.id eq connectionId))
+        return checkNotNull(findConnection(HelperConnectionsTable.id eq connectionId))
     }
 
-    private fun read(which: Op<Boolean>): HelperConnection? = transaction(database) { find(which) }
-
-    private fun find(which: Op<Boolean>): HelperConnection? =
-        HelperConnectionsTable
-            .join(HelperRequestsTable, JoinType.LEFT, HelperConnectionsTable.id, HelperRequestsTable.connectionId)
-            .selectAll()
-            .where { which }
-            .singleOrNull()
-            ?.toConnection()
-
-    private fun ResultRow.toConnection(): HelperConnection {
-        val waiting = this[HelperConnectionsTable.waiting]
-        val permissions =
-            if (waiting) emptySet() else storedPermissions(this[HelperConnectionsTable.permissions])
-        return HelperConnection(
-            id = this[HelperConnectionsTable.id],
-            userId = this[HelperConnectionsTable.accountId],
-            helperId = this[HelperConnectionsTable.helperId],
-            waiting = waiting,
-            asked = getOrNull(HelperRequestsTable.permissions)?.let(::storedPermissions),
-            // Setup rights and pauses come with their routes (T-7).
-            access = HelperAccess(permissions, setupRightsUntil = null, pausedUntil = null),
-        )
-    }
+    private fun read(which: Op<Boolean>): HelperConnection? = transaction(database) { findConnection(which) }
 }

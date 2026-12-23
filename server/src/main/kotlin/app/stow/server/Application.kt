@@ -14,6 +14,9 @@ import app.stow.server.config.ServerConfig
 import app.stow.server.db.Db
 import app.stow.server.db.Migrations
 import app.stow.server.helper.HelperConnections
+import app.stow.server.helper.HelperInvitations
+import app.stow.server.helper.HelperOverview
+import app.stow.server.helper.HelperPermissions
 import app.stow.server.helper.HelperPlans
 import app.stow.server.helper.helperGate
 import app.stow.server.jobs.ReplanJobs
@@ -27,11 +30,15 @@ import app.stow.server.routes.authLinkRoute
 import app.stow.server.routes.authSessionRoutes
 import app.stow.server.routes.changesRoute
 import app.stow.server.routes.healthRoute
+import app.stow.server.routes.helperConnectingRoutes
+import app.stow.server.routes.helperPermissionRoutes
 import app.stow.server.routes.helperPlanRoute
 import app.stow.server.routes.helperWebRoutes
 import app.stow.server.routes.meRoutes
 import app.stow.server.routes.planReadRoutes
 import app.stow.server.routes.signInLinkFilesRoutes
+import app.stow.server.routes.userConnectionRoutes
+import app.stow.server.routes.userInvitationRoutes
 import app.stow.server.store.AccountStore
 import app.stow.server.store.AppliedActionStore
 import app.stow.server.store.TaskStore
@@ -44,6 +51,7 @@ import io.ktor.server.application.log
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.authenticate
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import java.time.Clock
@@ -118,8 +126,6 @@ fun Application.module(
         val actions = ActionService(db.database, accounts, tasks, AppliedActionStore(), clock, jobs::schedule)
         val feed = ChangeFeedService(db.database, tasks)
         val reads = PlanReads(db.database, tasks, clock)
-        val connections = HelperConnections(db.database, clock)
-        val helperPlans = HelperPlans(db.database, tasks, clock)
 
         // Every /api route goes in here, so none can be reached without a session (AC-13).
         authenticate(SESSION_AUTH) {
@@ -128,13 +134,35 @@ fun Application.module(
                 actionsRoute(actions)
                 changesRoute(feed)
                 planReadRoutes(reads)
-                // Every route to a user's plan for their helper goes behind this gate (spec 005 AC-10).
-                route("/helper") {
-                    helperGate(connections::ofHelper, helperPlans::timeZoneOf, clock) {
-                        helperPlanRoute(helperPlans)
-                    }
-                }
+                helperRoutes(config.publicBaseUrl, db, accounts, HelperPlans(db.database, tasks, clock), clock)
             }
+        }
+    }
+}
+
+/** The routes of a user and their helper (spec 005): `/api/helpers` for the user, `/api/helper` for the helper. */
+private fun Route.helperRoutes(
+    publicBaseUrl: String,
+    db: Db,
+    accounts: AccountStore,
+    plans: HelperPlans,
+    clock: Clock,
+) {
+    val invitations = HelperInvitations(db.database, clock)
+    val connections = HelperConnections(db.database, clock)
+    val permissions = HelperPermissions(db.database, clock)
+    val overview = HelperOverview(accounts, invitations, connections)
+    route("/helpers") {
+        userInvitationRoutes(publicBaseUrl, invitations, overview)
+        userConnectionRoutes(permissions, overview)
+    }
+    route("/helper") {
+        // Outside the gate: only what a helper needs before there is a connection (AC-7, AC-8).
+        helperConnectingRoutes(invitations, connections, overview)
+        // Every route to a user's plan for their helper goes behind this gate (spec 005 AC-10).
+        helperGate(connections::ofHelper, plans::timeZoneOf, clock) {
+            helperPlanRoute(plans)
+            helperPermissionRoutes(permissions, overview)
         }
     }
 }
