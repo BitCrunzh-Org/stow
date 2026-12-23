@@ -2,6 +2,7 @@ package app.stow.server.actions
 
 import app.stow.api.Action
 import app.stow.api.ActionResult
+import app.stow.api.ActorDto
 import app.stow.api.RejectReason
 import app.stow.api.TaskDto
 import app.stow.server.store.AccountStore
@@ -42,6 +43,7 @@ class ActionService(
     private val runs = PlanRuns(tasks)
     private val planActions = PlanActions(tasks, runs)
     private val checkInActions = CheckInActions(tasks)
+    private val subtaskActions = SubtaskActions()
 
     /** One result per action of [accountId], in order; null when the account no longer exists. */
     fun apply(
@@ -70,13 +72,10 @@ class ActionService(
         transaction(database) {
             if (!accounts.lockInTransaction(accountId)) return@transaction null
             applied.findInTransaction(accountId, action.clientActionId)?.let { return@transaction it to false }
-            if (action is Action.MarkSubtask) {
-                // Subtasks are not stored yet (spec 006 T-2): refused and not recorded, so a resend is applied later.
-                return@transaction ActionResult.Rejected(action.clientActionId, RejectReason.NOT_APPLICABLE) to true
-            }
             val result =
                 taskAction(accountId, action)
                     ?: viewSettingsAction(accountId, action)
+                    ?: subtaskActions.applyInTransaction(accountId, ActorDto.USER, action, now())
                     ?: checkInActions.applyInTransaction(accountId, action, now())
                     ?: checkNotNull(planActions.applyInTransaction(accountId, action, now()))
             applied.recordInTransaction(accountId, result, now())
