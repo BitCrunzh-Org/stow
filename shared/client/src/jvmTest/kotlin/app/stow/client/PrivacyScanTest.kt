@@ -95,7 +95,7 @@ class PrivacyScanTest {
 
     private fun phoneSources(): List<File> {
         val root = repoRoot()
-        return listOf("shared/client", "shared/ui", "apps/android")
+        return listOf("shared/client", "shared/ui", "apps/android", "apps/helper-web")
             .map { File(root, it) }
             .filter { it.isDirectory }
             .flatMap { mainSources(it) } + iosSources()
@@ -109,6 +109,15 @@ class PrivacyScanTest {
         listOf("shared/client/src/commonMain/", "shared/ui/src/commonMain/", "apps/android/src/main/").forEach { dir ->
             assertTrue(sources.any { it.startsWith(dir) }, "the log scan found no sources under $dir")
         }
+    }
+
+    @Test
+    fun `AC-45 the log scan reads the main sources of the helper web app`() {
+        // Slice 005 T-1a: the web app says control names aloud, and a name can hold a task title.
+        val root = repoRoot()
+        val sources = phoneSources().map { it.relativeTo(root).path }
+
+        assertTrue(sources.any { it.startsWith("apps/helper-web/src/wasmJsMain/") }, "no helper web sources read")
     }
 
     @Test

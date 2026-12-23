@@ -16,6 +16,9 @@ kotlin {
             commonWebpackConfig {
                 outputFileName = "helper-web.js"
             }
+            testTask {
+                useKarma { useChromeHeadless() }
+            }
         }
         binaries.executable()
     }
@@ -26,6 +29,9 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
             implementation(libs.compose.components.resources)
+        }
+        wasmJsTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }
