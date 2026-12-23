@@ -24,4 +24,7 @@ object Routes {
 
     /** Every move of one task; `{id}` is the task id. */
     const val TASK_MOVES = "/api/tasks/{id}/moves"
+
+    /** Everything a helper sees of the plan of the user they help. */
+    const val HELPER_PLAN = "/api/helper/plan"
 }

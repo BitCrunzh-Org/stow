@@ -1,0 +1,171 @@
+package app.stow.api.helper
+
+import app.stow.api.ActorDto
+import app.stow.api.CancelNearNextRepeatDto
+import app.stow.api.MoveTargetDto
+import app.stow.api.OccurrenceOverridesDto
+import app.stow.api.PauseDto
+import app.stow.api.RepeatRuleDto
+import app.stow.api.ViewSettingsDto
+import app.stow.domain.IfNotDone
+import app.stow.domain.OccurrenceStatus
+import app.stow.domain.PreferredTime
+import app.stow.domain.Priority
+import app.stow.domain.RemindBefore
+import app.stow.domain.TaskType
+import app.stow.domain.TimeMode
+import app.stow.domain.helper.Permission
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.serialization.Serializable
+import kotlin.time.Instant
+
+/**
+ * The answer to `GET /api/helper/plan`: everything a helper gets of the plan
+ * (spec 005 AC-17 to AC-20). It has its own types and none has a `private`
+ * field, so a private task has nowhere to go. A new field here must be asked
+ * about first: can it hold anything of a private task?
+ *
+ * Every list has a fixed order, so the same plan gives the same answer. It
+ * holds the text of shared tasks: never log it.
+ */
+@Serializable
+data class HelperPlan(
+    /** Today in the user's time zone; in UTC before the user has plan settings. */
+    val today: LocalDate,
+    /** What the helper may do now, in enum order. */
+    val permissions: List<Permission>,
+    /** The shared tasks. */
+    val tasks: List<HelperTaskDto>,
+    /** The occurrences of shared tasks from today to the look-ahead limit; those that wait are in [waiting]. */
+    val occurrences: List<HelperOccurrenceDto>,
+    /** Each day from today to the look-ahead limit; empty before the user has plan settings. */
+    val days: List<HelperDayDto>,
+    val busy: List<HelperBusyDto>,
+    /** The shared tasks on the waiting list; null without [Permission.SEE_HISTORY]. */
+    val waiting: List<HelperWaitingDto>?,
+    /** The moves of shared tasks, oldest first; null without [Permission.SEE_HISTORY]. */
+    val moves: List<HelperMoveDto>?,
+    val viewSettings: ViewSettingsDto,
+)
+
+/** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks. */
+@Serializable
+data class HelperTaskDto(
+    val id: String,
+    val title: String,
+    val date: LocalDate,
+    val type: TaskType,
+    val timeMode: TimeMode,
+    val time: LocalTime?,
+    val preferredTime: PreferredTime,
+    val durationMinutes: Int,
+    val anchored: Boolean,
+    val priority: Priority,
+    val energy: Int,
+    val restAfterMinutes: Int,
+    val repeat: RepeatRuleDto,
+    val cancelNearNextRepeat: CancelNearNextRepeatDto,
+    val doneBy: LocalDate?,
+    val autoMoveOff: Boolean,
+    val alertHelperAfterMinutes: Int?,
+    val ifNotDone: IfNotDone,
+    val note: String?,
+    val remindBefore: RemindBefore,
+    val ownReminder: LocalTime?,
+    val pictogram: String?,
+)
+
+/** One occurrence of a shared task, named by its task and [repeatDate]. */
+@Serializable
+data class HelperOccurrenceDto(
+    val taskId: String,
+    val repeatDate: LocalDate,
+    val date: LocalDate,
+    val time: LocalTime?,
+    val status: OccurrenceStatus,
+    val moved: Boolean,
+    val notMoved: Boolean,
+    val overrides: OccurrenceOverridesDto?,
+)
+
+/**
+ * A day's load against its limits (AC-18). [energy], [tasks] and [level] count
+ * private tasks too; [privateEnergy] and [privateTasks] are their share. Busy
+ * time counts in [energy] but never in the private share.
+ */
+@Serializable
+data class HelperDayDto(
+    val date: LocalDate,
+    val energy: Int,
+    val energyLimit: Int,
+    val privateEnergy: Int,
+    val tasks: Int,
+    val taskLimit: Int,
+    val privateTasks: Int,
+    val level: DayLevelDto,
+)
+
+/** How full a day is. */
+enum class DayLevelDto { ROOM_LEFT, FULL, OVER }
+
+/** Busy time. A private block has no [title], so it looks like a shared one without a title. */
+@Serializable
+data class HelperBusyDto(
+    val days: List<DayOfWeek>,
+    val start: LocalTime,
+    val end: LocalTime,
+    val energy: Int,
+    val restAfterMinutes: Int,
+    val pauses: List<PauseDto>,
+    val title: String?,
+)
+
+/** An occurrence of a shared task that waits for room in the plan. */
+@Serializable
+data class HelperWaitingDto(
+    val taskId: String,
+    val repeatDate: LocalDate,
+    val waitingSince: LocalDateTime?,
+    val overrides: OccurrenceOverridesDto?,
+)
+
+/** One move of a shared task. */
+@Serializable
+data class HelperMoveDto(
+    val id: Long,
+    val taskId: String,
+    val fromDate: LocalDate,
+    val fromTime: LocalTime?,
+    val to: MoveTargetDto,
+    val reason: HelperMoveReasonDto,
+    val actor: ActorDto,
+    val madeAt: Instant,
+)
+
+/**
+ * Why a move was made. [nextDate] is set for `NEAR_NEXT_REPEAT` only. [taskId]
+ * is the shared task a `MADE_ROOM_FOR` move made room for; null then means
+ * "another task": one that is private now or has been deleted, without saying
+ * which of the two.
+ */
+@Serializable
+data class HelperMoveReasonDto(
+    val kind: HelperMoveReasonKind,
+    val nextDate: LocalDate? = null,
+    val taskId: String? = null,
+)
+
+enum class HelperMoveReasonKind {
+    AUTOMATIC,
+    PUSH,
+    BY_HAND,
+    UNDO,
+    NEXT_REPEAT_ARRIVED,
+    DONE_BY_PASSED,
+    NEAR_NEXT_REPEAT,
+    POSTPONED,
+    MADE_ROOM_FOR,
+}
