@@ -14,7 +14,7 @@ connect two accounts on his own server.
 - [x] **T-2 Permissions in the domain** — `Permission`, presets,
       `HelperAccess`, `HelperRules`. *(AC-10, AC-14, AC-15)* — runs in:
       sandbox
-- [ ] **T-3 Connections on the server** — connection, invitation and request
+- [x] **T-3 Connections on the server** — connection, invitation and request
       tables, stores, tokens and code. *(AC-6, AC-7, AC-9)* — runs in:
       sandbox (with a DB), CI
 - [ ] **T-4 Helper plan and the one serializer** — `HelperPlan`, `DayShare`,
