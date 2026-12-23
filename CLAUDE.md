@@ -3,7 +3,8 @@
 Stow (working name, formerly Huske) helps neurodivergent people and people with
 PTSD get everyday and rare tasks done. It re-plans undone tasks automatically
 from each day's energy and task capacity. V1 is a one-week trial prototype:
-an iPhone and Android app for the user and a web app for the helper.
+an Android app for the user and a web app for the helper (iPhone postponed,
+ADR-0017; the shared code keeps its iOS targets).
 
 The source of truth is `specs/000-product/`: the technical design
 (`technical-design.md`) and the three reviewed product specs it links to.

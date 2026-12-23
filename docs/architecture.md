@@ -28,7 +28,7 @@ What the app must do is defined in [`specs/000-product/`](../specs/000-product/)
 | Part | What it is | Decision |
 | --- | --- | --- |
 | Language | Kotlin 2.5 everywhere except the thin Apple Watch UI | [ADR-0002](adr/0002-kotlin-multiplatform.md) |
-| User app | Compose Multiplatform app for iPhone and Android, sharing UI and logic | [ADR-0003](adr/0003-compose-multiplatform-user-app.md) |
+| User app | Compose Multiplatform app for iPhone and Android, sharing UI and logic; first trial on Android only ([ADR-0017](adr/0017-iphone-postponed.md), Proposed) | [ADR-0003](adr/0003-compose-multiplatform-user-app.md) |
 | Helper app | Compose Multiplatform for Web (Kotlin/Wasm), reusing the user screens | [ADR-0004](adr/0004-helper-web-app.md) |
 | Backend | Ktor server on the JVM, MariaDB, Exposed, Flyway, db-scheduler | [ADR-0005](adr/0005-backend.md) |
 | Planner | Pure, deterministic Kotlin module in common code; the server decides | [ADR-0006](adr/0006-shared-planner.md) |
@@ -52,7 +52,7 @@ shared/ui            Compose Multiplatform screens, theme, strings (android, ios
 server               Ktor server, database, scheduler, mail, push nudges, print pages (JVM)
 apps/android         Android app shell
 apps/ios             Xcode project wrapping the shared framework
-apps/helper-web      Wasm entry point for the helper app
+apps/helper-web      Wasm entry point and HTML page for the helper app; served under /helper by the server
 apps/watch-ios       (later) SwiftUI watch app
 apps/watch-wear      (later) Wear OS app
 infra/               Docker Compose, backup scripts, self-hosting guide
@@ -65,8 +65,10 @@ kotlinx-datetime and kotlinx-serialization, and do no I/O.
 ## How data flows
 
 1. **Reading.** The phone keeps the user's plan for the look-ahead window in
-   SQLite (SQLDelight). The helper web app keeps it in memory. Clients pull
-   changes since their last cursor, and when a push nudge arrives.
+   SQLite (SQLDelight) and pulls changes since its last cursor, and when a
+   push nudge arrives. The helper web app keeps the plan in memory only, and
+   asks for the helper's whole plan again about once a minute
+   (`specs/005-helper-web/plan.md`).
 2. **Writing.** Every change is an *action* ("mark done", "postpone 15 min",
    "add task"). The phone queues actions while offline and sends them in order.
    The server checks permissions, applies the action, runs the planner, stores

@@ -72,12 +72,17 @@ slice 003. Tasks marked **needs OQ-n** wait for that answer.
       exact alarms with fallback, permission flow, action receiver, boot
       and time-change receivers, sound, Do Not Disturb channel. *(AC-9 …
       AC-15, AC-22)* — runs in: CI
+- [ ] **T-13a Morning note and question notifications** — new
+      notification kinds for the morning note, the appointment question and
+      the end-of-day question in `planReminders`; Android channels, Open
+      only, tap opens Week (note) or Today (question). *(AC-8, AC-15 …
+      AC-17, AC-19; OQ-5 #180)* — runs in: sandbox, CI
 - [ ] **T-14 Background sync** — sync on foreground and network return;
       periodic WorkManager sync on Android (network constraint, about every
       15–30 minutes) that reschedules reminders; iOS background refresh
       hook. *(AC-21)* — needs ADR-0015 accepted — runs in: CI (Android),
       macOS (iOS)
-- [ ] **T-15 iOS scheduler** — `IosReminderScheduler`, categories,
+- [ ] **T-15 iOS scheduler** — *postponed (ADR-0017)* — — `IosReminderScheduler`, categories,
       time-sensitive level, background refresh. *(AC-11 … AC-15)* — needs
       slice 003 T-18 — runs in: macOS
 

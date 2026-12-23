@@ -6,6 +6,7 @@ import app.stow.client.reminders.NotificationAnswers
 import app.stow.client.reminders.ReminderSync
 import app.stow.client.sync.ShownPlan
 import app.stow.client.sync.SyncEngine
+import app.stow.client.sync.SyncSchedule
 import app.stow.domain.ReminderSettings
 import app.stow.ui.next.StoredSnoozes
 import app.stow.ui.text.NotificationText
@@ -57,6 +58,7 @@ fun reminderModule(context: Context): Module =
                 alarms = get<SystemAlarms>(),
                 notifications = get<SystemNotifications>(),
                 text = NotificationText::text,
+                syncSoon = get<SyncSchedule>()::requestSoon,
             )
         }
     }

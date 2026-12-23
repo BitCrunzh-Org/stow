@@ -160,7 +160,7 @@ Stow on his own phones for a day without opening the app to be reminded.
   settings) if refused. Notification permission (Android 13+) is asked the
   first time a reminder is due to be scheduled, with an explanation first.
   *(Views "Getting through Focus modes", "Sound"; ADR-0008)*
-- **AC-11** iPhone: the same with UNUserNotificationCenter; Anchored daily
+- **AC-11** *(postponed, ADR-0017)* iPhone: the same with UNUserNotificationCenter; Anchored daily
   care uses the time-sensitive interruption level when the user allowed
   it; categories carry Done and Postpone. *(macOS; ADR-0008)*
 - **AC-12** Sound follows the setting on both platforms (default, vibrate
@@ -290,3 +290,23 @@ marked; nothing is built on an open question.
   **Changed 2026-12-22 (proposed default):** slots are handed out
   regardless of the time now, and passed ones are dropped, so a task's
   slot does not move to the next free one at every sync and ring again.
+- **OQ-5 Are the morning note and the questions notifications?** (#180)
+  AC-16, AC-17 and AC-19 describe notifications, but no task planned them.
+  **Answered 2026-12-23 (card): yes, add them now** for the first trial
+  (task T-13a). **Proposed defaults** — approving this spec accepts them:
+  - the morning note (AC-16) and the appointment question (AC-17) come at
+    the start of waking hours, the end-of-day question (AC-19) an hour
+    before waking hours end, following the follow-up level as those ACs say;
+  - they are ordinary planned notifications (new kinds in `planReminders`,
+    stable ids per day, AC-8), so they are rescheduled and dropped like the
+    others; one morning notification holds the note, and each question is
+    its own notification;
+  - the morning note goes to the "daily bundle and notes" channel, the
+    questions to the "questions" channel (AC-10); titles follow AC-7 (a
+    private task's question reads "En privat opgave"; with titles hidden,
+    "Stow: et spørgsmål");
+  - the notifications have only Open: tapping the morning note opens Week
+    (AC-15), tapping a question opens Today, where the question's card is
+    answered; a question answered or dismissed in the app removes its
+    notification;
+  - "This one keeps sliding" (AC-18) stays a card in Today only.
