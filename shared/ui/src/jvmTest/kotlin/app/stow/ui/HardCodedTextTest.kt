@@ -135,4 +135,215 @@ class HardCodedTextTest {
 
         assertTrue(found.isEmpty(), "manifest labels written in the manifest:\n" + found.joinToString("\n"))
     }
+
+    // ---- Slice 004 (spec 004 AC-23) -------------------------------------------
+    //
+    // T-16: the scans above already read every main source of shared/ui (the Reminders and Follow-up pages,
+    // the check-in cards, the task form's reminder fields, NotificationText) and of apps/android (the
+    // reminders package), and every manifest. New here: the places Android itself shows words (notification
+    // channels, notification buttons, the permission dialog) are checked for literals too, every Android string
+    // resource the code names exists in the Android strings file, and the slice 004 words hold no blame.
+
+    private val androidMain by lazy { File(androidApp, "src/main") }
+
+    private fun androidSources(): List<File> =
+        androidMain.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "java") }.toList()
+
+    /** Android APIs that put a string on screen outside Compose: notifications, channels, dialogs, toasts. */
+    private val androidRules =
+        listOf(
+            Regex("""\b(setContentTitle|setContentText|setSubText|setTicker|setTitle|setMessage)\s*\(\s*"[^"]"""),
+            Regex("""\b(setPositiveButton|setNegativeButton|setNeutralButton|setDescription|setName)\s*\(\s*"[^"]"""),
+            Regex("""\b(addAction|Action\.Builder|NotificationChannel(Group)?)\s*\([^"\n]*,\s*"[^"]"""),
+            Regex("""\bToast\s*\.\s*makeText\s*\([^,\n]*,\s*"[^"]"""),
+            Regex("""\b(BigTextStyle|InboxStyle)\s*\([^)]*\)\s*\.\s*\w+\s*\(\s*"[^"]"""),
+        )
+
+    private fun androidFindings(source: String): List<String> {
+        val code = withoutComments(source)
+        return androidRules.flatMap { rule -> rule.findAll(code).map { it.value }.toList() }
+    }
+
+    @Test
+    fun `AC-23 the text scans read the Android reminders package`() {
+        val reminders = File(androidMain, "kotlin/app/stow/android/reminders")
+        assertTrue(reminders.isDirectory, "missing $reminders")
+
+        val read = androidSources()
+
+        assertTrue(read.any { it.parentFile == reminders }, "the Android text scan reads nothing in $reminders")
+    }
+
+    @Test
+    fun `AC-23 the Android scanner finds hard-coded notification channel button and dialog text in samples`() {
+        listOf(
+            """Notification.Builder(context, id).setContentTitle("Tid til en opgave")""",
+            """builder.setContentText("Husk medicin")""",
+            """NotificationChannel(spec.id, "Påmindelser", importance)""",
+            """builder.addAction(Notification.Action.Builder(null as Icon?, "Udsæt", intent).build())""",
+            """AlertDialog.Builder(activity).setTitle("Påmindelser")""",
+            """.setMessage("Stow kan minde dig om dine opgaver")""",
+            """.setPositiveButton("Fortsæt") { _, _ -> }""",
+            """channel.setDescription("Fast daglig omsorg")""",
+            """Toast.makeText(context, "Gemt", Toast.LENGTH_SHORT)""",
+        ).forEach { sample -> assertEquals(1, androidFindings(sample).size, "should find one in: $sample") }
+
+        listOf(
+            """.setContentTitle(reminder.text)""",
+            """NotificationChannel(spec.id, name, importance)""",
+            """builder.addAction(Notification.Action.Builder(null as Icon?, label, intent).build())""",
+            """.setPositiveButton(R.string.permission_continue) { _, _ -> request(ask) }""",
+            """.setTitle(title)""",
+            """Notification.Builder(context, reminder.channelId)""",
+            """// setContentTitle("in a comment")""",
+        ).forEach { sample -> assertEquals(emptyList(), androidFindings(sample), "should find nothing in: $sample") }
+    }
+
+    @Test
+    fun `AC-23 the Android shell writes no notification channel button or dialog text in code`() {
+        val sources = androidSources()
+        assertTrue(sources.isNotEmpty(), "apps/android has no main sources to check")
+
+        val found =
+            sources.flatMap { file -> androidFindings(file.readText()).map { "${file.relativeTo(repoRoot())}: $it" } }
+
+        assertTrue(
+            found.isEmpty(),
+            "words Android shows written in code; move them to apps/android/src/main/res/values/strings.xml:\n" +
+                found.joinToString("\n"),
+        )
+    }
+
+    private val androidStrings by lazy { File(androidMain, "res/values/strings.xml") }
+
+    private fun stringsIn(file: File): Map<String, String> =
+        Regex("""<string\s+name="([^"]+)"[^>]*>([\s\S]*?)</string>""")
+            .findAll(file.readText())
+            .associate { it.groupValues[1] to it.groupValues[2].trim() }
+
+    @Test
+    fun `AC-23 every Android string resource the code names is in the Danish Android strings file`() {
+        assertTrue(androidStrings.isFile, "missing $androidStrings")
+        val defined = stringsIn(androidStrings)
+        val reference = Regex("""(?<![\w.])R\s*\.\s*string\s*\.\s*(\w+)""")
+
+        val used =
+            androidSources().flatMap { file ->
+                reference.findAll(withoutComments(file.readText())).map { file.name to it.groupValues[1] }.toList()
+            }
+        assertTrue(used.isNotEmpty(), "the Android shell names no string resource, so the check proves nothing")
+        val missing = used.filter { (_, name) -> defined[name].isNullOrBlank() }
+
+        assertTrue(
+            missing.isEmpty(),
+            "string resources named in code but missing or empty in $androidStrings: $missing",
+        )
+    }
+
+    @Test
+    fun `AC-23 the Android strings file holds the channel names button labels and permission explanations`() {
+        val names = stringsIn(androidStrings).filterValues { it.isNotBlank() }.keys
+        val reminderCode =
+            File(androidMain, "kotlin/app/stow/android/reminders")
+                .walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .joinToString("\n") { withoutComments(it.readText()) }
+
+        listOf("NotificationChannel(", "Action.Builder(", "AlertDialog").forEach { api ->
+            assertTrue(api in reminderCode, "the reminders package should use $api")
+        }
+        val resourceUse = Regex("""R\.string\.(\w+)""").findAll(reminderCode).map { it.groupValues[1] }.toSet()
+        assertTrue(resourceUse.size >= 3, "the reminders package names too few string resources: $resourceUse")
+        assertTrue(resourceUse.all { it in names }, "missing from $androidStrings: ${resourceUse - names}")
+    }
+
+    // ---- Blame-free words --------------------------------------------------------
+
+    /**
+     * Words that blame or scold, in Danish (lower case). Plain help text such as "Prøv igen" or "lidt for sent"
+     * about the phone is fine; what is caught is telling the user they forgot, failed, should have, or are
+     * behind, and exclamation marks.
+     */
+    private val blameWords =
+        listOf(
+            "glemt",
+            "glemte",
+            "glemmer",
+            "forsømt",
+            "burde",
+            "skulle have",
+            "mislykke",
+            "fejlede",
+            "dårlig",
+            "doven",
+            "skuffe",
+            "nåede ikke",
+            "du har ikke",
+            "du mangler",
+            "bagud",
+            "overskredet",
+            "!",
+        )
+
+    private fun blameFindings(text: String): List<String> {
+        val lower = text.lowercase()
+        return blameWords.filter { it in lower }
+    }
+
+    /** The shared/ui keys slice 004 added: reminders, check-ins, notifications and their notices. */
+    private val slice004Keys =
+        Regex(
+            "^(task_form_remind\\w*|task_form_own_reminder\\w*|settings_page_reminders|settings_page_follow_up|" +
+                "settings_bundle\\w*|settings_gentle\\w*|settings_show_titles|settings_sound\\w*|" +
+                "settings_anchored_focus|settings_open_task_reminders|settings_follow_up\\w*|settings_inexact\\w*|" +
+                "notification_\\w+|checkin_\\w+|notice_postpone_reminder|notice_update_reminder_settings|" +
+                "notice_answer_check_in\\w*)$",
+        )
+
+    @Test
+    fun `AC-23 the blame scanner finds scolding words and leaves plain help alone`() {
+        listOf(
+            "Du har glemt din medicin",
+            "Du burde have gjort det i går",
+            "Du nåede ikke dine opgaver",
+            "Tid til en opgave!",
+        ).forEach { assertTrue(blameFindings(it).isNotEmpty(), "should be found: $it") }
+
+        listOf(
+            "Stow: tid til en opgave",
+            "Prøv igen om lidt.",
+            "Uden det kan de komme lidt for sent.",
+            "Den her bliver ved med at glide. Behold, gør mindre eller lad gå?",
+        ).forEach { assertEquals(emptyList(), blameFindings(it), "wrongly flagged: $it") }
+    }
+
+    @Test
+    fun `AC-23 the slice 004 words in shared ui are blame-free`() {
+        val strings = File(moduleDir(), "src/commonMain/composeResources/values/strings.xml")
+        val text = strings.readText()
+        val singles = stringsIn(strings).filterKeys { slice004Keys.matches(it) }
+        val plurals =
+            Regex("""<plurals\s+name="([^"]+)"[^>]*>([\s\S]*?)</plurals>""")
+                .findAll(text)
+                .filter { slice004Keys.matches(it.groupValues[1]) }
+                .associate { it.groupValues[1] to it.groupValues[2] }
+        val words = singles + plurals
+        listOf("task_form_remind", "settings_page_reminders", "checkin_day_question").forEach {
+            assertTrue(it in words, "the blame scan should read $it; read ${words.keys}")
+        }
+
+        val found = words.flatMap { (key, value) -> blameFindings(value).map { "$key: $it" } }
+
+        assertTrue(found.isEmpty(), "words that blame the user, say it plainly instead:\n" + found.joinToString("\n"))
+    }
+
+    @Test
+    fun `AC-23 the Android words are blame-free`() {
+        val words = stringsIn(androidStrings)
+        assertTrue(words.isNotEmpty(), "$androidStrings holds no strings")
+
+        val found = words.flatMap { (key, value) -> blameFindings(value).map { "$key: $it" } }
+
+        assertTrue(found.isEmpty(), "words that blame the user, say it plainly instead:\n" + found.joinToString("\n"))
+    }
 }

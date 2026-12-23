@@ -380,4 +380,172 @@ class PrivacyScanTest {
         assertFalse(address.containsMatchIn(codeOnly("// such as `https://stow.example.org`")))
         assertFalse(address.containsMatchIn(codeOnly(" * @param baseUrl such as `https://stow.example.org`.")))
     }
+
+    // ---- Slice 004 reminders (spec 004 AC-24) ------------------------------
+    //
+    // T-16 widens the scans to the Android reminder code. The log, tracking-SDK and address scans above already
+    // read every main source of `apps/android` (so the `reminders` package too) and every build script; the
+    // reach test below pins that. The checks after it are new: the reminder code reaches no network by itself,
+    // the manifest declares no push messaging, and the shown text stays in the phone-local notification (it is
+    // never put in an intent or the stored schedule, and a task's note is never read).
+
+    private val remindersPackage = "apps/android/src/main/kotlin/app/stow/android/reminders"
+
+    private fun reminderSources(): List<File> {
+        val dir = File(repoRoot(), remindersPackage)
+        assertTrue(dir.isDirectory, "missing $dir")
+        val files = dir.walkTopDown().filter { it.isFile && it.extension in sourceExtensions }.toList()
+        assertTrue(files.isNotEmpty(), "$dir holds no sources to check")
+        return files
+    }
+
+    /** Code without comments, imports and the package line. */
+    private fun bodyOnly(source: String): String =
+        codeOnly(source)
+            .lines()
+            .filterNot { it.trimStart().startsWith("import ") || it.trimStart().startsWith("package ") }
+            .joinToString("\n")
+
+    @Test
+    fun `AC-24 the log tracking and address scans read the Android reminders package`() {
+        val root = repoRoot()
+        val sources = phoneSources().map { it.relativeTo(root).path }
+        val reminders = reminderSources().map { it.relativeTo(root).path }
+
+        assertTrue(reminders.all { it in sources }, "the phone scans miss: ${reminders.filterNot { it in sources }}")
+    }
+
+    private val networkCalls =
+        listOf(
+            Regex("""\bio\.ktor\b|\bHttpClient\b"""),
+            Regex("""\bjava\.net\b|\bjavax\.net\b|\bHttpURLConnection\b|\bHttpsURLConnection\b"""),
+            Regex("""(?<![\w.])(URL|Socket)\s*\("""),
+            Regex("""\bokhttp3?\b|\bretrofit2?\b|\bVolley\b"""),
+            Regex("""\bFirebaseMessaging\w*\b|\bRemoteMessage\b|\bMESSAGING_EVENT\b"""),
+        )
+
+    private fun networkFindings(source: String): List<String> {
+        val code = codeOnly(source)
+        return networkCalls.flatMap { rule -> rule.findAll(code).map { it.value.trim() }.toList() }
+    }
+
+    @Test
+    fun `AC-24 the Android reminder code reaches no network and no push service by itself`() {
+        val root = repoRoot()
+        val found =
+            reminderSources().flatMap { file ->
+                networkFindings(file.readText()).map { "${file.relativeTo(root)}: $it" }
+            }
+
+        assertTrue(
+            found.isEmpty(),
+            "reminders are scheduled on the phone; task data goes to the Stow server only through shared/client:\n" +
+                found.joinToString("\n"),
+        )
+    }
+
+    @Test
+    fun `AC-24 the network scanner finds network and push calls in samples and leaves ordinary code alone`() {
+        listOf(
+            "import io.ktor.client.HttpClient",
+            "val client = HttpClient(Android)",
+            "import java.net.URL",
+            "URL(address).openConnection()",
+            "val socket = Socket(host, 443)",
+            "import okhttp3.OkHttpClient",
+            "class Push : FirebaseMessagingService()",
+            "override fun onMessageReceived(message: RemoteMessage) {}",
+        ).forEach { sample -> assertTrue(networkFindings(sample).isNotEmpty(), "should find a call in: $sample") }
+
+        listOf(
+            "val uri = Uri.parse(\"package:${'$'}{activity.packageName}\")",
+            "manager.createNotificationChannels(channels)",
+            "// HttpClient is not used here",
+            "val url = BuildConfig.STOW_BASE_URL",
+        ).forEach { sample -> assertEquals(emptyList(), networkFindings(sample), "should find nothing in: $sample") }
+    }
+
+    @Test
+    fun `AC-24 the Android manifest declares no push messaging service or permission`() {
+        val root = repoRoot()
+        val push = Regex("""com\.google\.firebase|MESSAGING_EVENT|c2dm|C2D_MESSAGE|FirebaseMessagingService""")
+        val manifests =
+            File(root, "apps/android/src")
+                .listFiles()
+                .orEmpty()
+                .map { File(it, "AndroidManifest.xml") }
+                .filter { it.isFile }
+        assertTrue(manifests.isNotEmpty(), "apps/android has no manifest")
+
+        val found =
+            manifests.flatMap { manifest ->
+                push.findAll(manifest.readText()).map { "${manifest.relativeTo(root)}: ${it.value}" }.toList()
+            }
+
+        assertTrue(found.isEmpty(), "push messaging in the Android manifest:\n" + found.joinToString("\n"))
+    }
+
+    /**
+     * Where task text could leave the shown notification: put in an intent extra or in stored data, a task's
+     * note read at all (it is never shown, spec 004 AC-7), or the shown text used anywhere but as the
+     * notification's own words.
+     */
+    private val shownTextCalls = Regex("""\b(setContentTitle|setContentText|setTicker)\s*\(""")
+
+    private fun taskTextFindings(source: String): List<String> {
+        val body = bodyOnly(source)
+        val stored = Regex("""\b(putExtra|putString|putStringSet|put)\s*\([^\n]*\.(title|note|notes|text)\b""")
+        val note = Regex("""\.(note|notes)\b""")
+        val title = Regex("""\.title\b""")
+        val shownText = Regex("""\.text\b""")
+        return body.lines().flatMap { line ->
+            buildList {
+                stored.find(line)?.let { add(it.value.trim()) }
+                if (stored.find(line) == null) {
+                    note.find(line)?.let { add(it.value) }
+                    title.find(line)?.let { add(it.value) }
+                    if (!shownTextCalls.containsMatchIn(line)) shownText.find(line)?.let { add(it.value) }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `AC-24 the reminder code keeps task text in the phone-local notification only`() {
+        val root = repoRoot()
+        val found =
+            reminderSources().flatMap { file ->
+                taskTextFindings(file.readText()).map { "${file.relativeTo(root)}: $it" }
+            }
+
+        assertTrue(
+            found.isEmpty(),
+            "task text in the reminder code outside the notification's own words (intents and the stored " +
+                "schedule carry ids and keys only; the note is never read):\n" + found.joinToString("\n"),
+        )
+    }
+
+    @Test
+    fun `AC-24 the task text scanner finds text in intents stored data and notes in samples`() {
+        listOf(
+            "intent.putExtra(EXTRA_TITLE, task.title)",
+            "intent.putExtra(\"text\", reminder.text)",
+            "prefs.edit().putString(\"last\", shown.text).apply()",
+            "json.put(\"note\", task.note)",
+            ".setContentText(task.note)",
+            "val words = occurrence.overrides?.title ?: task.title",
+            "val label = reminder.text.take(20)",
+        ).forEach { sample -> assertEquals(1, taskTextFindings(sample).size, "should find one in: $sample") }
+
+        listOf(
+            ".setContentTitle(reminder.text)",
+            ".put(\"text\", notification.textKey.name)",
+            "intent.putExtra(EXTRA_NOTIFICATION, reminder.notificationId)",
+            "import app.stow.ui.text.NotificationText",
+            "text = NotificationText::text,",
+            ".setTitle(title)",
+            "ReminderChannel.BUNDLE_AND_NOTES to R.string.channel_bundle_and_notes",
+            "// reminder.text is never logged",
+        ).forEach { sample -> assertEquals(emptyList(), taskTextFindings(sample), "should find nothing in: $sample") }
+    }
 }
