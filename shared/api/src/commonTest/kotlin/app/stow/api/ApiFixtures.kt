@@ -10,6 +10,7 @@ import app.stow.domain.OccurrenceStatus
 import app.stow.domain.PreferredTime
 import app.stow.domain.Priority
 import app.stow.domain.RepeatRule
+import app.stow.domain.Subtask
 import app.stow.domain.Task
 import app.stow.domain.TaskId
 import app.stow.domain.TaskType
@@ -36,7 +37,7 @@ internal object ApiFixtures {
     val MADE_AT: Instant = Instant.parse("2026-12-15T07:30:00Z")
     const val TIME_ZONE = "Europe/Copenhagen"
 
-    /** A task with every optional field filled, so nothing can be dropped silently. */
+    /** A task with every optional field filled, so nothing can be dropped silently (subtasks: spec 006 AC-1). */
     val fullTask: Task =
         Task(
             id = TaskId("task-dentist"),
@@ -59,6 +60,11 @@ internal object ApiFixtures {
             ifNotDone = IfNotDone.TELL_HELPER,
             private = true,
             note = "Husk kortet",
+            subtasks =
+                listOf(
+                    Subtask(id = "s-card", title = "Find sundhedskortet"),
+                    Subtask(id = "s-bus", title = "Tag bus 5A"),
+                ),
         )
 
     /** An open-for-the-day task with every optional field empty. */

@@ -188,5 +188,6 @@ class FakeQueue(
             is Action.UpdateReminderSettings -> copy(clientActionId = id)
             is Action.AnswerCheckIn -> copy(clientActionId = id)
             is Action.UpdatePlanSettings -> copy(clientActionId = id)
+            is Action.MarkSubtask -> copy(clientActionId = id)
         }
 }

@@ -55,10 +55,11 @@ class TaskPictogramDtoTest {
     }
 
     @Test
-    fun `AC-52 the pictogram is the last field of the task`() {
-        val keys = jsonObjectOf(TaskDto.serializer(), brushTeeth).keys
+    fun `AC-52 the pictogram follows the reminder fields and only later fields come after it`() {
+        // Slice 006 AC-1 added "subtasks" after the pictogram as the new last field.
+        val keys = jsonObjectOf(TaskDto.serializer(), brushTeeth).keys.toList()
 
-        assertEquals("pictogram", keys.last())
+        assertEquals(listOf("ownReminder", "pictogram", "subtasks"), keys.takeLast(3))
     }
 
     @Test

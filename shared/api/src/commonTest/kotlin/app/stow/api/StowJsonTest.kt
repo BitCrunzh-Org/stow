@@ -25,7 +25,7 @@ class StowJsonTest {
         val withExtra =
             StowJson
                 .encodeToString(TaskDto.serializer(), ApiFixtures.fullTask.toDto())
-                .replaceFirst("{", """{"colour":"blue","subtasks":[{"title":"x"}],""")
+                .replaceFirst("{", """{"colour":"blue","checklist":[{"title":"x"}],""")
 
         val dto = StowJson.decodeFromString(TaskDto.serializer(), withExtra)
 
@@ -83,7 +83,8 @@ class StowJsonTest {
     }
 
     private companion object {
-        // Slice 004 AC-1 added "remindBefore" and "ownReminder" to every task.
+        // Slice 004 AC-1 added "remindBefore" and "ownReminder" to every task;
+        // slice 006 AC-1 added "subtasks" (ordered, each with "id" and "title") as the last field.
         val FULL_TASK_JSON =
             """
             {
@@ -109,7 +110,11 @@ class StowJsonTest {
               "note": "Husk kortet",
               "remindBefore": "AT_TIME",
               "ownReminder": null,
-              "pictogram": null
+              "pictogram": null,
+              "subtasks": [
+                {"id": "s-card", "title": "Find sundhedskortet"},
+                {"id": "s-bus", "title": "Tag bus 5A"}
+              ]
             }
             """.trimIndent()
 
@@ -138,7 +143,8 @@ class StowJsonTest {
               "note": null,
               "remindBefore": "AT_TIME",
               "ownReminder": null,
-              "pictogram": null
+              "pictogram": null,
+              "subtasks": []
             }
             """.trimIndent()
     }
