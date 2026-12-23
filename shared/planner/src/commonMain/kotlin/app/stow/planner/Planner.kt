@@ -120,6 +120,12 @@ object Planner {
         input: PlanInput,
         date: LocalDate,
     ): DayLoad = app.stow.planner.dayLoad(input, date)
+
+    /** The [dayLoad] of [date] and the part of it that comes from private tasks (spec 005 AC-18). */
+    fun dayShare(
+        input: PlanInput,
+        date: LocalDate,
+    ): DayShare = app.stow.planner.dayShare(input, date)
 }
 
 private fun postpone(

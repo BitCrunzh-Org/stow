@@ -52,6 +52,12 @@ data class ResultResponse(
         const val NOT_FOUND = "not_found"
         const val UNAUTHORIZED = "unauthorized"
         const val INTERNAL_ERROR = "internal_error"
+
+        /** The helper helps nobody now: never connected, still waiting for the user, or ended (spec 005 AC-16). */
+        const val NOT_CONNECTED = "not_connected"
+
+        /** The user has not given the helper the permission this needs (spec 005 AC-10). */
+        const val NOT_ALLOWED = "not_allowed"
     }
 }
 

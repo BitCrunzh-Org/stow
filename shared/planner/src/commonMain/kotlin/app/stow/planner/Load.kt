@@ -14,6 +14,17 @@ data class DayLoad(
     val level: LoadLevel,
 )
 
+/**
+ * A day's [load] and the part of it that comes from private tasks (spec 005
+ * AC-18): their [privateEnergy] points and their number, [privateCount]. Busy
+ * time counts in the load but never in the private share, private or not.
+ */
+data class DayShare(
+    val load: DayLoad,
+    val privateEnergy: Int,
+    val privateCount: Int,
+)
+
 /** "Full" starts at 80 % of a limit, written as a fraction to stay in whole numbers. */
 private const val FULL_NUMERATOR = 4
 private const val FULL_DENOMINATOR = 5
@@ -39,6 +50,21 @@ internal fun dayLoad(
     val energy = taskEnergy + busyEnergy
     val count = planned.size
     return DayLoad(energy, count, levelOf(energy, count, input.limits.on(date.dayOfWeek)))
+}
+
+/** The [dayLoad] of [date] with its private share: the same count over the private tasks alone. */
+internal fun dayShare(
+    input: PlanInput,
+    date: LocalDate,
+): DayShare {
+    val private =
+        input.tasks
+            .filter { it.private }
+            .map { it.id }
+            .toSet()
+    val ofPrivate = input.copy(occurrences = input.occurrences.filter { it.taskId in private }, busy = emptyList())
+    val share = dayLoad(ofPrivate, date)
+    return DayShare(dayLoad(input, date), privateEnergy = share.energy, privateCount = share.count)
 }
 
 /**
