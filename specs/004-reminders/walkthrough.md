@@ -26,7 +26,7 @@ Date: ____________ Android phone / version: ____________ iPhone / iOS: _________
 
 1. Install the debug build from CI (Android) and sign in.
 2. In **Indstillinger > Påmindelser** leave everything at its default:
-   sound "Standard", "Vis titler på låseskærmen" on, one gentle repeat, daily bundle ("Samlet påmindelse om dagens opgaver") at 10:00.
+   sound "Standardlyd", "Vis titler på låseskærmen" on, one gentle repeat, daily bundle ("Samlet påmindelse om dagens opgaver") at 10:00.
 3. Have a second task-free hour on the day you test.
 
 ## Steps
