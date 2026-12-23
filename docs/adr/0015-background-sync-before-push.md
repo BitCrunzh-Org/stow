@@ -1,6 +1,6 @@
 # ADR-0015: Periodic background sync in the trial; push nudges later
 
-**Status:** Proposed\
+**Status:** Accepted (by the owner on 2026-12-23)\
 **Date:** 2026-12-22
 
 ## Context
