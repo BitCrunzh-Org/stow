@@ -2,6 +2,7 @@ package app.stow.server.sync
 
 import app.stow.api.ChangeFeed
 import app.stow.api.EntityKind
+import app.stow.api.OccurrenceDto
 import app.stow.api.Tombstone
 import app.stow.server.store.ChangeLogRows
 import app.stow.server.store.CheckInRows
@@ -10,6 +11,7 @@ import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.ReminderSettingsRows
 import app.stow.server.store.SignalRows
+import app.stow.server.store.SubtaskDoneRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -32,16 +34,17 @@ class ChangeFeedService(
     private val tasks: TaskStore,
 ) {
     /**
-     * Every stored task, occurrence and move of [accountId], its plan
-     * settings, its view and reminder settings (the defaults when it never
-     * changed them), its check-ins, the signals the phone needs and the cursor.
+     * Every stored task (with its subtasks), occurrence (with its subtask
+     * done marks) and move of [accountId], its plan settings, its view and
+     * reminder settings (the defaults when it never changed them), its
+     * check-ins, the signals the phone needs and the cursor.
      */
     fun snapshot(accountId: Long): ChangeFeed =
         read {
             ChangeFeed(
                 cursor = ChangeLogRows.latestSeq(accountId),
                 tasks = tasks.allInTransaction(accountId).sortedBy { it.id },
-                occurrences = OccurrenceRows.all(accountId).sortedBy { it.id },
+                occurrences = withMarks(accountId, OccurrenceRows.all(accountId)),
                 moves = MoveRows.all(accountId),
                 settings = PlanSettingsRows.get(accountId),
                 tombstones = emptyList(),
@@ -77,7 +80,7 @@ class ChangeFeedService(
             ChangeFeed(
                 cursor = latest,
                 tasks = idsOf(EntityKind.TASK).sorted().mapNotNull { tasks.getInTransaction(accountId, it) },
-                occurrences = OccurrenceRows.byIds(accountId, idsOf(EntityKind.OCCURRENCE)).sortedBy { it.id },
+                occurrences = withMarks(accountId, OccurrenceRows.byIds(accountId, idsOf(EntityKind.OCCURRENCE))),
                 moves = MoveRows.byIds(accountId, idsOf(EntityKind.MOVE).map(String::toLong)),
                 settings = if (PlanSettingsRows.ENTITY_ID in settingsIds) PlanSettingsRows.get(accountId) else null,
                 tombstones =
@@ -92,6 +95,12 @@ class ChangeFeedService(
             )
         }
     }
+
+    /** [occurrences] in id order, each with its subtask done marks (spec 006 AC-5). */
+    private fun withMarks(
+        accountId: Long,
+        occurrences: List<OccurrenceDto>,
+    ): List<OccurrenceDto> = SubtaskDoneRows.attachTo(accountId, occurrences).sortedBy { it.id }
 
     private fun <T> read(block: () -> T): T {
         val isolation = Connection.TRANSACTION_REPEATABLE_READ

@@ -34,7 +34,7 @@ object ActionBatch {
     /** At most this many bytes of body in one request. */
     const val MAX_BODY_BYTES = 1_048_576L
 
-    /** The longest client action id and task id, as in the schema. */
+    /** The longest client action id, task id and subtask id, as in the schema. */
     private const val MAX_ID_LENGTH = 64
 
     /** The longest look-ahead the server plans for, in days. */
@@ -114,6 +114,7 @@ object ActionBatch {
             isDomainTask(task) &&
             fitsText(task.title) &&
             task.note?.let(::fitsText) != false &&
+            task.subtasks.all { isId(it.id) } &&
             fitsRepeat(task.repeat)
 
     private fun isDomainTask(task: TaskDto): Boolean =

@@ -33,6 +33,9 @@ object Tables {
             ViewSettings,
             ReminderSettings,
             CheckIns,
+            Subtasks,
+            SubtaskDone,
+            SubtaskHistory,
         )
 }
 
@@ -49,6 +52,7 @@ private const val LENGTH_20 = 20
 private const val LENGTH_24 = 24
 private const val LENGTH_32 = 32
 private const val LENGTH_40 = 40
+private const val SUBTASK_TITLE_LENGTH = 80
 
 /**
  * A point in time in a UTC `DATETIME(6)` column. Stored as its UTC wall time,
@@ -250,5 +254,37 @@ object CheckIns : Table("check_ins") {
     val checkDate = date("check_date")
     val answer = code("answer", LENGTH_16).nullable()
     val createdAt = utcInstant("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** The ordered subtask list of a task, position 0 first (V11, spec 006 AC-1, AC-2). Titles are task content. */
+object Subtasks : Table("subtasks") {
+    val accountId = long("account_id")
+    val taskId = binId("task_id")
+    val id = binId("id")
+    val title = varchar("title", SUBTASK_TITLE_LENGTH)
+    val position = short("position")
+    override val primaryKey = PrimaryKey(accountId, taskId, id)
+}
+
+/** One ticked subtask of the occurrence of a task on a repeat date (V11, spec 006 AC-3, AC-4). */
+object SubtaskDone : Table("subtask_done") {
+    val accountId = long("account_id")
+    val taskId = binId("task_id")
+    val repeatDate = date("repeat_date")
+    val subtaskId = binId("subtask_id")
+    override val primaryKey = PrimaryKey(accountId, taskId, repeatDate, subtaskId)
+}
+
+/** One subtask change and who made it (V11, spec 006 AC-6); ids, names and dates only. */
+object SubtaskHistory : Table("subtask_history") {
+    val accountId = long("account_id")
+    val id = long("id").autoIncrement()
+    val taskId = binId("task_id")
+    val subtaskId = binId("subtask_id")
+    val changeKind = code("change_kind", LENGTH_16)
+    val actor = code("actor", LENGTH_16)
+    val repeatDate = date("repeat_date").nullable()
+    val madeAt = utcInstant("made_at")
     override val primaryKey = PrimaryKey(id)
 }

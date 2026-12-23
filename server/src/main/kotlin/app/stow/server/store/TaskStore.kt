@@ -1,5 +1,6 @@
 package app.stow.server.store
 
+import app.stow.api.ActorDto
 import app.stow.api.CancelNearNextRepeatDto
 import app.stow.api.EntityKind
 import app.stow.api.RepeatRuleDto
@@ -31,6 +32,8 @@ import kotlin.time.Instant
  * The `...InTransaction` functions must run inside a transaction the caller
  * opened, so an action and its stored result are written together (AC-14).
  * Every write is recorded in [ChangeLogRows] (AC-19). Task text is never logged.
+ * A task's subtask list (spec 006) is stored with it in [SubtaskRows]; the
+ * `actor` of a write is who made its subtask changes (AC-6).
  */
 class TaskStore(
     private val database: Database,
@@ -50,12 +53,20 @@ class TaskStore(
             .where { (Tasks.accountId eq accountId) and (Tasks.id eq taskId) }
             .singleOrNull()
             ?.toTaskDto()
+            ?.copy(subtasks = SubtaskRows.ofTask(accountId, taskId))
 
     /** Every task of [accountId], in no particular order. */
     fun allInTransaction(accountId: Long): List<TaskDto> {
         val rows = Tasks.selectAll().where { Tasks.accountId eq accountId }
-        return rows.map { it.toTaskDto() }
+        val subtasks = SubtaskRows.ofAccount(accountId)
+        return rows.map { it.toTaskDto() }.map { it.copy(subtasks = subtasks[it.id].orEmpty()) }
     }
+
+    /** The subtask changes of [taskId] of [accountId], oldest first (spec 006 AC-6); empty without the task. */
+    fun subtaskHistory(
+        accountId: Long,
+        taskId: String,
+    ): List<SubtaskHistoryEntry> = transaction(database) { SubtaskHistoryRows.ofTask(accountId, taskId) }
 
     fun existsInTransaction(
         accountId: Long,
@@ -71,6 +82,7 @@ class TaskStore(
         accountId: Long,
         task: TaskDto,
         now: Instant,
+        actor: ActorDto = ActorDto.USER,
     ) {
         Tasks.insert {
             it[Tasks.accountId] = accountId
@@ -79,27 +91,37 @@ class TaskStore(
             it[createdAt] = now
             it[updatedAt] = now
         }
+        SubtaskRows.add(accountId, task.id, task.subtasks, actor, now)
         ChangeLogRows.record(accountId, EntityKind.TASK, listOf(task.id), deleted = false, now)
     }
 
-    /** Replaces every field of the task with [task]'s id; false when [accountId] has no such task. */
+    /**
+     * Replaces every field of the task with [task]'s id, its subtask list
+     * too; false when [accountId] has no such task. The occurrences that lose
+     * a done mark with a dropped subtask are logged as changed (spec 006 AC-5).
+     */
     fun replaceInTransaction(
         accountId: Long,
         task: TaskDto,
         now: Instant,
+        actor: ActorDto = ActorDto.USER,
     ): Boolean {
         val updated =
             Tasks.update({ (Tasks.accountId eq accountId) and (Tasks.id eq task.id) }) {
                 it.setFields(task)
                 it[updatedAt] = now
             }
-        if (updated > 0) ChangeLogRows.record(accountId, EntityKind.TASK, listOf(task.id), deleted = false, now)
-        return updated > 0
+        if (updated == 0) return false
+        val unticked = SubtaskRows.replace(accountId, task.id, task.subtasks, actor, now)
+        val occurrences = OccurrenceRows.byIds(accountId, unticked.map { OccurrenceRows.idOf(task.id, it) })
+        ChangeLogRows.record(accountId, EntityKind.TASK, listOf(task.id), deleted = false, now)
+        ChangeLogRows.record(accountId, EntityKind.OCCURRENCE, occurrences.map { it.id }.sorted(), deleted = false, now)
+        return true
     }
 
     /**
-     * Deletes the task and, by the schema's cascade, its occurrences, moves
-     * and signals; false when there was none. The task, its occurrences and
+     * Deletes the task and, by the schema's cascade, its occurrences, moves,
+     * signals, subtasks, done marks and subtask history; false when there was none. The task, its occurrences and
      * its moves are logged as deleted.
      */
     fun deleteInTransaction(

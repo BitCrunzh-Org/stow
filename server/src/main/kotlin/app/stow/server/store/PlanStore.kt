@@ -16,8 +16,9 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 class PlanStore(
     private val database: Database,
 ) {
-    /** Every stored occurrence of [accountId], in no particular order. */
-    fun occurrences(accountId: Long): List<OccurrenceDto> = transaction(database) { OccurrenceRows.all(accountId) }
+    /** Every stored occurrence of [accountId] with its subtask done marks, in no particular order. */
+    fun occurrences(accountId: Long): List<OccurrenceDto> =
+        transaction(database) { SubtaskDoneRows.attachTo(accountId, OccurrenceRows.all(accountId)) }
 
     /** Every stored move of [accountId], oldest first. */
     fun moves(accountId: Long): List<MoveDto> = transaction(database) { MoveRows.all(accountId) }
