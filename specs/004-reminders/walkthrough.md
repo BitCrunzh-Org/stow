@@ -10,8 +10,7 @@ Date: ____________ Android phone / version: ____________ iPhone / iOS: _________
 
 - **Android:** scheduling, channels, exact alarms, Done and Postpone from the
   notification, reboot and time-zone handling (T-13).
-- **iPhone:** needs T-15 (built on macOS). Skip the iPhone column until it is
-  merged.
+- **iPhone:** postponed (ADR-0017). Skip the iPhone column.
 - **Not built yet, so expect these to fail or be missing:**
   - Tapping a reminder opens the app on its start view, not on the task's
     sheet or Today (AC-15 follow-up).

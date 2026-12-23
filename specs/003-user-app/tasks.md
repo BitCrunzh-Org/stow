@@ -33,7 +33,7 @@ to T-37 may be done before the screens that use them.
       results per route, bearer token from a `TokenStore` interface (JVM
       in-memory fake), no logging plugin; MockEngine tests per status code.
       *(AC-8 part, AC-14 part, AC-45 part)* — runs in: sandbox, CI
-- [ ] **T-5 Secure token store** — `actual` token stores: iOS Keychain
+- [ ] **T-5 Secure token store** — *iOS half postponed (ADR-0017); Android half now* — `actual` token stores: iOS Keychain
       (this device only, after first unlock), Android Keystore AES-GCM with
       ciphertext in app-private preferences. *(AC-8, AC-44 part)* — runs in:
       CI (Android), macOS (iOS)
@@ -104,7 +104,7 @@ to T-37 may be done before the screens that use them.
       `/sign-in`), base URL in `BuildConfig`, `check` depends on
       `assembleDebug`; manifest test. *(AC-2, AC-7 Android, AC-44 Android,
       AC-45 part)* — runs in: CI; *manual* on a real Android phone
-- [ ] **T-18 iOS shell** — `apps/ios` Xcode project around
+- [ ] **T-18 iOS shell** — *postponed (ADR-0017)* — — `apps/ios` Xcode project around
       `MainViewController()`, framework build phase, Associated Domains,
       `onOpenURL`, base URL in `Info.plist`, database file excluded from
       backup. *(AC-3, AC-7 iOS, AC-44 iOS)* — runs in: macOS; *manual* on a
