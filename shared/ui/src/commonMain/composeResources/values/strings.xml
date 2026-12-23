@@ -331,6 +331,11 @@
     <string name="task_form_auto_move">Flyt ikke automatisk</string>
     <string name="task_form_private">Privat</string>
     <string name="task_form_note">Note</string>
+    <!-- Subtasks in the add and edit sheet (spec 006 AC-8): %1$s is the subtask's title -->
+    <string name="task_form_subtasks">Delopgaver</string>
+    <string name="task_form_subtask_new">Tilføj delopgave</string>
+    <string name="task_form_subtask_remove">Fjern delopgave %1$s</string>
+    <string name="task_form_subtasks_all_times">Gælder alle gange</string>
     <string name="task_form_pictogram">Billede</string>
     <string name="task_form_pictogram_clear">Fjern billede</string>
     <string name="task_form_pictogram_search">Søg efter billede</string>

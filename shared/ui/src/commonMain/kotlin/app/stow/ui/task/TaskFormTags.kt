@@ -39,6 +39,18 @@ object TaskFormTags {
     const val UNANCHOR_YES = "task-form-unanchor-yes"
     const val UNANCHOR_NO = "task-form-unanchor-no"
 
+    /** The "Delopgaver" section under More, by its heading (spec 006 AC-8). */
+    const val SUBTASKS = "task-form-subtasks"
+
+    /** The "Tilføj delopgave" field. */
+    const val SUBTASK_NEW = "task-form-subtask-new"
+
+    /** The button that adds the typed subtask. */
+    const val SUBTASK_ADD = "task-form-subtask-add"
+
+    /** "Gælder alle gange" on "Only this time". */
+    const val SUBTASKS_ALL_TIMES = "task-form-subtasks-all-times"
+
     /** A title used before, offered while typing. */
     fun recent(title: String) = "task-form-recent-$title"
 
@@ -54,6 +66,12 @@ object TaskFormTags {
 
     /** A pictogram to pick in the picker, by the name the task stores. */
     fun symbol(id: String) = "task-form-symbol-$id"
+
+    /** A subtask's title field, by the subtask's id. */
+    fun subtask(id: String) = "task-form-subtask-$id"
+
+    /** A subtask's remove button, by the subtask's id. */
+    fun subtaskRemove(id: String) = "task-form-subtask-remove-$id"
 
     /** A category choice of the pictogram picker. */
     fun symbolCategory(category: PictogramCategory) = "task-form-symbol-category-${category.name}"

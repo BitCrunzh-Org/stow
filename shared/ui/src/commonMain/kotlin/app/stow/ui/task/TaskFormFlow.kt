@@ -23,7 +23,8 @@ import kotlinx.datetime.LocalTime
  * as chosen; [recentTitles] the titles used before that match what is typed; [timeShown] after "Add time"
  * (or when the form has a time); [moreShown] after "More"; [problems] why the last save was refused;
  * [askUnanchor] the question before "Only this time" moves an Anchored task; [focusTitle] puts the keyboard on
- * the title after Make smaller (spec 004 AC-18).
+ * the title after Make smaller (spec 004 AC-18); [newSubtaskText] is the text in the "Tilføj delopgave" field
+ * (spec 006 AC-8), empty in a new sheet.
  */
 data class TaskFormState(
     val form: TaskForm? = null,
@@ -35,10 +36,11 @@ data class TaskFormState(
     val problems: Set<FormProblem> = emptySet(),
     val askUnanchor: FormSave.AskUnanchor? = null,
     val focusTitle: Boolean = false,
+    val newSubtaskText: String = "",
 )
 
 /** The sheet's fields as the user changes them (AC-36); the screen's [TaskFormActions] report the same. */
-interface TaskFormFields {
+interface TaskFormFields : SubtaskFields {
     fun title(text: String)
 
     fun pickTitle(title: String)
@@ -217,7 +219,8 @@ internal class FormCore(
 /** The field changes of the open form onto [core]; nothing happens while no form is open. */
 internal class FieldEdits(
     private val core: FormCore,
-) : TaskFormFields {
+) : TaskFormFields,
+    SubtaskFields by SubtaskEdits(core) {
     override fun title(text: String) {
         val form = core.shown.value.form ?: return
         core.update(form.copy(title = text))

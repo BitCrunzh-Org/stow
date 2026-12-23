@@ -48,7 +48,8 @@ internal object TaskFormSaves {
                 note = form.savedNote,
                 timesOfDay = timesOfDay(plan),
             )
-        return FormSave.Send(listOf(Action.AddTask("", task.toDto().copy(pictogram = form.pictogram))))
+        val dto = task.toDto().copy(pictogram = form.pictogram, subtasks = form.subtasks)
+        return FormSave.Send(listOf(Action.AddTask("", dto)))
     }
 
     /** `EditTask` with the form's fields over the task's, the helper fields unchanged; nothing when nothing changed. */
@@ -78,6 +79,7 @@ internal object TaskFormSaves {
                 private = form.private,
                 note = form.savedNote,
                 pictogram = form.pictogram,
+                subtasks = form.subtasks,
             )
         val actions = if (edited == task) emptyList() else listOf(Action.EditTask("", edited))
         return FormSave.Send(actions)
@@ -87,7 +89,9 @@ internal object TaskFormSaves {
      * "Only this time": `EditOccurrence` when the changes for this time
      * differ from the ones it has (each field equal to the series sent as
      * null), then `MoveByHand` when the day or time changed. An Anchored
-     * task is never moved without asking to unanchor it first.
+     * task is never moved without asking to unanchor it first. Changed
+     * subtasks go to the whole task as `EditTask` with only them changed,
+     * never as a change for this time (spec 006 AC-8).
      */
     fun once(
         form: TaskForm,
@@ -111,15 +115,19 @@ internal object TaskFormSaves {
                     note = overrides.note,
                 )
             }
+        val subtasks =
+            Action
+                .EditTask("", task.copy(subtasks = form.subtasks))
+                .takeIf { form.subtasks != task.subtasks }
         val day = requireNotNull(form.day)
         val move =
             Action
                 .MoveByHand("", task.id, occurrence.repeatDate, day, form.time)
                 .takeIf { day != occurrence.date || form.time != occurrence.time }
         return if (move != null && task.anchored) {
-            FormSave.AskUnanchor(task.id, occurrence.overrides?.title ?: task.title, edit, move)
+            FormSave.AskUnanchor(task.id, occurrence.overrides?.title ?: task.title, edit, move, subtasks)
         } else {
-            FormSave.Send(listOfNotNull(edit, move))
+            FormSave.Send(listOfNotNull(edit, subtasks, move))
         }
     }
 

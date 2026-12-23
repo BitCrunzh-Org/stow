@@ -158,5 +158,6 @@ object TaskForms {
             private = task.private,
             note = task.note.orEmpty(),
             pictogram = task.pictogram,
+            subtasks = task.subtasks,
         )
 }
