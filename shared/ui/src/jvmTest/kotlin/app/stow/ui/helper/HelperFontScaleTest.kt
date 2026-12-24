@@ -1,5 +1,6 @@
 package app.stow.ui.helper
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -55,7 +56,8 @@ import kotlin.time.Instant
  * - A word may be broken only when it is wider than [ROOM_FOR_A_WORD], what a row has beside its picture.
  * - The page is as high as all there is on it, so that nothing is only scrolled away. What scrolls sideways, as the
  *   days and the menu, may go past the edge, but each item in it must fit on the screen.
- * - How a row is laid out is free at 200 percent. At 100 percent the time and the numbers stay beside the title.
+ * - The time and the numbers of a row are beside the title when its longest word fits there, else below it, at any font
+ *   size. So a short title keeps them beside it at 100 percent, and no word is broken there either.
  * - Pictures without a label are not seen by the test.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -67,7 +69,14 @@ class HelperFontScaleTest {
             repeat = RepeatRuleDto.Daily,
             priority = Priority.HIGH,
         )
-    private val tidy = fixtures.tidy.copy(title = "Rydde op i køkkenet og stuen", note = "Begynd med bordet")
+
+    /** All its words fit beside the numbers at 100 percent. */
+    private val tidy =
+        fixtures.tidy.copy(
+            title = "Rydde op i køkkenet og stuen",
+            note = "Begynd med bordet",
+            repeat = RepeatRuleDto.Daily,
+        )
     private val photos = fixtures.call.copy(id = "photos", title = "Sortere fotos fra sommerferien")
     private val form = fixtures.walk.copy(id = "form", title = "Sende skemaet til kommunen", priority = Priority.LOW)
     private val choir = fixtures.shopping.copy(id = "choir", title = "Synge i kor med naboen")
@@ -82,7 +91,7 @@ class HelperFontScaleTest {
             proposals = listOf(HelperProposalDto(1, Instant.parse("2026-12-14T07:00:00Z"), choir)),
             statistics =
                 SEEN_PLAN.statistics.orEmpty().flatMap { ended ->
-                    listOf(ended, ended.copy(taskId = medicine.id, moves = 2))
+                    listOf(ended) + listOf(medicine, tidy).map { ended.copy(taskId = it.id, moves = 12) }
                 },
         )
 
@@ -132,15 +141,16 @@ class HelperFontScaleTest {
         area: HelperArea,
         vararg steps: String,
         within: String? = null,
+        fontScale: Float = LARGEST_FONT_SCALE,
     ) {
         val faults = mutableListOf<String>()
-        onBoth(LARGEST_FONT_SCALE) { where ->
+        onBoth(fontScale) { where ->
             choose(HelperTags.area(area))
             steps.forEach { choose(it) }
             waitForIdle()
             faults += faultsIn(within).map { "$where: $it" }
         }
-        assertTrue(faults.isEmpty(), "at 200 percent font size:\n${faults.joinToString("\n")}")
+        assertTrue(faults.isEmpty(), "at font scale $fontScale:\n${faults.joinToString("\n")}")
     }
 
     /** Also what screen readers get in other words, as the days of the chart. */
@@ -278,25 +288,54 @@ class HelperFontScaleTest {
     fun `AC-43 AC-44 Connection can be read at 200 percent`() = assertReadable(HelperArea.CONNECTION)
 
     @Test
-    fun `AC-43 at the normal font size the points and numbers stay beside the title`() {
+    fun `AC-43 no word is broken in the lists of tasks at 100 percent`() {
+        assertReadable(HelperArea.TASKS, fontScale = 1f)
+        listOf(HelperTaskList.WAITING, HelperTaskList.EXPIRED).forEach {
+            assertReadable(HelperArea.TASKS, HelperTags.taskList(it), fontScale = 1f)
+        }
+    }
+
+    @Test
+    fun `AC-43 no word is broken in Statistics at 100 percent`() = assertReadable(HelperArea.STATISTICS, fontScale = 1f)
+
+    /** Where the title and the numbers of [task] are in Plan, Tasks and Statistics, and what its row says. */
+    private fun onRowsOf(
+        task: HelperTaskDto,
+        fontScale: Float,
+        test: (where: String, title: Rect, numbers: Rect, says: String) -> Unit,
+    ) {
         val rows =
             mapOf(
-                HelperArea.PLAN to (HelperTags.task(medicine.id, TODAY) to "point"),
-                HelperArea.TASKS to (HelperTags.listed(medicine.id) to "point"),
-                HelperArea.STATISTICS to (HelperTags.statsTask(medicine.id) to "udført"),
+                HelperArea.PLAN to (HelperTags.task(task.id, TODAY) to "point"),
+                HelperArea.TASKS to (HelperTags.listed(task.id) to "point"),
+                HelperArea.STATISTICS to (HelperTags.statsTask(task.id) to "udført"),
             )
-        onBoth(fontScale = 1f) { where ->
+        onBoth(fontScale) { where ->
             rows.forEach { (area, row) ->
                 val (tag, words) = row
                 choose(HelperTags.area(area))
                 val texts = nodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), tag)
-                val title = texts.single { medicine.title in it.says() }.boundsInRoot
-                val atEnd = texts.single { words in it.says() }.boundsInRoot
-                val isBeside = atEnd.left >= title.right && atEnd.top < title.bottom + title.height
-                assertTrue(isBeside, "$where, $area: the title is at $title and \"$words\" at $atEnd")
+                val title = texts.single { task.title in it.says() }.boundsInRoot
+                val numbers = texts.single { words in it.says() }.boundsInRoot
+                test("$where, $area", title, numbers, says(tag))
             }
         }
     }
+
+    @Test
+    fun `AC-43 the numbers stay beside a title whose words fit there at 100 percent`() =
+        onRowsOf(tidy, fontScale = 1f) { where, title, numbers, _ ->
+            val isBeside = numbers.left >= title.right && numbers.top < title.bottom + title.height
+            assertTrue(isBeside, "$where: the title is at $title and the numbers at $numbers")
+        }
+
+    @Test
+    fun `AC-43 AC-44 a screen reader meets the title before the numbers also when they are below it`() =
+        onRowsOf(medicine, LARGEST_FONT_SCALE) { where, title, numbers, says ->
+            assertTrue(numbers.top >= title.bottom, "$where: the title is at $title and the numbers at $numbers")
+            val isFirst = medicine.title in says && says.substringBefore(medicine.title).none { it.isDigit() }
+            assertTrue(isFirst, "$where says \"$says\"")
+        }
 
     private companion object {
         const val LARGEST_FONT_SCALE = 2f
