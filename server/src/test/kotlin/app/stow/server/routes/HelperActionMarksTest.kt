@@ -25,10 +25,7 @@ import app.stow.server.testing.PlanTestSupport.occurrence
 import app.stow.server.testing.PlanTestSupport.occurrencesOf
 import app.stow.server.testing.PlanTestSupport.planTask
 import app.stow.server.testing.PlanTestSupport.time
-import app.stow.server.testing.SubtaskTestSupport.mark
 import app.stow.server.testing.SubtaskTestSupport.shouldApply
-import app.stow.server.testing.SubtaskTestSupport.subtask
-import app.stow.server.testing.SubtaskTestSupport.withSubtasks
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -37,7 +34,8 @@ import kotlin.test.Test
 
 /**
  * Spec 005 T-11, first part: who added a task and who moved it (AC-29,
- * AC-30), what an edit by a helper keeps, and Anchored tasks (AC-32).
+ * AC-30), and Anchored tasks (AC-32). What becomes of the subtasks is in
+ * `HelperSubtasksRouteTest`.
  *
  * Contract assumed here (for the implementer), beyond `HelperActionsRouteTest`:
  * - `HelperTaskDto` gains `addedByHelper: Boolean = false`: the helper who
@@ -144,24 +142,6 @@ class HelperActionMarksTest : HelperServerTest() {
             postAsHelper(helper, Action.PostponeToAnotherDay("b", "r", D)).results() shouldContainExactly
                 listOf(applied("b"))
             occurrence(user.id, "r", D).status shouldBe OccurrenceStatus.SKIPPED
-        }
-
-    /** The helper's page has no subtasks before T-29, so its edits come without them. */
-    @Test
-    fun `AC-29 an edit by a helper keeps the subtasks and ticks the helper cannot see`() =
-        withServer {
-            val task = withSubtasks(planTask("s", note = "Old"), "One", "Two")
-            val user = signedIn(plan, task)
-            val helper = helperOf(user, ALL)
-            postAsHelper(helper, mark("tick", "s", D, "s1")).results() shouldContainExactly listOf(applied("tick"))
-            tasks.subtaskHistory(user.id, "s").last().actor shouldBe HELPER
-
-            val edited = task.copy(title = "New", note = null, energy = 3, subtasks = emptyList())
-            postAsHelper(helper, edit("a", edited)).results() shouldContainExactly listOf(applied("a"))
-            postAsHelper(helper, edit("b", edited.copy(subtasks = listOf(subtask(9)))))
-
-            tasks.get(user.id, "s") shouldBe edited.copy(subtasks = task.subtasks)
-            occurrence(user.id, "s", D).subtasksDone shouldBe listOf("s1")
         }
 
     @Test

@@ -140,6 +140,8 @@ internal class HelperTaskChanges private constructor(
     }
 
     override fun save() {
+        // What is typed but not added is saved too, as on the phone. It keeps its id when this has to be sent again.
+        addSubtask()
         val plan = core.current()
         val form = core.shown.value.form ?: return
         when (val result = form.onto(plan, opened, look).save(plan, core.now())) {
@@ -196,7 +198,6 @@ internal class HelperTaskChanges private constructor(
         val LOOK =
             TaskFormLook(
                 private = false,
-                subtasks = false,
                 titleLabel = Res.string.helper_form_title,
                 cancelNearFollow = Res.string.helper_form_cancel_near_follow,
                 noAlerts = Res.string.task_form_helper_no_alerts_self,
@@ -226,16 +227,19 @@ private fun TaskForm.onto(
     look: TaskFormLook,
 ): TaskForm {
     val task = plan.tasks.find { it.id == taskId } ?: return this
+    val subtasks = if (subtasks == opened?.subtasks) task.subtasks else subtasks
     return when (scope) {
         // A new task that is there already: only the answer that it was added got lost.
         FormScope.ADD, FormScope.SERIES -> {
-            copy(scope = FormScope.SERIES, anchored = task.anchored || (look.anchored && anchored))
+            val anchored = task.anchored || (look.anchored && anchored)
+            copy(scope = FormScope.SERIES, anchored = anchored, subtasks = subtasks)
         }
 
         FormScope.ONCE -> {
             val now = plan.occurrences.find { it.taskId == taskId && it.repeatDate == repeatDate }
             val isMoved = day != opened?.day || time != opened?.time
-            if (now == null || isMoved) this else copy(day = now.date, time = now.time)
+            val placed = if (now == null || isMoved) this else copy(day = now.date, time = now.time)
+            placed.copy(subtasks = subtasks)
         }
     }
 }

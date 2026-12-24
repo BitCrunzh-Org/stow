@@ -75,7 +75,8 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *         val proposals: List<HelperProposalDto> = emptyList(),
  *         val slidingQuestions: List<HelperSlidingQuestionDto> = emptyList(), // T-24; see HelperSlidingAnswerRouteTest
  *     )
- *     // HelperTaskDto: every field of TaskDto but `private` and `subtasks` (subtasks come with T-29)
+ *     // HelperTaskDto: every field of TaskDto but `private` and `addedBy`, and `addedByHelper`. T-29 adds `subtasks`,
+ *     // and `subtasksDone: List<String> = emptyList()` to the three with overrides; see HelperSubtasksRouteTest
  *     data class HelperOccurrenceDto(
  *         val taskId: String, val repeatDate: LocalDate, val date: LocalDate, val time: LocalTime?,
  *         val status: OccurrenceStatus, val moved: Boolean, val notMoved: Boolean,

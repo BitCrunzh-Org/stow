@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -62,15 +63,19 @@ private val BAR_HEIGHT = 4.dp
  * The subtasks under a task's title in the task sheet and in Next (spec 006 AC-9, AC-10): one round tick per
  * subtask in order, each read as its title with "færdig" or "ikke færdig" (AC-14); a tap reports
  * [SubtaskActions.tickSubtask]. Not drawn for a task without subtasks.
+ *
+ * Turned off, the ticks are there but cannot be pressed. Without [actions] there are none to press: each subtask is one
+ * item with its state in words (spec 005 AC-47).
  */
 @Composable
 fun SubtaskList(
     ticks: List<SubtaskTick>,
-    actions: SubtaskActions,
+    actions: SubtaskActions?,
+    enabled: Boolean = true,
 ) {
     if (ticks.isEmpty()) return
     Column(Modifier.fillMaxWidth().testTag(SubtaskTags.LIST)) {
-        ticks.forEach { tick -> SubtaskRow(tick, actions) }
+        ticks.forEach { tick -> if (actions == null) SeenSubtaskRow(tick) else SubtaskRow(tick, actions, enabled) }
     }
 }
 
@@ -78,20 +83,56 @@ fun SubtaskList(
 private fun SubtaskRow(
     tick: SubtaskTick,
     actions: SubtaskActions,
+    enabled: Boolean,
 ) {
-    val state = stringResource(if (tick.done) Res.string.subtask_state_done else Res.string.subtask_state_not_done)
+    val state = tick.stateWords()
+    TickRow(
+        tick,
+        Modifier
+            .toggleable(tick.done, enabled, Role.Checkbox) { actions.tickSubtask(tick.id) }
+            .semantics { stateDescription = state },
+    ) {
+        Text(tick.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** A subtask that cannot be ticked: its title and below it its state, read as one item. */
+@Composable
+private fun SeenSubtaskRow(tick: SubtaskTick) {
+    TickRow(tick, Modifier.semantics(mergeDescendants = true) {}) {
+        Column(Modifier.weight(1f)) {
+            Text(tick.title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                tick.stateWords(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubtaskTick.stateWords(): String =
+    stringResource(if (done) Res.string.subtask_state_done else Res.string.subtask_state_not_done)
+
+/** The round tick of [tick] with [words] beside it. */
+@Composable
+private fun TickRow(
+    tick: SubtaskTick,
+    modifier: Modifier,
+    words: @Composable RowScope.() -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag(SubtaskTags.tick(tick.id))
-            .toggleable(value = tick.done, role = Role.Checkbox) { actions.tickSubtask(tick.id) }
-            .semantics { stateDescription = state },
+            .then(modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         RoundTick(tick.done)
-        Text(tick.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        words()
     }
 }
 

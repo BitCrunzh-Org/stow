@@ -106,7 +106,6 @@ internal class ActingHelper(
             access == null || !request.isAllowed(access, at) -> Checked.Refused(RejectReason.NOT_ALLOWED)
             request.tasks.any { it == null } -> Checked.Refused(RejectReason.TASK_NOT_FOUND)
             action is Action.AddTask && isTaken(action.task.id) -> Checked.Refused(RejectReason.NOT_APPLICABLE)
-            action is Action.EditTask -> Checked.Allowed(withUnseenOf(request.tasks.single(), action))
             action is Action.AnswerCheckIn -> checkAnswer(action, checkNotNull(request.tasks.single()), at)
             else -> Checked.Allowed(action)
         }
@@ -141,12 +140,6 @@ internal class ActingHelper(
     }
 
     private fun isTaken(id: String): Boolean = wasUsed(userId, id) || HelperProposalRows.has(connection.id, id)
-
-    /** [edit] with what the helper cannot see as [stored]: the subtasks, until T-29. */
-    private fun withUnseenOf(
-        stored: TaskDto?,
-        edit: Action.EditTask,
-    ): Action.EditTask = edit.copy(task = edit.task.copy(subtasks = stored?.subtasks.orEmpty()))
 }
 
 /** Whether [userId] has or had a task [taskId]: shared, private and deleted ones give the helper one answer. */

@@ -152,7 +152,10 @@ fun HelperFrame(
         doing.marks.sendNow()
     }
     LaunchedEffect(opensAttention) { opensAttention.collect { onArea(HelperArea.ATTENTION) } }
-    LaunchedEffect(choices.openTask) { doing.moving.leaveTask() }
+    LaunchedEffect(choices.openTask) {
+        doing.moving.leaveTask()
+        doing.ticks.leaveTask()
+    }
     // An invitation lies in place of them until it is answered.
     val sheet = openSheet(doing, details).takeIf { shown != null && invitationPage == null }
 

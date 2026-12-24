@@ -4,11 +4,13 @@ import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperPushPreview
 import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
+import app.stow.server.actions.LoadedPlan
 import app.stow.server.actions.PlanRuns
 import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.store.MoveRows
 import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.ReminderSettingsRows
+import app.stow.server.store.SubtaskDoneRows
 import app.stow.server.store.TaskHelperRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
@@ -57,7 +59,7 @@ class HelperPlans(
                 StoredForHelper(
                     time = time,
                     tasks = tasks.allInTransaction(userId),
-                    plan = runs.load(userId, now, save = false),
+                    plan = runs.load(userId, now, save = false)?.withTicks(userId),
                     history = StoredHistory(MoveRows.all(userId), SlidingQuestions.of(userId, time.today)),
                     settings =
                         StoredSettings(
@@ -100,3 +102,6 @@ class HelperPlans(
         return transaction(database, isolation, readOnly = true) { block() }
     }
 }
+
+/** This plan of [userId] with the subtasks ticked for each time, which the planner has no use for. */
+private fun LoadedPlan.withTicks(userId: Long) = LoadedPlan(SubtaskDoneRows.attachTo(userId, occurrences), input)

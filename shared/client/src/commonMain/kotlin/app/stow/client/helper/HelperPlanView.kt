@@ -12,6 +12,7 @@ import app.stow.api.helper.HelperTaskDto
 import app.stow.client.views.MoveOrder
 import app.stow.client.views.MoveReasonKey
 import app.stow.client.views.MoveWhy
+import app.stow.client.views.SubtaskProgress
 import app.stow.client.views.TodayCalendars
 import app.stow.client.views.TodayOrder
 import app.stow.client.views.TodayRow
@@ -60,6 +61,9 @@ object HelperPlanView {
     private fun HelperBusyDto.asBlock() = BusyBlockDto(days, start, end, energy, restAfterMinutes, pauses, title)
 }
 
+/** Those of the subtasks [ids] that are still in the list of the task. */
+internal fun HelperTaskDto.ownAmong(ids: List<String>): Set<String> = subtasks.map { it.id }.intersect(ids.toSet())
+
 /** The rows and moves of one [plan] at [now]. */
 internal class HelperRows(
     private val plan: HelperPlan,
@@ -99,7 +103,16 @@ internal class HelperRows(
             moved = occurrence.moved,
             notMoved = occurrence.notMoved,
             lastMove = if (occurrence.moved) lastMoveTo(occurrence) else null,
+            progress = progressOf(task, occurrence),
         )
+    }
+
+    private fun progressOf(
+        task: HelperTaskDto,
+        occurrence: HelperOccurrenceDto,
+    ): SubtaskProgress? {
+        if (task.subtasks.isEmpty() || !plan.viewSettings.subtaskProgress) return null
+        return SubtaskProgress(task.ownAmong(occurrence.subtasksDone).size, task.subtasks.size)
     }
 
     /** The moves of task [taskId], newest first; null when the helper may not see them. */

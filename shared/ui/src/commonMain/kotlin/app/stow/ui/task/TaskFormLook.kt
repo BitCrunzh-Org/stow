@@ -15,7 +15,6 @@ data class TaskFormLook(
     val dayAndTime: Boolean = true,
     val anchored: Boolean = true,
     val private: Boolean = true,
-    val subtasks: Boolean = true,
     /** In the middle of the page and only as high as it needs, instead of all of it. */
     val inTheMiddle: Boolean = false,
     val titleLabel: StringResource = Res.string.task_form_title,

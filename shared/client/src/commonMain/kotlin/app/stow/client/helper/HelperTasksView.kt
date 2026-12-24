@@ -15,11 +15,12 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
-/** Where a task is, which time of it that is, and what is changed for that one time. */
+/** Where a task is, which time of it that is, and what is changed and [ticked] for that one time. */
 private class Placed(
     val place: HelperTaskPlace,
     val repeatDate: LocalDate?,
-    val changed: OccurrenceOverridesDto?,
+    val changed: OccurrenceOverridesDto? = null,
+    val ticked: List<String> = emptyList(),
 )
 
 /**
@@ -68,7 +69,7 @@ object HelperTasksView {
             inPlan(plan, rows, taskId, listed?.next?.repeatDate ?: repeatDate)
                 ?: waiting(plan, taskId, repeatDate)
                 // The series itself, not one time of it that is over.
-                ?: listed?.let { Placed(HelperTaskPlace.Later(it.day), repeatDate = null, changed = null) }
+                ?: listed?.let { Placed(HelperTaskPlace.Later(it.day), repeatDate = null) }
                 ?: expired(plan, taskId, repeatDate)
         return placed?.let {
             val changed = it.changed
@@ -81,6 +82,7 @@ object HelperTasksView {
                 durationMinutes = changed?.durationMinutes ?: task.durationMinutes,
                 note = changed?.note ?: task.note,
                 history = rows.history(taskId),
+                subtasksDone = task.ownAmong(it.ticked),
             )
         }
     }
@@ -93,7 +95,7 @@ object HelperTasksView {
     ): Placed? {
         val occurrence = plan.occurrences.firstOrNull { it.taskId == taskId && it.repeatDate == repeatDate }
         val row = occurrence?.let(rows::of) ?: return null
-        return Placed(HelperTaskPlace.InPlan(row), row.repeatDate, occurrence.overrides)
+        return Placed(HelperTaskPlace.InPlan(row), row.repeatDate, occurrence.overrides, occurrence.subtasksDone)
     }
 
     /** Any that waits when [repeatDate] is null; so too in [expired]. */
@@ -104,7 +106,7 @@ object HelperTasksView {
     ): Placed? =
         plan.waiting
             ?.firstOrNull { it.taskId == taskId && (repeatDate == null || it.repeatDate == repeatDate) }
-            ?.let { Placed(HelperTaskPlace.Waiting(it.waitingSince), it.repeatDate, it.overrides) }
+            ?.let { Placed(HelperTaskPlace.Waiting(it.waitingSince), it.repeatDate, it.overrides, it.subtasksDone) }
 
     private fun expired(
         plan: HelperPlan,
@@ -113,7 +115,10 @@ object HelperTasksView {
     ): Placed? =
         plan.expired
             .firstOrNull { it.taskId == taskId && (repeatDate == null || it.repeatDate == repeatDate) }
-            ?.let { Placed(HelperTaskPlace.Expired(it.date, reasonOf(it.reason)), it.repeatDate, it.overrides) }
+            ?.let {
+                val place = HelperTaskPlace.Expired(it.date, reasonOf(it.reason))
+                Placed(place, it.repeatDate, it.overrides, it.subtasksDone)
+            }
 
     private fun waitingTask(
         task: HelperTaskDto,

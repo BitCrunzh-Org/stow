@@ -69,7 +69,8 @@ data class HelperExpiredTask(
 
 /**
  * An opened task with the values it has at its [place]; [history] is as in [HelperTaskDetails]. [repeatDate] is that of
- * the time it is opened at, null for [HelperTaskPlace.Later].
+ * the time it is opened at, null for [HelperTaskPlace.Later]. [subtasksDone] are the ids of the task's subtasks that
+ * are ticked for that time (AC-47).
  */
 data class HelperOpenedTask(
     val task: HelperTaskDto,
@@ -80,6 +81,7 @@ data class HelperOpenedTask(
     val durationMinutes: Int,
     val note: String?,
     val history: List<HelperMove>?,
+    val subtasksDone: Set<String>,
 )
 
 /** Where an opened task is. */

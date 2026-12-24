@@ -28,6 +28,7 @@ import app.stow.api.CancelNearNextRepeatDto
 import app.stow.api.MoveTargetDto
 import app.stow.api.ReminderSettingsDto
 import app.stow.api.RepeatRuleDto
+import app.stow.api.SubtaskDto
 import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.ConnectionState
 import app.stow.api.helper.DayLevelDto
@@ -209,6 +210,19 @@ internal object HelperScreenFixtures {
     /** The plan with 7 of 12 points every day, so that all days have the same words below their bars. */
     val twelvePoints =
         plan.copy(days = plan.days.map { HelperDayDto(it.date, 7, 12, 2, 5, 6, 1, DayLevelDto.ROOM_LEFT) })
+
+    /** The subtasks of [tidy] after [withSteps]; no task in [plan] has any. */
+    val steps =
+        listOf("Samle tøj", "Tømme skraldespand", "Støvsuge").mapIndexed { index, title ->
+            SubtaskDto("s${index + 1}", title)
+        }
+
+    /** This plan with the [steps], of which those with the ids [done] are ticked today. */
+    fun HelperPlan.withSteps(done: List<String>) =
+        copy(
+            tasks = tasks.map { if (it.id == tidy.id) it.copy(subtasks = steps) else it },
+            occurrences = occurrences.map { if (it.taskId == tidy.id) it.copy(subtasksDone = done) else it },
+        )
 
     /** The plan for a helper without SEE_HISTORY (AC-20). */
     val withoutHistory = plan.copy(moves = null, waiting = null)

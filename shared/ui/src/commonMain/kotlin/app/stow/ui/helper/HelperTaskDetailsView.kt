@@ -60,8 +60,9 @@ import org.jetbrains.compose.resources.stringResource
 internal val SHEET_WIDTH = 560.dp
 
 /**
- * An opened task over the page (slice 005 AC-24, AC-27): its details, the [buttons] for it and, when the helper may see
- * it, its move history with the [undo] of each move. The close button, Escape and a press on the dimmed page close it.
+ * An opened task over the page (slice 005 AC-24, AC-27): its details, then [content] with its subtasks and buttons
+ * and, when the helper may see it, its move history with the [undo] of each move. The close button, Escape and a press
+ * on the dimmed page close it.
  */
 @Composable
 internal fun TaskDetails(
@@ -70,12 +71,12 @@ internal fun TaskDetails(
     isWide: Boolean,
     onClose: () -> Unit,
     undo: @Composable (HelperMove) -> Unit,
-    buttons: @Composable () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     OverPage(isWide, HelperTags.DETAILS, onClose) {
         TitleRow(details, onClose)
         Facts(details)
-        buttons()
+        content()
         details.history?.let { History(it, userNickname, undo) }
     }
 }

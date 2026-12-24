@@ -696,6 +696,9 @@
     <string name="helper_proposed">Sendt. Opgaven venter på, at %1$s godkender den.</string>
     <string name="helper_waits_approval">Venter på godkendelse</string>
 
+    <!-- Below the subtasks of an open task when the helper cannot tick them (slice 005 AC-47) -->
+    <string name="helper_subtasks_read_only">Du kan se fluebenene, men ikke ændre dem.</string>
+
     <string name="helper_delete_all_times">Alle gange bliver slettet.</string>
 
     <!-- The helper moves, marks and pushes (slice 005 AC-31, AC-34): %1$s is a day such as Onsdag 16/12, or the title

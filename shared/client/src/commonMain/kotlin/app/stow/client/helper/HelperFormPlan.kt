@@ -12,8 +12,8 @@ import app.stow.client.sync.ShownPlan
 import kotlinx.datetime.LocalDate
 
 /**
- * The tasks and occurrences for the task form alone. What the helper is not told, such as subtasks, is empty; the
- * server keeps what is stored of it.
+ * The tasks and occurrences for the task form alone. What the form has no use for, such as which subtasks are
+ * ticked, is empty.
  */
 fun HelperPlan.forTaskForm(): ShownPlan =
     ShownPlan(
@@ -54,6 +54,7 @@ private fun HelperTaskDto.forForm() =
         remindBefore = remindBefore,
         ownReminder = ownReminder,
         pictogram = pictogram,
+        subtasks = subtasks,
     )
 
 private fun HelperOccurrenceDto.forForm() =

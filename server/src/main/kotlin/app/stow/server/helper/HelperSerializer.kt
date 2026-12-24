@@ -55,7 +55,7 @@ private const val EXPIRED_WINDOW_DAYS = 30
 internal class StoredForHelper(
     val time: TimeOfAnswer,
     val tasks: List<TaskDto>,
-    /** Null before the user has plan settings. */
+    /** With the subtasks ticked for each time; null before the user has plan settings. */
     val plan: LoadedPlan?,
     val history: StoredHistory,
     val settings: StoredSettings,
@@ -227,7 +227,10 @@ internal object HelperSerializer {
         return shared
             .filter { it.status == OccurrenceStatus.EXPIRED || it.status == OccurrenceStatus.CANCELLED }
             .filter { it.date >= oldest }
-            .map { HelperExpiredDto(it.taskId, it.repeatDate, it.date, whyOut(it, stored.history.moves), it.overrides) }
+            .map {
+                val reason = whyOut(it, stored.history.moves)
+                HelperExpiredDto(it.taskId, it.repeatDate, it.date, reason, it.overrides, it.subtasksDone)
+            }
     }
 
     /**
@@ -323,6 +326,7 @@ private fun TaskDto.toHelper(addedByHelper: Boolean): HelperTaskDto =
         ownReminder = ownReminder,
         pictogram = pictogram,
         addedByHelper = addedByHelper,
+        subtasks = subtasks,
     )
 
 private fun StoredProposal.toHelper() = HelperProposalDto(id, madeAt, task.toHelper(addedByHelper = true))
@@ -337,6 +341,7 @@ private fun OccurrenceDto.toHelper(): HelperOccurrenceDto =
         moved = moveCount > 0,
         notMoved = notMoved,
         overrides = overrides,
+        subtasksDone = subtasksDone,
     )
 
 private fun OccurrenceDto.toHelperWaiting(handled: Set<Handled>): HelperWaitingDto =
@@ -346,6 +351,7 @@ private fun OccurrenceDto.toHelperWaiting(handled: Set<Handled>): HelperWaitingD
         waitingSince = waitingSince,
         overrides = overrides,
         handled = Handled(HandledKind.WAITING, named) in handled,
+        subtasksDone = subtasksDone,
     )
 
 /** Null when the task is not in [sharedTitles]. */

@@ -70,10 +70,10 @@ import kotlin.time.Duration.Companion.hours
  * lidt."). T-14 adds `helper_delete_all_times` ("Alle gange bliver slettet.") to the question for a repeating task.
  *
  * Readings:
- * - The helper gets every field of a task but Private and the subtasks, so the form hides those two and has the
- *   reminders. T-25 adds "Alert helper if late" and "Tell the helper" (AC-42), always, as the one who fills in the form
- *   is the helper. `TaskFormHelperFieldsScreenTest` tests the fields. Without "Get alerts" in the plan's permissions
- *   the form says so to the helper, never in the words the user gets.
+ * - The helper gets every field of a task but Private, so the form hides that one and has the reminders. T-29 adds the
+ *   subtasks, see [HelperSubtasksScreenTest]. T-25 adds "Alert helper if late" and "Tell the helper" (AC-42), always,
+ *   as the one who fills in the form is the helper. `TaskFormHelperFieldsScreenTest` tests the fields. Without "Get
+ *   alerts" in the plan's permissions the form says so to the helper, never in the words the user gets.
  * - A new task can be set Anchored on and off until it is saved. For one that is Anchored there is no switch, and
  *   choosing another type does not unanchor it.
  * - "Only this time" moves a task when its day or time changes. So both are hidden there without "Move tasks", and
@@ -170,9 +170,9 @@ class HelperTaskFormScreenTest {
             onNodeWithTag(TaskFormTags.TITLE).performTextInput("Køb frimærker")
             choose(TaskFormTags.type(TaskType.HOUSEHOLD))
             choose(TaskFormTags.MORE)
-            val hidden = listOf(TaskFormTags.PRIVATE, TaskFormTags.SUBTASKS, TaskFormTags.SUBTASK_NEW)
-            assertEquals(emptyList(), hidden.filter { isShown(it) })
-            val shown = listOf(TaskFormTags.ANCHORED, TaskFormTags.OWN_REMINDER, TaskFormTags.REPEAT, TaskFormTags.NOTE)
+            assertFalse(isShown(TaskFormTags.PRIVATE))
+            val shown =
+                with(TaskFormTags) { listOf(ANCHORED, OWN_REMINDER, REPEAT, NOTE, SUBTASKS, SUBTASK_NEW) }
             assertEquals(shown, shown.filter { isShown(it) })
             choose(TaskFormTags.SAVE)
 

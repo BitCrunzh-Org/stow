@@ -27,7 +27,9 @@ import app.stow.ui.helper.HelperScreenFixtures.TODAY
 import app.stow.ui.helper.HelperScreenFixtures.TUESDAY
 import app.stow.ui.helper.HelperScreenFixtures.dentist
 import app.stow.ui.helper.HelperScreenFixtures.medicine
+import app.stow.ui.helper.HelperScreenFixtures.steps
 import app.stow.ui.helper.HelperScreenFixtures.tidy
+import app.stow.ui.helper.HelperScreenFixtures.withSteps
 import app.stow.ui.helper.HelperTags
 import app.stow.ui.helper.choose
 import app.stow.ui.helper.isShown
@@ -39,6 +41,7 @@ import app.stow.ui.resources.helper_app_title
 import app.stow.ui.resources.helper_try_again
 import app.stow.ui.resources.helpers_no_contact
 import app.stow.ui.resources.settings_sign_out
+import app.stow.ui.task.SubtaskTags
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -106,7 +109,8 @@ class SeenByHelperScreenTest : HelperListsPage() {
             HelperArea.TASKS to listOf(HelperTags.TASK_ADD),
         )
     private val changingTask =
-        with(HelperTags) { listOf(TASK_MOVE, TASK_DONE, TASK_SKIP, TASK_EDIT, TASK_DELETE, undoMove(2)) }
+        with(HelperTags) { listOf(TASK_MOVE, TASK_DONE, TASK_SKIP, TASK_EDIT, TASK_DELETE, undoMove(2)) } +
+            steps.map { SubtaskTags.tick(it.id) }
 
     /** The Connection area of [HelperPage] is not the real one. */
     private val comparedAreas = HelperArea.entries - HelperArea.CONNECTION
@@ -228,10 +232,12 @@ class SeenByHelperScreenTest : HelperListsPage() {
     }
 
     @Test
-    fun `AC-12 AC-22 an open task is as on the helper's own page with its buttons turned off`() {
+    fun `AC-12 AC-22 AC-47 an open task is as on the helper's own page with its buttons and ticks turned off`() {
+        val plan = SEEN_PLAN.withSteps(done = listOf("s1"))
+        server.preview.plan = plan
         val task = HelperTags.task(tidy.id, TODAY)
         var onWeb: Look? = null
-        onWebPage(SEEN_PLAN) {
+        onWebPage(plan) {
             choose(HelperTags.area(HelperArea.PLAN))
             choose(task)
             onWeb = lookAt(HelperTags.DETAILS)
@@ -241,6 +247,7 @@ class SeenByHelperScreenTest : HelperListsPage() {
             ui.choose(task)
             assertTrue(ui.isShown(HelperTags.HISTORY))
             assertEquals(checkNotNull(onWeb).turnedOff(changingTask), ui.lookAt(HelperTags.DETAILS))
+            steps.forEach { assertTrue(it.title in ui.says(SubtaskTags.tick(it.id)), it.title) }
         }
     }
 
@@ -266,7 +273,8 @@ class SeenByHelperScreenTest : HelperListsPage() {
         }
 
     @Test
-    fun `AC-12 whatever is pressed nothing is sent but the question for the page`() =
+    fun `AC-12 whatever is pressed nothing is sent but the question for the page`() {
+        server.preview.plan = SEEN_PLAN.withSteps(done = listOf("s1"))
         seen {
             changing.forEach { (area, tags) ->
                 ui.choose(HelperTags.area(area))
@@ -283,6 +291,7 @@ class SeenByHelperScreenTest : HelperListsPage() {
 
             assertEquals(listOf("GET ${Routes.HELPERS_PREVIEW}"), requestsForThePage())
         }
+    }
 
     @Test
     fun `AC-10 AC-12 the Connection area shows what the helper may do and leaves their alert settings out`() {
