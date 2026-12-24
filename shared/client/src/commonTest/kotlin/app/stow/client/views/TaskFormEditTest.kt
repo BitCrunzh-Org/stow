@@ -117,7 +117,8 @@ class TaskFormEditTest {
 
     @Test
     fun `AC-37 editing a task that does not repeat sends EditTask and keeps the helper fields`() {
-        val task = laundry.copy(alertHelperAfterMinutes = 15, ifNotDone = IfNotDone.TELL_HELPER)
+        val single = medicine.copy(repeat = RepeatRuleDto.None)
+        val task = single.copy(alertHelperAfterMinutes = 15, ifNotDone = IfNotDone.TELL_HELPER)
         val plan = planWith(task)
         val form = assertIs<TaskForm>(TaskForms.editSeries(plan, occurrenceId(task), afternoon))
 

@@ -70,6 +70,7 @@ import app.stow.ui.task.HistoryActions
 import app.stow.ui.task.HistoryScreen
 import app.stow.ui.task.HistoryState
 import app.stow.ui.task.TaskFormActions
+import app.stow.ui.task.TaskFormLook
 import app.stow.ui.task.TaskFormScreen
 import app.stow.ui.task.TaskFormState
 import app.stow.ui.task.TaskSheetActions
@@ -276,6 +277,15 @@ class ScreenReaderLabelTest {
             show { TaskFormScreen(TaskFormState(form = fixed, timeShown = true, moreShown = true), noActions()) }
 
             assertEveryControlIsLabelled("the add form with Remind")
+        }
+
+    @Test
+    fun `slice 005 AC-44 every control in the form with the helper fields has a screen reader label`() =
+        runComposeUiTest {
+            val state = TaskFormState(form = A11yFixtures.formForHelper(), timeShown = true, moreShown = true)
+            show { TaskFormScreen(state, noActions(), TaskFormLook(hasHelper = true)) }
+
+            assertEveryControlIsLabelled("the form with the helper fields")
         }
 
     @Test
