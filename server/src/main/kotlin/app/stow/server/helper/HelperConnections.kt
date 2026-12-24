@@ -57,6 +57,8 @@ data class HelperConnection(
     val changed: PermissionsChanged? = null,
     /** The day the user chose for the pause to end, also when it has ended; [access] has the moment. */
     val pausedUntilDay: LocalDate? = null,
+    /** The user approves each task the helper adds (AC-13). */
+    val askFirst: Boolean = false,
 )
 
 /**
@@ -179,6 +181,7 @@ class HelperConnections(
                 it[createdAt] = now
                 it[alertsLookedAt] = now
                 it.set(AlertSettings())
+                it[askFirst] = false
             } get HelperConnectionsTable.id
         if (asked != null) {
             insertRequest(connectionId, asked, now)

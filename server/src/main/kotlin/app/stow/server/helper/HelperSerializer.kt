@@ -20,6 +20,7 @@ import app.stow.api.helper.HelperMoveReasonDto
 import app.stow.api.helper.HelperMoveReasonKind
 import app.stow.api.helper.HelperOccurrenceDto
 import app.stow.api.helper.HelperPlan
+import app.stow.api.helper.HelperProposalDto
 import app.stow.api.helper.HelperPushPreview
 import app.stow.api.helper.HelperPushTaskDto
 import app.stow.api.helper.HelperSlidingDto
@@ -80,6 +81,10 @@ internal class StoredOfHelper(
     val handled: Set<Handled>,
     /** How they want their alerts; null when the connection has just ended. */
     val alertSettings: AlertSettings?,
+    /** The user approves each task they add. */
+    val askFirst: Boolean,
+    /** The tasks they have added that wait for the user, oldest first. */
+    val proposals: List<StoredProposal>,
 )
 
 internal class StoredSettings(
@@ -151,6 +156,11 @@ internal object HelperSerializer {
                     ?.toDto()
                     .takeIf { Permission.GET_ALERTS in permissions },
             toTell = toTell(alerts.orEmpty(), stored),
+            askFirst = stored.ofHelper.askFirst,
+            proposals =
+                stored.ofHelper.proposals.map {
+                    HelperProposalDto(it.id, it.madeAt, it.task.toHelper(addedByHelper = true))
+                },
         )
     }
 

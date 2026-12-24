@@ -68,6 +68,10 @@ data class ConnectedHelperDto(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val pausedUntil: LocalDate? = null,
+    /** The user approves each task the helper adds (AC-13); left out while it is off. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val askFirst: Boolean = false,
 )
 
 /** What the helper has asked for: the whole set they would like to have. */

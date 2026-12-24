@@ -81,6 +81,7 @@ private fun ResultRow.toConnection(): HelperConnection {
             PermissionsChanged(added = (stored - shown).sorted(), removed = (shown - stored).sorted())
                 .takeIf { !waiting && stored != shown },
         pausedUntilDay = pausedUntil,
+        askFirst = this[HelperConnectionsTable.askFirst],
     )
 }
 

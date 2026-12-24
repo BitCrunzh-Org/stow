@@ -43,6 +43,7 @@ object Tables {
             HelperActivityTable,
             HelperAlertsTable,
             HelperHandledTable,
+            HelperProposalsTable,
         )
 }
 
@@ -348,6 +349,9 @@ object HelperConnectionsTable : Table("helper_connections") {
     val alertDaily = bool("alert_daily")
     val quietStart = time("quiet_start")
     val quietEnd = time("quiet_end")
+
+    /** The user approves each task the helper adds (V21, AC-13). */
+    val askFirst = bool("ask_first")
     val createdAt = utcInstant("created_at")
     override val primaryKey = PrimaryKey(id)
 }
@@ -429,4 +433,18 @@ object HelperHandledTable : Table("helper_handled") {
     val taskId = binId("task_id")
     val repeatDate = date("repeat_date")
     override val primaryKey = PrimaryKey(connectionId, kind, taskId, repeatDate)
+}
+
+/** One task the helper wants to add, until the user has answered (V21, spec 005 AC-13). Task content, never logged. */
+object HelperProposalsTable : Table("helper_proposals") {
+    val id = long("id").autoIncrement()
+    val connectionId = long("connection_id")
+    val taskId = binId("task_id")
+    val title = text("title")
+    val note = text("note").nullable()
+
+    /** The rest of the task, as `TaskDto` JSON. */
+    val task = text("task", BIN)
+    val madeAt = utcInstant("made_at")
+    override val primaryKey = PrimaryKey(id)
 }
