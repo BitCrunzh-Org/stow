@@ -48,7 +48,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The user's helper, or inviting one (slice 005 AC-6, AC-8, AC-11, AC-14 to AC-16): shows [state] and reports to
+ * The user's helper, or inviting one (slice 005 AC-6, AC-8, AC-11, AC-13 to AC-16): shows [state] and reports to
  * [actions]. What went wrong stays above the part that scrolls, so it is seen from every switch and button.
  */
 @Composable
@@ -66,7 +66,7 @@ internal fun HelpersPage(
         val helper = state.now?.helper
         when {
             state.now == null -> NothingKnown(state.problem, actions::retry)
-            helper != null -> HelperPages(helper, state.now?.ended.orEmpty(), zone, today, actions)
+            helper != null -> HelperPages(helper, state, zone, today, actions)
             else -> InvitingPages(state, zone, actions, sharer)
         }
     }

@@ -855,6 +855,20 @@
     <string name="helpers_remove_waiting_about">I bliver ikke forbundet, og %1$s får det at vide.</string>
     <string name="helpers_remove_confirm">Ja, fjern</string>
     <string name="helpers_remove_cancel">Nej, gå tilbage</string>
+    <!-- Ask me first (AC-13) -->
+    <string name="helpers_ask_first">Spørg mig først</string>
+    <string name="helpers_ask_first_about">Du godkender opgaver, %1$s tilføjer, før de kommer i planen.</string>
+    <string name="helpers_proposals">Opgaver til godkendelse</string>
+    <string name="helpers_proposal_not_added">Opgaven kunne ikke komme i planen. Du kan lade den stå eller afvise den.</string>
+    <!-- %2$s is the task's title -->
+    <string name="helpers_proposal_wants">%1$s vil tilføje: %2$s</string>
+    <string name="helpers_proposal_approve">Godkend</string>
+    <string name="helpers_proposal_decline">Afvis</string>
+    <!-- %1$s is the task's title in the rest -->
+    <string name="helpers_proposal_approve_name">Godkend %1$s</string>
+    <string name="helpers_proposal_decline_name">Afvis %1$s</string>
+    <string name="helpers_proposal_approved">%1$s er godkendt og kommer i planen.</string>
+    <string name="helpers_proposal_declined">%1$s kommer ikke i planen.</string>
     <!-- What a helper can do, said to the user; the words without "you" are those of helper_may_* -->
     <string name="helpers_may_see_plan">Se din plan og din visning</string>
     <string name="helpers_may_edit_added">Redigere og slette opgaver, hjælperen selv har tilføjet</string>

@@ -10,6 +10,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.PermissionRequestDto
+import app.stow.api.helper.ProposalDto
 import app.stow.client.helpers.Helpers
 import app.stow.client.sync.SyncEngine
 import app.stow.domain.helper.Permission
@@ -24,7 +25,7 @@ import org.koin.compose.koinInject
 import kotlin.time.Clock
 
 /**
- * The Helpers page (slice 005 AC-6, AC-8, AC-11, AC-14 to AC-16) over the app's one [Helpers]. Times are in the
+ * The Helpers page (slice 005 AC-6, AC-8, AC-11, AC-13 to AC-16) over the app's one [Helpers]. Times are in the
  * plan's zone.
  */
 @Composable
@@ -55,6 +56,12 @@ private fun LoadWhenShown(helpers: Helpers) {
         }
     }
 }
+
+/** Whether the server has added the task of [proposal] to the plan, or dropped it (AC-13). */
+internal suspend fun Helpers.answer(
+    proposal: ProposalDto,
+    approve: Boolean,
+): Boolean = if (approve) approve(proposal) else decline(proposal)
 
 /** What the user does on the page, sent in [scope]. [Helpers] finishes what has begun when the page is left. */
 @Suppress("TooManyFunctions") // one function per thing the user can do
@@ -97,6 +104,14 @@ internal class HelpersActions(
     ) = send { if (pause(until)) onDone() }
 
     fun resume() = send { resume() }
+
+    fun askFirst(on: Boolean) = send { askFirst(on) }
+
+    /** The card with [proposal] says itself what came of it. */
+    suspend fun answer(
+        proposal: ProposalDto,
+        approve: Boolean,
+    ): Boolean = helpers.answer(proposal, approve)
 
     fun remove() = send { remove() }
 

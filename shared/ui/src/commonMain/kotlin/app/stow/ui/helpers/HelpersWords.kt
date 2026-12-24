@@ -4,6 +4,7 @@
 package app.stow.ui.helpers
 
 import app.stow.client.helpers.HelpersProblem
+import app.stow.client.helpers.ProposalProblem
 import app.stow.domain.helper.Permission
 import app.stow.domain.helper.PermissionPreset
 import app.stow.ui.resources.Res
@@ -25,6 +26,7 @@ import app.stow.ui.resources.helpers_preset_co_planner
 import app.stow.ui.resources.helpers_preset_full_support
 import app.stow.ui.resources.helpers_preset_see_only
 import app.stow.ui.resources.helpers_preset_support
+import app.stow.ui.resources.helpers_proposal_not_added
 import org.jetbrains.compose.resources.StringResource
 
 /** What a helper can do with this permission, said to the user. The web says it to the helper. */
@@ -56,4 +58,10 @@ internal fun HelpersProblem.words(): StringResource =
     when (this) {
         HelpersProblem.NO_CONTACT -> Res.string.helpers_no_contact
         HelpersProblem.OUT_OF_DATE -> Res.string.helpers_out_of_date
+    }
+
+internal fun ProposalProblem.Reason.words(): StringResource =
+    when (this) {
+        ProposalProblem.Reason.NO_CONTACT -> Res.string.helpers_no_contact
+        ProposalProblem.Reason.NOT_ADDED -> Res.string.helpers_proposal_not_added
     }

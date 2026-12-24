@@ -4,6 +4,8 @@ import app.stow.domain.CheckInAnswer
 
 /** Test tags of the check-in cards (spec 004 AC-17 … AC-20). */
 object CheckInTags {
+    /** Around all the cards at the top of Today, also the helper's proposals (slice 005 AC-13). */
+    const val AREA = "checkin-area"
     const val FOLLOW_UP = "checkin-follow-up"
     const val FOLLOW_UP_ADD = "checkin-follow-up-add"
     const val FOLLOW_UP_CLOSE = "checkin-follow-up-close"

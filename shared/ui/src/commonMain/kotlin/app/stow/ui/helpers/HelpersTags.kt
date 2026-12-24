@@ -33,6 +33,11 @@ object HelpersTags {
     const val SETUP_DONE = "helpers-setup-done"
     const val PAUSE = "helpers-pause"
     const val RESUME = "helpers-resume"
+    const val ASK_FIRST = "helpers-ask-first"
+
+    /** The section on the Helpers page only; the cards in it are also in Today. */
+    const val PROPOSALS = "helpers-proposals"
+    const val PROPOSAL_ANSWERED = "helpers-proposal-answered"
     const val REMOVE = "helpers-remove"
     const val REMOVE_DIALOG = "helpers-remove-dialog"
     const val REMOVE_CONFIRM = "helpers-remove-confirm"
@@ -41,6 +46,14 @@ object HelpersTags {
     fun ended(id: Long) = "helpers-ended-$id"
 
     fun endedOk(id: Long) = "helpers-ended-ok-$id"
+
+    fun proposal(id: Long) = "helpers-proposal-$id"
+
+    fun proposalApprove(id: Long) = "helpers-proposal-approve-$id"
+
+    fun proposalDecline(id: Long) = "helpers-proposal-decline-$id"
+
+    fun proposalProblem(id: Long) = "helpers-proposal-problem-$id"
 
     fun preset(preset: PermissionPreset) = "helpers-preset-$preset"
 
