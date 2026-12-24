@@ -5,6 +5,7 @@ import app.stow.server.db.Accounts
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
@@ -52,3 +53,10 @@ class AccountStore(
             .singleOrNull()
             ?.let { AccountDto(it[Accounts.email], it[Accounts.nickname]) }
 }
+
+/** The nickname of [accountId] now; the account must exist. Inside the caller's transaction. */
+internal fun storedNickname(accountId: Long): String =
+    Accounts
+        .select(Accounts.nickname)
+        .where { Accounts.id eq accountId }
+        .single()[Accounts.nickname]

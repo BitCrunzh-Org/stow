@@ -80,7 +80,9 @@ class TaskStore(
     /**
      * Stores [task] as a new task of [accountId]; its id must not be in use
      * for that account. [addedByHelper] is the account id of the helper who
-     * adds it, if one does; no later write changes that.
+     * adds it, if one does; no later write changes that, nor the nickname
+     * stored with it. [TaskDto.addedBy] is never read or given here (spec 005
+     * AC-41): [TaskHelperRows.withNames] fills it in for the user.
      */
     fun addInTransaction(
         accountId: Long,
@@ -94,6 +96,7 @@ class TaskStore(
             it[id] = task.id
             it.setFields(task)
             it[Tasks.addedByHelper] = addedByHelper
+            it[addedByName] = addedByHelper?.let(::storedNickname)
             it[createdAt] = now
             it[updatedAt] = now
         }

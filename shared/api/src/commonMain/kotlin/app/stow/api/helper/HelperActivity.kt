@@ -52,8 +52,17 @@ enum class HelperActivityKind {
     EDITED_ONCE,
     DELETED,
 
-    /** With the day it went to; null for the waiting list. */
+    /** With the day it went to; null only in entries from before the three kinds below, which do not say more. */
     MOVED,
+
+    /** Moved, but no day had room, so it is on the waiting list. */
+    MOVED_TO_WAITING,
+
+    /** Moved, but it came too near its next repeat, so this time is cancelled. */
+    MOVED_CANCELLED,
+
+    /** Moved, but its Done by day had ended. */
+    MOVED_EXPIRED,
 
     /** An expired task was put back in the plan; without a day, as the planner finds one afterwards. */
     REPLANNED,

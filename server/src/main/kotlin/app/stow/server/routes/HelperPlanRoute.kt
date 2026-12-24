@@ -4,11 +4,13 @@ import app.stow.api.ResultResponse
 import app.stow.api.StowJson
 import app.stow.api.helper.HelperPlan
 import app.stow.domain.helper.Permission
+import app.stow.server.helper.HelperConnection
 import app.stow.server.helper.HelperPlans
 import app.stow.server.helper.helperConnection
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.header
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -36,22 +38,32 @@ private val notAllowed = ResultResponse(ResultResponse.NOT_ALLOWED)
  */
 fun Route.helperPlanRoute(plans: HelperPlans) {
     get("/plan") {
-        val connection = call.helperConnection
-        val permissions = plans.permissionsNow(connection.access)
-        if (Permission.SEE_PLAN !in permissions) {
-            call.respond(HttpStatusCode.Forbidden, notAllowed)
-            return@get
-        }
-        val plan = withContext(Dispatchers.IO) { plans.of(connection.userId, connection.helperId, permissions) }
-        val body = StowJson.encodeToString(HelperPlan.serializer(), plan)
-        val etag = etagOf(body)
-        call.response.header(HttpHeaders.ETag, etag)
-        call.response.header(HttpHeaders.CacheControl, "no-store")
-        if (fits(call.request.header(HttpHeaders.IfNoneMatch), etag)) {
-            call.respond(HttpStatusCode.NotModified)
-        } else {
-            call.respondText(body, ContentType.Application.Json)
-        }
+        call.respondHelperPlan(plans, call.helperConnection)
+    }
+}
+
+/**
+ * Answers with what the helper of [connection] sees now, as [helperPlanRoute] tells. The connection must be settled
+ * and not paused.
+ */
+internal suspend fun ApplicationCall.respondHelperPlan(
+    plans: HelperPlans,
+    connection: HelperConnection,
+) {
+    val permissions = plans.permissionsNow(connection.access)
+    if (Permission.SEE_PLAN !in permissions) {
+        respond(HttpStatusCode.Forbidden, notAllowed)
+        return
+    }
+    val plan = withContext(Dispatchers.IO) { plans.of(connection.userId, connection.helperId, permissions) }
+    val body = StowJson.encodeToString(HelperPlan.serializer(), plan)
+    val etag = etagOf(body)
+    response.header(HttpHeaders.ETag, etag)
+    response.header(HttpHeaders.CacheControl, "no-store")
+    if (fits(request.header(HttpHeaders.IfNoneMatch), etag)) {
+        respond(HttpStatusCode.NotModified)
+    } else {
+        respondText(body, ContentType.Application.Json)
     }
 }
 

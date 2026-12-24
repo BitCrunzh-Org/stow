@@ -14,7 +14,7 @@ import kotlin.time.Instant
 
 /**
  * How the connection looks to each of the two (spec 005 AC-6, AC-8, AC-11,
- * AC-14 to AC-16).
+ * AC-12, AC-14 to AC-16).
  * Of the other account it gives only the nickname, never the email or an id,
  * and nothing of the plan.
  */
@@ -94,6 +94,7 @@ class HelperOverview(
             setupUntil = setupUntil(connection),
             pausedUntil = pausedUntil(connection),
             askFirst = connection.askFirst,
+            lastActive = connection.lastActive,
         )
     }
 }

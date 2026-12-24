@@ -52,6 +52,12 @@ object Routes {
     /** What the helper changed, newest first; with `?before=<id>` the entries older than that one. */
     const val HELPERS_ACTIVITY = "/api/helpers/activity"
 
+    /** The alerts the helper was sent, newest first, in pages as [HELPERS_ACTIVITY]. */
+    const val HELPERS_ALERTS = "/api/helpers/alerts"
+
+    /** What the user's helper sees now: the same answer as [HELPER_PLAN]. */
+    const val HELPERS_PREVIEW = "/api/helpers/preview"
+
     /** Whether the user is asked before a task the helper adds is in the plan. */
     const val HELPERS_ASK_FIRST = "/api/helpers/ask-first"
 
