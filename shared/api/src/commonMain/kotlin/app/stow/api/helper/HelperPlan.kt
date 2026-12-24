@@ -62,6 +62,11 @@ data class HelperPlan(
     val planSettings: PlanSettingsDto? = null,
     /** The reminder settings and follow-up level (AC-33); null without [Permission.CHANGE_SETTINGS] now. */
     val reminderSettings: ReminderSettingsDto? = null,
+    /**
+     * Every ended time of the shared tasks that counts in the statistics, however old, by date and then task id
+     * (AC-26); null without [Permission.SEE_HISTORY].
+     */
+    val statistics: List<HelperEndedDto>? = null,
 )
 
 /** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */
@@ -160,6 +165,16 @@ data class HelperExpiredDto(
     val date: LocalDate,
     val reason: HelperMoveReasonDto,
     val overrides: OccurrenceOverridesDto?,
+)
+
+/** One time of a shared task that has ended, whether it was [done], and how many times it had moved. */
+@Serializable
+data class HelperEndedDto(
+    val taskId: String,
+    /** The day it stood on when it ended. */
+    val date: LocalDate,
+    val done: Boolean,
+    val moves: Int,
 )
 
 /** One move of a shared task. */
