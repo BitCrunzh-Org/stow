@@ -256,7 +256,7 @@ class ReplanAfterBatchTest {
     // ---- The user's time zone ----
 
     @Test
-    fun `AC-17 "now" is taken in the user's time zone, not in UTC or the server's zone`() =
+    fun `AC-17 now is taken in the user's time zone, not in UTC or the server's zone`() =
         withServer {
             clock.setTo(Instant.parse("2026-12-15T12:00:00Z"))
             val newYork = settings(timeZone = "America/New_York")
@@ -285,7 +285,7 @@ class ReplanAfterBatchTest {
         }
 
     @Test
-    fun `AC-17 changing the time zone through the settings action changes the user's "now"`() =
+    fun `AC-17 changing the time zone through the settings action changes the user's now`() =
         withServer {
             clock.setTo(Instant.parse("2026-12-15T12:00:00Z"))
             val copenhagen = settings(timeZone = "Europe/Copenhagen")
