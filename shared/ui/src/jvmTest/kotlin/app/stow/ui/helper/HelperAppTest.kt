@@ -20,14 +20,17 @@ import app.stow.api.helper.AlertSettingsDto
 import app.stow.api.helper.HandledRequest
 import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperPushPreview
+import app.stow.api.helper.HelperTaskDto
 import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperApi
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperConnection
 import app.stow.client.helper.HelperInvitation
 import app.stow.client.helper.HelperLink
+import app.stow.client.helper.HelperNews
 import app.stow.client.helper.HelperPlanHolder
 import app.stow.client.helper.HelperSession
+import app.stow.client.helper.NotificationPermission
 import app.stow.domain.helper.AlertKind
 import app.stow.domain.helper.Permission
 import app.stow.ui.OpenedLinks
@@ -77,6 +80,10 @@ import kotlin.time.Instant
  *   starts [HelperPlanHolder] itself and shows `HelperFrame` ([HelperFrameScreenTest]) when signed in. "Now" is the
  *   clock's time in `zone`, read again at least once a minute. T-9 adds `invitation` and `connection` after `plan`
  *   ([HelperInvitationScreenTest]), and T-13 `sender: HelperActionSender` after those.
+ *   T-23 adds `notifications: BrowserNotifications` after `sender`. The app follows [HelperNews] and shows its
+ *   notifications; the title is `helper_alert_notification` ("Noget i %1$ss plan har måske brug for dig") or
+ *   `helper_alert_notification_s` ("Noget i %1$s' plan har måske brug for dig"), as `helper_plan_of`. A press on one
+ *   opens Attention as the menu does. A hidden page is not drawn, so none of this may wait for a recomposition
  * - `object HelperTags { NICKNAME, SIGN_OUT, PROBLEM, RETRY }`
  * - `class OpenedLinks(readToken: (String) -> String? = SignInLink::token)`; `SignInFlow` takes the same as its
  *   last parameter for the paste field, so the web can use `HelperLink::token` in both
@@ -178,15 +185,20 @@ class HelperAppTest {
         answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(HelperScreenFixtures.plan)
     }
 
+    private val notifications = FakeNotifications()
+    private lateinit var holder: HelperPlanHolder
+
     private fun ComposeUiTest.open() {
         val api = HelperApi("https://stow.example.org", engine)
         val session = HelperSession(api)
-        val plan = HelperPlanHolder(api, session, clock)
+        val plan = HelperPlanHolder(api, session, clock, notifications.permission).also { holder = it }
         val invitation = HelperInvitation(api, session, plan)
         val connection = HelperConnection(api, session, plan)
         val sender = HelperActionSender(api, session, plan)
         setContent {
-            HelperApp(session, links, plan, invitation, connection, sender, clock) { HelperScreenFixtures.COPENHAGEN }
+            HelperApp(session, links, plan, invitation, connection, sender, notifications, clock) {
+                HelperScreenFixtures.COPENHAGEN
+            }
         }
     }
 
@@ -411,6 +423,96 @@ class HelperAppTest {
                 says(HelperTags.ALERT_QUIET_END).trim() == until
             }
             assertEquals(listOf(HttpMethod.Patch to stored.copy(daily = true)), alertsSet.toList())
+        }
+
+    private fun alertId(task: HelperTaskDto): Long = task.id.hashCode().toLong()
+
+    private fun alertAbout(task: HelperTaskDto) = HelperTags.alert(alertId(task))
+
+    /** The plan the server has now, with an open alert about [tasks], the newest first; all may be told of. */
+    private fun answerAlerts(vararg tasks: HelperTaskDto) {
+        val alerts =
+            tasks.map { task ->
+                HelperAlertDto(alertId(task), AlertKind.WAITING, task.id, task.date, title = task.title, madeAt = time)
+            }
+        val settings =
+            AlertSettingsDto(
+                email = true,
+                browser = true,
+                daily = false,
+                quietStart = LocalTime(22, 0),
+                quietEnd = LocalTime(7, 0),
+            )
+        val plan =
+            HelperScreenFixtures.plan.copy(
+                alerts = alerts,
+                alertSettings = settings,
+                toTell = alerts.map { it.id },
+            )
+        answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(plan)
+    }
+
+    /**
+     * The page is hidden, so a browser does not draw it: no frame comes until the notification is there. That it asks
+     * by itself once a minute is in `HelperPlanHolderTest`.
+     */
+    @Test
+    fun `AC-38 AC-37 a new alert is told only as whose plan it is and a press opens Attention`() {
+        mapOf(
+            "Sara" to "Noget i Saras plan har måske brug for dig",
+            "Lars" to "Noget i Lars' plan har måske brug for dig",
+        ).forEach { (nickname, title) ->
+            notifications.shown.clear()
+            runComposeUiTest {
+                answerPlan()
+                val connection = HelperScreenFixtures.connection.copy(nickname = nickname)
+                answers[Routes.HELPER_CONNECTION] = HttpStatusCode.OK to StowJson.encodeToString(connection)
+                answerAlerts(HelperScreenFixtures.tidy)
+                open()
+                await(alertAbout(HelperScreenFixtures.tidy))
+                choose(HelperTags.area(HelperArea.CONNECTION))
+                await(HelperTags.ALERT_SETTINGS)
+                assertEquals(emptyList(), notifications.shown.map { it.title }, "what the page opened with")
+
+                holder.onHidden()
+                answerAlerts(HelperScreenFixtures.walk, HelperScreenFixtures.laundry, HelperScreenFixtures.tidy)
+                mainClock.autoAdvance = false
+                holder.reload()
+                waitUntil("the browser tells", TIMEOUT) { notifications.shown.isNotEmpty() }
+                mainClock.autoAdvance = true
+                waitForIdle()
+
+                assertEquals(listOf(title), notifications.shown.map { it.title })
+                assertFalse(isShown(alertAbout(HelperScreenFixtures.walk)), "it opened without a press")
+                holder.onShown()
+                runOnIdle { notifications.shown.single().onOpen() }
+                await(alertAbout(HelperScreenFixtures.walk))
+            }
+        }
+    }
+
+    /** What came while the browser did not allow it is in Attention, where the helper is or finds it. */
+    @Test
+    fun `AC-38 allowing notifications brings the ones after it and nothing old`() =
+        runComposeUiTest {
+            notifications.permission.value = NotificationPermission.NOT_ASKED
+            answerPlan()
+            answerAlerts(HelperScreenFixtures.tidy)
+            open()
+            await(alertAbout(HelperScreenFixtures.tidy))
+            answerAlerts(HelperScreenFixtures.walk, HelperScreenFixtures.tidy)
+            holder.reload()
+            await(alertAbout(HelperScreenFixtures.walk))
+            assertEquals(0, notifications.asked, "only a press may make the browser ask")
+
+            notifications.permission.value = NotificationPermission.ALLOWED
+            waitForIdle()
+            assertEquals(emptyList(), notifications.shown.map { it.title })
+
+            answerAlerts(HelperScreenFixtures.laundry, HelperScreenFixtures.walk, HelperScreenFixtures.tidy)
+            holder.reload()
+            waitUntil("the browser tells", TIMEOUT) { notifications.shown.isNotEmpty() }
+            assertEquals(1, notifications.shown.size)
         }
 
     @Test

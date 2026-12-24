@@ -64,7 +64,7 @@ class PageVisibilityTest {
 }
 
 /** Makes the page say it is [state] and tells its listeners, as the browser does. */
-private fun setVisibility(state: String): Unit =
+internal fun setVisibility(state: String): Unit =
     js(
         """{
         Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
@@ -73,4 +73,4 @@ private fun setVisibility(state: String): Unit =
     }""",
     )
 
-private fun forgetVisibility(): Unit = js("{ delete document.visibilityState; delete document.hidden; }")
+internal fun forgetVisibility(): Unit = js("{ delete document.visibilityState; delete document.hidden; }")

@@ -76,8 +76,8 @@ import kotlin.time.Duration.Companion.minutes
  * Readings:
  * - They are the helper's own settings, not the user's plan settings, so they are in Connection (AC-28) under a heading
  *   of their own, and not with the settings in Plan.
- * - Only email, at once or daily, and quiet hours are shown. The browser choice comes with T-23, together with what
- *   makes it work; until then its stored value is sent back unchanged.
+ * - The browser choice came with T-23, right after the one for email. What it says of the browser is in
+ *   [HelperBrowserAlertsScreenTest]; the browser here allows notifications.
  * - At once or daily and the quiet hours are for browser notifications too, so they can be used with email off.
  * - Quiet hours and the summary follow the user's clock, and the panel says so.
  * - Each tap is saved at once and all count, as the user's reminder settings on the web. One that was not saved goes
@@ -96,6 +96,7 @@ class HelperAlertSettingsScreenTest {
             quietEnd = LocalTime(7, 0),
         )
     private val email = HelperTags.ALERT_EMAIL
+    private val browser = HelperTags.ALERT_BROWSER
     private val atOnce = HelperTags.ALERT_AT_ONCE
     private val daily = HelperTags.ALERT_DAILY
     private val start = HelperTags.ALERT_QUIET_START
@@ -103,7 +104,7 @@ class HelperAlertSettingsScreenTest {
 
     /** All controls of the panel, from the top. */
     private val controls =
-        listOf(email, atOnce, daily) +
+        listOf(email, browser, atOnce, daily) +
             listOf(start, end).flatMap { listOf(SettingsTags.less(it), SettingsTags.more(it)) }
 
     private var plans = 0
@@ -158,7 +159,6 @@ class HelperAlertSettingsScreenTest {
                 words(Res.string.helper_alerts_daily),
                 words(Res.string.helper_alerts_user_clock, "Sara"),
             ).forEach { assertTrue(it in panel, "\"$it\" is not in: $panel") }
-            assertFalse("browser" in panel.lowercase(), "it comes with T-23: $panel")
             onNodeWithTag(email).assertIsOn()
             onNodeWithTag(atOnce).assertIsSelected()
             assertQuiet("22:00", "07:00")
@@ -290,7 +290,7 @@ class HelperAlertSettingsScreenTest {
             waitForIdle()
 
             // Each time went back and forth again.
-            assertEquals(stored.copy(email = false, daily = true), page.saved())
+            assertEquals(stored.copy(email = false, browser = true, daily = true), page.saved())
         }
 
     @Test

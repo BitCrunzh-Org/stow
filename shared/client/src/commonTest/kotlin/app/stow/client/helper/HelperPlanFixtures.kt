@@ -8,8 +8,10 @@ import app.stow.api.Routes
 import app.stow.api.StowJson
 import app.stow.api.ViewSettingsDto
 import app.stow.api.WebSessionResponse
+import app.stow.api.helper.AlertSettingsDto
 import app.stow.api.helper.ConnectionState
 import app.stow.api.helper.DayLevelDto
+import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperConnectionResponse
 import app.stow.api.helper.HelperDayDto
 import app.stow.api.helper.HelperOccurrenceDto
@@ -26,6 +28,7 @@ import app.stow.domain.Priority
 import app.stow.domain.RemindBefore
 import app.stow.domain.TaskType
 import app.stow.domain.TimeMode
+import app.stow.domain.helper.AlertKind
 import app.stow.domain.helper.PermissionPreset
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -42,6 +45,7 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.io.IOException
+import kotlin.time.Instant
 
 /** Made-up plans as `GET /api/helper/plan` gives them; today is Monday 14 December 2026. */
 object HelperPlanFixtures {
@@ -104,6 +108,26 @@ object HelperPlanFixtures {
         expired = emptyList(),
         viewSettings = ViewSettingsDto(),
     )
+
+    fun alertSettings(browser: Boolean) =
+        AlertSettingsDto(
+            email = true,
+            browser = browser,
+            daily = false,
+            quietStart = LocalTime(22, 0),
+            quietEnd = LocalTime(7, 0),
+        )
+
+    /** An open alert about a task of its own. */
+    fun alert(id: Long) =
+        HelperAlertDto(
+            id = id,
+            kind = AlertKind.WAITING,
+            taskId = "task-$id",
+            repeatDate = TODAY,
+            title = "Title $id",
+            madeAt = Instant.parse("2026-12-14T09:00:00Z"),
+        )
 
     fun connection(state: ConnectionState) =
         HelperConnectionResponse(
