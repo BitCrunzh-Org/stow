@@ -3,6 +3,7 @@ package app.stow.ui.helper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,12 +16,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -42,8 +39,6 @@ import app.stow.ui.resources.helper_alert_not_done
 import app.stow.ui.resources.helper_alert_sliding
 import app.stow.ui.resources.helper_alert_waiting
 import app.stow.ui.resources.helper_area_attention
-import app.stow.ui.resources.helper_attention_handled
-import app.stow.ui.resources.helper_attention_handled_name
 import app.stow.ui.resources.helper_attention_none
 import app.stow.ui.resources.helper_attention_not_allowed
 import app.stow.ui.resources.helper_statistics_moved
@@ -61,8 +56,9 @@ private val WORDS_START = 38.dp
 
 /**
  * The Attention area (slice 005 AC-23): what needs the helper, in the order of [HelperAttentionView], each with a
- * button that marks it Handled. A calm line when there is nothing, and another while the helper may see none of it
- * (AC-20). [zone] is that of the time a task was marked done.
+ * button that marks it Handled, and those that answer it when the helper is asked about it (AC-39). A calm line when
+ * there is nothing, and another while the helper may see none of it (AC-20). [zone] is that of the time a task was
+ * marked done.
  */
 @Composable
 internal fun AttentionPage(
@@ -76,16 +72,19 @@ internal fun AttentionPage(
 ) {
     val rows = remember(plan) { HelperAttentionView.rows(plan) }
     val tasks = remember(plan) { plan.tasks.associateBy { it.id } }
-    val tags = rows.map { it.tag() }
+    // By the tag of the row, whether it has the answers too.
+    val asking = rows.associate { it.tag() to (it.question != null) }
     val catalogue = rememberPictograms(wanted = true)
-    val focus = remember { AttentionFocus() }
+    val focus = remember { HelperAttentionFocus() }
     // Found while the rows that go are still there, as their focus goes with them.
-    val moveOn = remember(tags) { focus.whenOnly(tags) }
-    LaunchedEffect(tags) {
-        handling.keepOnly(tags)
-        focus.show(tags)
+    val moveOn = remember(asking) { focus.whenOnly(asking) }
+    LaunchedEffect(asking) {
+        handling.keepOnly(asking.keys)
+        focus.show(asking)
         moveOn?.invoke()
     }
+    val isAnswering = handling.open != null
+    LaunchedEffect(isAnswering) { if (!isAnswering) focus.comeBack() }
 
     PageHeading(stringResource(Res.string.helper_area_attention), Modifier.focusFromCode(focus.heading))
     if (rows.isEmpty()) {
@@ -96,33 +95,55 @@ internal fun AttentionPage(
         WithDividers(rows, { it.tag() }) { row ->
             val tag = row.tag()
             val open = OpenTask(row.taskId, row.repeatDate)
-            val isInPlan =
-                remember(plan, now, open) { HelperTasksView.opened(plan, open.taskId, open.repeatDate, now) != null }
-            val line: @Composable (Modifier) -> Unit = { modifier ->
-                AttentionLine(tag, open == openTask, { onOpenTask(open) }.takeIf { isInPlan }, modifier) {
-                    tasks[row.taskId]?.let { TaskPicture(it.pictogram, it.type, catalogue) }
-                    Column(Modifier.weight(1f)) { RowWords(row, now, zone) }
+            val opened = remember(plan, now, open) { HelperTasksView.opened(plan, open.taskId, open.repeatDate, now) }
+            AttentionRow(
+                isWide = isWide,
+                hasAnswers = row.question != null,
+                line = { modifier ->
+                    AttentionLine(tag, open == openTask, { onOpenTask(open) }.takeIf { opened != null }, modifier) {
+                        tasks[row.taskId]?.let { TaskPicture(it.pictogram, it.type, catalogue) }
+                        Column(Modifier.weight(1f)) { RowWords(row, now, zone) }
+                    }
+                },
+            ) {
+                val question = row.question
+                if (question != null && opened != null) {
+                    AnswerButtons(row.title, tag, focus) { answer ->
+                        handling.answer(tag, question, opened, answer)
+                        if (handling.open != null) focus.leave(tag, HelperTags.answer(tag, answer))
+                    }
                 }
-            }
-            val button: @Composable () -> Unit = {
                 HandledButton(row.title, tag, focus) { handling.mark(tag, row.handled) }
-            }
-            if (isWide) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    line(Modifier.weight(1f))
-                    button()
-                }
-            } else {
-                line(Modifier)
-                Box(Modifier.padding(start = WORDS_START, bottom = 12.dp)) { button() }
             }
             handling.problem(tag)?.let {
                 Box(Modifier.padding(start = WORDS_START, bottom = 12.dp)) { SendProblem(it) }
             }
         }
+    }
+}
+
+/** The [line] with the [buttons] beside it when it [isWide], else below. With the answers they get half the room. */
+@Composable
+private fun AttentionRow(
+    isWide: Boolean,
+    hasAnswers: Boolean,
+    line: @Composable (Modifier) -> Unit,
+    buttons: @Composable () -> Unit,
+) {
+    if (isWide) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            line(Modifier.weight(1f))
+            FlowRow(
+                if (hasAnswers) Modifier.weight(1f).padding(vertical = 8.dp) else Modifier,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) { buttons() }
+        }
+    } else {
+        line(Modifier)
+        FlowRow(
+            Modifier.padding(start = WORDS_START, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) { buttons() }
     }
 }
 
@@ -174,28 +195,6 @@ private fun AttentionLine(
     }
 }
 
-/** Not turned off while it is sent, so that the focus stays on it when that fails (AC-44). */
-@Composable
-private fun HandledButton(
-    title: String,
-    row: String,
-    focus: AttentionFocus,
-    onHandled: () -> Unit,
-) {
-    val name = stringResource(Res.string.helper_attention_handled_name, title)
-    ChangeOutlinedButton(
-        onClick = onHandled,
-        modifier =
-            Modifier
-                .focusRequester(focus.button(row))
-                .onFocusChanged { focus.onButton(row, it.isFocused) }
-                .testTag(HelperTags.handled(row))
-                .semantics { contentDescription = name },
-    ) {
-        Text(stringResource(Res.string.helper_attention_handled))
-    }
-}
-
 @Composable
 private fun RowWords(
     row: HelperAttentionRow,
@@ -214,7 +213,7 @@ private fun RowWords(
 
         is HelperAttentionRow.Sliding -> {
             Sentence(stringResource(Res.string.helper_alert_sliding, row.title))
-            QuietText(pluralStringResource(Res.plurals.helper_statistics_moved, row.moves, row.moves))
+            row.moves?.let { QuietText(pluralStringResource(Res.plurals.helper_statistics_moved, it, it)) }
         }
 
         is HelperAttentionRow.Done -> {
@@ -291,45 +290,5 @@ internal fun doneWords(
         stringResource(Res.string.helper_alert_done, time)
     } else {
         stringResource(Res.string.helper_alert_done_day, dateInSentence(done.date), time)
-    }
-}
-
-/**
- * Where the keyboard goes when the row whose Handled button has the focus is gone (AC-44): to that button of the row
- * that took its place, else of the one before, else to the [heading]. Rows are named by their tags.
- */
-private class AttentionFocus {
-    val heading = FocusFromCode()
-    private val buttons = mutableMapOf<String, FocusRequester>()
-    private var shown = emptyList<String>()
-    private var focused: String? = null
-
-    fun button(row: String): FocusRequester = buttons.getOrPut(row) { FocusRequester() }
-
-    fun onButton(
-        row: String,
-        isFocused: Boolean,
-    ) {
-        if (isFocused) {
-            focused = row
-        } else if (focused == row) {
-            focused = null
-        }
-    }
-
-    /** What moves the focus on once only [rows] are left; null when it can stay where it is. */
-    fun whenOnly(rows: List<String>): (() -> Unit)? {
-        val place = shown.indexOf(focused)
-        if (place < 0 || focused in rows) return null
-        val next =
-            shown.drop(place + 1).firstOrNull { it in rows } ?: shown.take(place).lastOrNull { it in rows }
-        return if (next != null) ({ button(next).requestFocus() }) else heading::request
-    }
-
-    /** Only [rows] are on the page now. */
-    fun show(rows: List<String>) {
-        shown = rows
-        buttons.keys.retainAll(rows.toSet())
-        if (focused !in rows) focused = null
     }
 }

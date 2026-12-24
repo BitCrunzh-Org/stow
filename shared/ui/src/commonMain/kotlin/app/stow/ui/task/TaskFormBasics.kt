@@ -74,15 +74,7 @@ internal fun TitleField(
     label: StringResource,
 ) {
     val focus = remember { FocusRequester() }
-    OutlinedTextField(
-        value = form.title,
-        onValueChange = actions::title,
-        modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(TaskFormTags.TITLE),
-        label = { Text(stringResource(label)) },
-        singleLine = true,
-        keyboardOptions =
-            KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-    )
+    TitleInput(form.title, actions::title, label, Modifier.focusRequester(focus))
     LaunchedEffect(form.taskId, form.scope, focusTitle) {
         if (form.scope == FormScope.ADD || focusTitle) focus.requestFocus()
     }
@@ -97,6 +89,25 @@ internal fun TitleField(
             }
         }
     }
+}
+
+/** The one line where a task's title is typed. */
+@Composable
+internal fun TitleInput(
+    title: String,
+    onTitle: (String) -> Unit,
+    label: StringResource,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = title,
+        onValueChange = onTitle,
+        modifier = modifier.fillMaxWidth().testTag(TaskFormTags.TITLE),
+        label = { Text(stringResource(label)) },
+        singleLine = true,
+        keyboardOptions =
+            KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+    )
 }
 
 /** Today, Tomorrow and Pick a day (AC-36); Pick a day opens a date picker and then shows the picked day. */

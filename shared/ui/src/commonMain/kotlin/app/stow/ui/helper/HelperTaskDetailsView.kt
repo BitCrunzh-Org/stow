@@ -82,13 +82,15 @@ internal fun TaskDetails(
 
 /**
  * A sheet tagged [tag] over the dimmed page, with the keyboard in it. Escape and a press on the dimmed page close
- * it, and [content] has a button that does too.
+ * it, and [content] has a button that does too. The press does not when something is typed in it ([isTyped]), as that
+ * would be gone.
  */
 @Composable
 internal fun OverPage(
     isWide: Boolean,
     tag: String,
     onClose: () -> Unit,
+    isTyped: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     KeyboardStaysIn(onEscape = onClose) {
@@ -97,7 +99,7 @@ internal fun OverPage(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA))
                 // Not a control: the close button says the same in words.
-                .pointerInput(onClose) { detectTapGestures { onClose() } },
+                .pointerInput(onClose, isTyped) { detectTapGestures { if (!isTyped) onClose() } },
         )
         Box(Modifier.fillMaxSize(), contentAlignment = if (isWide) Alignment.Center else Alignment.BottomCenter) {
             Surface(

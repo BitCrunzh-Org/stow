@@ -188,7 +188,8 @@ private fun LetGoQuestion(
     }
 }
 
-private fun CheckInAnswer.words(): StringResource =
+/** What the button for this answer says. */
+internal fun CheckInAnswer.words(): StringResource =
     when (this) {
         CheckInAnswer.YES -> Res.string.checkin_yes
         CheckInAnswer.NO -> Res.string.checkin_no

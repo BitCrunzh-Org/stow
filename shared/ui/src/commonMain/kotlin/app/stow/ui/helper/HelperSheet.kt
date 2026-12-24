@@ -29,6 +29,10 @@ internal sealed interface HelperSheet {
 
     data object Push : HelperSheet
 
+    data class Answer(
+        val open: OpenAnswer,
+    ) : HelperSheet
+
     data class Details(
         val task: HelperOpenedTask,
     ) : HelperSheet
@@ -42,10 +46,12 @@ internal fun openSheet(
 ): HelperSheet? {
     val form by doing.changes.form.collectAsState()
     val choice = doing.moving.choice
+    val answer = doing.handling.open
     return when {
         doing.changes.isOpen(form) -> HelperSheet.Changes(form)
         choice != null -> HelperSheet.Move(choice)
         doing.pushing.isOpen -> HelperSheet.Push
+        answer != null -> HelperSheet.Answer(answer)
         else -> details?.let { HelperSheet.Details(it) }
     }
 }
@@ -64,6 +70,7 @@ internal fun OpenSheet(
         is HelperSheet.Changes -> TaskChangesView(doing.changes, sheet.form, shown, isWide)
         is HelperSheet.Move -> MoveSheet(sheet.choice, doing.moving, shown.plan, now, isWide)
         HelperSheet.Push -> PushSheet(doing.pushing, isWide)
+        is HelperSheet.Answer -> AnswerSheet(sheet.open, doing.handling, isWide)
         is HelperSheet.Details -> DetailsOf(sheet.task, shown, isWide, doing, onCloseTask)
     }
 }

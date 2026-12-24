@@ -136,9 +136,7 @@ data class TaskForm(
     /** What keeps the form from being saved, by the server's `AddTask` limits; empty when it can be saved. */
     fun problems(): Set<FormProblem> =
         buildSet {
-            val title = savedTitle
-            if (title.isEmpty()) add(FormProblem.TITLE_MISSING)
-            if (!fitsText(title)) add(FormProblem.TITLE_TOO_LONG)
+            titleProblem(savedTitle)?.let(::add)
             if (day == null) add(FormProblem.DAY_MISSING)
             if (savedNote?.let(::fitsText) == false) add(FormProblem.NOTE_TOO_LONG)
         }
@@ -164,6 +162,14 @@ data class TaskForm(
     /** The note as saved: none when blank. */
     internal val savedNote: String? get() = note.takeIf { it.isNotBlank() }
 }
+
+/** What is wrong with [title] as it would be saved, without surrounding spaces; null when it can be. */
+fun titleProblem(title: String): FormProblem? =
+    when {
+        title.isEmpty() -> FormProblem.TITLE_MISSING
+        !fitsText(title) -> FormProblem.TITLE_TOO_LONG
+        else -> null
+    }
 
 /** The most UTF-8 bytes the server keeps in a title or note. */
 private const val MAX_TEXT_BYTES = 65_535
