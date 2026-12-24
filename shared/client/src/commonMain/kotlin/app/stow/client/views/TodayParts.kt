@@ -3,7 +3,7 @@
 
 package app.stow.client.views
 
-import app.stow.api.TaskDto
+import app.stow.api.BusyBlockDto
 import app.stow.api.toBusyBlocks
 import app.stow.api.toDayLimits
 import app.stow.api.toDomain
@@ -33,9 +33,9 @@ internal object TodayOrder {
             .thenBy { it.occurrenceId }
 
     /** Priority (High first), then earlier Done by (none last), then task id, repeat date and occurrence id. */
-    fun anyTime(tasksById: Map<String, TaskDto>): Comparator<TodayRow> =
+    fun anyTime(doneByOf: (taskId: String) -> LocalDate?): Comparator<TodayRow> =
         compareByDescending<TodayRow> { it.priority }
-            .thenBy(nullsLast()) { tasksById[it.taskId]?.doneBy }
+            .thenBy(nullsLast()) { doneByOf(it.taskId) }
             .thenBy { it.taskId }
             .thenBy { it.repeatDate }
             .thenBy { it.occurrenceId }
@@ -69,10 +69,14 @@ internal object TodayCalendars {
     fun busyOn(
         plan: ShownPlan,
         day: LocalDate,
+    ): List<BusyItem> = busyOn(plan.settings?.busy.orEmpty(), day)
+
+    /** The items of those [blocks] that are on [day], as above. */
+    fun busyOn(
+        blocks: List<BusyBlockDto>,
+        day: LocalDate,
     ): List<BusyItem> =
-        plan.settings
-            ?.busy
-            .orEmpty()
+        blocks
             .filter { block -> day.dayOfWeek in block.days && block.pauses.none { day in it.first..it.last } }
             .map { BusyItem(it.start, it.end, restUntil(it.end, it.restAfterMinutes), it.title) }
             .sortedBy { it.start }
