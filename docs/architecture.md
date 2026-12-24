@@ -67,7 +67,8 @@ kotlinx-datetime and kotlinx-serialization, and do no I/O.
 1. **Reading.** The phone keeps the user's plan for the look-ahead window in
    SQLite (SQLDelight) and pulls changes since its last cursor, and when a
    push nudge arrives. The helper web app keeps the plan in memory only, and
-   asks for the helper's whole plan again about once a minute
+   asks for the helper's whole plan again about once a minute, in the
+   background only while browser notifications are on
    (`specs/005-helper-web/plan.md`).
 2. **Writing.** Every change is an *action* ("mark done", "postpone 15 min",
    "add task"). The phone queues actions while offline and sends them in order.
@@ -107,7 +108,7 @@ BSD or similar, and must not send data to third parties.
 | Coroutines | kotlinx.coroutines | Apache-2.0 |
 | HTTP client | Ktor client | Apache-2.0 |
 | Local database (phone) | SQLDelight | Apache-2.0 |
-| Notifications | Platform APIs behind an expect/actual interface: UNUserNotificationCenter (iOS), NotificationManager + AlarmManager (Android) | n/a |
+| Notifications | Platform APIs behind an expect/actual interface: UNUserNotificationCenter (iOS), NotificationManager + AlarmManager (Android), the browser's `Notification` (helper web app) | n/a |
 | Server | Ktor server (Netty) | Apache-2.0 |
 | Database access | MariaDB 11.4 LTS or newer, MariaDB Connector/J, Exposed, HikariCP | GPL-2.0 (server) / LGPL-2.1 (driver) / Apache-2.0 |
 | Migrations | Flyway (community edition, with `flyway-mysql` for MariaDB) | Apache-2.0 |
