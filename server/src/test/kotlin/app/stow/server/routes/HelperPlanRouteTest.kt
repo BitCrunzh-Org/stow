@@ -107,7 +107,7 @@ class HelperPlanRouteTest : HelperServerTest() {
             json.keys shouldBe
                 "today permissions tasks occurrences days busy waiting moves expired viewSettings planSettings"
                     .split(" ")
-                    .toSet() + "reminderSettings"
+                    .toSet() + "reminderSettings" + "statistics"
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
                     (0 until type.elementsCount).map(type::getElementName).toSet() - setOf("private", "subtasks")
@@ -120,6 +120,7 @@ class HelperPlanRouteTest : HelperServerTest() {
                 "days start end energy restAfterMinutes pauses title mayChange".split(" ").toSet()
             fieldsOf("waiting") shouldBe "taskId repeatDate waitingSince overrides".split(" ").toSet()
             fieldsOf("expired") shouldBe "taskId repeatDate date reason overrides".split(" ").toSet()
+            fieldsOf("statistics") shouldBe "taskId date done moves".split(" ").toSet()
             fieldsOf("moves") shouldBe "id taskId fromDate fromTime to reason actor madeAt".split(" ").toSet()
         }
 
@@ -348,7 +349,7 @@ class HelperPlanRouteTest : HelperServerTest() {
         }
 
     @Test
-    fun `AC-20 what was done on earlier days is not in the answer`() =
+    fun `AC-20 what was done on earlier days is not among the occurrences`() =
         withServer {
             val user = signedIn(plan, planTask("s"), planTask("t", date = day(2)))
             shouldApply(user.token, Action.MarkDone("done", "s", D))
