@@ -168,10 +168,14 @@ private fun UnreachablePage(onRetry: () -> Unit) {
 
 /** What went wrong, read out by screen readers when it appears. */
 @Composable
-internal fun Problem(words: StringResource) {
+internal fun Problem(
+    words: StringResource,
+    modifier: Modifier = Modifier,
+    tag: String = HelperTags.PROBLEM,
+) {
     Text(
         stringResource(words),
-        Modifier.testTag(HelperTags.PROBLEM).semantics { liveRegion = LiveRegionMode.Polite },
+        modifier.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.error,
     )

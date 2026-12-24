@@ -2,6 +2,7 @@ package app.stow.ui.di
 
 import app.stow.client.auth.SessionManager
 import app.stow.client.auth.TokenStore
+import app.stow.client.helpers.Helpers
 import app.stow.client.net.StowApi
 import app.stow.client.store.DriverFactory
 import app.stow.client.store.LocalStore
@@ -91,6 +92,11 @@ class StowModulesTest {
         assertSame(koin.get<SyncEngine>(), koin.get<SyncEngine>())
         assertSame(koin.get<LocalStore>(), koin.get<LocalStore>())
         assertSame(koin.get<SessionManager>(), koin.get<SessionManager>())
+    }
+
+    @Test
+    fun `slice 005 AC-6 the app has one Helpers so an invitation stays when its page is left`() {
+        assertSame(app.koin.get<Helpers>(), app.koin.get<Helpers>())
     }
 
     @Test
