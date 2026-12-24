@@ -1,6 +1,7 @@
 package app.stow.server.helper
 
 import app.stow.api.helper.PermissionsChanged
+import app.stow.domain.helper.AlertSettings
 import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
 import app.stow.server.actions.PlanWatch
@@ -177,6 +178,7 @@ class HelperConnections(
                 it[waiting] = asked != null
                 it[createdAt] = now
                 it[alertsLookedAt] = now
+                it.set(AlertSettings())
             } get HelperConnectionsTable.id
         if (asked != null) {
             insertRequest(connectionId, asked, now)

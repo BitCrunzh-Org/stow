@@ -5,27 +5,13 @@ import app.stow.api.helper.HandledRequest
 import app.stow.api.helper.HandledTaskDto
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.helper.Permission
-import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.TaskStore
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
-import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import java.time.Clock
-
-/** What came of marking something Handled. */
-enum class HandledResult {
-    /** What could be marked is; it is not told what could not. */
-    DONE,
-
-    /** The helper may not see all of it now, and nothing is marked. */
-    NOT_ALLOWED,
-
-    /** The connection has ended. */
-    NOT_CONNECTED,
-}
 
 /** Marks what a helper has in Attention Handled (spec 005 AC-23, AC-36). It changes nothing of the user's. */
 class HelperHandled(
@@ -37,24 +23,11 @@ class HelperHandled(
      * Marks all that [request] names in one transaction, if the helper of
      * [connection] may see all of it now. What is not theirs to mark (unknown,
      * private, no longer waiting) is passed over without a word (AC-17).
-     *
-     * The connection is read and locked again, after both accounts as
-     * everywhere, so a permission taken away, a pause or an ending counts, and
-     * the plan does not change meanwhile.
      */
     fun mark(
         connection: HelperConnection,
         request: HandledRequest,
-    ): HandledResult =
-        changing(database) {
-            val isThere = lockAccounts(connection.userId, connection.helperId)
-            val access = if (isThere) lockSettled(HelperConnectionsTable.id eq connection.id)?.access else null
-            when {
-                access == null -> HandledResult.NOT_CONNECTED
-                !access.effective(clock.now()).containsAll(request.needs()) -> HandledResult.NOT_ALLOWED
-                else -> HandledResult.DONE.also { markAllowed(connection, request) }
-            }
-        }
+    ): HelperOwnResult = changingOwn(database, clock, connection, request.needs()) { markAllowed(it, request) }
 
     private fun markAllowed(
         connection: HelperConnection,

@@ -9,6 +9,7 @@ import app.stow.domain.helper.AlertKind
 import app.stow.domain.helper.HelperAlert
 import app.stow.server.db.HelperAlertsTable
 import app.stow.server.db.HelperConnectionsTable
+import app.stow.server.db.Tasks
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -24,6 +25,12 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.time.Instant
+
+/** An alert that waits for its email. */
+internal data class UnmailedAlert(
+    val id: Long,
+    val madeAt: Instant,
+)
 
 /** The stored alerts (AC-35, AC-36), inside the caller's transaction. They hold task titles: never log them. */
 internal object HelperAlertRows {
@@ -102,6 +109,29 @@ internal object HelperAlertRows {
                 .filter { it[HelperAlertsTable.taskId] in taskIds }
                 .map { it[HelperAlertsTable.id] }
         HelperAlertsTable.update({ HelperAlertsTable.id inList found }) { it[handledAt] = at }
+    }
+
+    /**
+     * The alerts of [connectionId] that no email has told of yet: open, not
+     * Handled, and about a task that is there and shared now.
+     */
+    fun waitingForMail(connectionId: Long): List<UnmailedAlert> =
+        HelperAlertsTable
+            .join(Tasks, JoinType.INNER, additionalConstraint = {
+                (Tasks.accountId eq HelperAlertsTable.accountId) and (Tasks.id eq HelperAlertsTable.taskId)
+            })
+            .select(HelperAlertsTable.id, HelperAlertsTable.madeAt)
+            .where { (HelperAlertsTable.connectionId eq connectionId) and (Tasks.isPrivate eq false) }
+            .andWhere { HelperAlertsTable.closedAt.isNull() and HelperAlertsTable.handledAt.isNull() }
+            .andWhere { HelperAlertsTable.mailedAt.isNull() }
+            .map { UnmailedAlert(it[HelperAlertsTable.id], it[HelperAlertsTable.madeAt]) }
+
+    /** The email about [ids] was sent [at] this moment. */
+    fun markMailed(
+        ids: List<Long>,
+        at: Instant,
+    ) {
+        HelperAlertsTable.update({ HelperAlertsTable.id inList ids }) { it[mailedAt] = at }
     }
 
     private fun ResultRow.toFacts() =

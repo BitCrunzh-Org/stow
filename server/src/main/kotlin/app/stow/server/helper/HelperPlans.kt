@@ -5,6 +5,7 @@ import app.stow.api.helper.HelperPushPreview
 import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
 import app.stow.server.actions.PlanRuns
+import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.store.MoveRows
 import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.ReminderSettingsRows
@@ -16,6 +17,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.sql.Connection
@@ -65,6 +68,11 @@ class HelperPlans(
                             addedTasks = TaskHelperRows.addedBy(userId, helperId),
                             alerts = HelperAlertRows.between(userId, helperId, closedSince = yesterday),
                             handled = HelperHandledRows.between(userId, helperId),
+                            alertSettings =
+                                storedAlertSettings(
+                                    (HelperConnectionsTable.accountId eq userId) and
+                                        (HelperConnectionsTable.helperId eq helperId),
+                                ),
                         ),
                 ),
                 permissions,

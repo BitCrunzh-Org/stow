@@ -42,8 +42,8 @@ import javax.sql.DataSource
  * exactly as after an action batch (AC-17: under the account row lock, at
  * [clock]'s "now") and then schedules the next run.
  *
- * [watch] is told of each re-plan, so it also gives the helper's alerts (spec
- * 005 AC-35).
+ * [watch] is told of each re-plan. The server passes [AlertJobs.alerts], so that
+ * a re-plan also gives the helper's alerts (spec 005 AC-35).
  *
  * The server runs [task] with [startScheduler]. Without it no scheduler thread
  * runs; jobs are still written, and [runDue] runs the due ones by hand.
@@ -51,7 +51,7 @@ import javax.sql.DataSource
 class ReplanJobs(
     private val dataSource: DataSource,
     private val clock: Clock,
-    watch: PlanWatch = AlertJobs(dataSource, clock).alerts,
+    watch: PlanWatch = PlanWatch.None,
 ) {
     private val database = Database.connect(dataSource)
     private val accounts = AccountStore(database)

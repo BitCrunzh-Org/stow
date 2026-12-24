@@ -341,6 +341,13 @@ object HelperConnectionsTable : Table("helper_connections") {
 
     /** When the server last looked for new alerts, at first when the two were connected (V18, AC-35). */
     val alertsLookedAt = utcInstant("alerts_looked_at")
+
+    /** The helper's alert settings (V20, AC-37). */
+    val alertMail = bool("alert_mail")
+    val alertBrowser = bool("alert_browser")
+    val alertDaily = bool("alert_daily")
+    val quietStart = time("quiet_start")
+    val quietEnd = time("quiet_end")
     val createdAt = utcInstant("created_at")
     override val primaryKey = PrimaryKey(id)
 }
@@ -409,6 +416,9 @@ object HelperAlertsTable : Table("helper_alerts") {
 
     /** When the helper marked it Handled (V19, spec 005 AC-36). */
     val handledAt = utcInstant("handled_at").nullable()
+
+    /** When the email about it was sent; also set for those open before there were emails (V20, spec 005 AC-38). */
+    val mailedAt = utcInstant("mailed_at").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 

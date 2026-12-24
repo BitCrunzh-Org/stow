@@ -1,5 +1,6 @@
 package app.stow.server
 
+import app.stow.api.Routes
 import app.stow.api.StowJson
 import app.stow.server.actions.ActionService
 import app.stow.server.actions.PlanReads
@@ -18,6 +19,7 @@ import app.stow.server.helper.ConnectionSide
 import app.stow.server.helper.HelperAccessTimes
 import app.stow.server.helper.HelperActions
 import app.stow.server.helper.HelperActivity
+import app.stow.server.helper.HelperAlertSettings
 import app.stow.server.helper.HelperConnections
 import app.stow.server.helper.HelperEndNotes
 import app.stow.server.helper.HelperHandled
@@ -28,9 +30,11 @@ import app.stow.server.helper.HelperPlans
 import app.stow.server.helper.helperGate
 import app.stow.server.helper.helperPauseGate
 import app.stow.server.jobs.AlertJobs
+import app.stow.server.jobs.AlertMailJobs
 import app.stow.server.jobs.ReplanJobs
 import app.stow.server.jobs.startScheduler
 import app.stow.server.logging.RequestLog
+import app.stow.server.mail.HelperAlertMail
 import app.stow.server.mail.Mailer
 import app.stow.server.mail.SignInMail
 import app.stow.server.mail.SmtpMailer
@@ -43,6 +47,7 @@ import app.stow.server.routes.endConnectionRoute
 import app.stow.server.routes.healthRoute
 import app.stow.server.routes.helperActionsRoute
 import app.stow.server.routes.helperActivityRoute
+import app.stow.server.routes.helperAlertSettingsRoute
 import app.stow.server.routes.helperConnectingRoutes
 import app.stow.server.routes.helperHandledRoute
 import app.stow.server.routes.helperPermissionRoutes
@@ -75,13 +80,13 @@ import java.time.Duration
 
 private const val JOBS_POLLING_SECONDS = 10L
 
-/** How often the running server checks for due jobs: re-plans (AC-22) and looks for alerts (spec 005 AC-35). */
+/** How often the running server checks for due jobs: re-plans, looks for alerts and emails (AC-22; spec 005 AC-35). */
 val JOBS_POLLING_INTERVAL: Duration = Duration.ofSeconds(JOBS_POLLING_SECONDS)
 
 /**
  * The Stow server application. [clock] is the only source of "now" on the
  * server (plan 002), so tests control time. [mailer] sends the sign-in
- * emails; tests pass a fake one.
+ * emails and those to helpers about alerts; tests pass a fake one.
  *
  * Start-up brings the schema up to date with [Migrations] (AC-3) before any
  * route is served. If that fails, for example because the database is not
@@ -92,9 +97,10 @@ val JOBS_POLLING_INTERVAL: Duration = Duration.ofSeconds(JOBS_POLLING_SECONDS)
  * `/health` reports it (AC-4).
  *
  * With a [jobsPollingInterval] the server runs a db-scheduler instance that
- * runs the due jobs, re-plans (AC-22) and looks for alerts (spec 005 AC-35), at
- * that interval, with [clock] as its clock, until the application stops. With
- * null no scheduler thread runs, but the jobs are still kept in the database.
+ * runs the due jobs, re-plans (AC-22), looks for alerts (spec 005 AC-35) and
+ * emails about them (AC-37), at that interval, with [clock] as its clock, until
+ * the application stops. With null no scheduler thread runs, but the jobs are
+ * still kept in the database.
  */
 fun Application.module(
     config: ServerConfig,
@@ -110,11 +116,15 @@ fun Application.module(
             .onFailure { db.close() }
             .getOrThrow()
     log.info("Database schema up to date ({} migrations applied)", applied)
-    val alertJobs = AlertJobs(db.dataSource, clock)
+    val helperLink = config.publicBaseUrl.trimEnd('/') + Routes.HELPER
+    val mailJobs = AlertMailJobs(db.dataSource, clock, mailer, HelperAlertMail.load(), helperLink)
+    val alertJobs = AlertJobs(db.dataSource, clock, mailJobs::schedule)
     val alerts = alertJobs.alerts
     val jobs = ReplanJobs(db.dataSource, clock, alerts)
     val scheduler =
-        jobsPollingInterval?.let { startScheduler(db.dataSource, clock, listOf(jobs.task, alertJobs.task), it) }
+        jobsPollingInterval?.let {
+            startScheduler(db.dataSource, clock, listOf(jobs.task, alertJobs.task, mailJobs.task), it)
+        }
     monitor.subscribe(ApplicationStopped) {
         scheduler?.stop()
         db.close()
@@ -154,7 +164,7 @@ fun Application.module(
                 changesRoute(feed)
                 planReadRoutes(reads)
                 val plans = HelperPlans(db.database, tasks, clock)
-                val stores = ConnectionStores(db.database, tasks, clock, alerts)
+                val stores = ConnectionStores(db.database, tasks, clock, alerts, mailJobs)
                 helperRoutes(config.publicBaseUrl, stores, plans, HelperActions(actions, tasks), clock)
             }
         }
@@ -167,6 +177,7 @@ private class ConnectionStores(
     tasks: TaskStore,
     clock: Clock,
     alerts: PlanWatch,
+    mailJobs: AlertMailJobs,
 ) {
     val invitations = HelperInvitations(database, clock)
     val connections = HelperConnections(database, clock, alerts)
@@ -175,6 +186,7 @@ private class ConnectionStores(
     val notes = HelperEndNotes(database)
     val activity = HelperActivity(database)
     val handled = HelperHandled(database, tasks, clock)
+    val alertSettings = HelperAlertSettings(database, clock, mailJobs::schedule)
     val overview = HelperOverview(AccountStore(database), invitations, connections, notes, clock)
 }
 
@@ -210,6 +222,7 @@ private fun Route.helperRoutes(
             helperPushRoute(plans)
             helperActionsRoute(actions)
             helperHandledRoute(stores.handled)
+            helperAlertSettingsRoute(stores.alertSettings)
             helperPermissionRoutes(permissions, overview)
         }
     }
