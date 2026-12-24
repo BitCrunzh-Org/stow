@@ -1,6 +1,7 @@
 package app.stow.server.helper
 
 import app.stow.domain.helper.Permission
+import app.stow.server.actions.PlanWatch
 import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.db.HelperRequestsTable
 import org.jetbrains.exposed.v1.core.eq
@@ -14,10 +15,15 @@ import java.time.Clock
  * 005 AC-8, AC-11). Only [change] and [settle], both by the user, give or take
  * permissions. Each call first locks the connection's row, so two requests at
  * once run one after the other and the later one sees what the first did.
+ *
+ * Before [change] and [settle] give or take permissions, [watch] is told, so
+ * that alerts follow the permissions of each moment (AC-35). For that they lock
+ * the user's account before the connection.
  */
 class HelperPermissions(
     private val database: Database,
     private val clock: Clock,
+    private val watch: PlanWatch = PlanWatch.None,
 ) {
     /**
      * [userId] sets the permissions of their helper to [permissions]. False,
@@ -29,8 +35,12 @@ class HelperPermissions(
         permissions: Set<Permission>,
     ): Boolean =
         changing(database) {
-            val connection = lockSettled(HelperConnectionsTable.accountId eq userId)
-            if (connection != null) store(connection, permissions)
+            val connection =
+                if (lockAccounts(userId)) lockSettled(HelperConnectionsTable.accountId eq userId) else null
+            if (connection != null) {
+                watch.changed(userId, clock.now())
+                store(connection, permissions)
+            }
             connection != null
         }
 
@@ -50,9 +60,10 @@ class HelperPermissions(
         permissions: Set<Permission>?,
     ): Boolean =
         changing(database) {
-            val connection =
-                lock(HelperConnectionsTable.accountId eq userId)?.takeIf { it.requestId == requestId }
+            val current = if (lockAccounts(userId)) lock(HelperConnectionsTable.accountId eq userId) else null
+            val connection = current?.takeIf { it.requestId == requestId }
             if (connection != null) {
+                watch.changed(userId, clock.now())
                 (permissions ?: connection.offered)?.let { store(connection, it) }
                 HelperRequestsTable.deleteWhere { id eq requestId }
             }

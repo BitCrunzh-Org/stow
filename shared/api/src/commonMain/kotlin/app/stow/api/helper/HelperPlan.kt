@@ -67,6 +67,11 @@ data class HelperPlan(
      * (AC-26); null without [Permission.SEE_HISTORY].
      */
     val statistics: List<HelperEndedDto>? = null,
+    /**
+     * The alerts about shared tasks that are open, or closed yesterday or today (AC-35, AC-36), newest first; null
+     * without [Permission.GET_ALERTS] now.
+     */
+    val alerts: List<HelperAlertDto>? = null,
 )
 
 /** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */

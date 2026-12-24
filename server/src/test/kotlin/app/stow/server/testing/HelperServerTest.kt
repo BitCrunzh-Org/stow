@@ -63,6 +63,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *                                                    // private one without title and with private = false
  *         val reminderSettings: ReminderSettingsDto? = null, // T-14; null without CHANGE_SETTINGS
  *         val statistics: List<HelperEndedDto>? = null, // T-18; null without SEE_HISTORY; by date, then task id
+ *         val alerts: List<HelperAlertDto>? = null,  // T-20; see HelperAlertsServerTest
  *     )
  *     // HelperTaskDto: every field of TaskDto but `private` and `subtasks` (subtasks come with T-29)
  *     data class HelperOccurrenceDto(

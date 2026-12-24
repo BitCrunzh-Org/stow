@@ -5,6 +5,7 @@ import app.stow.server.helper.HelperConnections
 import app.stow.server.testing.HelperTestSupport.Companion.accessTo
 import app.stow.server.testing.MutableClock
 import app.stow.server.testing.SessionTestSupport
+import app.stow.server.testing.SessionTestSupport.utc
 import app.stow.server.testing.TestDatabase
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -20,8 +21,8 @@ import kotlin.test.Test
 
 /**
  * Spec 005 T-7: what the migrations V13 (AC-11, permissions last shown to the
- * helper) and V14 (AC-14 to AC-16, setup rights, pause and end notes) do to a
- * connection made before them.
+ * helper), V14 (AC-14 to AC-16, setup rights, pause and end notes) and V18 (T-20,
+ * AC-35, the last look for alerts) do to a connection made before them.
  */
 class HelperConnectionsMigrationTest {
     private val clock = MutableClock(Instant.parse("2026-12-15T08:00:00Z"))
@@ -87,4 +88,21 @@ class HelperConnectionsMigrationTest {
         val columns = SessionTestSupport.columnsOf("helper_end_notes")
         withClue("$columns") { columns.filter { "email" in it.lowercase() }.shouldBeEmpty() }
     }
+
+    /** From when they were connected would give an alert for every dose never marked since. */
+    @Test
+    fun `AC-35 for an existing connection the last look for alerts was when migration V18 ran`() {
+        storeConnectionAtV12()
+        val before = utcNow()
+
+        migrateTo("18")
+
+        val lookedAt =
+            SessionTestSupport.query("SELECT alerts_looked_at FROM helper_connections") { it.utc("alerts_looked_at") }
+        withClue("$lookedAt") { (lookedAt.single() in before..utcNow()) shouldBe true }
+        SessionTestSupport.count("helper_alerts") shouldBe 0
+    }
+
+    /** The database's own clock, which a migration has. */
+    private fun utcNow(): Instant = SessionTestSupport.query("SELECT UTC_TIMESTAMP(6) AS n") { it.utc("n") }.single()
 }

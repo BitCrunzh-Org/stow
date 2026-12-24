@@ -3,21 +3,14 @@ package app.stow.server.jobs
 import app.stow.api.PlanSettingsDto
 import app.stow.domain.OccurrenceStatus
 import app.stow.server.actions.PlanRuns
+import app.stow.server.actions.PlanWatch
 import app.stow.server.actions.nowIn
 import app.stow.server.store.AccountStore
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.TaskStore
-import com.github.kagkarlsson.scheduler.Scheduler
-import com.github.kagkarlsson.scheduler.SchedulerBuilder
 import com.github.kagkarlsson.scheduler.SchedulerClient
-import com.github.kagkarlsson.scheduler.SchedulerClient.ScheduleOptions
-import com.github.kagkarlsson.scheduler.SystemClock
-import com.github.kagkarlsson.scheduler.Waiter
-import com.github.kagkarlsson.scheduler.exceptions.TaskInstanceException
-import com.github.kagkarlsson.scheduler.jdbc.AutodetectJdbcCustomization
 import com.github.kagkarlsson.scheduler.task.CompletionHandler
-import com.github.kagkarlsson.scheduler.task.Task
 import com.github.kagkarlsson.scheduler.task.TaskInstanceId
 import com.github.kagkarlsson.scheduler.task.helper.CustomTask
 import com.github.kagkarlsson.scheduler.task.helper.Tasks
@@ -34,7 +27,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import javax.sql.DataSource
-import com.github.kagkarlsson.scheduler.Clock as SchedulerClock
 
 /**
  * Scheduled re-planning (AC-22; design §3; Tasks "When a task is re-planned";
@@ -50,23 +42,26 @@ import com.github.kagkarlsson.scheduler.Clock as SchedulerClock
  * exactly as after an action batch (AC-17: under the account row lock, at
  * [clock]'s "now") and then schedules the next run.
  *
- * Without [start] no scheduler thread runs; jobs are still written, and
- * [runDue] runs the due ones by hand.
+ * [watch] is told of each re-plan, so it also gives the helper's alerts (spec
+ * 005 AC-35).
+ *
+ * The server runs [task] with [startScheduler]. Without it no scheduler thread
+ * runs; jobs are still written, and [runDue] runs the due ones by hand.
  */
 class ReplanJobs(
     private val dataSource: DataSource,
     private val clock: Clock,
+    watch: PlanWatch = AlertJobs(dataSource, clock).alerts,
 ) {
     private val database = Database.connect(dataSource)
     private val accounts = AccountStore(database)
     private val tasks = TaskStore(database)
-    private val runs = PlanRuns(tasks)
-    private val schedulerClock = SchedulerClock { clock.instant() }
+    private val runs = PlanRuns(tasks, watch)
 
-    private val task: CustomTask<Void> =
+    internal val task: CustomTask<Void> =
         Tasks.custom(TASK_NAME, Void::class.java).execute { instance, _ ->
             val accountId = instance.id.toLong()
-            replan(accountId, clock.instant())
+            withPrivateFailure { replan(accountId, clock.instant()) }
             CompletionHandler { complete, operations ->
                 val next = nextRunAt(accountId)
                 if (next == null) operations.remove() else operations.reschedule(complete, next)
@@ -74,11 +69,7 @@ class ReplanJobs(
         }
 
     private val client: SchedulerClient by lazy {
-        SchedulerClient.Builder
-            .create(dataSource, task)
-            .jdbcCustomization(AutodetectJdbcCustomization(dataSource, true))
-            .clock(schedulerClock)
-            .build()
+        schedulerClient(dataSource, clock, task)
     }
 
     /** When the next re-plan of [accountId] is due, as kept in the database; null when none is scheduled. */
@@ -107,33 +98,8 @@ class ReplanJobs(
      * now, it is left alone: it schedules its next run itself when it ends.
      */
     fun schedule(accountId: Long) {
-        val next = nextRunAt(accountId)
-        val id = instanceId(accountId)
-        try {
-            if (next != null) {
-                client.schedule(task.instance(id.id), next, ScheduleOptions.WHEN_EXISTS_RESCHEDULE)
-            } else if (client.getScheduledExecution(id).isPresent) {
-                client.cancel(id)
-            }
-        } catch (ignored: TaskInstanceException) {
-            // Running now (it schedules itself when done) or just removed.
-        }
+        client.keep(task, accountId, nextRunAt(accountId))
     }
-
-    /**
-     * Starts a db-scheduler instance that polls the database every
-     * [pollingInterval]; the caller stops it. Which jobs are due is decided by
-     * the injected clock, but the wait between polls is real time, so a clock
-     * that does not move on its own (as in tests) cannot stop the polling.
-     */
-    fun start(pollingInterval: Duration): Scheduler =
-        object : SchedulerBuilder(dataSource, listOf<Task<*>>(task)) {
-            override fun buildWaiter(): Waiter = Waiter(pollingInterval, SystemClock())
-        }.pollingInterval(pollingInterval)
-            .clock(schedulerClock)
-            .alwaysPersistTimestampInUTC()
-            .build()
-            .also { it.start() }
 
     private fun replan(
         accountId: Long,

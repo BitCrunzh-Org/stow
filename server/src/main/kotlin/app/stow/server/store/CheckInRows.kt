@@ -71,14 +71,14 @@ internal object CheckInRows {
                     (CheckIns.checkDate eq date)
             }.empty()
 
-    /** Stores [checkIn] for [accountId] unless a check-in with its key is already stored. */
+    /** Stores [checkIn] for [accountId] unless a check-in with its key is already stored; then false. */
     fun putIfAbsent(
         accountId: Long,
         checkIn: CheckInDto,
         now: Instant,
-    ) {
+    ): Boolean {
         val taskId = checkIn.taskId ?: NO_TASK
-        if (has(accountId, checkIn.kind, checkIn.taskId, checkIn.date)) return
+        if (has(accountId, checkIn.kind, checkIn.taskId, checkIn.date)) return false
         val id =
             CheckIns.insert {
                 it[CheckIns.accountId] = accountId
@@ -89,6 +89,7 @@ internal object CheckInRows {
                 it[createdAt] = now
             } get CheckIns.id
         ChangeLogRows.record(accountId, EntityKind.SETTINGS, listOf("$ENTITY_PREFIX$id"), deleted = false, now)
+        return true
     }
 
     private fun toDto(row: ResultRow): CheckInDto =

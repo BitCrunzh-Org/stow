@@ -3,6 +3,7 @@ package app.stow.server.helper
 import app.stow.api.helper.PermissionsChanged
 import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
+import app.stow.server.actions.PlanWatch
 import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.db.HelperInvitationsTable
 import kotlinx.datetime.LocalDate
@@ -60,11 +61,12 @@ data class HelperConnection(
 /**
  * Connections between users and helpers (spec 005 AC-8, AC-9, AC-16). A user
  * has at most one helper and a helper at most one user; a waiting connection
- * counts for both.
+ * counts for both. [watch] is told of a new connection.
  */
 class HelperConnections(
     private val database: Database,
     private val clock: Clock,
+    private val watch: PlanWatch = PlanWatch.None,
 ) {
     /**
      * [helperId] answers the offer they got from [HelperInvitations.redeem]
@@ -174,11 +176,13 @@ class HelperConnections(
                 it[shownPermissions] = offer[HelperInvitationsTable.permissions]
                 it[waiting] = asked != null
                 it[createdAt] = now
+                it[alertsLookedAt] = now
             } get HelperConnectionsTable.id
         if (asked != null) {
             insertRequest(connectionId, asked, now)
         }
         HelperInvitationsTable.deleteWhere { id eq offer[HelperInvitationsTable.id] }
+        watch.changed(offer[HelperInvitationsTable.accountId], now)
         return checkNotNull(findConnection(HelperConnectionsTable.id eq connectionId))
     }
 
