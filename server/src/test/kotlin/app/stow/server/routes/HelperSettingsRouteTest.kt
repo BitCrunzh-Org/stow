@@ -59,6 +59,14 @@ import kotlin.test.Test
  * - Activity has one entry for each kind that changed, without title and day:
  *   CAPACITY_CHANGED, WAKING_HOURS_CHANGED, BUSY_TIME_CHANGED,
  *   PLAN_SETTINGS_CHANGED, VIEW_SETTINGS_CHANGED, REMINDER_SETTINGS_CHANGED.
+ *
+ * T-14, second part: `HelperPlan` gains `planSettings: PlanSettingsDto?`, only while CHANGE_CAPACITY or setup rights
+ * hold, and `HelperBusyDto` gains `mayChange`. Readings:
+ * - The settings are the whole body of `UpdatePlanSettings`, the user's time zone included, so the page sends back
+ *   what it was told and invents nothing. The zone sent is still ignored. A part left out would refuse the action.
+ * - Their busy time is the shared blocks only; the server puts the private ones back.
+ * - `mayChange` is false for every block without the right, and so tells nothing. With it, false means private. That
+ *   is what AC-33 says of such a block, and what a try to change it would show.
  */
 class HelperSettingsRouteTest : HelperServerTest() {
     private companion object {
@@ -232,6 +240,44 @@ class HelperSettingsRouteTest : HelperServerTest() {
             send(helper, stored.limits(energy = 5).copy(busy = olderPage)) shouldBe true
 
             settingsOf(user).inOrder() shouldBe stored.limits(energy = 5).copy(busy = private).inOrder()
+        }
+
+    @Test
+    fun `AC-14 AC-17 AC-33 the plan has the settings to change only while the helper may change them`() =
+        withServer {
+            val untitled = WALK.copy(title = null)
+            val user = signedIn(stored.copy(busy = stored.busy + untitled))
+            val helper = helperOf(user)
+            val may = Permission.CHANGE_CAPACITY
+            val without = listOf(SEE_ONLY, ALL - may).map { "00:00" to it }
+
+            (without + listOf("12:00" to SEE_ONLY, "00:00" to CAPACITY)).forEach { (setupUntil, permissions) ->
+                allow(permissions)
+                execute("UPDATE helper_connections SET setup_until = '2026-12-15 $setupUntil:00'")
+                val answer = helperPlan(helper)
+                val holds = may in permissions || setupUntil == "12:00"
+                withClue("$permissions with setup rights until $setupUntil") {
+                    val shared = stored.copy(busy = listOf(WORK, CHOIR, untitled))
+                    answer.planSettings shouldBe if (holds) shared else null
+                    answer.busy.map { it.title to it.mayChange } shouldContainExactly
+                        listOf("Arbejde" to holds, "Kor" to holds, null to false, null to holds)
+                }
+            }
+        }
+
+    @Test
+    fun `AC-33 the settings in the plan can be sent back as they are and with a change`() =
+        withServer {
+            val user = signedIn(stored)
+            val helper = helperOf(user, CAPACITY)
+            val told = checkNotNull(helperPlan(helper).planSettings)
+
+            listOf(told to stored, told.limits(energy = 5) to stored.limits(energy = 5)).forEach { (sent, expected) ->
+                val id = "told-${++calls}"
+                val answer = postAsHelper(helper, Action.UpdatePlanSettings(id, sent))
+                answer.results() shouldContainExactly listOf(applied(id))
+                settingsOf(user).inOrder() shouldBe expected.inOrder()
+            }
         }
 
     @Test

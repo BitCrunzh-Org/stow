@@ -49,13 +49,18 @@ private val MENU_WIDTH = 248.dp
 /** Keeps the page's panels from getting too wide to read across. */
 private val CONTENT_WIDTH = 1080.dp
 
-/** The areas as a menu beside the page with [content], or as tabs above it. */
+/**
+ * The areas as a menu beside the page with [content], or as tabs above it. The page starts at its top again when
+ * [pageKey] changes, and [bar] stays below it.
+ */
 @Composable
 internal fun AreaLayout(
     isWide: Boolean,
     chosen: HelperArea,
     onChoose: (HelperArea) -> Unit,
     userNickname: String?,
+    pageKey: Any?,
+    bar: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
     if (isWide) {
@@ -66,7 +71,10 @@ internal fun AreaLayout(
                     HelperArea.entries.forEach { AreaChoice(it, it == chosen, Modifier.fillMaxWidth(), onChoose) }
                 }
             }
-            AreaPage(chosen, Modifier.weight(1f).padding(24.dp), content)
+            Column(Modifier.weight(1f)) {
+                AreaPage(chosen to pageKey, Modifier.weight(1f, fill = false), Modifier.padding(24.dp), content)
+                bar()
+            }
         }
     } else {
         Row(
@@ -75,19 +83,24 @@ internal fun AreaLayout(
         ) {
             HelperArea.entries.forEach { AreaChoice(it, it == chosen, Modifier, onChoose) }
         }
-        AreaPage(chosen, Modifier.fillMaxWidth().padding(horizontal = 16.dp), content)
+        Column {
+            val inside = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            AreaPage(chosen to pageKey, Modifier.weight(1f, fill = false), inside, content)
+            bar()
+        }
     }
 }
 
-/** The page of the chosen area; each area starts at its top. */
+/** The page of the chosen area; each [page] starts at its top. [inside] is what scrolls. */
 @Composable
 private fun AreaPage(
-    chosen: HelperArea,
+    page: Any,
     modifier: Modifier,
+    inside: Modifier,
     content: @Composable () -> Unit,
 ) {
-    key(chosen) {
-        Column(Modifier.verticalScroll(rememberScrollState()).then(modifier)) {
+    key(page) {
+        Column(modifier.verticalScroll(rememberScrollState()).then(inside)) {
             Column(
                 Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp),

@@ -36,6 +36,7 @@ import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperPreviewResult
 import app.stow.client.helper.HelperSendResult
+import app.stow.client.helper.HelperSettingsChange
 import app.stow.client.helper.HelperTaskFilter
 import app.stow.client.helper.HelperTaskList
 import app.stow.client.helper.HelperTasksView
@@ -94,7 +95,8 @@ private class PlanChoices {
  * chosen list of tasks with its filter, and which task is open; everything shown of the plan comes from [state], so
  * it is gone when the plan is (AC-5). So is what the helper has typed in a task's form, which is sent with
  * [sendActions]; only a push has an id yet. [loadPushPreview] asks what a push would do. Done and Skip are held a while
- * before they are sent, but not when the page is [hidden].
+ * before they are sent, but not when the page is [hidden]. What is changed in the user's settings goes to
+ * [sendSettings].
  *
  * [now] is the user's local date and time, and [zone] that of the time older data is from.
  *
@@ -112,6 +114,7 @@ fun HelperFrame(
     onSignOut: () -> Unit,
     sendActions: suspend (List<Action>) -> HelperSendResult,
     loadPushPreview: suspend () -> HelperPreviewResult,
+    sendSettings: suspend (HelperSettingsChange) -> HelperSendResult,
     hidden: Flow<Unit> = emptyFlow(),
     invitationPage: (@Composable () -> Unit)? = null,
     overlay: (@Composable (isWide: Boolean) -> Unit)? = null,
@@ -127,7 +130,8 @@ fun HelperFrame(
             ?.let { open -> shown?.let { HelperTasksView.opened(it.plan, open.taskId, open.repeatDate, now) } }
     // Forgotten when it leaves the plan, so it does not open by itself if it comes back.
     LaunchedEffect(choices.openTask, details == null) { if (details == null) choices.openTask = null }
-    val doing = rememberDoing(shown, now, sendActions, loadPushPreview, hidden) { choices.openTask = null }
+    val doing =
+        rememberDoing(shown, now, sendActions, loadPushPreview, sendSettings, hidden) { choices.openTask = null }
     val onArea = { chosen: HelperArea ->
         area = chosen
         doing.marks.sendNow()
@@ -143,7 +147,12 @@ fun HelperFrame(
             // Under an open task the page is not there for screen readers, as it is not for the keyboard.
             Column(if (isCovered) Modifier.clearAndSetSemantics {} else Modifier) {
                 Header(helperNickname.takeIf { isWide }, signOutFailed) { doing.beforeSignOut(onSignOut) }
-                invitationPage?.invoke() ?: AreaLayout(isWide, area, onArea, shown?.connection?.nickname) {
+                val settingsBar: @Composable () -> Unit = {
+                    SettingsBar(doing.settings, shown.takeIf { area == HelperArea.PLAN }, isWide)
+                }
+                val nickname = shown?.connection?.nickname
+                val pageKey = doing.settings.pageKey
+                invitationPage?.invoke() ?: AreaLayout(isWide, area, onArea, nickname, pageKey, settingsBar) {
                     stateWords(state, now, zone)?.let { StateLine(it) }
                     notes()
                     when {
@@ -172,8 +181,19 @@ private fun PlanArea(
     val may = { action: HelperAction -> HelperActions.allows(action, shown.connection) }
     when (area) {
         HelperArea.PLAN -> {
-            PlanPage(shown, now, choices.day, { choices.day = it }, choices.openTask, { choices.openTask = it }) {
-                if (may(HelperAction.PUSH_REST_OF_TODAY)) PushControls(doing.pushing, now.date)
+            if (doing.settings.isOpen) {
+                SettingsOfUser(doing.settings, shown)
+            } else {
+                PlanPage(
+                    shown = shown,
+                    now = now,
+                    chosenDay = choices.day,
+                    onChooseDay = { choices.day = it },
+                    openTask = choices.openTask,
+                    onOpenTask = { choices.openTask = it },
+                    besideHeading = { if (shown.settingsToChange() != null) SettingsButton(doing.settings) },
+                    belowToday = { if (may(HelperAction.PUSH_REST_OF_TODAY)) PushControls(doing.pushing, now.date) },
+                )
             }
         }
 

@@ -218,7 +218,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 callable shouldContain ServedRoute("GET", PLAN)
                 callable shouldContain ServedRoute("POST", HELPER_ACTIONS)
                 callable shouldContain ServedRoute("GET", HELPER_PUSH_PREVIEW)
-                withClue("the plan does hold the shared task") { getPlan(helper).bodyAsText() shouldContain SHARED }
+                listOf(SHARED, """"planSettings":{""").forEach { getPlan(helper).bodyAsText() shouldContain it }
                 callable.sortedBy { it.toString() == LEAVE }.forEach { route ->
                     val shared = call(route, helper, "shared-id")
                     val private = call(route, helper, PRIVATE_ID)

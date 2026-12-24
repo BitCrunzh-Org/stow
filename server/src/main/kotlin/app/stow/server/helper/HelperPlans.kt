@@ -6,6 +6,7 @@ import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
 import app.stow.server.actions.PlanRuns
 import app.stow.server.store.MoveRows
+import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.TaskHelperRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
@@ -45,7 +46,7 @@ class HelperPlans(
                     tasks = tasks.allInTransaction(userId),
                     plan = runs.load(userId, now, save = false),
                     moves = MoveRows.all(userId),
-                    viewSettings = ViewSettingsRows.get(userId),
+                    settings = StoredSettings(PlanSettingsRows.get(userId), ViewSettingsRows.get(userId)),
                     addedByHelper = TaskHelperRows.addedBy(userId, helperId),
                 ),
                 permissions,

@@ -60,6 +60,14 @@ object HelperTags {
     const val PUSH_NOTE = "helper-push-note"
     const val PUSH_UNDO = "helper-push-undo"
 
+    const val SETTINGS_OPEN = "helper-settings-open"
+    const val SETTINGS = "helper-settings"
+    const val SETTINGS_BACK = "helper-settings-back"
+    const val SETTINGS_SAVE = "helper-settings-save"
+    const val SETTINGS_SAVED = "helper-settings-saved"
+    const val SETTINGS_GONE = "helper-settings-gone"
+    const val BUSY_LOCKED = "helper-busy-locked"
+
     const val INVITE_SIGN_IN = "helper-invite-sign-in"
     const val INVITE_CODE = "helper-invite-code"
     const val INVITE_SEND = "helper-invite-send"

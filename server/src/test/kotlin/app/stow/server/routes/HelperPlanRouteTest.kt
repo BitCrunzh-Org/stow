@@ -105,7 +105,9 @@ class HelperPlanRouteTest : HelperServerTest() {
 
             fun fieldsOf(list: String) = ((json.getValue(list) as JsonArray).first() as JsonObject).keys
             json.keys shouldBe
-                "today permissions tasks occurrences days busy waiting moves expired viewSettings".split(" ").toSet()
+                "today permissions tasks occurrences days busy waiting moves expired viewSettings planSettings"
+                    .split(" ")
+                    .toSet()
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
                     (0 until type.elementsCount).map(type::getElementName).toSet() - setOf("private", "subtasks")
@@ -114,7 +116,8 @@ class HelperPlanRouteTest : HelperServerTest() {
                 "taskId repeatDate date time status moved notMoved overrides".split(" ").toSet()
             fieldsOf("days") shouldBe
                 "date energy energyLimit privateEnergy tasks taskLimit privateTasks level".split(" ").toSet()
-            fieldsOf("busy") shouldBe "days start end energy restAfterMinutes pauses title".split(" ").toSet()
+            fieldsOf("busy") shouldBe
+                "days start end energy restAfterMinutes pauses title mayChange".split(" ").toSet()
             fieldsOf("waiting") shouldBe "taskId repeatDate waitingSince overrides".split(" ").toSet()
             fieldsOf("expired") shouldBe "taskId repeatDate date reason overrides".split(" ").toSet()
             fieldsOf("moves") shouldBe "id taskId fromDate fromTime to reason actor madeAt".split(" ").toSet()

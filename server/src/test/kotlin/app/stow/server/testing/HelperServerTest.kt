@@ -57,7 +57,8 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *         val moves: List<HelperMoveDto>?,           // null without SEE_HISTORY; oldest first
  *         val expired: List<HelperExpiredDto>,       // T-13; as on the phone: Expired and Cancelled, 30 days back
  *         val viewSettings: ViewSettingsDto,
- *     )
+ *         val planSettings: PlanSettingsDto? = null, // T-14; null without CHANGE_CAPACITY in force and before
+ *     )                                              // plan settings; its busy time is the shared blocks only
  *     // HelperTaskDto: every field of TaskDto but `private` and `subtasks` (subtasks come with T-29)
  *     data class HelperOccurrenceDto(
  *         val taskId: String, val repeatDate: LocalDate, val date: LocalDate, val time: LocalTime?,
@@ -69,7 +70,8 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *         val tasks: Int, val taskLimit: Int, val privateTasks: Int, val level: DayLevelDto,
  *     )
  *     enum class DayLevelDto { ROOM_LEFT, FULL, OVER }
- *     // HelperBusyDto: every field of BusyBlockDto but `private`; title null for a private block
+ *     // HelperBusyDto: every field of BusyBlockDto but `private`; title null for a private block. T-14 adds
+ *     // `mayChange: Boolean = false`: the helper holds CHANGE_CAPACITY now and the block is not private
  *     data class HelperWaitingDto(
  *         val taskId: String, val repeatDate: LocalDate, val waitingSince: LocalDateTime?,
  *         val overrides: OccurrenceOverridesDto?,

@@ -13,16 +13,20 @@ import app.stow.api.Action
 import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperPreviewResult
 import app.stow.client.helper.HelperSendResult
+import app.stow.client.helper.HelperSettingsChange
 import app.stow.domain.Now
+import app.stow.ui.resources.Res
+import app.stow.ui.resources.today_push
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 
-/** Something that was not done, to say on the page as its sheet is closed; without a [title] it was a push. */
+/** Something that was not done, to say on the page as its sheet is closed: about the task [title], or else [about]. */
 internal data class PageProblem(
     val title: String?,
     val words: StringResource,
+    val about: StringResource = Res.string.today_push,
 )
 
 /** The [PageProblem]s until the helper has said OK. */
@@ -63,10 +67,15 @@ internal class HelperDoing(
                 marks.finish()
                 page.pushPreview()
             },
+            sendSettings = {
+                marks.finish()
+                page.sendSettings(it)
+            },
         )
     val changes = HelperTaskChanges(afterMarks, scope, onDone)
     val moving = HelperMoving(afterMarks, scope, problems)
     val pushing = HelperPushing(afterMarks, scope, problems)
+    val settings = HelperSettings(afterMarks, scope, problems)
 
     /** The button to give the focus, once. */
     fun takeReturnsTo(): TaskButton? {
@@ -87,6 +96,7 @@ internal class HelperDoing(
         changes.close()
         moving.close()
         pushing.close()
+        settings.close()
     }
 }
 
@@ -97,6 +107,7 @@ internal fun rememberDoing(
     now: Now,
     sendActions: suspend (List<Action>) -> HelperSendResult,
     loadPushPreview: suspend () -> HelperPreviewResult,
+    sendSettings: suspend (HelperSettingsChange) -> HelperSendResult,
     hidden: Flow<Unit>,
     onDone: () -> Unit,
 ): HelperDoing {
@@ -104,12 +115,23 @@ internal fun rememberDoing(
     val latestNow by rememberUpdatedState(now)
     val latestSend by rememberUpdatedState(sendActions)
     val latestPreview by rememberUpdatedState(loadPushPreview)
+    val latestSendSettings by rememberUpdatedState(sendSettings)
     val scope = rememberCoroutineScope()
     val doing =
         remember {
-            HelperDoing(PageNow({ latestShown }, { latestNow }, { latestSend(it) }, { latestPreview() }), scope, onDone)
+            val page =
+                PageNow(
+                    shown = { latestShown },
+                    now = { latestNow },
+                    send = { latestSend(it) },
+                    pushPreview = { latestPreview() },
+                    sendSettings = { latestSendSettings(it) },
+                )
+            HelperDoing(page, scope, onDone)
         }
     LaunchedEffect(shown == null) { if (shown == null) doing.close() }
+    val mayChangeSettings = shown?.settingsToChange() != null
+    LaunchedEffect(mayChangeSettings) { if (!mayChangeSettings) doing.settings.forget() }
     // What a push would do today says nothing of tomorrow.
     LaunchedEffect(now.date) { doing.pushing.close() }
     LaunchedEffect(hidden) { hidden.collect { doing.marks.sendNow() } }

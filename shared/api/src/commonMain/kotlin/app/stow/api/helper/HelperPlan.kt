@@ -5,6 +5,7 @@ import app.stow.api.CancelNearNextRepeatDto
 import app.stow.api.MoveTargetDto
 import app.stow.api.OccurrenceOverridesDto
 import app.stow.api.PauseDto
+import app.stow.api.PlanSettingsDto
 import app.stow.api.RepeatRuleDto
 import app.stow.api.ViewSettingsDto
 import app.stow.domain.IfNotDone
@@ -24,8 +25,8 @@ import kotlin.time.Instant
 
 /**
  * The answer to `GET /api/helper/plan`: everything a helper gets of the plan
- * (spec 005 AC-17 to AC-20). It has its own types and none has a `private`
- * field, so a private task has nowhere to go. A new field here must be asked
+ * (spec 005 AC-17 to AC-20). It has its own types for the plan and none has a
+ * `private` field, so a private task has nowhere to go. A new field here must be asked
  * about first: can it hold anything of a private task?
  *
  * Every list has a fixed order, so the same plan gives the same answer. It
@@ -51,6 +52,11 @@ data class HelperPlan(
     /** The shared tasks that expired or were cancelled, with a date up to 30 days back; needs no permission. */
     val expired: List<HelperExpiredDto>,
     val viewSettings: ViewSettingsDto,
+    /**
+     * The settings the helper may change, as `UpdatePlanSettings` takes them (AC-33). Null without
+     * [Permission.CHANGE_CAPACITY] now, and before the user has any. Their busy time is the shared blocks only.
+     */
+    val planSettings: PlanSettingsDto? = null,
 )
 
 /** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */
@@ -125,6 +131,8 @@ data class HelperBusyDto(
     val restAfterMinutes: Int,
     val pauses: List<PauseDto>,
     val title: String?,
+    /** The helper may change busy time now, and this block is not private (AC-33). */
+    val mayChange: Boolean = false,
 )
 
 /** An occurrence of a shared task that waits for room in the plan. */
