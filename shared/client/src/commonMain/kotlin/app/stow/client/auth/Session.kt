@@ -77,7 +77,15 @@ class SessionManager(
     private val mutableState = MutableStateFlow(SessionState.SIGNED_OUT)
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
-    private val guard = TokenGuard(tokens, mutableState)
+    private val mutableSessionNumber = MutableStateFlow(0L)
+
+    /**
+     * Another number each time a session starts or ends. [state] stays [SessionState.SIGNED_IN] when another account
+     * signs in over the last one; whoever holds an account's data in memory drops it when this changes (AC-9).
+     */
+    val sessionNumber: StateFlow<Long> = mutableSessionNumber.asStateFlow()
+
+    private val guard = TokenGuard(tokens, mutableState, mutableSessionNumber)
 
     init {
         api.onUnauthorized(guard::signOutIfStored)
@@ -165,12 +173,14 @@ class SessionManager(
 private class TokenGuard(
     private val tokens: TokenStore,
     private val state: MutableStateFlow<SessionState>,
+    private val sessionNumber: MutableStateFlow<Long>,
 ) {
     private val lock = Mutex()
 
     suspend fun signIn(token: String) =
         lock.withLock {
             tokens.set(token)
+            sessionNumber.value++
             state.value = SessionState.SIGNED_IN
         }
 
@@ -187,6 +197,7 @@ private class TokenGuard(
 
     private suspend fun clear() {
         tokens.clear()
+        sessionNumber.value++
         state.value = SessionState.SIGNED_OUT
     }
 }

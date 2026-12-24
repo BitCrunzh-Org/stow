@@ -12,7 +12,13 @@ import app.stow.api.PushPreviewResponse
 import app.stow.api.Routes
 import app.stow.api.SessionRequest
 import app.stow.api.SessionResponse
+import app.stow.api.helper.HelpersResponse
+import app.stow.api.helper.InvitationResponse
+import app.stow.api.helper.InviteHelperRequest
+import app.stow.api.helper.PermissionsRequest
+import app.stow.api.helper.SettleRequest
 import app.stow.client.auth.TokenStore
+import app.stow.domain.helper.Permission
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
@@ -108,6 +114,43 @@ class StowApi(
             Routes.TASK_MOVES.replace("{id}", taskId.encodeURLPathPart()),
             read = parse(MovesResponse.serializer()),
         )
+
+    /** `GET /api/helpers` (slice 005 AC-6, AC-8): the user's open invitation and their helper. */
+    suspend fun helpers(): ApiResult<HelpersResponse> {
+        val read = parse(HelpersResponse.serializer())
+        return call(HttpMethod.Get, Routes.HELPERS, read = read)
+    }
+
+    /** `POST /api/helpers/invitation` (slice 005 AC-6): offers [permissions], in place of any open invitation. */
+    suspend fun inviteHelper(permissions: Set<Permission>): ApiResult<InvitationResponse> =
+        call(HttpMethod.Post, Routes.HELPERS_INVITATION, read = parse(InvitationResponse.serializer())) {
+            jsonBody(InviteHelperRequest(permissions.sorted()))
+        }
+
+    /** `DELETE /api/helpers/invitation` (slice 005 AC-6); also Ok when there is none. */
+    suspend fun cancelInvitation(): ApiResult<Unit> = call(HttpMethod.Delete, Routes.HELPERS_INVITATION, read = noBody)
+
+    /** `PATCH /api/helpers/connection` (slice 005 AC-11): [permissions] are all the helper has from now on. */
+    suspend fun changeHelper(permissions: Set<Permission>): ApiResult<HelpersResponse> =
+        call(HttpMethod.Patch, Routes.HELPERS_CONNECTION, read = parse(HelpersResponse.serializer())) {
+            jsonBody(PermissionsRequest(permissions.sorted()))
+        }
+
+    /**
+     * `POST /api/helpers/requests/{id}` (slice 005 AC-8, AC-11): approves the helper's request [id], so that they
+     * have [permissions], or declines it with null.
+     */
+    suspend fun settleRequest(
+        id: Long,
+        permissions: Set<Permission>?,
+    ): ApiResult<HelpersResponse> =
+        call(
+            HttpMethod.Post,
+            Routes.HELPERS_REQUEST.replace("{id}", id.toString()),
+            read = parse(HelpersResponse.serializer()),
+        ) {
+            jsonBody(SettleRequest(approve = permissions != null, permissions = permissions?.sorted()))
+        }
 
     private suspend fun <T> call(
         method: HttpMethod,
