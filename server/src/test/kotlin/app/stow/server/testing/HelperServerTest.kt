@@ -1,10 +1,12 @@
 package app.stow.server.testing
 
 import app.stow.api.Action
+import app.stow.api.ReminderSettingsDto
 import app.stow.api.StowJson
 import app.stow.api.helper.HelperActivityDto
 import app.stow.api.helper.HelperActivityResponse
 import app.stow.api.helper.HelperPlan
+import app.stow.domain.FollowUpLevel
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.helper.Permission
 import app.stow.domain.helper.PermissionPreset
@@ -17,7 +19,9 @@ import app.stow.server.helper.RedeemInvitationResult
 import app.stow.server.testing.ActionTestSupport.accountIdOf
 import app.stow.server.testing.ActionTestSupport.batchOf
 import app.stow.server.testing.HelperWebTestSupport.send
+import app.stow.server.testing.PlanTestSupport.D
 import app.stow.server.testing.SessionTestSupport.signIn
+import app.stow.server.testing.SubtaskTestSupport.shouldApply
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -69,6 +73,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *         val toTell: List<Long> = emptyList(),      // T-23; see HelperToTellRouteTest
  *         val askFirst: Boolean = false,             // T-16; this and the next: see HelperProposalsServerTest
  *         val proposals: List<HelperProposalDto> = emptyList(),
+ *         val slidingQuestions: List<HelperSlidingQuestionDto> = emptyList(), // T-24; see HelperSlidingAnswerRouteTest
  *     )
  *     // HelperTaskDto: every field of TaskDto but `private` and `subtasks` (subtasks come with T-29)
  *     data class HelperOccurrenceDto(
@@ -167,6 +172,29 @@ abstract class HelperServerTest : PlanServerTest() {
             "UPDATE occurrences SET status = 'WAITING', waiting_since = '2026-12-14 22:00:00' " +
                 "WHERE task_id = '$taskId'",
         )
+
+    /** Sets the follow-up level of [user] to None, with an open question on [D] about each of the one-off [taskIds]. */
+    protected suspend fun ApplicationTestBuilder.askAboutSliding(
+        user: User,
+        vararg taskIds: String,
+    ) {
+        val none = ReminderSettingsDto(followUp = FollowUpLevel.NONE)
+        shouldApply(user.token, Action.UpdateReminderSettings("setup-level-none", none))
+        taskIds.forEach { signalSliding(user, it, D) }
+    }
+
+    /** Stores that [taskId] of [user] has moved three times, with the planner's signal of it on [date]. */
+    protected fun signalSliding(
+        user: User,
+        taskId: String,
+        date: LocalDate,
+    ) {
+        execute("UPDATE occurrences SET move_count = 3 WHERE task_id = '$taskId'")
+        execute(
+            "INSERT INTO signals (account_id, task_id, kind, signal_date, created_at) " +
+                "VALUES (${user.id}, '$taskId', 'KEEPS_SLIDING', '$date', '2026-12-15 08:00:00')",
+        )
+    }
 
     /** Takes [taskId] out of the plan on [date]: [status] is EXPIRED or CANCELLED. */
     protected fun putOnExpiredList(

@@ -38,7 +38,8 @@ class HelperPreviewRouteTest : HelperTransparencyServerTest() {
         val ALL = Permission.entries.toSet()
 
         /** Lists the plan must have something in, so that the comparison is about all of it. */
-        val TOLD = listOf("tasks", "occurrences", "busy", "moves", "alerts", "sliding", "toTell", "proposals")
+        val TOLD =
+            "tasks occurrences busy moves alerts sliding toTell proposals slidingQuestions".split(" ")
     }
 
     /** At 10:00 on D: a late medicine, a move and a waiting proposal by Bo, and private content beside them. */
@@ -54,6 +55,7 @@ class HelperPreviewRouteTest : HelperTransparencyServerTest() {
         postAsHelper(bo.token, Action.MoveByHand("move", "s", D, day(1), null)).results() shouldContainExactly
             listOf(applied("move"))
         execute("UPDATE occurrences SET move_count = 3")
+        askAboutSliding(alma, "s")
         return alma to bo
     }
 

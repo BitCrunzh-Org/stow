@@ -222,6 +222,22 @@ class CheckInDtoTest {
         assertEquals("c-9", action.clientActionId)
     }
 
+    /** Slice 005 T-24. The formats above are also those without a smaller task. */
+    @Test
+    fun `AC-39 a smaller task is sent with its answer as only a title and an energy`() {
+        val smaller = SmallerTaskDto("Halvdelen", 1)
+        val action: Action =
+            Action.AnswerCheckIn("c-4", CheckInKind.KEEPS_SLIDING, "t", TUESDAY, CheckInAnswer.SMALLER, smaller)
+
+        val expected =
+            StowJson.parseToJsonElement(
+                """{"type":"answer_check_in","clientActionId":"c-4","kind":"KEEPS_SLIDING","taskId":"t",""" +
+                    """"date":"2026-12-15","answer":"SMALLER","smaller":{"title":"Halvdelen","energy":1}}""",
+            )
+        assertEquals(expected, jsonObjectOf(Action.serializer(), action))
+        assertEquals(action, roundTrip(Action.serializer(), action))
+    }
+
     // ---------------------------------------------------------------- change feed
 
     @Test

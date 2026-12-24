@@ -55,7 +55,7 @@ import kotlin.test.Test
  *   together, in one transaction.
  * - `204` without a body. `400 invalid_request` when the body is not as above or names nothing.
  *   `403 not_allowed`, and nothing is marked, unless the helper may see all of it now: SEE_PLAN always, GET_ALERTS
- *   for alerts, SEE_HISTORY for the other two.
+ *   for alerts, SEE_HISTORY for the other two. For sliding ones ANSWER_SLIDING will do as well (T-24).
  * - `HelperPlan.alerts` has no Handled ones. `HelperWaitingDto` gets `val handled: Boolean = false`, last: the task
  *   stays in `waiting`, as the Tasks area shows that list too (AC-27).
  * - Migration V19: `helper_alerts.handled_at`, and the table `helper_handled` for the waiting and sliding ones. Its
