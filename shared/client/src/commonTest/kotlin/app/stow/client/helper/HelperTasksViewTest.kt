@@ -5,6 +5,7 @@ import app.stow.api.helper.HelperExpiredDto
 import app.stow.api.helper.HelperMoveReasonDto
 import app.stow.api.helper.HelperMoveReasonKind
 import app.stow.api.helper.HelperPlan
+import app.stow.api.helper.HelperProposalDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.api.helper.HelperWaitingDto
 import app.stow.client.helper.HelperPlanFixtures.TODAY
@@ -25,6 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /**
  * Slice 005 T-13, first part (AC-27, AC-20): the lists of the Tasks area, worked out from [HelperPlan] alone.
@@ -46,6 +48,10 @@ import kotlin.test.assertTrue
  * - A single task that waits is in the list with `waits`. Without the permission nothing tells it from one that is
  *   over, so it is left out: showing it without a day would say that it waits (AC-20).
  * - The expired list needs no permission: *Helpers* names statistics, move history and the waiting list only.
+ *
+ * T-16 (AC-13): `HelperTaskLists` gains `proposals: List<HelperProposalDto>`, the tasks that wait for the user's
+ * approval, in the plan's order, which is oldest first. They are in no other list. The filter holds for them as it
+ * does in every list, and they need no permission: the helper wrote them.
  */
 class HelperTasksViewTest {
     private val now = Now(TODAY, LocalTime(12, 0))
@@ -179,5 +185,25 @@ class HelperTasksViewTest {
         assertEquals(setOf("single match", "waits match"), ids(lists.single).toSet())
         assertEquals(listOf("waits match"), lists.waiting?.map { it.task.id })
         assertEquals(listOf("gone match"), lists.expired.map { it.task.id })
+    }
+
+    @Test
+    fun `AC-13 tasks that wait for approval are oldest first in a list of their own that the filter holds for`() {
+        val asked =
+            listOf(
+                task("z").copy(date = later, type = TaskType.APPOINTMENT),
+                task("b").copy(type = TaskType.HOUSEHOLD),
+                task("a").copy(date = TOMORROW, type = TaskType.APPOINTMENT),
+            )
+        val madeAt = Instant.parse("2026-12-14T09:00:00Z")
+        val proposals = asked.mapIndexed { index, wanted -> HelperProposalDto(index + 1L, madeAt, wanted) }
+        val without = plan(listOf(task("planned"))).copy(waiting = null, moves = null)
+        val plan = without.copy(askFirst = true, proposals = proposals)
+
+        assertEquals(without.lists().copy(proposals = proposals), plan.lists())
+        assertEquals(emptyList(), without.lists().proposals)
+
+        val appointments = plan.lists(HelperTaskFilter(types = setOf(TaskType.APPOINTMENT)))
+        assertEquals(listOf("z", "a"), appointments.proposals.map { it.task.id })
     }
 }

@@ -38,10 +38,18 @@ import kotlin.test.assertTrue
  * - T-14: an action that has a `clientActionId` keeps it, so that a push can be undone by the id it was sent with.
  *   Its caller gives a new one for each push, and the same again only after `NoAnswer`.
  * - The same actions sent while they are on their way, as by a double tap, are one request with one answer.
+ * - T-16: `HelperSendResult` gains `data object Proposed`: the server has taken it all, and a task that was added
+ *   waits for the user to approve it (AC-13). Only the server's answer says so, never `askFirst` of the plan held.
+ *   Of several actions a refusal is told first, then `Proposed`, then `Done`. Its ids are used up, as after `Done`.
  */
 class HelperActionSenderTest {
     private val done = Action.MarkDone("", "a", TODAY)
     private val move = Action.MoveByHand("", "a", TODAY, TOMORROW, null)
+
+    private fun add(id: String) =
+        HelperPlanFixtures.plan(listOf(HelperPlanFixtures.task(id))).forTaskForm().run {
+            Action.AddTask("", tasks.single())
+        }
 
     private fun edit(title: String) = Action.EditOccurrence("", "a", TODAY, title = title)
 
@@ -131,6 +139,37 @@ class HelperActionSenderTest {
             val before = requests.size
             assertEquals(HelperSendResult.NoAccess, sender.send(listOf(done)))
             assertEquals(before, requests.size)
+        }
+
+    @Test
+    fun `AC-13 AC-29 a task that waits for approval is told as that and tried again it waits once`() =
+        page {
+            server.asksFirst = true
+            server.loseAnswer = true
+            assertEquals(HelperSendResult.NoAnswer, sender.send(listOf(add("new"))))
+
+            assertEquals(HelperSendResult.Proposed, sender.send(listOf(add("new"))))
+            test.runCurrent()
+
+            val shown = assertIs<HelperPlanState.Shown>(plan.state.value).plan
+            assertEquals(listOf("new"), shown.proposals.map { it.task.id })
+            assertEquals(emptyList(), server.appliedActions)
+        }
+
+    @Test
+    fun `AC-13 the answer decides and only what is added waits`() =
+        page {
+            base.plan = HelperPlanFixtures.plan().copy(askFirst = true)
+            plan.reload()
+            test.runCurrent()
+            assertEquals(HelperSendResult.Done, sender.send(listOf(add("switched off meanwhile"))))
+
+            server.asksFirst = true
+            assertEquals(HelperSendResult.Done, sender.send(listOf(edit("New"), move)))
+            assertEquals(HelperSendResult.Proposed, sender.send(listOf(add("first"), done)))
+            server.refuseAction = { if (it is Action.MoveByHand) RejectReason.NOT_ALLOWED else null }
+            val refused = HelperSendResult.Refused(RejectReason.NOT_ALLOWED)
+            assertEquals(refused, sender.send(listOf(add("second"), move)))
         }
 
     @Test

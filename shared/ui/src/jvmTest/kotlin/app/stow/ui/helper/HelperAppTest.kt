@@ -16,9 +16,12 @@ import app.stow.api.ActionsRequest
 import app.stow.api.ActionsResponse
 import app.stow.api.Routes
 import app.stow.api.StowJson
+import app.stow.api.TaskDto
 import app.stow.api.helper.AlertSettingsDto
 import app.stow.api.helper.HandledRequest
 import app.stow.api.helper.HelperAlertDto
+import app.stow.api.helper.HelperPlan
+import app.stow.api.helper.HelperProposalDto
 import app.stow.api.helper.HelperPushPreview
 import app.stow.api.helper.HelperTaskDto
 import app.stow.client.helper.HelperActionSender
@@ -36,6 +39,7 @@ import app.stow.domain.helper.Permission
 import app.stow.ui.OpenedLinks
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_alerts_quiet_end
+import app.stow.ui.resources.helper_proposed
 import app.stow.ui.resources.helper_status_not_marked
 import app.stow.ui.resources.helper_status_planned
 import app.stow.ui.resources.settings_sign_out
@@ -122,20 +126,36 @@ class HelperAppTest {
     private val batches = CopyOnWriteArrayList<List<Action>>()
     private val actionGate = CompletableDeferred<Unit>()
 
+    /** The user has "Ask me first" on: an added task waits in the next plan's proposals instead (AC-13). */
+    @Volatile
+    private var asksFirst = false
+
     private suspend fun act(actions: List<Action>) {
         batches += actions
-        val added = actions.filterIsInstance<Action.AddTask>().map { it.task }
+        val after = planWith(actions.filterIsInstance<Action.AddTask>().map { it.task })
+        answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(after)
+        val results =
+            actions.map {
+                val waits = asksFirst && it is Action.AddTask
+                if (waits) ActionResult.Proposed(it.clientActionId) else ActionResult.Applied(it.clientActionId)
+            }
+        answers[Routes.HELPER_ACTIONS] = HttpStatusCode.OK to StowJson.encodeToString(ActionsResponse(results))
+        actionGate.await()
+    }
+
+    private fun planWith(added: List<TaskDto>): HelperPlan {
+        val tasks = added.map { HelperScreenFixtures.tidy.copy(id = it.id, title = it.title) }
         val before = HelperScreenFixtures.plan
         val planned = before.occurrences.single { it.taskId == HelperScreenFixtures.tidy.id }
-        val after =
+        return if (asksFirst) {
+            val proposals = tasks.mapIndexed { index, task -> HelperProposalDto(index + 1L, time, task) }
+            before.copy(askFirst = true, proposals = proposals)
+        } else {
             before.copy(
-                tasks = before.tasks + added.map { HelperScreenFixtures.tidy.copy(id = it.id, title = it.title) },
-                occurrences = before.occurrences + added.map { planned.copy(taskId = it.id) },
+                tasks = before.tasks + tasks,
+                occurrences = before.occurrences + tasks.map { planned.copy(taskId = it.id) },
             )
-        answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(after)
-        val results = ActionsResponse(actions.map { ActionResult.Applied(it.clientActionId) })
-        answers[Routes.HELPER_ACTIONS] = HttpStatusCode.OK to StowJson.encodeToString(results)
-        actionGate.await()
+        }
     }
 
     private val handled = CopyOnWriteArrayList<HandledRequest>()
@@ -369,6 +389,35 @@ class HelperAppTest {
             await(HelperTags.listed(added.task.id))
             assertFalse(isShown(TaskFormTags.SAVE))
             assertEquals(1, batches.size)
+        }
+
+    /** The page opened before the user switched "Ask me first" on, so only the server's answer says that it waits. */
+    @Test
+    fun `AC-13 AC-21 an added task is told as sent for approval and is an ordinary one when the user approves`() =
+        runComposeUiTest {
+            answerPlan()
+            asksFirst = true
+            actionGate.complete(Unit)
+            open()
+            await(HelperTags.USER)
+            choose(HelperTags.area(HelperArea.TASKS))
+            choose(HelperTags.TASK_ADD)
+            onNodeWithTag(TaskFormTags.TITLE).performTextInput("Køb frimærker")
+            choose(TaskFormTags.SAVE)
+
+            await(HelperTags.PROPOSED)
+            assertEquals(words(Res.string.helper_proposed, "Sara"), says(HelperTags.PROPOSED).trim())
+            await(HelperTags.proposal(1))
+            assertTrue("Køb frimærker" in says(HelperTags.proposal(1)))
+            val task = assertIs<Action.AddTask>(batches.single().single()).task
+            assertFalse(isShown(HelperTags.listed(task.id)), "it is not in the plan yet")
+
+            asksFirst = false
+            answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(planWith(listOf(task)))
+            holder.reload()
+
+            await(HelperTags.listed(task.id))
+            assertFalse(isShown(HelperTags.PROPOSALS))
         }
 
     /** The clock stands still, so only the asking after the answer can take the row away. */

@@ -14,6 +14,7 @@ import app.stow.api.helper.ConnectionState
 import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.HandledRequest
 import app.stow.api.helper.HandledTaskDto
+import app.stow.api.helper.HelperProposalDto
 import app.stow.api.helper.HelperPushPreview
 import app.stow.api.helper.OfferResponse
 import app.stow.api.helper.OpenInvitationRequest
@@ -38,6 +39,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.io.IOException
 import kotlin.time.Duration
+import kotlin.time.Instant
 
 /** The token in Sara's invitation link, and the code she gives beside it. */
 const val INVITATION_TOKEN = "InViTaTiOnToKeN0123456789-_AbCdEfGhIjKlMnOp"
@@ -63,6 +65,9 @@ class ConnectingServer(
     /** Why an action is refused, if it is. As on the real server, the result is kept under the action's id. */
     var refuseAction: (Action) -> RejectReason? = { null }
     val appliedActions = mutableListOf<Action>()
+
+    /** The user has "Ask me first" on: what is added waits in the plan's proposals and is not applied. */
+    var asksFirst = false
     private val actionResults = mutableMapOf<String, ActionResult>()
 
     /** What a push would do; null when the helper may not push. */
@@ -153,11 +158,22 @@ class ConnectingServer(
                 val id = action.clientActionId
                 actionResults.getOrPut(id) {
                     val reason = refuseAction(action)
-                    if (reason == null) appliedActions += action
-                    reason?.let { ActionResult.Rejected(id, it) } ?: ActionResult.Applied(id)
+                    when {
+                        reason != null -> ActionResult.Rejected(id, reason)
+                        asksFirst && action is Action.AddTask -> propose(action)
+                        else -> ActionResult.Applied(id).also { appliedActions += action }
+                    }
                 }
             }
         return HttpStatusCode.OK to StowJson.encodeToString(ActionsResponse(results))
+    }
+
+    private fun propose(add: Action.AddTask): ActionResult {
+        val task = HelperPlanFixtures.task(add.task.id).copy(title = add.task.title, addedByHelper = true)
+        val waiting = base.plan.proposals
+        val madeAt = Instant.parse("2026-12-14T09:00:00Z")
+        base.plan = base.plan.copy(proposals = waiting + HelperProposalDto(waiting.size + 1L, madeAt, task))
+        return ActionResult.Proposed(add.clientActionId)
     }
 
     private fun handle(request: HandledRequest): Pair<HttpStatusCode, String> {
