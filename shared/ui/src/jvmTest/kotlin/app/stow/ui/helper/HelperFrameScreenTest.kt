@@ -146,7 +146,7 @@ class HelperFrameScreenTest {
             HelperArea.entries.forEach { area ->
                 choose(HelperTags.area(area))
                 val lines = onAllNodesWithTag(HelperTags.COMING).fetchSemanticsNodes().map { it.says().trim() }
-                val isBuilt = area in setOf(HelperArea.PLAN, HelperArea.TASKS, HelperArea.CONNECTION)
+                val isBuilt = area !in setOf(HelperArea.ATTENTION, HelperArea.USER_VIEW)
                 val expected = if (isBuilt) emptyList() else listOf(words(Res.string.helper_coming))
                 assertEquals(expected, lines, "$area")
             }
