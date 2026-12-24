@@ -77,6 +77,8 @@ data class HelperPlan(
      * [Permission.SEE_HISTORY] now.
      */
     val sliding: List<HelperSlidingDto>? = null,
+    /** The helper's own alert settings (AC-37); null without [Permission.GET_ALERTS] now. */
+    val alertSettings: AlertSettingsDto? = null,
 )
 
 /** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */

@@ -1,19 +1,12 @@
 package app.stow.server.routes
 
-import app.stow.api.ResultResponse
 import app.stow.api.helper.HandledRequest
-import app.stow.server.helper.HandledResult
 import app.stow.server.helper.HelperHandled
 import app.stow.server.helper.helperConnection
-import io.ktor.http.HttpStatusCode
-import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-private val notAllowed = ResultResponse(ResultResponse.NOT_ALLOWED)
-private val notConnected = ResultResponse(ResultResponse.NOT_CONNECTED)
 
 /**
  * `POST /api/helper/handled` with a [HandledRequest] (spec 005 AC-23, AC-36):
@@ -33,10 +26,6 @@ fun Route.helperHandledRoute(handled: HelperHandled) {
             return@post
         }
         val connection = call.helperConnection
-        when (withContext(Dispatchers.IO) { handled.mark(connection, request) }) {
-            HandledResult.DONE -> call.respond(HttpStatusCode.NoContent)
-            HandledResult.NOT_ALLOWED -> call.respond(HttpStatusCode.Forbidden, notAllowed)
-            HandledResult.NOT_CONNECTED -> call.respond(HttpStatusCode.Forbidden, notConnected)
-        }
+        call.respondOwn(withContext(Dispatchers.IO) { handled.mark(connection, request) })
     }
 }

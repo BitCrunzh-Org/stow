@@ -37,6 +37,9 @@ object Routes {
     /** What the helper marks Handled in Attention. */
     const val HELPER_HANDLED = "/api/helper/handled"
 
+    /** How the helper wants their alerts. */
+    const val HELPER_ALERT_SETTINGS = "/api/helper/alert-settings"
+
     /** The user's own side of the connection: their invitation, their helper and what the helper asks for. */
     const val HELPERS = "/api/helpers"
     const val HELPERS_INVITATION = "/api/helpers/invitation"

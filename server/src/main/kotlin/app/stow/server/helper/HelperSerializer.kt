@@ -25,9 +25,11 @@ import app.stow.api.helper.HelperPushTaskDto
 import app.stow.api.helper.HelperSlidingDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.api.helper.HelperWaitingDto
+import app.stow.api.helper.toDto
 import app.stow.domain.BusyBlock
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.forHelper
+import app.stow.domain.helper.AlertSettings
 import app.stow.domain.helper.Permission
 import app.stow.planner.CompletionStats
 import app.stow.planner.LoadLevel
@@ -62,6 +64,8 @@ internal class StoredOfHelper(
     val alerts: List<HelperAlertDto>,
     /** The waiting and sliding tasks they have marked. */
     val handled: Set<Handled>,
+    /** How they want their alerts; null when the connection has just ended. */
+    val alertSettings: AlertSettings?,
 )
 
 internal class StoredSettings(
@@ -127,6 +131,10 @@ internal object HelperSerializer {
                     .filter { it.taskId in sharedIds }
                     .takeIf { Permission.GET_ALERTS in permissions },
             sliding = if (seesHistory) slidingOf(others, stored) else null,
+            alertSettings =
+                stored.ofHelper.alertSettings
+                    ?.toDto()
+                    .takeIf { Permission.GET_ALERTS in permissions },
         )
     }
 

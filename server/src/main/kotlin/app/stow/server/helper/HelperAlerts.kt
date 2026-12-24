@@ -29,12 +29,12 @@ import kotlin.time.Instant
  * everywhere. A change to what the helper may do looks before it is made, so
  * that what has happened until then is judged by the access of then.
  *
- * [schedule] gets the connection and when to look again, null for no need, in
- * the same transaction.
+ * After each look [schedule] gets the connection, as it was for that look, and
+ * when to look again, null for no need, in the same transaction.
  */
 class HelperAlerts(
     private val tasks: TaskStore,
-    private val schedule: (connectionId: Long, at: Instant?) -> Unit,
+    private val schedule: (connection: HelperConnection, nextLook: Instant?) -> Unit,
 ) : PlanWatch {
     override fun changed(
         accountId: Long,
@@ -68,7 +68,7 @@ class HelperAlerts(
             }
         }
         HelperConnectionsTable.update({ HelperConnectionsTable.id eq connection.id }) { it[alertsLookedAt] = now }
-        schedule(connection.id, result.nextLook)
+        schedule(connection, result.nextLook)
     }
 
     /**

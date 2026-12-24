@@ -63,6 +63,9 @@ import kotlin.test.Test
  * The routes come from the server's routing tree, so a route added later is
  * called too. One that takes a body needs a valid one in [bodies]; the test
  * fails until it has it.
+ *
+ * No jobs run here. The emails about alerts are in `HelperAlertMailJobsTest`,
+ * which checks every word of them.
  */
 class HelperPrivateMarkerTest : HelperServerTest() {
     private companion object {
@@ -78,6 +81,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 """"statistics":[{"taskId":"shared-id-done"""",
                 """"alerts":[{""",
                 """"sliding":[{""",
+                """"alertSettings":{""",
             )
 
         /** Private content of the plan. The type and the time belong to the private task only. */
@@ -140,6 +144,8 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 "POST $HELPER_ACTIONS" to batchOf(ACTIONS),
                 "POST /api/helper/handled" to
                     """{"alerts":[999999],"waiting":[$NAMED],"sliding":[$NAMED]}""",
+                "PATCH /api/helper/alert-settings" to
+                    """{"email":true,"browser":false,"daily":false,"quietStart":"22:00","quietEnd":"07:00"}""",
                 LEAVE to "{}",
             )
 
