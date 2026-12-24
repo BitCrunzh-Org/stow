@@ -2,6 +2,7 @@ package app.stow.server.actions
 
 import app.stow.api.Action
 import app.stow.api.ActionResult
+import app.stow.api.ActorDto
 import app.stow.api.MoveReasonDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PlanSettingsDto
@@ -38,9 +39,10 @@ internal class PlanActions(
     private val tasks: TaskStore,
     private val runs: PlanRuns,
 ) {
-    /** The result of a plan action, or null for any other action. */
+    /** The result of a plan action by [actor], or null for any other action. */
     fun applyInTransaction(
         accountId: Long,
+        actor: ActorDto,
         action: Action,
         at: Instant,
     ): ActionResult? {
@@ -49,8 +51,8 @@ internal class PlanActions(
                 is Action.Unanchor -> unanchor(accountId, action.taskId, at)
                 is Action.UpdatePlanSettings -> PlanSettingsRows.put(accountId, action.settings, at).let { null }
                 is Action.PushRestOfToday -> runs.push(accountId, action.date, at)
-                is Action.UndoMoves -> runs.undo(accountId, action.moveIds, at)
-                else -> return applyToOccurrence(accountId, action, at)
+                is Action.UndoMoves -> runs.undo(accountId, actor, action.moveIds, at)
+                else -> return applyToOccurrence(accountId, actor, action, at)
             }
         return resultOf(action, reason)
     }
@@ -58,6 +60,7 @@ internal class PlanActions(
     /** The result of an action on one occurrence, or null for any other action. */
     private fun applyToOccurrence(
         accountId: Long,
+        actor: ActorDto,
         action: Action,
         at: Instant,
     ): ActionResult? {
@@ -66,9 +69,9 @@ internal class PlanActions(
                 is Action.MarkDone -> mark(accountId, action.taskId, action.repeatDate, OccurrenceStatus.DONE, at)
                 is Action.MarkSkipped -> mark(accountId, action.taskId, action.repeatDate, OccurrenceStatus.SKIPPED, at)
                 is Action.PostponeReminder -> postpone(accountId, action, at)
-                is Action.MoveByHand -> moveByHand(accountId, action, at)
+                is Action.MoveByHand -> moveByHand(accountId, actor, action, at)
                 is Action.ReplanExpired -> replanExpired(accountId, action, at)
-                is Action.PostponeToAnotherDay -> postponeToAnotherDay(accountId, action, at)
+                is Action.PostponeToAnotherDay -> postponeToAnotherDay(accountId, actor, action, at)
                 is Action.EditOccurrence -> editOccurrence(accountId, action, at)
                 else -> return null
             }
@@ -159,12 +162,13 @@ internal class PlanActions(
 
     /**
      * Moves an occurrence by hand to any day from today on, also over
-     * capacity, and stores the move as by hand by the user. A task open for
+     * capacity, and stores the move as by hand by [actor]. A task open for
      * the day stays without a time; a fixed-time one keeps its time unless a
      * new one is given.
      */
     private fun moveByHand(
         accountId: Long,
+        actor: ActorDto,
         action: Action.MoveByHand,
         at: Instant,
     ): RejectReason? =
@@ -183,7 +187,7 @@ internal class PlanActions(
                 else -> {
                     val before = stored.toDomain()
                     val after = before.movedTo(action.toDate, time).copy(handPlaced = true)
-                    MoveRows.insert(accountId, listOf(userMove(before, after, MoveReasonDto.ByHand, at)))
+                    MoveRows.insert(accountId, listOf(moveBy(actor, before, after, MoveReasonDto.ByHand, at)))
                     update(accountId, after.toDto(stored.id, stored.repeatDate), at)
                 }
             }
@@ -197,13 +201,14 @@ internal class PlanActions(
      * `NOT_APPLICABLE` for any occurrence that is not Planned: Done, Skipped
      * and Expired ones (AC-47), and also Waiting and Missed ones, which the
      * spec leaves open (#96); a Waiting one is already being placed by the
-     * planner. The postpone move is stored with actor USER, as the user
+     * planner. The postpone move is stored with [actor], who
      * asked for it; moves made to make room stay the planner's. For a task
      * that repeats every day it is applied as `MarkSkipped` of that time
      * instead, after the same guards (OQ-15 (b) #96).
      */
     private fun postponeToAnotherDay(
         accountId: Long,
+        actor: ActorDto,
         action: Action.PostponeToAnotherDay,
         at: Instant,
     ): RejectReason? =
@@ -229,7 +234,7 @@ internal class PlanActions(
                     val index = plan.occurrences.indexOfFirst { it.id == target.occurrence.id }
                     val occurrence = plan.input.occurrences[index]
                     val result = Planner.postponeToAnotherDay(plan.input, occurrence, plan.input.now)
-                    runs.store(accountId, plan, result, at)
+                    runs.store(accountId, plan, result, at, askedBy = actor)
                     null
                 }
             }

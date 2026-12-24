@@ -104,6 +104,7 @@
     <string name="notice_anchored">%1$s er forankret og bliver, hvor den er. Ændringen blev ikke gemt.</string>
     <string name="notice_too_late">%1$s ligger for langt tilbage til at blive markeret nu. Ændringen blev ikke gemt.</string>
     <string name="notice_not_applicable">Ændringen passer ikke til %1$s, som den er nu, så den blev ikke gemt.</string>
+    <string name="notice_not_allowed">Din adgang dækker ikke denne ændring af %1$s, så den blev ikke gemt.</string>
 
     <!-- Notices for a rejected change without a task (AC-16, OQ-14 #91 item 4) -->
     <string name="notice_add_task">Den nye opgave blev ikke gemt.</string>
@@ -282,6 +283,7 @@
     <string name="history_expired">Fra %1$s: udløbet</string>
     <string name="history_by_planner">Flyttet af Stow</string>
     <string name="history_by_you">Flyttet af dig</string>
+    <string name="history_by_helper">Flyttet af din hjælper</string>
     <string name="history_empty">Opgaven er ikke flyttet endnu.</string>
     <string name="history_close">Luk</string>
 
@@ -591,6 +593,7 @@
     <string name="helper_moved">Flyttet</string>
     <string name="helper_busy_titled">%1$s %2$s–%3$s</string>
     <string name="helper_history_by_user">Flyttet af %1$s</string>
+    <string name="helper_history_by_helper">Flyttet af en hjælper</string>
     <string name="helper_move_made_room">Gav plads til en anden opgave</string>
     <string name="helper_detail_when">Hvornår</string>
     <string name="helper_detail_type">Type</string>

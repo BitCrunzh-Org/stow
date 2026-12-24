@@ -63,6 +63,20 @@ internal object ChangeLogRows {
         return query.single()[max] ?: 0
     }
 
+    /** Whether [accountId] has or ever had the [kind] with [id], deleted or not. */
+    fun has(
+        accountId: Long,
+        kind: EntityKind,
+        id: String,
+    ): Boolean =
+        !ChangeLog
+            .select(ChangeLog.seq)
+            .where {
+                (ChangeLog.accountId eq accountId) and (ChangeLog.entityKind eq kind.name) and
+                    (ChangeLog.entityId eq id)
+            }.limit(1)
+            .empty()
+
     /** Each entity changed after [seq], once, as its last change left it (deleted or not). */
     fun since(
         accountId: Long,

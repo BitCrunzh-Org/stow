@@ -34,6 +34,7 @@ import app.stow.ui.next.SCRIM_ALPHA
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_detail_type
 import app.stow.ui.resources.helper_detail_when
+import app.stow.ui.resources.helper_history_by_helper
 import app.stow.ui.resources.helper_history_by_user
 import app.stow.ui.resources.helper_points
 import app.stow.ui.resources.history_by_planner
@@ -198,4 +199,5 @@ private fun whoWords(
     when (actor) {
         ActorDto.PLANNER -> stringResource(Res.string.history_by_planner)
         ActorDto.USER -> stringResource(Res.string.helper_history_by_user, userNickname)
+        ActorDto.HELPER -> stringResource(Res.string.helper_history_by_helper)
     }

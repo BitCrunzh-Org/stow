@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import app.stow.api.ActorDto
 import app.stow.client.views.HistoryRow
 import app.stow.ui.resources.Res
+import app.stow.ui.resources.history_by_helper
 import app.stow.ui.resources.history_by_planner
 import app.stow.ui.resources.history_by_you
 import app.stow.ui.resources.history_close
@@ -87,4 +88,5 @@ private fun whoWords(actor: ActorDto) =
     when (actor) {
         ActorDto.PLANNER -> Res.string.history_by_planner
         ActorDto.USER -> Res.string.history_by_you
+        ActorDto.HELPER -> Res.string.history_by_helper
     }

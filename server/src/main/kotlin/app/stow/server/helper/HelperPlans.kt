@@ -5,6 +5,7 @@ import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
 import app.stow.server.actions.PlanRuns
 import app.stow.server.store.MoveRows
+import app.stow.server.store.TaskHelperRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
 import kotlinx.datetime.TimeZone
@@ -26,9 +27,13 @@ class HelperPlans(
 ) {
     private val runs = PlanRuns(tasks)
 
-    /** What a helper with [permissions] sees now of the plan of [userId]. The caller has checked that they may. */
+    /**
+     * What the helper [helperId] with [permissions] sees now of the plan of
+     * [userId]. The caller has checked that they may.
+     */
     fun of(
         userId: Long,
+        helperId: Long,
         permissions: Set<Permission>,
     ): HelperPlan {
         val now = clock.now()
@@ -40,6 +45,7 @@ class HelperPlans(
                     plan = runs.load(userId, now, save = false),
                     moves = MoveRows.all(userId),
                     viewSettings = ViewSettingsRows.get(userId),
+                    addedByHelper = TaskHelperRows.addedBy(userId, helperId),
                 ),
                 permissions,
             )

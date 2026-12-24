@@ -129,6 +129,9 @@ object Tasks : Table("tasks") {
     val ifNotDone = code("if_not_done", LENGTH_24)
     val isPrivate = bool("is_private")
 
+    /** The account id of the helper who added the task, null for the user (V15, spec 005 AC-30). */
+    val addedByHelper = long("added_by_helper").nullable()
+
     /** When a fixed-time task reminds (V6, spec 004 AC-1); the own reminder is for open tasks only. */
     val remindBefore = code("remind_before", LENGTH_8).default("AT_TIME")
     val ownReminder = time("own_reminder").nullable()
