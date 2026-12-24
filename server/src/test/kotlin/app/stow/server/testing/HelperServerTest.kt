@@ -62,6 +62,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *                                                    // only with CHANGE_CAPACITY, else every block as in [busy], a
  *                                                    // private one without title and with private = false
  *         val reminderSettings: ReminderSettingsDto? = null, // T-14; null without CHANGE_SETTINGS
+ *         val statistics: List<HelperEndedDto>? = null, // T-18; null without SEE_HISTORY; by date, then task id
  *         val alerts: List<HelperAlertDto>? = null,  // T-20; see HelperAlertsServerTest
  *         val sliding: List<HelperSlidingDto>? = null, // T-21; see HelperSlidingRouteTest
  *     )
@@ -85,6 +86,10 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *     data class HelperExpiredDto(                    // reason: DONE_BY_PASSED, or why it was cancelled
  *         val taskId: String, val repeatDate: LocalDate, val date: LocalDate, val reason: HelperMoveReasonDto,
  *         val overrides: OccurrenceOverridesDto?,
+ *     )
+ *     data class HelperEndedDto(                      // T-18; one time of a shared task that counts in statistics
+ *         val taskId: String, val date: LocalDate,   // the day it stood on when it ended
+ *         val done: Boolean, val moves: Int,         // CompletionStats.countsAsDone(status); its moveCount
  *     )
  *     data class HelperMoveDto(
  *         val id: Long, val taskId: String, val fromDate: LocalDate, val fromTime: LocalTime?,

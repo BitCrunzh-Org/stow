@@ -71,7 +71,14 @@ class HelperPrivateMarkerTest : HelperServerTest() {
 
         /** What the plan must hold, so that the test looks at all of it. */
         val TOLD =
-            listOf(SHARED, """"planSettings":{""", """"reminderSettings":{""", """"alerts":[{""", """"sliding":[{""")
+            listOf(
+                SHARED,
+                """"planSettings":{""",
+                """"reminderSettings":{""",
+                """"statistics":[{"taskId":"shared-id-done"""",
+                """"alerts":[{""",
+                """"sliding":[{""",
+            )
 
         /** Private content of the plan. The type and the time belong to the private task only. */
         val PRIVATE =
@@ -88,6 +95,8 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 "waiting-id-Zu68",
                 "ExpiredMarker",
                 "expired-id-Hb93",
+                "EndedMarker",
+                "ended-id-Wc47",
                 "BusyMarker",
                 "AlertMarker",
                 "alerted-id-Fk27",
@@ -167,8 +176,11 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         val expired = planTask("expired-id-Hb93", title = "ExpiredMarker").copy(private = true)
         val therapy =
             BusyBlockDto(DayOfWeek.entries, time(20), time(21), 1, 0, emptyList(), "BusyMarker terapi", private = true)
+        val ended = planTask("ended-id-Wc47", title = "EndedMarker").copy(private = true)
         val shared = planTask("shared-id", title = SHARED).copy(ifNotDone = IfNotDone.TELL_HELPER)
-        val user = signedIn(plan.copy(busy = listOf(therapy)), private, waiting, expired, alerted, shared)
+        val sharedDone = planTask("shared-id-done", title = SHARED)
+        val busy = plan.copy(busy = listOf(therapy))
+        val user = signedIn(busy, private, waiting, expired, ended, alerted, shared, sharedDone)
         shouldApply(
             user.token,
             Action.EditOccurrence("a1", PRIVATE_ID, D, title = "OnceTitleMarker", note = "OnceNoteMarker"),
@@ -176,6 +188,8 @@ class HelperPrivateMarkerTest : HelperServerTest() {
             Action.MoveByHand("a3", PRIVATE_ID, D, day(1), time(13, 37)),
             Action.AnswerCheckIn("a4", CheckInKind.APPOINTMENT, PRIVATE_ID, D, CheckInAnswer.NO),
             Action.AnswerCheckIn("a5", CheckInKind.DAY_FEELING, null, D, CheckInAnswer.HEAVIER),
+            Action.MarkDone("a6", "ended-id-Wc47", D),
+            Action.MarkDone("a7", "shared-id-done", D),
         )
         storeMadeRoomMove(user, "shared-id", madeRoomFor = PRIVATE_ID)
         putOnWaitingList("waiting-id-Zu68")

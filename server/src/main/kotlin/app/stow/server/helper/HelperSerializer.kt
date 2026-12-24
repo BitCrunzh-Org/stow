@@ -13,6 +13,7 @@ import app.stow.api.helper.DayLevelDto
 import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperBusyDto
 import app.stow.api.helper.HelperDayDto
+import app.stow.api.helper.HelperEndedDto
 import app.stow.api.helper.HelperExpiredDto
 import app.stow.api.helper.HelperMoveDto
 import app.stow.api.helper.HelperMoveReasonDto
@@ -28,6 +29,7 @@ import app.stow.domain.BusyBlock
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.forHelper
 import app.stow.domain.helper.Permission
+import app.stow.planner.CompletionStats
 import app.stow.planner.LoadLevel
 import app.stow.planner.PlanInput
 import app.stow.planner.Planner
@@ -119,6 +121,7 @@ internal object HelperSerializer {
                     ?.takeIf { changesBusy || changesOthers }
                     ?.toldToHelper(mayChangeBusy = changesBusy),
             reminderSettings = stored.settings.reminders.takeIf { changesOthers },
+            statistics = if (seesHistory) endedOf(others) else null,
             alerts =
                 stored.ofHelper.alerts
                     .filter { it.taskId in sharedIds }
@@ -138,6 +141,15 @@ internal object HelperSerializer {
             .filterNot { Handled(HandledKind.SLIDING, it.named) in stored.ofHelper.handled }
             .map { HelperSlidingDto(it.taskId, it.repeatDate, moves = it.moveCount) }
     }
+
+    /** Those of the [shared] occurrences that count in the statistics (AC-26), by date and then task id. */
+    private fun endedOf(shared: List<OccurrenceDto>): List<HelperEndedDto> =
+        shared
+            .mapNotNull { occurrence ->
+                CompletionStats.countsAsDone(occurrence.status)?.let { done ->
+                    HelperEndedDto(occurrence.taskId, occurrence.date, done, occurrence.moveCount)
+                }
+            }.sortedWith(compareBy({ it.date }, { it.taskId }))
 
     /** Those of the [shared] occurrences that expired or were cancelled in the last 30 days, each with why. */
     private fun expiredOf(
