@@ -53,3 +53,25 @@ compose.resources {
 tasks.named("wasmJsNodeTest") {
     enabled = false
 }
+
+// The tests that read sources and texts by path (HardCodedTextTest and others; slice 005 T-26). Without them as
+// inputs, a change in another module would leave the tests up to date.
+tasks.named<Test>("jvmTest") {
+    inputs
+        .files(
+            rootProject.fileTree("apps") {
+                include("android/src/main/**", "android/src/*/AndroidManifest.xml")
+                include("helper-web/src/wasmJsMain/kotlin/**", "helper-web/src/wasmJsMain/resources/index.html")
+                include("helper-web/src/wasmJsMain/composeResources/values/strings.xml")
+            },
+            rootProject.fileTree("shared") {
+                include("ui/src/*Main/kotlin/**", "ui/src/commonMain/composeResources/values/strings.xml")
+                listOf("helper", "helpers", "reminders").forEach {
+                    include("client/src/commonMain/kotlin/app/stow/client/$it/**")
+                }
+            },
+            rootProject.fileTree("server/src/main/resources/mail"),
+            rootProject.file("NOTICE"),
+        ).withPropertyName("scannedFiles")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

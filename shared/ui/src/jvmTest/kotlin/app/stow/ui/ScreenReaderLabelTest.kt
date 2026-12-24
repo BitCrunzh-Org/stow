@@ -40,6 +40,12 @@ import app.stow.client.views.StayingTask
 import app.stow.client.views.TaskForms
 import app.stow.domain.TimeMode
 import app.stow.ui.A11yFixtures.noActions
+import app.stow.ui.helpers.ALL_PERMISSIONS
+import app.stow.ui.helpers.HelpersPagePhone
+import app.stow.ui.helpers.HelpersPageServer
+import app.stow.ui.helpers.HelpersTags
+import app.stow.ui.helpers.NOBODY
+import app.stow.ui.helpers.bo
 import app.stow.ui.nav.ShellState
 import app.stow.ui.nav.ShellTags
 import app.stow.ui.nav.StowShell
@@ -288,6 +294,21 @@ class ScreenReaderLabelTest {
 
             assertEveryControlIsLabelled("the form with the helper fields")
         }
+
+    @Test
+    fun `slice 005 AC-44 every control on the Helpers page has a screen reader label`() {
+        val asks = bo(asks = ALL_PERMISSIONS)
+        listOf(NOBODY to HelpersTags.INVITE, asks to HelpersTags.APPROVE).forEach { (overview, shown) ->
+            runComposeUiTest {
+                val server = HelpersPageServer().apply { this.overview = overview }
+                val phone = HelpersPagePhone(this, server).apply { open(isSmall = true) }
+                phone.await(shown)
+
+                assertEveryControlIsLabelled("the Helpers page")
+                phone.close()
+            }
+        }
+    }
 
     @Test
     fun `AC-43 every control in a task history has a screen reader label`() =

@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import app.stow.ui.resources.helper_changed_added
 import app.stow.ui.resources.helper_changed_removed
 import app.stow.ui.resources.helper_changed_title
 import app.stow.ui.resources.helper_ended
+import app.stow.ui.resources.helper_ended_ok_name
 import app.stow.ui.resources.helper_note_ok
 import app.stow.ui.resources.helper_request_failed
 import kotlinx.coroutines.CoroutineScope
@@ -150,19 +152,22 @@ internal fun EndedNote(
 ) {
     val words = stringResource(Res.string.helper_ended, note.nickname)
     Panel(words, below = null, Modifier.testTag(tag).isReadOut()) {
-        OkButton(okTag, hasFailed, onOk)
+        OkButton(okTag, hasFailed, onOk, stringResource(Res.string.helper_ended_ok_name, note.nickname))
     }
 }
 
+/** Says "OK", and to a screen reader the [name], if any, which tells several notes apart. */
 @Composable
 private fun OkButton(
     tag: String,
     hasFailed: Boolean,
     onOk: () -> Unit,
+    name: String? = null,
 ) {
+    val named = if (name == null) Modifier else Modifier.semantics { contentDescription = name }
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (hasFailed) Problem(Res.string.helper_request_failed)
-        Button(onClick = onOk, modifier = Modifier.testTag(tag)) { Text(stringResource(Res.string.helper_note_ok)) }
+        Button(onClick = onOk, modifier = named.testTag(tag)) { Text(stringResource(Res.string.helper_note_ok)) }
     }
 }
 
