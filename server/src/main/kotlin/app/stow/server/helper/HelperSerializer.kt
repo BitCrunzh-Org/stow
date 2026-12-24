@@ -64,7 +64,6 @@ internal object HelperSerializer {
         val shared = stored.tasks.filterNot { it.private }.sortedBy { it.id }
         val sharedIds = shared.map { it.id }.toSet()
         val days = stored.plan?.let { daysOf(it.input) }.orEmpty()
-        val dates = days.map { it.date }.toSet()
         val (waiting, others) =
             stored.plan
                 ?.occurrences
@@ -76,7 +75,7 @@ internal object HelperSerializer {
             today = stored.today,
             permissions = permissions.sorted(),
             tasks = shared.map { it.toHelper(addedByHelper = it.id in stored.addedByHelper) },
-            occurrences = others.filter { it.date in dates }.map { it.toHelper() },
+            occurrences = others.filter { it.date >= stored.today }.map { it.toHelper() },
             days = days,
             busy =
                 stored.plan

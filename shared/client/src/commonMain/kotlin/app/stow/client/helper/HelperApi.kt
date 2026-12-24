@@ -1,6 +1,9 @@
 package app.stow.client.helper
 
 import app.stow.api.AccountDto
+import app.stow.api.Action
+import app.stow.api.ActionsRequest
+import app.stow.api.ActionsResponse
 import app.stow.api.LinkRequest
 import app.stow.api.Routes
 import app.stow.api.SessionRequest
@@ -128,6 +131,12 @@ class HelperApi(
     internal suspend fun plan(etag: String?): ApiResult<HelperPlanAnswer> =
         call(HttpMethod.Get, Routes.HELPER_PLAN, ::readPlan, ::readUnchangedOrPaused) {
             if (etag != null) header(HttpHeaders.IfNoneMatch, etag)
+        }
+
+    /** `POST /api/helper/actions`: does [actions] in the user's plan, in order, each with its own result. */
+    internal suspend fun act(actions: List<Action>): ApiResult<ActionsResponse> =
+        call(HttpMethod.Post, Routes.HELPER_ACTIONS, parse(ActionsResponse.serializer())) {
+            jsonBody(ActionsRequest(actions))
         }
 
     private suspend fun <T> call(

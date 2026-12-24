@@ -59,13 +59,14 @@ internal fun TasksPage(
     onChoose: (TaskChoices) -> Unit,
     openTask: OpenTask?,
     onOpenTask: (OpenTask) -> Unit,
+    addButton: @Composable () -> Unit,
 ) {
     val filter = choices.filter
     val all = remember(plan, now) { HelperTasksView.lists(plan, now) }
     val lists = remember(plan, now, filter) { HelperTasksView.lists(plan, now, filter) }
     val list = choices.list.takeUnless { it == HelperTaskList.WAITING && all.waiting == null } ?: HelperTaskList.ALL
     val catalogue = rememberPictograms(wanted = true)
-    TasksHeading()
+    TasksHeading(addButton)
     TaskFilters(
         list = list,
         all = all,
@@ -83,9 +84,9 @@ internal fun TasksPage(
     if (lists.isEmpty(list)) NoTasks(list, filter)
 }
 
-/** The heading, with room at its end for the button that adds a task (AC-30). */
+/** The heading, with the button that adds a task at its end (AC-30). */
 @Composable
-private fun TasksHeading() {
+private fun TasksHeading(addButton: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             PageHeading(stringResource(Res.string.helper_area_tasks))
@@ -95,6 +96,7 @@ private fun TasksHeading() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        addButton()
     }
 }
 

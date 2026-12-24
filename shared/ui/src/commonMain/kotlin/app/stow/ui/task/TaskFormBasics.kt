@@ -52,12 +52,12 @@ import app.stow.ui.resources.task_form_day_picked
 import app.stow.ui.resources.task_form_day_today
 import app.stow.ui.resources.task_form_day_tomorrow
 import app.stow.ui.resources.task_form_time_pick
-import app.stow.ui.resources.task_form_title
 import app.stow.ui.text.dayMonth
 import app.stow.ui.text.dayName
 import app.stow.ui.text.plainWords
 import app.stow.ui.today.hourMinute
 import kotlinx.datetime.format
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -70,14 +70,15 @@ internal fun TitleField(
     form: TaskForm,
     recentTitles: List<String>,
     actions: TaskFormActions,
-    focusTitle: Boolean = false,
+    focusTitle: Boolean,
+    label: StringResource,
 ) {
     val focus = remember { FocusRequester() }
     OutlinedTextField(
         value = form.title,
         onValueChange = actions::title,
         modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(TaskFormTags.TITLE),
-        label = { Text(stringResource(Res.string.task_form_title)) },
+        label = { Text(stringResource(label)) },
         singleLine = true,
         keyboardOptions =
             KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),

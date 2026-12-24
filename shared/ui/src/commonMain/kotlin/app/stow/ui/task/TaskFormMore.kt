@@ -67,6 +67,7 @@ private val ENERGY_WORDS =
 internal fun MoreFields(
     form: TaskForm,
     actions: TaskFormActions,
+    look: TaskFormLook,
 ) {
     val change = actions::change
     if (form.scope != FormScope.ONCE) {
@@ -88,7 +89,7 @@ internal fun MoreFields(
         optionTag = TaskFormTags::energy,
     ) { change(form.copy(energy = it)) }
     ReminderFields(form, change)
-    if (form.scope != FormScope.ONCE) SeriesFields(form, change)
+    if (form.scope != FormScope.ONCE) SeriesFields(form, change, look)
     OutlinedTextField(
         value = form.note,
         onValueChange = { change(form.copy(note = it)) },
@@ -103,6 +104,7 @@ internal fun MoreFields(
 private fun SeriesFields(
     form: TaskForm,
     change: (TaskForm) -> Unit,
+    look: TaskFormLook,
 ) {
     PictogramRow(form, change)
     Choices(
@@ -112,16 +114,22 @@ private fun SeriesFields(
         chosen = form.priority,
         optionTag = TaskFormTags::priority,
     ) { change(form.copy(priority = it)) }
-    SwitchRow(Res.string.task_form_anchored, TaskFormTags.ANCHORED, form.anchored) { change(form.copy(anchored = it)) }
+    if (look.anchored) {
+        SwitchRow(Res.string.task_form_anchored, TaskFormTags.ANCHORED, form.anchored) {
+            change(form.copy(anchored = it))
+        }
+    }
     NumberField(form.restAfterMinutes, Res.string.task_form_rest_after, TaskFormTags.REST_AFTER, 0..MAX_MINUTES) {
         change(form.copy(restAfterMinutes = it))
     }
-    RepeatFields(form, change)
+    RepeatFields(form, change, look.cancelNearFollow)
     DoneByField(form, change)
     SwitchRow(Res.string.task_form_auto_move, TaskFormTags.AUTO_MOVE, form.autoMoveOff) {
         change(form.copy(autoMoveOff = it))
     }
-    SwitchRow(Res.string.task_form_private, TaskFormTags.PRIVATE, form.private) { change(form.copy(private = it)) }
+    if (look.private) {
+        SwitchRow(Res.string.task_form_private, TaskFormTags.PRIVATE, form.private) { change(form.copy(private = it)) }
+    }
 }
 
 internal fun PreferredTime.words(): StringResource =
