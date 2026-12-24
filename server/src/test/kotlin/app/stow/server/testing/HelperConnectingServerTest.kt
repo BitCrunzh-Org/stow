@@ -21,8 +21,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Base for the tests of the connection routes (spec 005 T-7, first half:
- * inviting, answering, asking and changing permissions).
+ * Base for the tests of the connection routes (spec 005 T-7): inviting,
+ * answering, asking and changing permissions, setup rights, pausing and ending.
  *
  * Contract assumed here (for the implementer), as the plan names the routes
  * but not their bodies. Every list of permissions is in enum order, and a body
@@ -59,6 +59,34 @@ import kotlinx.serialization.json.jsonPrimitive
  *     POST /api/helper/connection/seen {"permissions": [...]} -> 204; the helper has been shown these, so
  *         "changed" is from then on the difference to them
  *
+ * Setup rights, pausing and ending (second half; AC-14 to AC-16):
+ *
+ *     POST /api/helpers/setup {"active": true} gives setup rights for 24 hours, {"active": false} is "Setup done"
+ *         -> 200 as GET /api/helpers. Giving them while they hold does not make them last longer.
+ *     POST /api/helpers/pause {"until": "2026-12-22"} pauses until that day starts in the user's time zone,
+ *         {"until": null} resumes -> 200 as GET /api/helpers. A new day replaces the old one. The day must be
+ *         named, later than the user's today and possible to store; otherwise 400 invalid_request.
+ *         Both give 409 not_connected when there is no settled connection.
+ *     DELETE /api/helpers/connection (user) and DELETE /api/helper/connection (helper, outside `helperGate`)
+ *         -> 204; ends the caller's connection, also a waiting or paused one, and also 204 when there is none.
+ *         Any body is ignored.
+ *     The same two with ?ended=<id> -> 204; the caller's page has shown that end note, so it is deleted.
+ *         This never ends a connection. An id that is not the caller's changes nothing and gives 204 too;
+ *         one that is not a number gives 400 invalid_request.
+ *
+ * Fields that are left out when there is nothing to say, so the answers above stay as they are:
+ *
+ *     GET /api/helpers: "helper" gets "setupUntil": "<instant>" and "pausedUntil": "<day>" while they hold
+ *     GET /api/helper/connection: "setupUntil": "<instant>" while they hold. "permissions" are the chosen ones.
+ *     Both, at the top: "ended": [{"id": 4, "nickname": "Bo"}], oldest first: connections the other side ended,
+ *         told until confirmed with ?ended=<id>. The side that ended it gets no note.
+ *
+ * During a pause every `/api/helper` route but DELETE /api/helper/connection, also those outside the gate, gives
+ * 403 {"result": "paused", "until": "<day>"} and nothing else, whatever the body is.
+ *
+ * Migration V14 adds the two ends to `helper_connections` and the table `helper_end_notes`, whose rows go with
+ * the account they are for.
+ *
  * All refusals are `{"result": "<name>"}`. A connection that cannot be made
  * gives 409 `own_helper`, `user_has_helper` or `helper_has_user`. A body that
  * is not as above gives 400 `invalid_request` and changes nothing: an unknown
@@ -75,6 +103,8 @@ abstract class HelperConnectingServerTest : HelperServerTest() {
         const val STATE = "/api/helper/connection"
         const val ASK = "/api/helper/requests"
         const val SEEN = "/api/helper/connection/seen"
+        const val SETUP = "/api/helpers/setup"
+        const val PAUSE = "/api/helpers/pause"
         const val LINK_START = "https://stow.example.test/helper#invitation="
 
         /** Permission lists the server must refuse whole, on every route that takes one. */
@@ -186,15 +216,18 @@ abstract class HelperConnectingServerTest : HelperServerTest() {
         permissions: Set<Permission>,
         waiting: Boolean = false,
         request: String = "null",
+        more: String = "",
     ) = """{"invitation": null, "helper": {"nickname": "Bo", "waiting": $waiting,
-        "permissions": ${ordered(permissions)}, "request": $request}}"""
+        "permissions": ${ordered(permissions)}, "request": $request$more}}"""
 
+    @Suppress("LongParameterList") // One answer; every caller names the fields it is about.
     protected fun stateJson(
         state: String,
         permissions: Set<Permission> = emptySet(),
         asked: Set<Permission>? = null,
         changed: String = "null",
         nickname: String = "\"Alma\"",
+        more: String = "",
     ) = """{"state": "$state", "nickname": $nickname, "permissions": ${ordered(permissions)},
-        "asked": ${asked?.let(::ordered)}, "changed": $changed}"""
+        "asked": ${asked?.let(::ordered)}, "changed": $changed$more}"""
 }

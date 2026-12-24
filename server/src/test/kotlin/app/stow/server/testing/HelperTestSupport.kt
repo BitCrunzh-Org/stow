@@ -7,6 +7,7 @@ import app.stow.server.helper.ConnectResult
 import app.stow.server.helper.CreateInvitationResult
 import app.stow.server.helper.HelperConnections
 import app.stow.server.helper.HelperInvitations
+import app.stow.server.helper.HelperPermissions
 import app.stow.server.helper.RedeemInvitationResult
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -70,6 +71,7 @@ class HelperTestSupport(
 ) {
     val invitations: HelperInvitations
     val connections: HelperConnections
+    val permissions: HelperPermissions
 
     init {
         TestDatabase.dropAllTables()
@@ -77,6 +79,7 @@ class HelperTestSupport(
         val database = Database.connect(TestDatabase.dataSource())
         invitations = HelperInvitations(database, clock)
         connections = HelperConnections(database, clock)
+        permissions = HelperPermissions(database, clock)
     }
 
     /** Stores an account called [name] and returns its id. */
