@@ -29,12 +29,13 @@ abstract class HelperListsPage {
 
     internal fun page(
         overview: HelpersResponse,
+        isSmall: Boolean = false,
         test: HelpersPagePhone.() -> Unit,
     ) = runComposeUiTest {
         server.overview = overview
         val phone = HelpersPagePhone(this, server)
         try {
-            phone.open()
+            phone.open(isSmall)
             phone.await(if (overview.helper == null) HelpersTags.INVITE else HelpersTags.HELPER)
             phone.test()
         } finally {

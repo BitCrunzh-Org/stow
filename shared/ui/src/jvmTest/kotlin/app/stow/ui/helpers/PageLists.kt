@@ -37,7 +37,7 @@ internal fun told(
 
 /** No word of it is wider than the phone at 200 percent: the JVM measures a broken word in two ways. */
 private const val LONG_TITLE = "Hente medicin på apoteket ved siden af biblioteket"
-private const val LONG_NAME = "Anne-Margrethe fra bostøtten"
+internal const val LONG_NAME = "Anne-Margrethe fra bostøtten"
 
 internal val LONG_ACTIVITY =
     did(1, HelperActivityKind.EDITED_ONCE, LONG_TITLE, MONDAY).copy(nickname = LONG_NAME)
