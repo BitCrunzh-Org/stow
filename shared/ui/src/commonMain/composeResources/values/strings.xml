@@ -674,7 +674,7 @@
     <string name="helper_ended">Din forbindelse med %1$s er afsluttet.</string>
     <string name="helper_note_ok">OK</string>
 
-    <!-- The phone's Helpers page (slice 005 AC-6, AC-8, AC-11, AC-15): %1$s is the helper's nickname -->
+    <!-- The phone's Helpers page (slice 005 AC-6, AC-8, AC-11, AC-14 to AC-16): %1$s is the helper's nickname -->
     <string name="helpers_about">En hjælper er en, du stoler på, og som kan følge med i din plan på nettet. Du bestemmer, hvad hjælperen kan, og du kan ændre det når som helst. Hjælperen får aldrig at vide, hvad dine private opgaver er.</string>
     <string name="helpers_invite">Invitér en hjælper</string>
     <string name="helpers_no_contact">Stow kan ikke nås lige nu. Prøv igen om lidt.</string>
@@ -717,6 +717,20 @@
     <string name="helpers_decline_later">Nej, behold det, som det er</string>
     <string name="helpers_adjust_about">Det her beder %1$s om. Slå til eller fra, som det passer dig.</string>
     <string name="helpers_adjust_send">Godkend det valgte</string>
+    <!-- Setup rights, a pause and removing the helper -->
+    <string name="helpers_setup_about">Giver du lov, kan %1$s i 24 timer også tilføje opgaver, redigere dem, der ikke er private, og ændre, hvor meget du har plads til på en dag, dine vågne timer og din optagede tid. Det slutter af sig selv, og du kan slutte det før.</string>
+    <string name="helpers_setup_give">Giv lov i 24 timer</string>
+    <string name="helpers_setup_done">Opsætning færdig</string>
+    <string name="helpers_pause_title">Pause</string>
+    <string name="helpers_pause_about">Du vælger den dag, pausen slutter. Indtil da kan %1$s kun se, hvilken dag det bliver, og får ikke at vide hvorfor.</string>
+    <string name="helpers_pause">Hold pause</string>
+    <string name="helpers_resume">Slut pausen nu</string>
+    <string name="helpers_remove">Fjern hjælperen</string>
+    <string name="helpers_remove_question">Vil du fjerne %1$s?</string>
+    <string name="helpers_remove_about">%1$s mister adgangen med det samme og får at vide, at forbindelsen er afsluttet. De opgaver, %1$s har tilføjet, bliver i din plan.</string>
+    <string name="helpers_remove_waiting_about">I bliver ikke forbundet, og %1$s får det at vide.</string>
+    <string name="helpers_remove_confirm">Ja, fjern</string>
+    <string name="helpers_remove_cancel">Nej, gå tilbage</string>
     <!-- What a helper can do, said to the user; the words without "you" are those of helper_may_* -->
     <string name="helpers_may_see_plan">Se din plan og din visning</string>
     <string name="helpers_may_edit_added">Redigere og slette opgaver, hjælperen selv har tilføjet</string>

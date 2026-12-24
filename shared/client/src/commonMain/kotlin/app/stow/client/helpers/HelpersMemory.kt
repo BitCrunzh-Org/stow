@@ -81,6 +81,15 @@ internal class HelpersMemory(
     /** The state once the invitation is cancelled, when the server could not be asked how it is after that. */
     fun withoutInvitation() = HelpersState(state.value.now?.copy(invitation = null), made = null, problem = null)
 
+    /** The state once the helper is removed, when the server could not be asked how it is after that. */
+    fun withoutHelper() = state.value.copy(now = state.value.now?.copy(helper = null), problem = null)
+
+    /** The state once the note [noteId] is confirmed, when the server could not be asked how it is after that. */
+    fun withoutNote(noteId: Long): HelpersState {
+        val now = state.value.now
+        return state.value.copy(now = now?.copy(ended = now.ended.filter { it.id != noteId }), problem = null)
+    }
+
     fun withoutContact() = state.value.copy(problem = HelpersProblem.NO_CONTACT)
 
     private fun InvitationResponse.isOpenIn(now: HelpersResponse): Boolean {

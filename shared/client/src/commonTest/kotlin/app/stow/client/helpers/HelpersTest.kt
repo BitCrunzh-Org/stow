@@ -4,9 +4,9 @@ import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.HelpersResponse
 import app.stow.api.helper.PermissionsChanged
 import app.stow.client.auth.ALEX
+import app.stow.client.auth.KIM
 import app.stow.client.auth.LINK_TOKEN
 import app.stow.client.auth.SessionState
-import app.stow.client.sync.SYNC_START
 import app.stow.domain.helper.Permission
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.datetime.LocalDate
@@ -16,10 +16,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.hours
 
 /**
- * Slice 005 T-8 (AC-6, AC-8, AC-11, AC-45): the logic of the phone's Helpers page.
+ * Slice 005 T-8 and T-10 (AC-6, AC-8, AC-11, AC-14 to AC-16, AC-45): the logic of the phone's Helpers page.
  *
  * API chosen here, package `app.stow.client.helpers` (the user's side; `client.helper` is the helper's web app):
  * - `class Helpers(api: StowApi, session: SessionManager)`, one for the whole app, with `val state:
@@ -29,15 +28,24 @@ import kotlin.time.Duration.Companion.hours
  *   `change(permission: Permission, on: Boolean)`, `approve(request: PermissionRequestDto, permissions:
  *   Set<Permission>)`, by default those asked for, and `decline(request: PermissionRequestDto)`; each is true only
  *   when the server has done it. The request is the one the user saw, so no other is ever answered.
+ * - T-10, each as those above: `setupRights(on: Boolean)`, `pause(until: LocalDate)`, `resume()`, `remove()` (also
+ *   turns a waiting helper away) and `confirmEnded(note: EndedConnectionDto)`, which never ends a connection
  * - `data class HelpersState(val now: HelpersResponse?, val made: InvitationResponse?, val problem: HelpersProblem?)`:
  *   the server's last answer (null before the first), the link and code while that invitation is the open one, and
  *   why the last thing was not done. All null when signed out.
  * - `enum class HelpersProblem { NO_CONTACT, OUT_OF_DATE }`; OUT_OF_DATE comes with a fresh answer in `now`
  * - `val ConnectedHelperDto.asked: PermissionsChanged?`: what the request adds to and takes from their permissions
  *
- * Five new functions on `StowApi` send the requests. Nothing here is given the store or the action queue.
+ * `StowApi` has a function for each request, those of T-10 being `setupHelper(active: Boolean)`,
+ * `pauseHelper(until: LocalDate?)`, `removeHelper()` and `confirmEnded(noteId: Long)`. Nothing here is given the
+ * store or the action queue.
+ *
+ * Readings: a day the server refuses to pause until is no longer to come, as after midnight, so that is OUT_OF_DATE.
+ * A request begun by one account may still go out with that account's token when another signs in, never with the
+ * other's (review note on PR 204); how is up to the implementation, and the new session must live on.
  */
 class HelpersTest {
+    private val nextWeek = LocalDate(2026, 12, 21)
     private val HelpersPhone.helper get() = state.now?.helper
     private val HelpersPhone.permissions get() = helper?.permissions?.toSet()
     private val HelpersPhone.request get() = checkNotNull(helper?.request)
@@ -211,11 +219,15 @@ class HelpersTest {
             whileSlow(
                 { helpers.load() },
                 { helpers.change(Permission.MARK, on = true) },
+                { helpers.pause(nextWeek) },
                 { helpers.change(Permission.GET_ALERTS, on = false) },
+                { helpers.setupRights(on = true) },
                 { helpers.change(Permission.SEE_PLAN, on = false) },
             )
 
-            val expected = bo(SUPPORT + Permission.MARK - Permission.GET_ALERTS)
+            val switched = bo(SUPPORT + Permission.MARK - Permission.GET_ALERTS)
+            val expected =
+                NOBODY.copy(helper = switched.helper?.copy(setupUntil = SETUP_END, pausedUntil = nextWeek))
             assertEquals(expected, server.overview)
             assertEquals(expected, state.now)
         }
@@ -232,6 +244,9 @@ class HelpersTest {
                     },
                     Triple("settled on another phone", bo(CO_PLANNER)) { helpers.decline(request) },
                     Triple("the helper has left", left) { helpers.change(Permission.MARK, on = true) },
+                    Triple("left before setup", left) { helpers.setupRights(on = true) },
+                    Triple("left before a pause", left) { helpers.pause(nextWeek) },
+                    Triple("a day that has come", shown) { helpers.pause(HELPERS_TODAY) },
                     Triple("a helper after all", bo()) { helpers.invite() },
                 )
             cases.forEach { (name, meanwhile, action) ->
@@ -260,6 +275,11 @@ class HelpersTest {
                             { helpers.change(Permission.MARK, on = true) },
                             { helpers.approve(request) },
                             { helpers.decline(request) },
+                            { helpers.setupRights(on = true) },
+                            { helpers.pause(nextWeek) },
+                            { helpers.resume() },
+                            { helpers.remove() },
+                            { helpers.confirmEnded(EVA_LEFT) },
                         ),
                 )
             cases.forEach { (before, actions) ->
@@ -293,7 +313,7 @@ class HelpersTest {
         }
 
     @Test
-    fun `AC-6 AC-8 a double tap sends one request and both taps get its answer`() =
+    fun `AC-6 AC-8 AC-14 AC-16 a double tap sends one request and both taps get its answer`() =
         helpersTest {
             val done = mutableListOf<Boolean>()
             val taps: List<Pair<HelpersResponse, suspend () -> Boolean>> =
@@ -301,6 +321,10 @@ class HelpersTest {
                     NOBODY to { helpers.invite() },
                     bo(asks = 6L to CO_PLANNER) to { helpers.approve(request) },
                     bo() to { helpers.change(Permission.MARK, on = true) },
+                    bo() to { helpers.setupRights(on = true) },
+                    bo() to { helpers.pause(nextWeek) },
+                    bo() to { helpers.remove() },
+                    NOBODY.copy(ended = listOf(EVA_LEFT)) to { helpers.confirmEnded(EVA_LEFT) },
                 )
             taps.forEach { (before, tap) ->
                 open(before)
@@ -316,16 +340,91 @@ class HelpersTest {
         }
 
     @Test
-    fun `AC-15 a paused helper with setup rights is shown as that`() =
+    fun `AC-14 AC-15 setup rights and a pause are given and ended beside the chosen permissions`() =
         helpersTest {
-            val paused =
-                bo().helper?.copy(setupUntil = SYNC_START + 5.hours, pausedUntil = LocalDate(2026, 12, 21))
-            open(NOBODY.copy(helper = paused))
-            assertEquals(paused, helper)
-
+            open(bo())
+            assertTrue(helpers.setupRights(on = true))
+            assertEquals(SETUP_END, helper?.setupUntil)
+            assertTrue(helpers.pause(nextWeek))
             assertTrue(helpers.change(Permission.MARK, on = true))
+            assertEquals(server.overview, state.now)
+            assertEquals(nextWeek, helper?.pausedUntil)
 
-            assertEquals(paused?.pausedUntil, helper?.pausedUntil)
-            assertEquals(SUPPORT + Permission.MARK, permissions)
+            assertTrue(helpers.setupRights(on = false))
+            assertNull(helper?.setupUntil)
+            assertEquals(nextWeek, helper?.pausedUntil, "the pause goes on")
+            assertTrue(helpers.resume())
+
+            assertEquals(HelpersState(bo(SUPPORT + Permission.MARK), made = null, problem = null), state)
+        }
+
+    @Test
+    fun `AC-16 a removed helper is gone also when they waited or the page cannot be read again`() =
+        helpersTest {
+            listOf(bo(), bo(waiting = true, asks = 5L to CO_PLANNER)).forEach { before ->
+                listOf(false, true).forEach { readsFail ->
+                    open(before)
+                    server.readsFail = readsFail
+
+                    assertTrue(helpers.remove())
+
+                    assertEquals(HelpersState(NOBODY, made = null, problem = null), state)
+                    assertEquals(NOBODY, server.overview)
+                    server.readsFail = false
+                }
+            }
+        }
+
+    @Test
+    fun `AC-16 confirming that a connection has ended takes that note away and no helper`() =
+        helpersTest {
+            val other = EndedConnectionDto(32, "Ida")
+            listOf(false, true).forEach { readsFail ->
+                open(bo().copy(ended = listOf(EVA_LEFT, other)))
+                server.readsFail = readsFail
+
+                assertTrue(helpers.confirmEnded(EVA_LEFT))
+
+                val expected = bo().copy(ended = listOf(other))
+                assertEquals(HelpersState(expected, made = null, problem = null), state)
+                assertEquals(expected, server.overview)
+                server.readsFail = false
+            }
+        }
+
+    @Test
+    fun `AC-45 nothing goes out in the name of another account that signs in at that moment`() =
+        helpersTest {
+            val asking = bo(asks = 6L to CO_PLANNER).copy(ended = listOf(EVA_LEFT))
+            val actions: List<Pair<HelpersResponse, suspend () -> Boolean>> =
+                listOf(
+                    NOBODY to { helpers.invite() },
+                    NOBODY to { helpers.cancelInvitation() },
+                    asking to { helpers.change(Permission.MARK, on = true) },
+                    asking to { helpers.approve(request) },
+                    asking to { helpers.decline(request) },
+                    asking to { helpers.setupRights(on = true) },
+                    asking to { helpers.pause(nextWeek) },
+                    asking to { helpers.resume() },
+                    asking to { helpers.remove() },
+                    asking to { helpers.confirmEnded(EVA_LEFT) },
+                )
+            actions.forEachIndexed { index, (before, action) ->
+                val next = if (index % 2 == 0) ALEX else KIM
+                open(before)
+                server.sent.clear()
+                server.sentWith.clear()
+                val sessionBefore = session.sessionNumber.value
+                signInBeforeTokenIsRead(next)
+
+                val done = action()
+                test.runCurrent()
+
+                assertEquals(sessionBefore + 1, session.sessionNumber.value, "$index: only the sign-in counts")
+                assertEquals(SessionState.SIGNED_IN, session.state.value, "$index")
+                assertFalse(tokenOf(next) in server.sentWith, "$index: ${server.sent} in the name of $next")
+                assertEquals(server.sent.isNotEmpty(), done, "$index: true only when the server has done it")
+                assertEquals(HelpersState(now = null, made = null, problem = null), state, "$index")
+            }
         }
 }

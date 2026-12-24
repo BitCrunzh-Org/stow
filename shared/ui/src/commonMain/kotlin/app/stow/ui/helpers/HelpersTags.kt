@@ -29,6 +29,19 @@ object HelpersTags {
     const val ADJUST_SEND = "helpers-adjust-send"
     const val DECLINE = "helpers-decline"
 
+    const val SETUP_GIVE = "helpers-setup-give"
+    const val SETUP_DONE = "helpers-setup-done"
+    const val PAUSE = "helpers-pause"
+    const val RESUME = "helpers-resume"
+    const val REMOVE = "helpers-remove"
+    const val REMOVE_DIALOG = "helpers-remove-dialog"
+    const val REMOVE_CONFIRM = "helpers-remove-confirm"
+    const val REMOVE_CANCEL = "helpers-remove-cancel"
+
+    fun ended(id: Long) = "helpers-ended-$id"
+
+    fun endedOk(id: Long) = "helpers-ended-ok-$id"
+
     fun preset(preset: PermissionPreset) = "helpers-preset-$preset"
 
     fun permission(permission: Permission) = "helpers-permission-$permission"

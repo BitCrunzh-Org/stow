@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.PermissionRequestDto
 import app.stow.client.helpers.Helpers
 import app.stow.client.sync.SyncEngine
@@ -16,13 +17,20 @@ import app.stow.ui.viewZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.todayIn
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
+import kotlin.time.Clock
 
-/** The Helpers page (slice 005 AC-6, AC-8, AC-11) over the app's one [Helpers]. Times are in the plan's zone. */
+/**
+ * The Helpers page (slice 005 AC-6, AC-8, AC-11, AC-14 to AC-16) over the app's one [Helpers]. Times are in the
+ * plan's zone.
+ */
 @Composable
 internal fun HelpersRoot(engine: SyncEngine) {
     val helpers = koinInject<Helpers>()
+    val clock = koinInject<Clock>()
     val koin = getKoin()
     val sharer = remember(koin) { koin.getOrNull<TextSharer>() }
     val scope = rememberCoroutineScope()
@@ -31,7 +39,7 @@ internal fun HelpersRoot(engine: SyncEngine) {
     val plan by engine.plan.collectAsState()
     val zone = remember(plan) { viewZone(engine.plan)() }
     LoadWhenShown(helpers)
-    HelpersPage(state, zone, actions, sharer)
+    HelpersPage(state, zone, { clock.todayIn(zone) }, actions, sharer)
 }
 
 /** Asks the server how it is each time the page comes into view or in front again. */
@@ -49,6 +57,7 @@ private fun LoadWhenShown(helpers: Helpers) {
 }
 
 /** What the user does on the page, sent in [scope]. [Helpers] finishes what has begun when the page is left. */
+@Suppress("TooManyFunctions") // one function per thing the user can do
 internal class HelpersActions(
     private val helpers: Helpers,
     private val scope: CoroutineScope,
@@ -74,6 +83,24 @@ internal class HelpersActions(
     ) = send { approve(request, permissions) }
 
     fun decline(request: PermissionRequestDto) = send { decline(request) }
+
+    /** [onDone] when the helper has the rights, or no longer has them. */
+    fun setupRights(
+        on: Boolean,
+        onDone: suspend () -> Unit = {},
+    ) = send { if (setupRights(on)) onDone() }
+
+    /** [onDone] when the pause has begun. */
+    fun pause(
+        until: LocalDate,
+        onDone: suspend () -> Unit,
+    ) = send { if (pause(until)) onDone() }
+
+    fun resume() = send { resume() }
+
+    fun remove() = send { remove() }
+
+    fun confirmEnded(note: EndedConnectionDto) = send { confirmEnded(note) }
 
     private fun send(what: suspend Helpers.() -> Unit) {
         scope.launch { helpers.what() }

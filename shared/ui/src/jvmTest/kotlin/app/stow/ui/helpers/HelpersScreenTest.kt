@@ -5,14 +5,19 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import app.stow.api.helper.EndedConnectionDto
@@ -32,6 +37,10 @@ import app.stow.ui.resources.helpers_decline_later
 import app.stow.ui.resources.helpers_decline_waiting
 import app.stow.ui.resources.helpers_no_contact
 import app.stow.ui.resources.helpers_out_of_date
+import app.stow.ui.resources.helpers_pause_about
+import app.stow.ui.resources.helpers_remove_about
+import app.stow.ui.resources.helpers_setup_about
+import app.stow.ui.resources.task_form_pick_ok
 import kotlinx.datetime.LocalDate
 import java.util.TimeZone
 import kotlin.test.AfterTest
@@ -43,8 +52,9 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
- * Slice 005 T-8, second part (AC-6, AC-8, AC-11, AC-44, AC-45): the phone's Helpers page, opened from the settings
- * over the app's own Koin modules and a fake server. The logic is tested in `HelpersTest` (`shared/client`).
+ * Slice 005 T-8 and T-10 (AC-6, AC-8, AC-11, AC-14 to AC-16, AC-44, AC-45): the phone's Helpers page, opened from
+ * the settings over the app's own Koin modules and a fake server. The logic is tested in `HelpersTest`
+ * (`shared/client`).
  *
  * API (names chosen here), package `app.stow.ui.helpers` unless named:
  * - `fun interface TextSharer { fun share(text: String) }`, which the app shell's Koin module provides. Without one,
@@ -65,14 +75,25 @@ import kotlin.time.Instant
  *   starting with what is asked for), `ADJUST_SEND`, `DECLINE`
  * - `HELPER`, around the nickname; `STATE`, the line about a pause or setup rights; `PROBLEM`; `RETRY`, when nothing
  *   is known yet. A connected helper's switches have the tags of `permission` too.
+ * - a connected helper: `SETUP_GIVE`, or `SETUP_DONE` while the rights hold; `PAUSE`, which opens the phone's own
+ *   `DateDialog`, or `RESUME` during a pause
+ * - `REMOVE`, for a waiting helper too; it opens `REMOVE_DIALOG` (around the words and buttons), with
+ *   `REMOVE_CONFIRM` and `REMOVE_CANCEL`
+ * - `ended(id: Long)`, around the note that a connection has ended, and its button `endedOk(id: Long)`
  *
  * Danish strings, for the owner to read: without arguments `helpers_about` (what a helper is), `helpers_no_contact`,
  * `helpers_out_of_date`, `helpers_decline_waiting` (such as "Nej, forbind med det, jeg har tilbudt") and
- * `helpers_decline_later` (such as "Nej, behold det, som det er").
+ * `helpers_decline_later` (such as "Nej, behold det, som det er"). With %1$s for the helper's nickname:
+ * `helpers_setup_about` (they can also add and edit tasks and change capacity, waking hours and busy time; it ends
+ * by itself after 24 hours), `helpers_pause_about` (they see nothing but the day the pause ends, and are not told
+ * why) and `helpers_remove_about` (access ends at once, and tasks they have added stay).
  *
  * Readings: a link that may have been replaced is neither shared nor copied, so both buttons are disabled until
  * there is contact. A request that is no longer the open one closes the page for adjusting it. A waiting helper has
- * no switches, as they have no access yet. Cancelling an invitation is not asked about twice.
+ * no switches, as they have no access yet. Cancelling an invitation is not asked about twice. The app never asks why
+ * there is a pause. It ends when the chosen day begins, so the first day to choose is tomorrow in the page's zone.
+ * That a connection has ended is told above whatever else the page shows, until the user says OK and the server
+ * knows it, as on the web. A removal that failed closes the dialog, so that the problem can be seen.
  */
 @OptIn(ExperimentalTestApi::class)
 class HelpersScreenTest {
@@ -139,12 +160,17 @@ class HelpersScreenTest {
         assertTrue("16/12" in until && Regex("""\b14[.:]05\b""") in until, until)
     }
 
+    /** [day] of December in the open date picker. */
+    private fun HelpersPagePhone.december(day: Int) =
+        ui.onNode(
+            hasClickAction() and hasAnyAncestor(isDialog()) and
+                SemanticsMatcher("$day December") { Regex("""\b$day\b.*2026""") in it.says() },
+        )
+
     @Test
     fun `AC-6 without a helper the page says what one is and offers Support in the user's words`() {
-        server.overview = NOBODY.copy(ended = listOf(EndedConnectionDto(31, "Bo")))
         page(HelpersTags.INVITE) {
             assertTrue(words(Res.string.helpers_about) in ui.pageSays())
-            assertFalse(Regex("""\bBo\b""") in ui.pageSays(), "that a connection has ended is not told yet")
 
             ui.choose(HelpersTags.INVITE)
 
@@ -376,6 +402,131 @@ class HelpersScreenTest {
 
             awaitThat("the setup rights") { ui.isShown(HelpersTags.STATE) && "15/12" in ui.says(HelpersTags.STATE) }
             assertTrue(Regex("""\b14[.:]05\b""") in ui.says(HelpersTags.STATE))
+        }
+    }
+
+    @Test
+    fun `AC-14 setup rights are given in clear words until a time and end with Setup done`() {
+        server.overview = bo()
+        page(HelpersTags.SETUP_GIVE) {
+            val about = words(Res.string.helpers_setup_about, "Bo")
+            listOf("Bo", "24 timer", "opgaver").forEach { assertTrue(it in about, about) }
+            assertTrue(about in ui.pageSays())
+            assertFalse(ui.isShown(HelpersTags.SETUP_DONE))
+
+            server.failing = true
+            ui.choose(HelpersTags.SETUP_GIVE)
+            awaitNoContact()
+            assertFalse(ui.isShown(HelpersTags.STATE), "nothing is given")
+            server.failing = false
+            ui.choose(HelpersTags.SETUP_GIVE)
+            await(HelpersTags.SETUP_DONE)
+
+            val until = ui.says(HelpersTags.STATE)
+            assertTrue("16/12" in until && Regex("""\b14[.:]05\b""") in until, until)
+            assertFalse(ui.isShown(HelpersTags.SETUP_GIVE))
+            assertEquals("Opsætning færdig", ui.says(HelpersTags.SETUP_DONE).trim())
+            assertControlsHaveWords()
+
+            ui.choose(HelpersTags.SETUP_DONE)
+            await(HelpersTags.SETUP_GIVE)
+            assertFalse(ui.isShown(HelpersTags.STATE))
+            assertEquals(bo(), server.overview)
+        }
+    }
+
+    @Test
+    fun `AC-15 the user pauses until a day to come and resumes early`() {
+        server.overview = bo()
+        page(HelpersTags.PAUSE) {
+            val about = words(Res.string.helpers_pause_about, "Bo")
+            assertTrue("Bo" in about && about in ui.pageSays(), about)
+            assertFalse(ui.isShown(HelpersTags.RESUME))
+
+            ui.choose(HelpersTags.PAUSE)
+            december(14).assertIsNotEnabled()
+            december(15).assertIsEnabled()
+            december(18).performClick()
+            ui.onNodeWithText(words(Res.string.task_form_pick_ok)).performClick()
+            await(HelpersTags.RESUME)
+
+            assertEquals(LocalDate(2026, 12, 18), server.overview.helper?.pausedUntil)
+            assertTrue("18/12" in ui.says(HelpersTags.STATE))
+            assertControlsHaveWords()
+
+            ui.choose(HelpersTags.RESUME)
+            await(HelpersTags.PAUSE)
+            assertFalse(ui.isShown(HelpersTags.STATE))
+            assertEquals(bo(), server.overview)
+        }
+    }
+
+    @Test
+    fun `AC-16 removing the helper is confirmed once and leaves the page as without one`() {
+        server.overview = bo()
+        page(HelpersTags.REMOVE) {
+            val about = words(Res.string.helpers_remove_about, "Bo")
+            listOf("Bo", "med det samme", "opgaver").forEach { assertTrue(it in about, about) }
+            ui.choose(HelpersTags.REMOVE)
+            assertTrue(about in ui.says(HelpersTags.REMOVE_DIALOG))
+            assertControlsHaveWords()
+            ui.choose(HelpersTags.REMOVE_CANCEL)
+            awaitGone(HelpersTags.REMOVE_DIALOG)
+            assertEquals(bo(), server.overview)
+
+            server.failing = true
+            ui.choose(HelpersTags.REMOVE)
+            ui.choose(HelpersTags.REMOVE_CONFIRM)
+            awaitNoContact()
+            awaitGone(HelpersTags.REMOVE_DIALOG)
+            assertTrue("Bo" in ui.says(HelpersTags.HELPER), "still the helper")
+
+            server.failing = false
+            ui.choose(HelpersTags.REMOVE)
+            ui.choose(HelpersTags.REMOVE_CONFIRM)
+            await(HelpersTags.INVITE)
+            assertEquals(NOBODY, server.overview)
+            assertFalse(ui.isShown(HelpersTags.REMOVE_DIALOG))
+            assertFalse(Regex("""\bBo\b""") in ui.pageSays())
+        }
+    }
+
+    @Test
+    fun `AC-16 a waiting helper can be turned away and is given nothing meanwhile`() {
+        server.overview = bo(waiting = true, asks = CO_PLANNER)
+        page(HelpersTags.REMOVE) {
+            // The server gives neither before the user has answered.
+            listOf(HelpersTags.SETUP_GIVE, HelpersTags.PAUSE).forEach { assertFalse(ui.isShown(it), it) }
+
+            ui.choose(HelpersTags.REMOVE)
+            assertTrue("Bo" in ui.says(HelpersTags.REMOVE_DIALOG))
+            ui.choose(HelpersTags.REMOVE_CONFIRM)
+
+            await(HelpersTags.INVITE)
+            assertEquals(NOBODY, server.overview)
+        }
+    }
+
+    @Test
+    fun `AC-16 an ended connection is told until the user says OK and then never again`() {
+        val ida = EndedConnectionDto(32, "Ida")
+        listOf(NOBODY to HelpersTags.INVITE, bo() to HelpersTags.HELPER).forEach { (now, page) ->
+            server.overview = now.copy(ended = listOf(EndedConnectionDto(31, "Eva"), ida))
+            page(page) {
+                assertTrue("Din forbindelse med Eva er afsluttet." in ui.says(HelpersTags.ended(31)))
+                assertControlsHaveWords()
+
+                server.failing = true
+                ui.choose(HelpersTags.endedOk(31))
+                awaitNoContact()
+                assertTrue(ui.isShown(HelpersTags.ended(31)))
+
+                server.failing = false
+                ui.choose(HelpersTags.endedOk(31))
+                awaitGone(HelpersTags.ended(31))
+                assertTrue(ui.isShown(HelpersTags.ended(32)) && ui.isShown(page))
+                assertEquals(now.copy(ended = listOf(ida)), server.overview)
+            }
         }
     }
 

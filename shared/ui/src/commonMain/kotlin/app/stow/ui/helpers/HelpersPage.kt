@@ -1,5 +1,6 @@
 package app.stow.ui.helpers
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -41,18 +42,20 @@ import app.stow.ui.resources.helpers_invite
 import app.stow.ui.resources.helpers_make
 import app.stow.ui.settings.ChoiceRow
 import app.stow.ui.settings.Heading
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The user's helper, or inviting one (slice 005 AC-6, AC-8, AC-11): shows [state] and reports to [actions]. What
- * went wrong stays above the part that scrolls, so it is seen from every switch and button.
+ * The user's helper, or inviting one (slice 005 AC-6, AC-8, AC-11, AC-14 to AC-16): shows [state] and reports to
+ * [actions]. What went wrong stays above the part that scrolls, so it is seen from every switch and button.
  */
 @Composable
 internal fun HelpersPage(
     state: HelpersState,
     zone: TimeZone,
+    today: () -> LocalDate,
     actions: HelpersActions,
     sharer: TextSharer?,
 ) {
@@ -63,7 +66,7 @@ internal fun HelpersPage(
         val helper = state.now?.helper
         when {
             state.now == null -> NothingKnown(state.problem, actions::retry)
-            helper != null -> HelperPages(helper, zone, actions)
+            helper != null -> HelperPages(helper, state.now?.ended.orEmpty(), zone, today, actions)
             else -> InvitingPages(state, zone, actions, sharer)
         }
     }
@@ -71,9 +74,12 @@ internal fun HelpersPage(
 
 /** A plain scrolling column, as the other settings pages. */
 @Composable
-internal fun ScrollingPage(content: @Composable ColumnScope.() -> Unit) {
+internal fun ScrollingPage(
+    scroll: ScrollState = rememberScrollState(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
@@ -150,19 +156,23 @@ private fun InvitingPages(
         open != null -> {
             // Without contact another invitation may have taken this one's place.
             val hasContact = state.problem != HelpersProblem.NO_CONTACT
-            OpenInvitationPage(
-                until = open.expiresAt,
-                made = state.made,
-                zone = zone,
-                canSend = hasContact,
-                sharer = sharer,
-                onNew = { isChoosing = true },
-                onCancel = actions::cancelInvitation,
-            )
+            ScrollingPage {
+                EndedNotes(state.now?.ended.orEmpty(), actions::confirmEnded)
+                OpenInvitation(
+                    until = open.expiresAt,
+                    made = state.made,
+                    zone = zone,
+                    canSend = hasContact,
+                    sharer = sharer,
+                    onNew = { isChoosing = true },
+                    onCancel = actions::cancelInvitation,
+                )
+            }
         }
 
         else -> {
             ScrollingPage {
+                EndedNotes(state.now?.ended.orEmpty(), actions::confirmEnded)
                 BodyText(stringResource(Res.string.helpers_about))
                 MainButton(Res.string.helpers_invite, HelpersTags.INVITE) { isChoosing = true }
             }

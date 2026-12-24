@@ -98,6 +98,15 @@ class SessionManager(
         return restored
     }
 
+    /**
+     * [api] for requests that belong to session [number]: they keep its token also when another account signs in
+     * before they are sent. Null when that session is over.
+     */
+    internal suspend fun bind(
+        api: StowApi,
+        number: Long,
+    ): StowApi? = guard.ifNow(number) { api.withToken(it) }
+
     /** `POST /auth/link` (AC-5). The answer never tells whether the address has an account. */
     suspend fun requestLink(email: String): LinkResult = linkResult(api.requestLink(email))
 
@@ -185,6 +194,12 @@ private class TokenGuard(
         }
 
     suspend fun signOut() = lock.withLock { clear() }
+
+    /** [use] of the stored token, if the session is still [number]; a sign-in waits meanwhile. */
+    suspend fun <T : Any> ifNow(
+        number: Long,
+        use: (String?) -> T,
+    ): T? = lock.withLock { if (number == sessionNumber.value) use(tokens.get()) else null }
 
     /**
      * A 401 for a request sent with [sentWith] (AC-9): ends the session only while that is still the stored
