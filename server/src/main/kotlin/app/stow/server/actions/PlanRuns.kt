@@ -31,6 +31,7 @@ import app.stow.planner.Slot
 import app.stow.server.store.MoveRows
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
+import app.stow.server.store.PushId
 import app.stow.server.store.SignalRows
 import app.stow.server.store.TaskStore
 import kotlinx.datetime.DateTimeUnit
@@ -71,6 +72,14 @@ internal class PushPreview(
     val moves: List<MoveDto>,
     val occurrences: List<OccurrenceDto>,
     val staying: List<OccurrenceDto>,
+    /** The occurrences of [moves] as they are before the push. */
+    val moving: List<OccurrenceDto>,
+)
+
+/** Who asked for a planner run, and which [push] it was, if one. */
+internal class AskedBy(
+    val actor: ActorDto,
+    val push: PushId? = null,
 )
 
 /** "Now" in the user's own time zone, a plan setting (AC-17, #44). */
@@ -85,6 +94,12 @@ internal fun nowIn(
             .toLocalDateTime()
     return Now(local.toLocalDate().toKotlinLocalDate(), local.toLocalTime().toKotlinLocalTime())
 }
+
+/** The user's own day at [at], or null before plan settings. Inside the caller's transaction. */
+internal fun dayOf(
+    accountId: Long,
+    at: Instant,
+): LocalDate? = PlanSettingsRows.get(accountId)?.let { nowIn(it, at).date }
 
 /**
  * Runs the shared planner on an account's stored plan and stores what it
@@ -213,15 +228,17 @@ internal class PlanRuns(
     /**
      * Pushes the rest of today (AC-15), or the reason it does not apply: only
      * for the user's today, so a late resend pushes nothing of another day.
+     * [askedBy] is kept with the moves.
      */
     fun push(
         accountId: Long,
         date: LocalDate,
         at: Instant,
+        askedBy: AskedBy,
     ): RejectReason? {
         val plan = load(accountId, at)
         if (plan == null || plan.input.now.date != date) return RejectReason.NOT_APPLICABLE
-        store(accountId, plan, Planner.pushRestOfDay(plan.input), at)
+        store(accountId, plan, Planner.pushRestOfDay(plan.input), at, askedBy)
         return null
     }
 
@@ -246,85 +263,26 @@ internal class PlanRuns(
                 plan.occurrences.filter {
                     it.taskId in anchored && it.date == today && it.status == OccurrenceStatus.PLANNED
                 },
+            moving =
+                plan.occurrences.filterIndexed { index, occurrence ->
+                    occurrence.taskId !in anchored && result.occurrences[index] != plan.input.occurrences[index]
+                },
         )
     }
 
     /**
-     * Undoes the moves with [moveIds] (AC-15) as `Planner.undoMoves` does, last
-     * first, and stores one move per undone move with reason Undo by [actor].
-     * Rejected if a move is not the account's, if its task is Anchored now
-     * (AC-18), or if none of them can be undone any more.
-     */
-    fun undo(
-        accountId: Long,
-        actor: ActorDto,
-        moveIds: List<Long>,
-        at: Instant,
-    ): RejectReason? {
-        val ids = moveIds.distinct()
-        val moves = MoveRows.byIds(accountId, ids)
-        val anchored =
-            tasks
-                .allInTransaction(accountId)
-                .filter { it.anchored }
-                .map { it.id }
-                .toSet()
-        val plan = load(accountId, at)
-        val (occurrences, undone) =
-            plan?.let { undoEach(it, moves, actor, at) } ?: (emptyList<Occurrence>() to emptyList())
-        return when {
-            moves.size != ids.size || plan == null -> {
-                RejectReason.TASK_NOT_FOUND
-            }
-
-            moves.any { it.taskId in anchored } -> {
-                RejectReason.ANCHORED
-            }
-
-            undone.isEmpty() -> {
-                RejectReason.NOT_APPLICABLE
-            }
-
-            else -> {
-                plan.changes(occurrences).forEach { OccurrenceRows.update(accountId, it, at) }
-                MoveRows.insert(accountId, undone)
-                null
-            }
-        }
-    }
-
-    /** The occurrences after undoing [moves] one at a time, last first, and an Undo move for each one undone. */
-    private fun undoEach(
-        plan: LoadedPlan,
-        moves: List<MoveDto>,
-        actor: ActorDto,
-        at: Instant,
-    ): Pair<List<Occurrence>, List<MoveDto>> {
-        var current = plan.input.occurrences
-        val undone = mutableListOf<MoveDto>()
-        moves.asReversed().forEach { move ->
-            val input = plan.input.copy(occurrences = current)
-            val after = Planner.undoMoves(input, listOf(move.toPlannerMove())).occurrences
-            val index = after.indices.firstOrNull { after[it] != current[it] } ?: return@forEach
-            undone += moveBy(actor, current[index], after[index], MoveReasonDto.Undo, at)
-            current = after
-        }
-        return current to undone
-    }
-
-    /**
      * Stores the planner's [result] for [plan]: changed occurrences, its moves
-     * (actor PLANNER, or [askedBy] for a postpone to another day) and signals.
+     * (see [actorDto] for who they are by) and signals.
      */
     fun store(
         accountId: Long,
         plan: LoadedPlan,
         result: PlanResult,
         at: Instant,
-        askedBy: ActorDto = ActorDto.USER,
+        askedBy: AskedBy = AskedBy(ActorDto.USER),
     ) {
         plan.changes(result.occurrences).forEach { OccurrenceRows.update(accountId, it, at) }
-        MoveRows.insert(accountId, plannerMoves(plan, result, at, askedBy))
+        MoveRows.insert(accountId, plannerMoves(plan, result, at, askedBy.actor), askedBy.push)
         SignalRows.insert(accountId, result.signals.map { SignalDto(it.kind.toDto(), it.taskId.value, it.date) }, at)
     }
 }
@@ -337,10 +295,18 @@ private fun plannerMoves(
     askedBy: ActorDto = ActorDto.USER,
 ): List<MoveDto> = result.moves.filter { it.taskId !in plan.anchored }.map { it.toDto(at, askedBy) }
 
-/** Who a stored move is by: a postpone to another day is by [askedBy], who asked for it (spec 003 AC-47). */
+/**
+ * Who a stored move is by: a postpone to another day is by [askedBy], who asked
+ * for it (spec 003 AC-47), and so is a push by a helper (spec 005 AC-34). A push
+ * by the user stays the planner's.
+ */
 private fun Move.actorDto(askedBy: ActorDto): ActorDto =
     when {
         reason == MoveReason.Postponed -> {
+            askedBy
+        }
+
+        reason == MoveReason.Push && askedBy == ActorDto.HELPER -> {
             askedBy
         }
 
@@ -377,21 +343,6 @@ internal fun moveBy(
         actor = actor,
         madeAt = at,
     )
-
-/**
- * The stored move as the planner's [Move], for `Planner.undoMoves`, which
- * looks only at its task, old slot and target; its reason is not used there.
- */
-private fun MoveDto.toPlannerMove(): Move {
-    val target =
-        when (val to = to) {
-            is MoveTargetDto.Slot -> Slot(to.date, to.time)
-            MoveTargetDto.Waiting -> MoveTarget.Waiting
-            MoveTargetDto.Cancelled -> MoveTarget.Cancelled
-            MoveTargetDto.Expired -> MoveTarget.Expired
-        }
-    return Move(TaskId(taskId), Slot(fromDate, fromTime), target, MoveReason.Automatic, Actor.PLANNER)
-}
 
 private fun Move.toDto(
     at: Instant,

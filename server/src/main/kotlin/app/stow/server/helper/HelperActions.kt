@@ -6,12 +6,14 @@ import app.stow.api.ActorDto
 import app.stow.api.EntityKind
 import app.stow.api.RejectReason
 import app.stow.api.TaskDto
-import app.stow.domain.helper.HelperRules
+import app.stow.domain.helper.HelperAccess
 import app.stow.server.actions.Acting
 import app.stow.server.actions.ActionService
 import app.stow.server.actions.Checked
+import app.stow.server.actions.fitsBusyTime
 import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.store.ChangeLogRows
+import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.TaskStore
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -63,12 +65,32 @@ private class ActingHelper(
         at: Instant,
     ): Checked {
         val access = lock(HelperConnectionsTable.id eq connection.id)?.access
+        return if (action is Action.UpdatePlanSettings) checkSettings(action, access, at) else check(action, access, at)
+    }
+
+    /** Plan settings are judged, and stored, as [sentByHelper] reads them (AC-33). */
+    private fun checkSettings(
+        action: Action.UpdatePlanSettings,
+        access: HelperAccess?,
+        at: Instant,
+    ): Checked {
+        val stored = PlanSettingsRows.get(userId)
+        val settings = action.settings.sentByHelper(stored) ?: return Checked.Refused(RejectReason.NOT_ALLOWED)
+        val checked = check(action.copy(settings = settings), access, at)
+        // The time zone comes only from the user's phone, so a helper's settings cannot be the first ones.
+        // With the private blocks put back, busy time may also have become too long to store.
+        val storable = stored != null && fitsBusyTime(settings.busy)
+        return if (checked is Checked.Allowed && !storable) Checked.Refused(RejectReason.NOT_APPLICABLE) else checked
+    }
+
+    private fun check(
+        action: Action,
+        access: HelperAccess?,
+        at: Instant,
+    ): Checked {
         val request = helperRequestOf(action, userId, helperId, tasks)
-        val allowed =
-            access != null && request != null &&
-                request.rules.all { rule -> request.facts.all { HelperRules.allows(rule, access, it, at) } }
         return when {
-            !allowed -> Checked.Refused(RejectReason.NOT_ALLOWED)
+            access == null || !request.isAllowed(access, at) -> Checked.Refused(RejectReason.NOT_ALLOWED)
             request.tasks.any { it == null } -> Checked.Refused(RejectReason.TASK_NOT_FOUND)
             action is Action.AddTask && wasUsed(action.task.id) -> Checked.Refused(RejectReason.NOT_APPLICABLE)
             action is Action.EditTask -> Checked.Allowed(withUnseenOf(request.tasks.single(), action))
@@ -82,7 +104,7 @@ private class ActingHelper(
         at: Instant,
         apply: () -> ActionResult,
     ): ActionResult {
-        val outcome = HelperActivityWatch(userId, tasks).before(action)
+        val outcome = HelperActivityWatch(userId, helperId, tasks).before(action)
         val result = apply()
         if (result is ActionResult.Applied) insertActivity(userId, helperId, outcome(), at)
         return result

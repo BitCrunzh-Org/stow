@@ -14,6 +14,8 @@ import app.stow.api.helper.HelperMoveReasonDto
 import app.stow.api.helper.HelperMoveReasonKind
 import app.stow.api.helper.HelperOccurrenceDto
 import app.stow.api.helper.HelperPlan
+import app.stow.api.helper.HelperPushPreview
+import app.stow.api.helper.HelperPushTaskDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.api.helper.HelperWaitingDto
 import app.stow.domain.BusyBlock
@@ -24,6 +26,7 @@ import app.stow.planner.LoadLevel
 import app.stow.planner.PlanInput
 import app.stow.planner.Planner
 import app.stow.server.actions.LoadedPlan
+import app.stow.server.actions.PushPreview
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -83,6 +86,24 @@ internal object HelperSerializer {
                     null
                 },
             viewSettings = stored.viewSettings,
+        )
+    }
+
+    /**
+     * What a push would do (AC-34), chosen from the shared ones of [tasks]: of
+     * the private ones only how many move, and nothing about those that stay.
+     */
+    fun pushPreview(
+        tasks: List<TaskDto>,
+        preview: PushPreview?,
+    ): HelperPushPreview {
+        val titles = tasks.filterNot { it.private }.associate { it.id to it.title }
+        val moving = preview?.moving.orEmpty()
+        val shared = moving.mapNotNull { it.toHelperPush(titles) }
+        return HelperPushPreview(
+            moving = shared,
+            privateMoving = moving.size - shared.size,
+            staying = preview?.staying.orEmpty().mapNotNull { it.toHelperPush(titles) },
         )
     }
 
@@ -151,6 +172,10 @@ private fun OccurrenceDto.toHelper(): HelperOccurrenceDto =
 
 private fun OccurrenceDto.toHelperWaiting(): HelperWaitingDto =
     HelperWaitingDto(taskId = taskId, repeatDate = repeatDate, waitingSince = waitingSince, overrides = overrides)
+
+/** Null when the task is not in [sharedTitles]. */
+private fun OccurrenceDto.toHelperPush(sharedTitles: Map<String, String>): HelperPushTaskDto? =
+    sharedTitles[taskId]?.let { HelperPushTaskDto(taskId, repeatDate, overrides?.title ?: it, time) }
 
 private fun BusyBlock.toHelper(): HelperBusyDto =
     HelperBusyDto(

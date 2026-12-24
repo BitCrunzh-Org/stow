@@ -100,7 +100,7 @@ class ActionService(
             ?: viewSettingsAction(by.userId, action)
             ?: subtaskActions.applyInTransaction(by.userId, by.actor, action, now())
             ?: checkInActions.applyInTransaction(by.userId, action, now())
-            ?: checkNotNull(planActions.applyInTransaction(by.userId, by.actor, action, now()))
+            ?: checkNotNull(planActions.applyInTransaction(by, action, now()))
 
     private fun replan(accountId: Long) {
         transaction(database) {

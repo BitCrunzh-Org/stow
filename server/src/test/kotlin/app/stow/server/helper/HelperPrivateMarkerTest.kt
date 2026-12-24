@@ -2,7 +2,9 @@ package app.stow.server.helper
 
 import app.stow.api.Action
 import app.stow.api.BusyBlockDto
+import app.stow.api.ReminderSettingsDto
 import app.stow.api.SubtaskDto
+import app.stow.api.ViewSettingsDto
 import app.stow.domain.CheckInAnswer
 import app.stow.domain.CheckInKind
 import app.stow.domain.TaskType
@@ -17,6 +19,8 @@ import app.stow.server.testing.LogCapture
 import app.stow.server.testing.PlanTestSupport.D
 import app.stow.server.testing.PlanTestSupport.day
 import app.stow.server.testing.PlanTestSupport.planTask
+import app.stow.server.testing.PlanTestSupport.plans
+import app.stow.server.testing.PlanTestSupport.settings
 import app.stow.server.testing.PlanTestSupport.time
 import app.stow.server.testing.RequestLogSupport.requestLines
 import app.stow.server.testing.RequestLogSupport.withServer
@@ -87,8 +91,8 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         const val LEAVE = "DELETE /api/helper/connection"
 
         /**
-         * What a helper sends about a task. `{call}` becomes new for every call, as a client action id
-         * used before gives the stored answer.
+         * What a helper sends about a task, the settings and a push. `{call}` becomes new for every
+         * call, as a client action id used before gives the stored answer.
          */
         val ACTIONS =
             listOf(
@@ -98,6 +102,11 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 Action.AnswerCheckIn("{call}-4", CheckInKind.KEEPS_SLIDING, "{id}", D, CheckInAnswer.KEEP),
                 Action.MoveByHand("{call}-5", "{id}", D, day(2), null),
                 Action.MarkDone("{call}-6", "{id}", D),
+                Action.UpdatePlanSettings("{call}-7", settings(energyPerDay = 30)),
+                Action.UpdateViewSettings("{call}-8", ViewSettingsDto(calendarOn = false)),
+                Action.UpdateReminderSettings("{call}-9", ReminderSettingsDto()),
+                Action.PushRestOfToday("{call}-10", D),
+                Action.UndoMoves("{call}-11", pushActionId = "{call}-10"),
             )
 
         /** A valid body for each helper route that takes one, with `{id}` where a task id goes. */
@@ -204,6 +213,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 val callable = routes.filter { it.isForHelpers || (it.path.startsWith("/api/") && it.method == "GET") }
                 callable shouldContain ServedRoute("GET", PLAN)
                 callable shouldContain ServedRoute("POST", HELPER_ACTIONS)
+                callable shouldContain ServedRoute("GET", HELPER_PUSH_PREVIEW)
                 withClue("the plan does hold the shared task") { getPlan(helper).bodyAsText() shouldContain SHARED }
                 callable.sortedBy { it.toString() == LEAVE }.forEach { route ->
                     val shared = call(route, helper, "shared-id")
@@ -222,6 +232,15 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                     listOf(shared, private).forEach { answer ->
                         (answer.bodyAsText() + answer.headers).shouldHoldNone(PRIVATE + PRIVATE_FACTS, "$route")
                     }
+                }
+                withClue("the helper changed the settings and private busy time kept its title") {
+                    val now = plans.settings(user.id)
+                    now
+                        ?.dayLimits
+                        ?.values
+                        ?.map { it.energy }
+                        ?.distinct() shouldBe listOf(30)
+                    now?.busy?.map { it.title } shouldBe listOf("BusyMarker terapi")
                 }
                 withClue("the user's list of what the helper did holds the text and the log below does not") {
                     val activity = client.get("/api/helpers/activity") { bearerAuth(user.token) }.bodyAsText()

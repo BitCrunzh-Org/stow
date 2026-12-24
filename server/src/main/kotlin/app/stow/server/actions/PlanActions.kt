@@ -19,6 +19,7 @@ import app.stow.planner.Planner
 import app.stow.server.store.MoveRows
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
+import app.stow.server.store.PushId
 import app.stow.server.store.TaskStore
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -39,20 +40,22 @@ internal class PlanActions(
     private val tasks: TaskStore,
     private val runs: PlanRuns,
 ) {
-    /** The result of a plan action by [actor], or null for any other action. */
+    private val undo = PlanUndo(tasks, runs)
+
+    /** The result of a plan action by [by], or null for any other action. */
     fun applyInTransaction(
-        accountId: Long,
-        actor: ActorDto,
+        by: Acting,
         action: Action,
         at: Instant,
     ): ActionResult? {
+        val accountId = by.userId
         val reason =
             when (action) {
                 is Action.Unanchor -> unanchor(accountId, action.taskId, at)
                 is Action.UpdatePlanSettings -> PlanSettingsRows.put(accountId, action.settings, at).let { null }
-                is Action.PushRestOfToday -> runs.push(accountId, action.date, at)
-                is Action.UndoMoves -> runs.undo(accountId, actor, action.moveIds, at)
-                else -> return applyToOccurrence(accountId, actor, action, at)
+                is Action.PushRestOfToday -> runs.push(accountId, action.date, at, pushAskedBy(by, action))
+                is Action.UndoMoves -> undo.apply(by, action, at)
+                else -> return applyToOccurrence(accountId, by.actor, action, at)
             }
         return resultOf(action, reason)
     }
@@ -234,7 +237,7 @@ internal class PlanActions(
                     val index = plan.occurrences.indexOfFirst { it.id == target.occurrence.id }
                     val occurrence = plan.input.occurrences[index]
                     val result = Planner.postponeToAnotherDay(plan.input, occurrence, plan.input.now)
-                    runs.store(accountId, plan, result, at, askedBy = actor)
+                    runs.store(accountId, plan, result, at, askedBy = AskedBy(actor))
                     null
                 }
             }
@@ -328,6 +331,12 @@ internal class PlanActions(
             setOf(OccurrenceStatus.PLANNED, OccurrenceStatus.WAITING, OccurrenceStatus.MISSED, OccurrenceStatus.MOVED)
     }
 }
+
+/** Who asked for the push [action], kept with its moves so the whole push can be undone. */
+private fun pushAskedBy(
+    by: Acting,
+    action: Action.PushRestOfToday,
+): AskedBy = AskedBy(by.actor, PushId(by.resultsId, action.clientActionId))
 
 /** The result of [action]: applied when there is no [reason] to reject it. */
 private fun resultOf(

@@ -53,9 +53,6 @@ class HelperActionMarksTest : HelperServerTest() {
         val CO_PLANNER = PermissionPreset.CO_PLANNER.permissions
     }
 
-    private fun allow(permissions: Set<Permission>) =
-        execute("UPDATE helper_connections SET permissions = '${permissions.joinToString(",") { it.name }}'")
-
     /** The ids of the tasks the plan marks as added by the helper who reads it. */
     private suspend fun ApplicationTestBuilder.markedFor(helper: String): List<String> =
         helperPlan(helper).tasks.filter { it.addedByHelper }.map { it.id }

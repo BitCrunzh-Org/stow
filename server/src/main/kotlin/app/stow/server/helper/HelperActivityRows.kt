@@ -21,9 +21,10 @@ import kotlin.time.Instant
 /** What a helper did, before it is stored; see [HelperActivityDto] for the fields. */
 internal class HelperDid(
     val kind: HelperActivityKind,
-    val title: String?,
+    val title: String? = null,
     val day: LocalDate? = null,
     val subtask: String? = null,
+    val count: Int? = null,
 )
 
 /** Stores that [helperId] did each of [did] in the plan of [userId]. Inside the transaction of the change. */
@@ -46,6 +47,7 @@ internal fun insertActivity(
             it[title] = entry.title
             it[subtask] = entry.subtask
             it[day] = entry.day
+            it[taskCount] = entry.count
             it[nickname] = helperName
             it[madeAt] = at
         }
@@ -82,6 +84,7 @@ class HelperActivity(
             nickname = this[HelperActivityTable.nickname],
             day = this[HelperActivityTable.day],
             subtask = this[HelperActivityTable.subtask],
+            count = this[HelperActivityTable.taskCount],
         )
 
     private companion object {
