@@ -10,8 +10,13 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import app.stow.api.Action
+import app.stow.api.ActionResult
+import app.stow.api.ActionsRequest
+import app.stow.api.ActionsResponse
 import app.stow.api.Routes
 import app.stow.api.StowJson
+import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperApi
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperConnection
@@ -32,6 +37,7 @@ import app.stow.ui.signin.SignInScreen
 import app.stow.ui.signin.SignInState
 import app.stow.ui.signin.SignInStep
 import app.stow.ui.signin.SignInTags
+import app.stow.ui.task.TaskFormTags
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
@@ -41,9 +47,11 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -59,7 +67,7 @@ import kotlin.time.Instant
  * - T-6: `HelperApp(session, links, plan: HelperPlanHolder, clock: Clock, zone: () -> TimeZone = the browser's)`
  *   starts [HelperPlanHolder] itself and shows `HelperFrame` ([HelperFrameScreenTest]) when signed in. "Now" is the
  *   clock's time in `zone`, read again at least once a minute. T-9 adds `invitation` and `connection` after `plan`
- *   ([HelperInvitationScreenTest]).
+ *   ([HelperInvitationScreenTest]), and T-13 `sender: HelperActionSender` after those.
  * - `object HelperTags { NICKNAME, SIGN_OUT, PROBLEM, RETRY }`
  * - `class OpenedLinks(readToken: (String) -> String? = SignInLink::token)`; `SignInFlow` takes the same as its
  *   last parameter for the paste field, so the web can use `HelperLink::token` in both
@@ -83,6 +91,7 @@ class HelperAppTest {
             val body = request.body.toByteArray().decodeToString()
             if (path == Routes.AUTH_SESSION) redeemed += body
             if (path == Routes.ME) meAnswer.await()
+            if (path == Routes.HELPER_ACTIONS) act(StowJson.decodeFromString<ActionsRequest>(body).actions)
             val asksName = path == Routes.AUTH_SESSION && "nickname\":\"" !in body && newHelper
             val nicknameRequired = HttpStatusCode.BadRequest to """{"result":"nickname_required"}"""
             val unavailable = HttpStatusCode.ServiceUnavailable to ""
@@ -90,6 +99,26 @@ class HelperAppTest {
             respond(json, status, headersOf(HttpHeaders.ContentType, "application/json"))
         }
     private var newHelper = false
+
+    /** The batches of actions that arrived. An added task is in the next plan; they are answered at the gate. */
+    private val batches = CopyOnWriteArrayList<List<Action>>()
+    private val actionGate = CompletableDeferred<Unit>()
+
+    private suspend fun act(actions: List<Action>) {
+        batches += actions
+        val added = actions.filterIsInstance<Action.AddTask>().map { it.task }
+        val before = HelperScreenFixtures.plan
+        val planned = before.occurrences.single { it.taskId == HelperScreenFixtures.tidy.id }
+        val after =
+            before.copy(
+                tasks = before.tasks + added.map { HelperScreenFixtures.tidy.copy(id = it.id, title = it.title) },
+                occurrences = before.occurrences + added.map { planned.copy(taskId = it.id) },
+            )
+        answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(after)
+        val results = ActionsResponse(actions.map { ActionResult.Applied(it.clientActionId) })
+        answers[Routes.HELPER_ACTIONS] = HttpStatusCode.OK to StowJson.encodeToString(results)
+        actionGate.await()
+    }
 
     /** `GET /api/me` is answered once this is complete. */
     @Volatile
@@ -117,8 +146,9 @@ class HelperAppTest {
         val plan = HelperPlanHolder(api, session, clock)
         val invitation = HelperInvitation(api, session, plan)
         val connection = HelperConnection(api, session, plan)
+        val sender = HelperActionSender(api, session, plan)
         setContent {
-            HelperApp(session, links, plan, invitation, connection, clock) { HelperScreenFixtures.COPENHAGEN }
+            HelperApp(session, links, plan, invitation, connection, sender, clock) { HelperScreenFixtures.COPENHAGEN }
         }
     }
 
@@ -266,6 +296,29 @@ class HelperAppTest {
 
             val notMarked = words(Res.string.helper_status_not_marked)
             waitUntil("shopping is not marked", TIMEOUT) { notMarked in says(shopping) }
+        }
+
+    /** The clock stands still, so only the asking after the action can bring the task. */
+    @Test
+    fun `AC-29 AC-21 a task added with a double tap is sent once and is in the list at once`() =
+        runComposeUiTest {
+            answerPlan()
+            open()
+            await(HelperTags.USER)
+            choose(HelperTags.area(HelperArea.TASKS))
+            choose(HelperTags.TASK_ADD)
+            onNodeWithTag(TaskFormTags.TITLE).performTextInput("Køb frimærker")
+
+            onNodeWithTag(TaskFormTags.SAVE).performClick()
+            if (isShown(TaskFormTags.SAVE)) onNodeWithTag(TaskFormTags.SAVE).performClick()
+            waitUntil("the action arrives", TIMEOUT) { batches.isNotEmpty() }
+            assertTrue(isShown(TaskFormTags.TITLE), "the form closed before the server had answered")
+            actionGate.complete(Unit)
+
+            val added = assertIs<Action.AddTask>(batches.first().single())
+            await(HelperTags.listed(added.task.id))
+            assertFalse(isShown(TaskFormTags.SAVE))
+            assertEquals(1, batches.size)
         }
 
     @Test

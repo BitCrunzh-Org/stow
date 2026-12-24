@@ -292,6 +292,24 @@ class HelperPlanRouteTest : HelperServerTest() {
             listOf("WAITING", "MADE_ROOM_FOR").forEach { after.bodyAsText() shouldNotContain it }
         }
 
+    /** So "Alle" can show it. Nothing tells that the other one waits (AC-20). */
+    @Test
+    fun `AC-27 a task moved to a day after the look-ahead limit is told and one that waits is not`() =
+        withServer {
+            val moved = listOf(planTask("far"), planTask("w"), privateTask("p"))
+            val user = signedIn(settings(lookAheadDays = 14), *moved.toTypedArray())
+            moved.forEach { shouldApply(user.token, Action.MoveByHand("m-${it.id}", it.id, D, day(20), null)) }
+            putOnWaitingList("w")
+
+            val response = getPlan(helperOf(user, WITHOUT_HISTORY))
+
+            val answer = response.plan()
+            answer.occurrences.map { it.taskId to it.date } shouldContainExactly listOf("far" to day(20))
+            answer.waiting shouldBe null
+            response.bodyAsText() shouldNotContain "WAITING"
+            answer.days.last().date shouldBe day(14)
+        }
+
     /** Reading: *Helpers* names statistics, move history and the waiting list, so the expired list needs none of it. */
     @Test
     fun `AC-27 without the history permission the answer still has the shared expired tasks and why`() =

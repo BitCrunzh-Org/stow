@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import app.stow.api.Action
 import app.stow.api.ActorDto
 import app.stow.api.CancelNearNextRepeatDto
 import app.stow.api.MoveTargetDto
@@ -40,6 +41,7 @@ import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperTaskDto
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperPlanState
+import app.stow.client.helper.HelperSendResult
 import app.stow.domain.IfNotDone
 import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
@@ -218,6 +220,10 @@ internal class HelperPage(
     var now by mutableStateOf(HelperScreenFixtures.at(hour = 9))
     var signOuts = 0
 
+    /** The actions sent, all with a blank id, and what comes of them. */
+    val sent = mutableListOf<List<Action>>()
+    var answer: suspend (List<Action>) -> HelperSendResult = { HelperSendResult.Done }
+
     fun open(area: HelperArea? = null): HelperPage {
         ui.setContent {
             StowTheme {
@@ -229,6 +235,10 @@ internal class HelperPage(
                         helperNickname = "Mette",
                         signOutFailed = false,
                         onSignOut = { signOuts++ },
+                        sendActions = {
+                            sent += it
+                            answer(it)
+                        },
                         connectionArea = { PageHeading(words(Res.string.helper_area_connection)) },
                     )
                 }
