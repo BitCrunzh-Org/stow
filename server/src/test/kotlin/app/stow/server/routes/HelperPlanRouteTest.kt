@@ -119,7 +119,8 @@ class HelperPlanRouteTest : HelperServerTest() {
                 ).split(" ").toSet()
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
-                    (0 until type.elementsCount).map(type::getElementName).toSet() - setOf("private", "subtasks")
+                    (0 until type.elementsCount).map(type::getElementName).toSet() -
+                        setOf("private", "subtasks", "addedBy")
                 } + "addedByHelper"
             fieldsOf("occurrences") shouldBe
                 "taskId repeatDate date time status moved notMoved overrides".split(" ").toSet()

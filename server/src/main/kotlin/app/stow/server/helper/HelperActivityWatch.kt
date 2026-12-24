@@ -95,12 +95,15 @@ internal class HelperActivityWatch(
         val before = shown(taskId, repeatDate)
         return {
             val after = OccurrenceRows.find(userId, taskId, repeatDate)
-            if (after?.status == OccurrenceStatus.SKIPPED) {
-                listOf(HelperDid(HelperActivityKind.SKIPPED, before.title, before.day))
-            } else {
-                val day = after?.takeIf { it.status == OccurrenceStatus.PLANNED }?.date
-                listOf(HelperDid(HelperActivityKind.MOVED, before.title, day))
-            }
+            val (kind, day) =
+                when (after?.status) {
+                    OccurrenceStatus.SKIPPED -> HelperActivityKind.SKIPPED to before.day
+                    OccurrenceStatus.WAITING -> HelperActivityKind.MOVED_TO_WAITING to null
+                    OccurrenceStatus.CANCELLED -> HelperActivityKind.MOVED_CANCELLED to null
+                    OccurrenceStatus.EXPIRED -> HelperActivityKind.MOVED_EXPIRED to null
+                    else -> HelperActivityKind.MOVED to after?.date
+                }
+            listOf(HelperDid(kind, before.title, day))
         }
     }
 

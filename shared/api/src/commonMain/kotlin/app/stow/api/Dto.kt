@@ -21,6 +21,8 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration
@@ -37,6 +39,10 @@ import kotlin.time.Instant
  * [pictogram] is the Mulberry file name of the task's picture (spec 003
  * AC-52, ADR-0016), `[a-z0-9_]{1,64}`, or null for none; any other value
  * throws [IllegalArgumentException]. It is task content: never log it.
+ *
+ * [addedBy] is the nickname of the helper who added the task, as it was then
+ * (spec 005 AC-41); null, and left out, for the user's own. Only the server's
+ * change feed to the user gives it, and the server ignores it in what it gets.
  *
  * [subtasks] is the task's ordered list (spec 006 AC-1); more than
  * [Subtask.MAX_PER_TASK] throws [IllegalArgumentException] when read, so a bad
@@ -68,6 +74,9 @@ data class TaskDto(
     val remindBefore: RemindBefore = RemindBefore.AT_TIME,
     val ownReminder: LocalTime? = null,
     val pictogram: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val addedBy: String? = null,
     val subtasks: List<SubtaskDto> = emptyList(),
 ) {
     init {
@@ -293,7 +302,11 @@ internal fun Duration.toMinutes(): Int = inWholeMinutes.toInt()
 
 // Moves, signals and the account
 
-/** One move the planner, the user or their helper made, with its [reason] (design §5). */
+/**
+ * One move the planner, the user or their helper made, with its [reason]
+ * (design §5). [movedBy] is the nickname of the helper who made it, as it was
+ * then (spec 005 AC-41); null, and left out, unless [actor] is HELPER.
+ */
 @Serializable
 data class MoveDto(
     val id: Long,
@@ -304,6 +317,9 @@ data class MoveDto(
     val reason: MoveReasonDto,
     val actor: ActorDto,
     val madeAt: Instant,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val movedBy: String? = null,
 )
 
 /** Where a move put the occurrence. */

@@ -70,7 +70,9 @@ import kotlin.test.Test
  *     // HelperActivityKind, and what its `day` is:
  *     //   ADDED (the task's day), EDITED (the new day, only when the edit changes it), DELETED (null),
  *     //   EDITED_ONCE, DONE, SKIPPED, SUBTASK_TICKED, SUBTASK_UNTICKED (the day that time of the task stands on),
- *     //   MOVED (where it went, also with PostponeToAnotherDay; null for the waiting list),
+ *     //   MOVED (where it went, also with PostponeToAnotherDay; null only in entries from before T-19, which do not
+ *     //   say more), and when it has no day after the move (T-19): MOVED_TO_WAITING, MOVED_CANCELLED (too near the
+ *     //   next repeat), MOVED_EXPIRED (its Done by day has ended) (null),
  *     //   REPLANNED (null, as the planner finds the day afterwards), MOVE_UNDONE (where it is back),
  *     //   SLIDING_KEEP, SLIDING_SMALLER, SLIDING_LET_GO, SLIDING_DISMISSED (null),
  *     //   DAY_PUSHED, PUSH_UNDONE (the day that was pushed; see `HelperPushRouteTest`),
@@ -205,6 +207,35 @@ class HelperActivityRouteTest : HelperServerTest() {
             oldestFirst.take(2) shouldContainExactlyInAnyOrder
                 listOf("u", "v").map { Did(HelperActivityKind.MOVE_UNDONE, "Task $it", D) }
             oldestFirst.drop(2) shouldContainExactly afterUndo
+        }
+
+    /** T-19: "Moved Laundry" alone would not say what became of it. */
+    @Test
+    fun `AC-40 a moved task that got no day is listed as waiting or cancelled or expired`() =
+        withServer {
+            val near = planTask("near", repeat = RepeatRuleDto.EveryNDays(2))
+            val user = signedIn(plan, near, planTask("late", doneBy = D))
+            val helper = helperOf(user, ALL)
+            // The day has ended, but nothing has planned again yet.
+            clock.setTo(at(D, time(22, 30)))
+
+            helperApplies(
+                helper,
+                Action.PostponeToAnotherDay("1", "near", D),
+                Action.PostponeToAnotherDay("2", "late", D),
+            )
+
+            did(user) shouldContainExactly
+                listOf(
+                    Did(HelperActivityKind.MOVED_EXPIRED, "Task late"),
+                    Did(HelperActivityKind.MOVED_CANCELLED, "Task near"),
+                )
+
+            freshDatabase()
+            clock.setTo(at(D, time(9)))
+            val full = signedIn(waitingPlan, planTask("a", date = day(1), anchored = true), planTask("b"))
+            helperApplies(helperOf(full, ALL), Action.PostponeToAnotherDay("1", "b", D))
+            did(full) shouldContainExactly listOf(Did(HelperActivityKind.MOVED_TO_WAITING, "Task b"))
         }
 
     @Test

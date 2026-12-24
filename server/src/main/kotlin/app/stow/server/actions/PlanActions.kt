@@ -2,7 +2,6 @@ package app.stow.server.actions
 
 import app.stow.api.Action
 import app.stow.api.ActionResult
-import app.stow.api.ActorDto
 import app.stow.api.MoveReasonDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PlanSettingsDto
@@ -55,26 +54,26 @@ internal class PlanActions(
                 is Action.UpdatePlanSettings -> PlanSettingsRows.put(accountId, action.settings, at).let { null }
                 is Action.PushRestOfToday -> runs.push(accountId, action.date, at, pushAskedBy(by, action))
                 is Action.UndoMoves -> undo.apply(by, action, at)
-                else -> return applyToOccurrence(accountId, by.actor, action, at)
+                else -> return applyToOccurrence(by, action, at)
             }
         return resultOf(action, reason)
     }
 
     /** The result of an action on one occurrence, or null for any other action. */
     private fun applyToOccurrence(
-        accountId: Long,
-        actor: ActorDto,
+        by: Acting,
         action: Action,
         at: Instant,
     ): ActionResult? {
+        val accountId = by.userId
         val reason =
             when (action) {
                 is Action.MarkDone -> mark(accountId, action.taskId, action.repeatDate, OccurrenceStatus.DONE, at)
                 is Action.MarkSkipped -> mark(accountId, action.taskId, action.repeatDate, OccurrenceStatus.SKIPPED, at)
                 is Action.PostponeReminder -> postpone(accountId, action, at)
-                is Action.MoveByHand -> moveByHand(accountId, actor, action, at)
+                is Action.MoveByHand -> moveByHand(by, action, at)
                 is Action.ReplanExpired -> replanExpired(accountId, action, at)
-                is Action.PostponeToAnotherDay -> postponeToAnotherDay(accountId, actor, action, at)
+                is Action.PostponeToAnotherDay -> postponeToAnotherDay(by, action, at)
                 is Action.EditOccurrence -> editOccurrence(accountId, action, at)
                 else -> return null
             }
@@ -165,17 +164,16 @@ internal class PlanActions(
 
     /**
      * Moves an occurrence by hand to any day from today on, also over
-     * capacity, and stores the move as by hand by [actor]. A task open for
+     * capacity, and stores the move as by hand by [by]. A task open for
      * the day stays without a time; a fixed-time one keeps its time unless a
      * new one is given.
      */
     private fun moveByHand(
-        accountId: Long,
-        actor: ActorDto,
+        by: Acting,
         action: Action.MoveByHand,
         at: Instant,
     ): RejectReason? =
-        withTarget(accountId, action.taskId, action.repeatDate, at) { target ->
+        withTarget(by.userId, action.taskId, action.repeatDate, at) { target ->
             val stored = target.occurrence
             val time = if (target.task.timeMode == TimeMode.OPEN_FOR_DAY) null else action.toTime ?: stored.time
             when {
@@ -190,8 +188,9 @@ internal class PlanActions(
                 else -> {
                     val before = stored.toDomain()
                     val after = before.movedTo(action.toDate, time).copy(handPlaced = true)
-                    MoveRows.insert(accountId, listOf(moveBy(actor, before, after, MoveReasonDto.ByHand, at)))
-                    update(accountId, after.toDto(stored.id, stored.repeatDate), at)
+                    val move = moveBy(by.actor, before, after, MoveReasonDto.ByHand, at)
+                    MoveRows.insert(by.userId, listOf(move), by.helperId)
+                    update(by.userId, after.toDto(stored.id, stored.repeatDate), at)
                 }
             }
         }
@@ -204,18 +203,17 @@ internal class PlanActions(
      * `NOT_APPLICABLE` for any occurrence that is not Planned: Done, Skipped
      * and Expired ones (AC-47), and also Waiting and Missed ones, which the
      * spec leaves open (#96); a Waiting one is already being placed by the
-     * planner. The postpone move is stored with [actor], who
+     * planner. The postpone move is stored as by [by], who
      * asked for it; moves made to make room stay the planner's. For a task
      * that repeats every day it is applied as `MarkSkipped` of that time
      * instead, after the same guards (OQ-15 (b) #96).
      */
     private fun postponeToAnotherDay(
-        accountId: Long,
-        actor: ActorDto,
+        by: Acting,
         action: Action.PostponeToAnotherDay,
         at: Instant,
     ): RejectReason? =
-        withTarget(accountId, action.taskId, action.repeatDate, at) { target ->
+        withTarget(by.userId, action.taskId, action.repeatDate, at) { target ->
             when {
                 target.task.anchored -> {
                     RejectReason.ANCHORED
@@ -228,16 +226,16 @@ internal class PlanActions(
                 target.task.repeat
                     .toDomain()
                     .coversEveryDay -> {
-                    mark(accountId, action.taskId, action.repeatDate, OccurrenceStatus.SKIPPED, at)
+                    mark(by.userId, action.taskId, action.repeatDate, OccurrenceStatus.SKIPPED, at)
                 }
 
                 else -> {
                     // withTarget found the plan settings and stored the occurrence, so both are in the plan.
-                    val plan = checkNotNull(runs.load(accountId, at))
+                    val plan = checkNotNull(runs.load(by.userId, at))
                     val index = plan.occurrences.indexOfFirst { it.id == target.occurrence.id }
                     val occurrence = plan.input.occurrences[index]
                     val result = Planner.postponeToAnotherDay(plan.input, occurrence, plan.input.now)
-                    runs.store(accountId, plan, result, at, askedBy = AskedBy(actor))
+                    runs.store(by.userId, plan, result, at, askedBy = AskedBy(by))
                     null
                 }
             }
@@ -336,7 +334,7 @@ internal class PlanActions(
 private fun pushAskedBy(
     by: Acting,
     action: Action.PushRestOfToday,
-): AskedBy = AskedBy(by.actor, PushId(by.resultsId, action.clientActionId))
+): AskedBy = AskedBy(by, PushId(by.resultsId, action.clientActionId))
 
 /** The result of [action]: applied when there is no [reason] to reject it. */
 private fun resultOf(

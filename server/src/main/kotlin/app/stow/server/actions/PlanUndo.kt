@@ -89,7 +89,7 @@ internal class PlanUndo(
         val (occurrences, undone) = undoEach(plan, moves, by.actor, at)
         if (undone.isEmpty()) return RejectReason.NOT_APPLICABLE
         plan.changes(occurrences).forEach { OccurrenceRows.update(by.userId, it, at) }
-        MoveRows.insert(by.userId, undone)
+        MoveRows.insert(by.userId, undone, by.helperId)
         return null
     }
 

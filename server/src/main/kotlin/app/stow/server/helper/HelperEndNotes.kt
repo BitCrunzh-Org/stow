@@ -1,13 +1,12 @@
 package app.stow.server.helper
 
-import app.stow.server.db.Accounts
 import app.stow.server.db.HelperEndNotesTable
+import app.stow.server.store.storedNickname
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
@@ -71,11 +70,7 @@ internal fun insertEndNote(
     side: ConnectionSide,
     otherId: Long,
 ) {
-    val nickname =
-        Accounts
-            .select(Accounts.nickname)
-            .where { Accounts.id eq otherId }
-            .single()[Accounts.nickname]
+    val nickname = storedNickname(otherId)
     HelperEndNotesTable.insert {
         it[HelperEndNotesTable.accountId] = accountId
         it[forHelper] = side == ConnectionSide.HELPER

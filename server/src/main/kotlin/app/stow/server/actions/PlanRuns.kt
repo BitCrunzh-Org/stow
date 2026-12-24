@@ -77,11 +77,14 @@ internal class PushPreview(
     val moving: List<OccurrenceDto>,
 )
 
-/** Who asked for a planner run, and which [push] it was, if one. */
+/** Who asked for a planner run, with their account id if it was a helper, and which [push] it was, if one. */
 internal class AskedBy(
     val actor: ActorDto,
+    val helperId: Long? = null,
     val push: PushId? = null,
-)
+) {
+    constructor(by: Acting, push: PushId? = null) : this(by.actor, by.helperId, push)
+}
 
 /** "Now" in the user's own time zone, a plan setting (AC-17, #44). */
 internal fun nowIn(
@@ -286,7 +289,7 @@ internal class PlanRuns(
         askedBy: AskedBy = AskedBy(ActorDto.USER),
     ) {
         plan.changes(result.occurrences).forEach { OccurrenceRows.update(accountId, it, at) }
-        MoveRows.insert(accountId, plannerMoves(plan, result, at, askedBy.actor), askedBy.push)
+        MoveRows.insert(accountId, plannerMoves(plan, result, at, askedBy.actor), askedBy.helperId, askedBy.push)
         SignalRows.insert(accountId, result.signals.map { SignalDto(it.kind.toDto(), it.taskId.value, it.date) }, at)
         watch.changed(accountId, at, events = alertEvents(plan, result))
     }

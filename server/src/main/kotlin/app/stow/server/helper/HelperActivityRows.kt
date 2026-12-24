@@ -3,8 +3,8 @@ package app.stow.server.helper
 import app.stow.api.helper.HelperActivityDto
 import app.stow.api.helper.HelperActivityKind
 import app.stow.api.helper.HelperActivityResponse
-import app.stow.server.db.Accounts
 import app.stow.server.db.HelperActivityTable
+import app.stow.server.store.storedNickname
 import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -13,7 +13,6 @@ import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import kotlin.time.Instant
@@ -35,11 +34,7 @@ internal fun insertActivity(
     at: Instant,
 ) {
     if (did.isEmpty()) return
-    val helperName =
-        Accounts
-            .select(Accounts.nickname)
-            .where { Accounts.id eq helperId }
-            .single()[Accounts.nickname]
+    val helperName = storedNickname(helperId)
     did.forEach { entry ->
         HelperActivityTable.insert {
             it[accountId] = userId
@@ -71,8 +66,8 @@ class HelperActivity(
                     .orderBy(HelperActivityTable.id, SortOrder.DESC)
                     .limit(PAGE_SIZE + 1)
                     .map { it.toDto() }
-            val page = found.take(PAGE_SIZE)
-            HelperActivityResponse(page, next = if (found.size > PAGE_SIZE) page.last().id else null)
+            val page = Page(found) { it.id }
+            HelperActivityResponse(page.items, page.next)
         }
 
     private fun ResultRow.toDto() =
@@ -86,8 +81,4 @@ class HelperActivity(
             subtask = this[HelperActivityTable.subtask],
             count = this[HelperActivityTable.taskCount],
         )
-
-    private companion object {
-        const val PAGE_SIZE = 50
-    }
 }

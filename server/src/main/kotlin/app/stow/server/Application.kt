@@ -24,10 +24,12 @@ import app.stow.server.helper.HelperConnections
 import app.stow.server.helper.HelperEndNotes
 import app.stow.server.helper.HelperHandled
 import app.stow.server.helper.HelperInvitations
+import app.stow.server.helper.HelperLastActive
 import app.stow.server.helper.HelperOverview
 import app.stow.server.helper.HelperPermissions
 import app.stow.server.helper.HelperPlans
 import app.stow.server.helper.HelperProposals
+import app.stow.server.helper.HelperSentAlerts
 import app.stow.server.helper.helperGate
 import app.stow.server.helper.helperPauseGate
 import app.stow.server.jobs.AlertJobs
@@ -53,8 +55,10 @@ import app.stow.server.routes.helperConnectingRoutes
 import app.stow.server.routes.helperHandledRoute
 import app.stow.server.routes.helperPermissionRoutes
 import app.stow.server.routes.helperPlanRoute
+import app.stow.server.routes.helperPreviewRoute
 import app.stow.server.routes.helperProposalRoutes
 import app.stow.server.routes.helperPushRoute
+import app.stow.server.routes.helperSentAlertsRoute
 import app.stow.server.routes.helperWebRoutes
 import app.stow.server.routes.meRoutes
 import app.stow.server.routes.planReadRoutes
@@ -188,6 +192,8 @@ private class ConnectionStores(
     val accessTimes = HelperAccessTimes(database, clock, alerts)
     val notes = HelperEndNotes(database)
     val activity = HelperActivity(database)
+    val sentAlerts = HelperSentAlerts(database)
+    val lastActive = HelperLastActive(database, clock)
     val handled = HelperHandled(database, tasks, clock)
     val proposals = HelperProposals(database, tasks, actions)
     val alertSettings = HelperAlertSettings(database, clock, mailJobs::schedule)
@@ -211,7 +217,9 @@ private fun Route.helperRoutes(
         userConnectionRoutes(permissions, overview)
         userAccessTimeRoutes(stores.accessTimes, overview)
         endConnectionRoute(ConnectionSide.USER, connections, notes)
+        helperPreviewRoute(connections, plans, clock)
         helperActivityRoute(stores.activity)
+        helperSentAlertsRoute(stores.sentAlerts)
         helperProposalRoutes(stores.proposals, overview)
     }
     route("/helper") {
@@ -222,7 +230,7 @@ private fun Route.helperRoutes(
             helperConnectingRoutes(stores.invitations, connections, overview)
         }
         // Every route to a user's plan for their helper goes behind this gate (spec 005 AC-10).
-        helperGate(connections::ofHelper, plans::timeZoneOf, clock) {
+        helperGate(connections::ofHelper, plans::timeZoneOf, clock, stores.lastActive::seen) {
             helperPlanRoute(plans)
             helperPushRoute(plans)
             helperActionsRoute(actions)

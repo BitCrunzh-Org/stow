@@ -72,6 +72,10 @@ data class ConnectedHelperDto(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val askFirst: Boolean = false,
+    /** The day the helper last used the plan, in the user's time zone (AC-12); left out before the first time. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lastActive: LocalDate? = null,
 )
 
 /** What the helper has asked for: the whole set they would like to have. */

@@ -82,6 +82,7 @@ private fun ResultRow.toConnection(): HelperConnection {
                 .takeIf { !waiting && stored != shown },
         pausedUntilDay = pausedUntil,
         askFirst = this[HelperConnectionsTable.askFirst],
+        lastActive = this[HelperConnectionsTable.lastActive],
     )
 }
 

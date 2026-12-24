@@ -6,12 +6,11 @@ import app.stow.api.helper.HelperProposalsResponse
 import app.stow.api.helper.ProposalDto
 import app.stow.server.actions.ActionService
 import app.stow.server.actions.Checked
-import app.stow.server.db.Accounts
 import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.store.TaskStore
+import app.stow.server.store.storedNickname
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 
@@ -51,11 +50,7 @@ class HelperProposals(
         }
 
     private fun waitingIn(connection: HelperConnection): List<ProposalDto> {
-        val nickname =
-            Accounts
-                .select(Accounts.nickname)
-                .where { Accounts.id eq connection.helperId }
-                .single()[Accounts.nickname]
+        val nickname = storedNickname(connection.helperId)
         return HelperProposalRows.of(connection.id).map { ProposalDto(it.id, nickname, it.madeAt, it.task) }
     }
 

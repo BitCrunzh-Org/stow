@@ -136,6 +136,9 @@ object Tasks : Table("tasks") {
     /** The account id of the helper who added the task, null for the user (V15, spec 005 AC-30). */
     val addedByHelper = long("added_by_helper").nullable()
 
+    /** That helper's nickname when they added it, which stays (V22, spec 005 AC-41). */
+    val addedByName = varchar("added_by_name", NICKNAME_LENGTH).nullable()
+
     /** When a fixed-time task reminds (V6, spec 004 AC-1); the own reminder is for open tasks only. */
     val remindBefore = code("remind_before", LENGTH_8).default("AT_TIME")
     val ownReminder = time("own_reminder").nullable()
@@ -208,6 +211,9 @@ object Moves : Table("moves") {
     val reasonDate = date("reason_date").nullable()
     val reasonTaskId = binId("reason_task_id").nullable()
     val actor = code("actor", LENGTH_16)
+
+    /** The nickname of the helper who made the move, as it was then (V22, spec 005 AC-41). */
+    val movedByName = varchar("moved_by_name", NICKNAME_LENGTH).nullable()
     val madeAt = utcInstant("made_at")
 
     /** The account and client action id of the push that made the move (V17, spec 005 AC-34). */
@@ -352,6 +358,9 @@ object HelperConnectionsTable : Table("helper_connections") {
 
     /** The user approves each task the helper adds (V21, AC-13). */
     val askFirst = bool("ask_first")
+
+    /** The day the helper last used the plan, where the user is; null before the first time (V22, AC-12). */
+    val lastActive = date("last_active").nullable()
     val createdAt = utcInstant("created_at")
     override val primaryKey = PrimaryKey(id)
 }
@@ -412,6 +421,9 @@ object HelperAlertsTable : Table("helper_alerts") {
     val alertTime = time("alert_time").nullable()
     val doneBy = date("done_by").nullable()
     val title = text("title")
+
+    /** The helper's when it was made; null when that was not known any more (V22, spec 005 AC-40). */
+    val nickname = varchar("nickname", NICKNAME_LENGTH).nullable()
     val madeAt = utcInstant("made_at")
 
     /** Both null while the alert is open. */

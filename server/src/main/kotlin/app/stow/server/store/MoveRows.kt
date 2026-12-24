@@ -59,12 +59,17 @@ internal object MoveRows {
             }.orderBy(Moves.id, SortOrder.ASC)
             .map { it.toMoveDto() }
 
-    /** Stores [moves], made by [push] if any, in order; their ids are ignored, the database gives new ones. */
+    /**
+     * Stores [moves], made by [push] if any, in order; their ids are ignored, the database gives new ones. Those
+     * with the actor HELPER get the nickname [helperId] has now, whatever name is on them (spec 005 AC-41).
+     */
     fun insert(
         accountId: Long,
         moves: List<MoveDto>,
+        helperId: Long?,
         push: PushId? = null,
     ) {
+        val helperName = helperId?.takeIf { moves.any(::isByHelper) }?.let(::storedNickname)
         val ids =
             moves.map { move ->
                 Moves.insert {
@@ -79,6 +84,7 @@ internal object MoveRows {
                     it[reasonDate] = (move.reason as? MoveReasonDto.NearNextRepeat)?.nextDate
                     it[reasonTaskId] = (move.reason as? MoveReasonDto.MadeRoomFor)?.taskId
                     it[actor] = move.actor.name
+                    it[movedByName] = helperName.takeIf { isByHelper(move) }
                     it[madeAt] = move.madeAt
                     it[pushedBy] = push?.sentBy
                     it[pushActionId] = push?.clientActionId
@@ -127,6 +133,7 @@ internal object MoveRows {
             reason = reasonOf(this),
             actor = ActorDto.valueOf(this[Moves.actor]),
             madeAt = this[Moves.madeAt],
+            movedBy = this[Moves.movedByName],
         )
 
     private const val SLOT = "SLOT"
@@ -170,3 +177,5 @@ internal object MoveRows {
             else -> plainReasons[code] ?: error("Unknown move reason $code")
         }
 }
+
+private fun isByHelper(move: MoveDto): Boolean = move.actor == ActorDto.HELPER

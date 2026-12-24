@@ -76,10 +76,10 @@ internal object HelperProposalRows {
 
     /**
      * What is left once the title and note have columns of their own. Subtask titles are trimmed, as in a stored
-     * task, so that the rest always fits its column.
+     * task, so that the rest always fits its column. A name in [TaskDto.addedBy] is not the helper's to write.
      */
     private fun TaskDto.withoutLongTexts(): TaskDto =
-        copy(title = "", note = null, subtasks = subtasks.map { it.copy(title = it.title.trim()) })
+        copy(title = "", note = null, addedBy = null, subtasks = subtasks.map { it.copy(title = it.title.trim()) })
 
     private fun ResultRow.toProposal(): StoredProposal {
         val rest = StowJson.decodeFromString(TaskDto.serializer(), this[HelperProposalsTable.task])

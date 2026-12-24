@@ -1,6 +1,7 @@
 package app.stow.server.helper
 
 import app.stow.api.helper.HelperAlertDto
+import app.stow.api.helper.SentAlertDto
 import app.stow.domain.TaskId
 import app.stow.domain.helper.AlertClosing
 import app.stow.domain.helper.AlertEnd
@@ -10,6 +11,7 @@ import app.stow.domain.helper.HelperAlert
 import app.stow.server.db.HelperAlertsTable
 import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.db.Tasks
+import app.stow.server.store.storedNickname
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -18,6 +20,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -67,12 +70,30 @@ internal object HelperAlertRows {
             .orderBy(HelperAlertsTable.id, SortOrder.DESC)
             .map { it.toDto() }
 
+    /**
+     * The newest [limit] alerts ever made about the plan of [userId], or of those older than [before], for the
+     * user's own list (AC-40); those of private and deleted tasks and of ended connections too.
+     */
+    fun sent(
+        userId: Long,
+        before: Long?,
+        limit: Int,
+    ): List<SentAlertDto> {
+        val rows = HelperAlertsTable.selectAll().where { HelperAlertsTable.accountId eq userId }
+        if (before != null) rows.andWhere { HelperAlertsTable.id less before }
+        return rows
+            .orderBy(HelperAlertsTable.id, SortOrder.DESC)
+            .limit(limit)
+            .map { SentAlertDto(it.toDto(), it[HelperAlertsTable.nickname], it[HelperAlertsTable.handledAt]) }
+    }
+
     fun insert(
         connection: HelperConnection,
         facts: AlertFacts,
         title: String,
         at: Instant,
     ) {
+        val helperName = storedNickname(connection.helperId)
         HelperAlertsTable.insert {
             it[accountId] = connection.userId
             it[connectionId] = connection.id
@@ -83,6 +104,7 @@ internal object HelperAlertRows {
             it[alertTime] = facts.time
             it[doneBy] = facts.doneBy
             it[HelperAlertsTable.title] = title
+            it[nickname] = helperName
             it[madeAt] = at
         }
     }

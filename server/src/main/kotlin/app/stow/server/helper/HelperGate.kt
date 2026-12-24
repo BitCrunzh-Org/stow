@@ -44,12 +44,15 @@ val ApplicationCall.helperConnection: HelperConnection
  *
  * Refusals are `403`: `not_connected`, the same whether there never was a
  * connection, it waits for the user or it has ended, or `paused` with the day
- * the pause ends in the user's time zone ([zoneOf]).
+ * the pause ends in the user's time zone ([zoneOf]). [seen] gets the connection
+ * of each request that is let through, before it runs: the helper is active
+ * (AC-12).
  */
 fun Route.helperGate(
     connectionOf: (helperId: Long) -> HelperConnection?,
     zoneOf: (userId: Long) -> TimeZone,
     clock: Clock,
+    seen: (HelperConnection) -> Unit = {},
     build: Route.() -> Unit,
 ): Route {
     val gate =
@@ -61,6 +64,7 @@ fun Route.helperGate(
                 if (connection == null || connection.waiting) {
                     call.respond(HttpStatusCode.Forbidden, notConnected)
                 } else if (!call.refusedAsPaused(connection, zoneOf, clock)) {
+                    withContext(Dispatchers.IO) { seen(connection) }
                     call.attributes.put(connectionKey, connection)
                 }
             }
@@ -98,16 +102,17 @@ fun Route.helperPauseGate(
     }
 }
 
-/** Answers `403 paused` with the day it ends and gives true, if [connection] is paused now. */
-private suspend fun ApplicationCall.refusedAsPaused(
+/** Answers [status] `paused` with the day it ends and gives true, if [connection] is paused now. */
+internal suspend fun ApplicationCall.refusedAsPaused(
     connection: HelperConnection,
     zoneOf: (userId: Long) -> TimeZone,
     clock: Clock,
+    status: HttpStatusCode = HttpStatusCode.Forbidden,
 ): Boolean {
     val pausedUntil = connection.access.pausedUntil?.takeIf { clock.now() < it } ?: return false
     val zone = withContext(Dispatchers.IO) { zoneOf(connection.userId) }
     val until = pausedUntil.toLocalDateTime(zone).date
-    respond(HttpStatusCode.Forbidden, PausedResponse(PausedResponse.PAUSED, until))
+    respond(status, PausedResponse(PausedResponse.PAUSED, until))
     return true
 }
 

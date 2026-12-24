@@ -12,6 +12,7 @@ import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.ReminderSettingsRows
 import app.stow.server.store.SignalRows
 import app.stow.server.store.SubtaskDoneRows
+import app.stow.server.store.TaskHelperRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -34,7 +35,7 @@ class ChangeFeedService(
     private val tasks: TaskStore,
 ) {
     /**
-     * Every stored task (with its subtasks), occurrence (with its subtask
+     * Every stored task (with its subtasks and the helper who added it), occurrence (with its subtask
      * done marks) and move of [accountId], its plan settings, its view and
      * reminder settings (the defaults when it never changed them), its
      * check-ins, the signals the phone needs and the cursor.
@@ -43,7 +44,7 @@ class ChangeFeedService(
         read {
             ChangeFeed(
                 cursor = ChangeLogRows.latestSeq(accountId),
-                tasks = tasks.allInTransaction(accountId).sortedBy { it.id },
+                tasks = TaskHelperRows.withNames(accountId, tasks.allInTransaction(accountId)).sortedBy { it.id },
                 occurrences = withMarks(accountId, OccurrenceRows.all(accountId)),
                 moves = MoveRows.all(accountId),
                 settings = PlanSettingsRows.get(accountId),
@@ -77,9 +78,10 @@ class ChangeFeedService(
             val settingsIds = idsOf(EntityKind.SETTINGS)
             val checkInIds = settingsIds.filter { it.startsWith(CheckInRows.ENTITY_PREFIX) }
             val signalIds = settingsIds.filter { it.startsWith(SignalRows.ENTITY_PREFIX) }
+            val changedTasks = idsOf(EntityKind.TASK).sorted().mapNotNull { tasks.getInTransaction(accountId, it) }
             ChangeFeed(
                 cursor = latest,
-                tasks = idsOf(EntityKind.TASK).sorted().mapNotNull { tasks.getInTransaction(accountId, it) },
+                tasks = TaskHelperRows.withNames(accountId, changedTasks),
                 occurrences = withMarks(accountId, OccurrenceRows.byIds(accountId, idsOf(EntityKind.OCCURRENCE))),
                 moves = MoveRows.byIds(accountId, idsOf(EntityKind.MOVE).map(String::toLong)),
                 settings = if (PlanSettingsRows.ENTITY_ID in settingsIds) PlanSettingsRows.get(accountId) else null,

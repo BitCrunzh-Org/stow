@@ -59,6 +59,8 @@ data class HelperConnection(
     val pausedUntilDay: LocalDate? = null,
     /** The user approves each task the helper adds (AC-13). */
     val askFirst: Boolean = false,
+    /** The day the helper last used the plan, where the user is (AC-12); null before the first time. */
+    val lastActive: LocalDate? = null,
 )
 
 /**
