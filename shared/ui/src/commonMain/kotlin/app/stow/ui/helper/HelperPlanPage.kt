@@ -42,6 +42,7 @@ import app.stow.ui.resources.helper_plan_of_s
 import app.stow.ui.resources.helper_points
 import app.stow.ui.resources.ic_moved
 import app.stow.ui.resources.next_due_today
+import app.stow.ui.resources.subtask_progress
 import app.stow.ui.resources.task_form_preferred_any
 import app.stow.ui.resources.week_busy_range
 import app.stow.ui.text.dayMonth
@@ -163,6 +164,7 @@ private fun TaskLine(
                     if (row.moved) Icon(painterResource(Res.drawable.ic_moved), null, Modifier.size(18.dp))
                 }
                 StatusText(row.status)
+                row.progress?.let { QuietText(stringResource(Res.string.subtask_progress, it.done, it.total)) }
                 if (row.moved) QuietText(movedWords(row.lastMove))
             }
         }

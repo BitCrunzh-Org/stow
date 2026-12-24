@@ -8,6 +8,7 @@ import app.stow.api.PauseDto
 import app.stow.api.PlanSettingsDto
 import app.stow.api.ReminderSettingsDto
 import app.stow.api.RepeatRuleDto
+import app.stow.api.SubtaskDto
 import app.stow.api.ViewSettingsDto
 import app.stow.domain.IfNotDone
 import app.stow.domain.OccurrenceStatus
@@ -95,7 +96,7 @@ data class HelperPlan(
     val slidingQuestions: List<HelperSlidingQuestionDto> = emptyList(),
 )
 
-/** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */
+/** A shared task: the fields of `TaskDto` but `private`, and who added it. */
 @Serializable
 data class HelperTaskDto(
     val id: String,
@@ -122,6 +123,8 @@ data class HelperTaskDto(
     val pictogram: String?,
     /** The helper who gets the plan added this task (AC-30); false for one an earlier helper added. */
     val addedByHelper: Boolean = false,
+    /** In the task's order (AC-47). */
+    val subtasks: List<SubtaskDto> = emptyList(),
 )
 
 /** One occurrence of a shared task, named by its task and [repeatDate]. */
@@ -135,6 +138,8 @@ data class HelperOccurrenceDto(
     val moved: Boolean,
     val notMoved: Boolean,
     val overrides: OccurrenceOverridesDto?,
+    /** The ids of the subtasks that are ticked for this time (AC-47); so too where a time waits or is over. */
+    val subtasksDone: List<String> = emptyList(),
 )
 
 /**
@@ -180,6 +185,7 @@ data class HelperWaitingDto(
     val overrides: OccurrenceOverridesDto?,
     /** The helper has marked it Handled since it last went to the waiting list (AC-23). */
     val handled: Boolean = false,
+    val subtasksDone: List<String> = emptyList(),
 )
 
 /** An occurrence of a shared task that is still to be done and has moved [moves] times, the user's limit or more. */
@@ -210,6 +216,7 @@ data class HelperExpiredDto(
     val date: LocalDate,
     val reason: HelperMoveReasonDto,
     val overrides: OccurrenceOverridesDto?,
+    val subtasksDone: List<String> = emptyList(),
 )
 
 /** One time of a shared task that has ended, whether it was [done], and how many times it had moved. */

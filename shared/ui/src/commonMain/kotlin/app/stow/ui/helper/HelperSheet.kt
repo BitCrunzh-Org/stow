@@ -75,7 +75,7 @@ internal fun OpenSheet(
     }
 }
 
-/** The opened task with its buttons, and the undo of the moves that can be undone. */
+/** The opened task with its subtasks and buttons, and the undo of the moves that can be undone. */
 @Composable
 private fun DetailsOf(
     details: HelperOpenedTask,
@@ -104,6 +104,7 @@ private fun DetailsOf(
             }
         },
     ) {
+        SubtasksOfTask(details, shown, doing.ticks)
         TaskButtons(details, connection, doing, onMarked = onClose)
     }
 }

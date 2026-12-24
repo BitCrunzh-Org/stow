@@ -15,9 +15,16 @@ import app.stow.domain.helper.HelperAction
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
-enum class HelperTaskAction { MOVE, DONE, SKIP }
+enum class HelperTaskAction {
+    MOVE,
+    DONE,
+    SKIP,
 
-private val ALL_ACTIONS = HelperTaskAction.entries.toSet()
+    /** Ticking its subtasks and taking a tick back (AC-47). */
+    TICK,
+}
+
+private val WITH_ITS_TIME = setOf(HelperTaskAction.MOVE, HelperTaskAction.DONE, HelperTaskAction.SKIP)
 
 object HelperTaskActions {
     /** What the helper may do with [opened] and it still fits. The server checks it again. */
@@ -27,9 +34,9 @@ object HelperTaskActions {
     ): Set<HelperTaskAction> {
         val fitting =
             when (val place = opened.place) {
-                is HelperTaskPlace.InPlan -> if (place.row.status in MARKED) emptySet() else ALL_ACTIONS
+                is HelperTaskPlace.InPlan -> if (place.row.status in MARKED) emptySet() else opened.inPlan()
 
-                is HelperTaskPlace.Waiting -> ALL_ACTIONS
+                is HelperTaskPlace.Waiting -> WITH_ITS_TIME
 
                 // A cancelled one cannot be planned again.
                 is HelperTaskPlace.Expired -> if (place.isExpired()) setOf(HelperTaskAction.MOVE) else emptySet()
@@ -37,6 +44,11 @@ object HelperTaskActions {
                 is HelperTaskPlace.Later -> emptySet()
             }
         return fitting.filterTo(mutableSetOf()) { HelperActions.allows(it.asked(), connection, opened.task) }
+    }
+
+    private fun HelperOpenedTask.inPlan(): Set<HelperTaskAction> {
+        val hasTicks = task.subtasks.isNotEmpty()
+        return if (hasTicks) WITH_ITS_TIME + HelperTaskAction.TICK else WITH_ITS_TIME
     }
 
     /**
@@ -86,6 +98,7 @@ object HelperTaskActions {
             HelperTaskAction.MOVE -> HelperAction.MOVE_BY_HAND
             HelperTaskAction.DONE -> HelperAction.MARK_DONE
             HelperTaskAction.SKIP -> HelperAction.MARK_SKIPPED
+            HelperTaskAction.TICK -> HelperAction.MARK_SUBTASK
         }
 
     private fun HelperTaskPlace.Expired.isExpired() = reason == ExpiredReason.DoneByPassed

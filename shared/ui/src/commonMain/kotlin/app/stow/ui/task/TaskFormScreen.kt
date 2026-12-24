@@ -168,7 +168,7 @@ private fun FormSheet(
         if (helperFields.suggested) AlertField(form, helperFields, look, actions::change)
         if (state.moreShown) {
             MoreFields(form, actions, look, helperFields)
-            if (look.subtasks) SubtaskSection(form, state.newSubtaskText, actions)
+            SubtaskSection(form, state.newSubtaskText, actions)
         } else {
             OutlinedButton(onClick = actions::showMore, modifier = Modifier.testTag(TaskFormTags.MORE)) {
                 Text(stringResource(Res.string.task_form_more))

@@ -29,6 +29,7 @@ object HelperTags {
     const val DETAILS = "helper-details"
     const val DETAILS_CLOSE = "helper-details-close"
     const val HISTORY = "helper-history"
+    const val SUBTASKS_READ_ONLY = "helper-subtasks-read-only"
 
     const val FILTER_CLEAR = "helper-filter-clear"
     const val TASKS_NONE = "helper-tasks-none"

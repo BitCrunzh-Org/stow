@@ -9,6 +9,7 @@ import app.stow.api.helper.HelperDayDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.client.views.BusyItem
 import app.stow.client.views.MoveWhy
+import app.stow.client.views.SubtaskProgress
 import app.stow.domain.Priority
 import app.stow.domain.TaskType
 import kotlinx.datetime.LocalDate
@@ -29,7 +30,8 @@ data class HelperPlanDay(
 
 /**
  * One occurrence of a shared task, with the values changed for this one time where there are any. [lastMove] is the
- * last move to its day when it is [moved] and the helper may see the move history, else null.
+ * last move to its day when it is [moved] and the helper may see the move history, else null. [progress] is null
+ * without subtasks and while the user has turned it off for the whole app (AC-47).
  */
 data class HelperTaskRow(
     val taskId: String,
@@ -48,6 +50,7 @@ data class HelperTaskRow(
     val moved: Boolean,
     val notMoved: Boolean,
     val lastMove: HelperMove?,
+    val progress: SubtaskProgress?,
 )
 
 enum class HelperTaskStatus {

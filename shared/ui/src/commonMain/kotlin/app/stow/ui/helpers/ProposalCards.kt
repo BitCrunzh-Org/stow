@@ -48,6 +48,7 @@ import app.stow.ui.resources.helpers_proposal_decline_name
 import app.stow.ui.resources.helpers_proposal_declined
 import app.stow.ui.resources.helpers_proposal_wants
 import app.stow.ui.resources.helpers_proposals
+import app.stow.ui.resources.task_form_subtasks
 import app.stow.ui.settings.Heading
 import app.stow.ui.text.plainWords
 import app.stow.ui.today.MESSAGE_TIME
@@ -182,7 +183,7 @@ private fun ProposalCard(
     }
 }
 
-/** Who wants to add what, when and how often, its type and points, and its note. An Anchored task has its sign. */
+/** Who wants to add what, when and how often, type, points, note and subtasks. An Anchored one has its sign. */
 @Composable
 private fun ProposalWords(
     nickname: String,
@@ -204,6 +205,10 @@ private fun ProposalWords(
         QuietText(stringResource(task.type.plainWords()))
         QuietText(stringResource(Res.string.helper_points, task.energy))
         task.note?.let { BodyText(it) }
+        if (task.subtasks.isNotEmpty()) {
+            QuietText(stringResource(Res.string.task_form_subtasks))
+            task.subtasks.forEach { BodyText(it.title) }
+        }
     }
 }
 
