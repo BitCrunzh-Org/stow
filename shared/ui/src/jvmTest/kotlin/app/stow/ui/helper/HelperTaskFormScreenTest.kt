@@ -41,6 +41,7 @@ import app.stow.ui.resources.helper_send_gone
 import app.stow.ui.resources.helper_send_no_answer
 import app.stow.ui.resources.helper_send_not_allowed
 import app.stow.ui.resources.helper_send_refused
+import app.stow.ui.resources.task_form_helper_no_alerts
 import app.stow.ui.task.TaskFormTags
 import app.stow.ui.task.alertAfter
 import app.stow.ui.task.ifNotDone
@@ -71,7 +72,8 @@ import kotlin.time.Duration.Companion.hours
  * Readings:
  * - The helper gets every field of a task but Private and the subtasks, so the form hides those two and has the
  *   reminders. T-25 adds "Alert helper if late" and "Tell the helper" (AC-42), always, as the one who fills in the form
- *   is the helper. `TaskFormHelperFieldsScreenTest` tests the fields.
+ *   is the helper. `TaskFormHelperFieldsScreenTest` tests the fields. Without "Get alerts" in the plan's permissions
+ *   the form says so to the helper, never in the words the user gets.
  * - A new task can be set Anchored on and off until it is saved. For one that is Anchored there is no switch, and
  *   choosing another type does not unanchor it.
  * - "Only this time" moves a task when its day or time changes. So both are hidden there without "Move tasks", and
@@ -205,6 +207,22 @@ class HelperTaskFormScreenTest {
             choose(TaskFormTags.SAVE)
             val added = assertIs<Action.AddTask>(page.sent.last().single()).task
             assertEquals(15 to IfNotDone.TELL_HELPER, added.alertHelperAfterMinutes to added.ifNotDone)
+        }
+
+    @Test
+    fun `AC-42 the form tells the helper when they may not get alerts in words meant for them`() =
+        onTasks { page ->
+            edit(dentist)
+            choose(TaskFormTags.MORE)
+            assertFalse(isShown(TaskFormTags.HELPER_NO_ALERTS))
+
+            page.state = with(PermissionPreset.FULL_SUPPORT.permissions - Permission.GET_ALERTS)
+            waitForIdle()
+
+            assertEquals("Du må ikke få beskeder lige nu.", says(TaskFormTags.HELPER_NO_ALERTS).trim())
+            assertFalse(words(Res.string.task_form_helper_no_alerts) in pageSays())
+            onNodeWithTag(TaskFormTags.alertAfter(30)).assertIsSelected()
+            onNodeWithTag(TaskFormTags.ifNotDone(IfNotDone.TELL_HELPER)).assertIsSelected()
         }
 
     @Test

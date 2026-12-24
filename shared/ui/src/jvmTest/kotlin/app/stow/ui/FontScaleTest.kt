@@ -30,6 +30,7 @@ import app.stow.client.helpers.PagedListState
 import app.stow.client.helpers.ProposalProblem
 import app.stow.client.helpers.SeenByHelperState
 import app.stow.client.sync.SyncStatus
+import app.stow.client.views.FormHelper
 import app.stow.domain.IfNotDone
 import app.stow.domain.Now
 import app.stow.ui.A11yFixtures.noActions
@@ -305,12 +306,13 @@ class FontScaleTest {
         runComposeUiTest {
             val form = A11yFixtures.formForHelper()
             val state = TaskFormState(form = form, timeShown = true, moreShown = true)
-            showOnPhone { TaskFormScreen(state, noActions<TaskFormActions>(), TaskFormLook(hasHelper = true)) }
+            val look = TaskFormLook(helper = FormHelper.NO_ALERTS)
+            showOnPhone { TaskFormScreen(state, noActions<TaskFormActions>(), look) }
 
             assertNoTextIsCutOff("the task form with the helper fields")
             val waits = listOf(null, 15, 30, 60, 120).map { TaskFormTags.alertAfter(it) }
             val choices = IfNotDone.entries.map { TaskFormTags.ifNotDone(it) }
-            val lines = listOf(TaskFormTags.ALERT_SUGGESTED, TaskFormTags.SAVE)
+            val lines = listOf(TaskFormTags.ALERT_SUGGESTED, TaskFormTags.HELPER_NO_ALERTS, TaskFormTags.SAVE)
             assertReachable(*(waits + choices + lines).toTypedArray())
         }
 

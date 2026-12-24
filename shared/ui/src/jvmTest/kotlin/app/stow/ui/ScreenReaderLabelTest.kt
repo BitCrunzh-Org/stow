@@ -29,6 +29,7 @@ import app.stow.client.store.ActionKind
 import app.stow.client.store.Notice
 import app.stow.client.sync.ShownPlan
 import app.stow.client.sync.SyncStatus
+import app.stow.client.views.FormHelper
 import app.stow.client.views.HistoryRow
 import app.stow.client.views.MoveReasonKey
 import app.stow.client.views.MoveWhy
@@ -283,7 +284,7 @@ class ScreenReaderLabelTest {
     fun `slice 005 AC-44 every control in the form with the helper fields has a screen reader label`() =
         runComposeUiTest {
             val state = TaskFormState(form = A11yFixtures.formForHelper(), timeShown = true, moreShown = true)
-            show { TaskFormScreen(state, noActions(), TaskFormLook(hasHelper = true)) }
+            show { TaskFormScreen(state, noActions(), TaskFormLook(helper = FormHelper.ALERTED)) }
 
             assertEveryControlIsLabelled("the form with the helper fields")
         }

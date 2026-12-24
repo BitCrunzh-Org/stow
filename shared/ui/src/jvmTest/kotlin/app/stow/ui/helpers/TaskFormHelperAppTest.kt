@@ -4,6 +4,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import app.stow.domain.IfNotDone
 import app.stow.domain.TaskType
+import app.stow.domain.helper.Permission
+import app.stow.domain.helper.PermissionPreset
 import app.stow.ui.helper.choose
 import app.stow.ui.helper.isShown
 import app.stow.ui.nav.ShellTags
@@ -22,6 +24,7 @@ import kotlin.test.assertTrue
  * Readings:
  * - The form asks for nothing itself: it follows the app's one `Helpers`, which asks at each sync, also while the form
  *   is open. The last answer holds while the server cannot be reached; before the first there is no helper.
+ * - A pause ends by itself, so it gives no line that the helper may not get alerts; only the permission does.
  * - A paused helper is still the user's helper. One who waits for the user's answer is not yet.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -68,6 +71,7 @@ class TaskFormHelperAppTest {
 
                 await(TaskFormTags.ALERT_HELPER)
                 assertTrue(ui.isShown(tellHelper), "paused until $pausedUntil")
+                assertFalse(ui.isShown(TaskFormTags.HELPER_NO_ALERTS), "paused until $pausedUntil")
             }
         }
     }
@@ -97,6 +101,26 @@ class TaskFormHelperAppTest {
             syncTwice()
 
             assertTrue(ui.isShown(TaskFormTags.ALERT_HELPER) && ui.isShown(tellHelper))
+        }
+    }
+
+    @Test
+    fun `AC-42 the open form says it when the helper may no longer get alerts and stops when they may again`() {
+        server.overview = bo()
+        app {
+            addAppointment()
+            await(TaskFormTags.ALERT_HELPER)
+
+            listOf(SUPPORT - Permission.GET_ALERTS, PermissionPreset.SEE_ONLY.permissions).forEach { without ->
+                server.overview = bo(without)
+                sync()
+                await(TaskFormTags.HELPER_NO_ALERTS)
+                assertTrue(ui.isShown(TaskFormTags.ALERT_HELPER) && ui.isShown(tellHelper), "$without")
+
+                server.overview = bo()
+                sync()
+                awaitGone(TaskFormTags.HELPER_NO_ALERTS)
+            }
         }
     }
 

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
 import app.stow.client.sync.ShownPlan
+import app.stow.client.views.FormHelper
 import app.stow.client.views.FormScope
 import app.stow.client.views.TaskForm
 import app.stow.client.views.TaskForms
@@ -26,6 +27,8 @@ import app.stow.ui.resources.Res
 import app.stow.ui.resources.task_form_alert_helper
 import app.stow.ui.resources.task_form_alert_off
 import app.stow.ui.resources.task_form_alert_suggested
+import app.stow.ui.resources.task_form_helper_no_alerts
+import app.stow.ui.resources.task_form_helper_no_alerts_self
 import app.stow.ui.resources.task_form_helper_private
 import app.stow.ui.resources.task_form_if_not_done
 import app.stow.ui.resources.task_form_if_not_done_follow_up
@@ -42,8 +45,10 @@ import kotlin.test.assertTrue
  * and what is saved is in `shared/client` `TaskFormHelperFieldsTest`, the phone's helper in
  * `app.stow.ui.helpers.TaskFormHelperAppTest` and the helper's own form in `HelperTaskFormScreenTest`.
  *
- * API: [TaskFormLook] gains `hasHelper: Boolean = false`. [TaskFormTags] gains `ALERT_HELPER` and `IF_NOT_DONE` (the
- * groups, each read with its heading as `REMIND_BEFORE` is), `ALERT_SUGGESTED` and `HELPER_PRIVATE` (two lines) and,
+ * API: [TaskFormLook] gains `helper: FormHelper = FormHelper.NONE` and `noAlerts: StringResource =
+ * Res.string.task_form_helper_no_alerts`, the line for a helper who may not get alerts. [TaskFormTags] gains
+ * `ALERT_HELPER` and `IF_NOT_DONE` (the groups, each read with its heading as `REMIND_BEFORE` is), `ALERT_SUGGESTED`,
+ * `HELPER_PRIVATE` and `HELPER_NO_ALERTS` (three lines) and,
  * as internal extension functions beside the fields, `alertAfter(minutes: Int?)`, null for off, and `ifNotDone(choice:
  * IfNotDone)`: selectable chips that report the form through `change`.
  *
@@ -53,10 +58,13 @@ import kotlin.test.assertTrue
  * fordi det er medicin."), `task_form_if_not_done` ("Hvis det ikke bliver til noget"), `task_form_if_not_done_nothing`
  * ("Der sker ikke noget"), `task_form_if_not_done_follow_up` ("Foreslå at finde en ny tid"),
  * `task_form_if_not_done_tell_helper` ("Fortæl hjælperen") and `task_form_helper_private` ("Hjælperen får ingen besked
- * om private opgaver."). They say "hjælperen", so the helper's own form has the same words.
+ * om private opgaver."). They say "hjælperen", so the helper's own form has the same words. Only
+ * `task_form_helper_no_alerts` ("Din hjælper må ikke få beskeder. Det kan du ændre under Hjælpere.") speaks to the
+ * user, so the helper's form has `task_form_helper_no_alerts_self` ("Du må ikke få beskeder lige nu.") instead.
  *
  * Reading: both fields are under More. While the alert is suggested it is instead below the time, with a line that says
- * why, so that it is seen without opening More; it is there once only, also when More is open.
+ * why, so that it is seen without opening More; it is there once only, also when More is open. The line about a helper
+ * who may not get alerts shows once, with the first of the fields that is seen, so not while both wait behind More.
  */
 @OptIn(ExperimentalTestApi::class)
 class TaskFormHelperFieldsScreenTest {
@@ -79,12 +87,12 @@ class TaskFormHelperFieldsScreenTest {
 
     private fun onForm(
         form: TaskForm,
-        hasHelper: Boolean = true,
+        helper: FormHelper = FormHelper.ALERTED,
         moreShown: Boolean = true,
         test: ComposeUiTest.() -> Unit,
     ) = runComposeUiTest {
         state = TaskFormState(form = form, timeShown = true, moreShown = moreShown)
-        setContent { TaskFormScreen(state, actions, TaskFormLook(hasHelper = hasHelper)) }
+        setContent { TaskFormScreen(state, actions, TaskFormLook(helper = helper)) }
         test()
     }
 
@@ -121,7 +129,7 @@ class TaskFormHelperFieldsScreenTest {
 
     @Test
     fun `AC-42 another wait that is already set shows as it is`() =
-        onForm(dentist.copy(alertHelperAfterMinutes = 90), hasHelper = false) {
+        onForm(dentist.copy(alertHelperAfterMinutes = 90), helper = FormHelper.NONE) {
             assertEquals("Efter 90 minutter", says(TaskFormTags.alertAfter(90)).trim())
             assertChosen(TaskFormTags.alertAfter(90), TaskFormTags.alertAfter(null), TaskFormTags.alertAfter(60))
         }
@@ -147,7 +155,7 @@ class TaskFormHelperFieldsScreenTest {
 
     @Test
     fun `AC-42 without a helper the form offers neither`() =
-        onForm(dentist, hasHelper = false) {
+        onForm(dentist, helper = FormHelper.NONE) {
             assertFalse(isShown(TaskFormTags.ALERT_HELPER))
             assertTrue(isShown(TaskFormTags.IF_NOT_DONE))
             assertFalse(isShown(TaskFormTags.ifNotDone(IfNotDone.TELL_HELPER)))
@@ -195,6 +203,41 @@ class TaskFormHelperFieldsScreenTest {
         }
 
     @Test
+    fun `AC-42 AC-43 a helper who may not get alerts gives one plain line beside the same fields`() {
+        val line = "Din hjælper må ikke få beskeder. Det kan du ændre under Hjælpere."
+        onForm(dentist, FormHelper.NO_ALERTS) {
+            assertEquals(line, says(TaskFormTags.HELPER_NO_ALERTS).trim())
+            assertTrue(isShown(TaskFormTags.ALERT_HELPER))
+            choose(TaskFormTags.ifNotDone(IfNotDone.TELL_HELPER))
+            assertEquals(dentist.copy(ifNotDone = IfNotDone.TELL_HELPER), state.form)
+
+            choose(TaskFormTags.PRIVATE)
+            assertTrue(isShown(TaskFormTags.HELPER_PRIVATE))
+            assertFalse(isShown(TaskFormTags.HELPER_NO_ALERTS))
+        }
+        listOf(FormHelper.NONE, FormHelper.ALERTED).forEach { helper ->
+            onForm(dentist, helper) { assertFalse(isShown(TaskFormTags.HELPER_NO_ALERTS), "$helper") }
+        }
+    }
+
+    @Test
+    fun `AC-42 the line about alerts is seen once and with the suggestion also before More is opened`() {
+        val both = medicine.withType(TaskType.APPOINTMENT)
+        onForm(both, FormHelper.NO_ALERTS, moreShown = false) {
+            assertTrue(isShown(TaskFormTags.ALERT_HELPER))
+            // Fails when the line is there twice.
+            onNodeWithTag(TaskFormTags.HELPER_NO_ALERTS).assertExists()
+            state = state.copy(moreShown = true)
+            waitForIdle()
+            assertTrue(isShown(TaskFormTags.IF_NOT_DONE))
+            onNodeWithTag(TaskFormTags.HELPER_NO_ALERTS).assertExists()
+        }
+        onForm(dentist, FormHelper.NO_ALERTS, moreShown = false) {
+            assertFalse(isShown(TaskFormTags.HELPER_NO_ALERTS), "both fields wait behind More")
+        }
+    }
+
+    @Test
     fun `AC-42 nothing is suggested for another title`() =
         onForm(medicine.copy(title = "Tandbørstning")) {
             assertTrue(isShown(TaskFormTags.ALERT_HELPER))
@@ -212,6 +255,9 @@ class TaskFormHelperFieldsScreenTest {
                 Res.string.task_form_if_not_done_nothing to "Der sker ikke noget",
                 Res.string.task_form_if_not_done_follow_up to "Foreslå at finde en ny tid",
                 Res.string.task_form_if_not_done_tell_helper to "Fortæl hjælperen",
+                Res.string.task_form_helper_no_alerts to
+                    "Din hjælper må ikke få beskeder. Det kan du ændre under Hjælpere.",
+                Res.string.task_form_helper_no_alerts_self to "Du må ikke få beskeder lige nu.",
                 Res.string.task_form_helper_private to "Hjælperen får ingen besked om private opgaver.",
             )
         assertEquals(expected, expected.mapValues { (resource, _) -> words(resource) })
