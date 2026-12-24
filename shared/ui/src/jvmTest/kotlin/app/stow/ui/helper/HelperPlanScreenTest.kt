@@ -13,7 +13,9 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runComposeUiTest
+import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperTaskDto
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperPlanState
@@ -32,6 +34,7 @@ import app.stow.ui.helper.HelperScreenFixtures.plan
 import app.stow.ui.helper.HelperScreenFixtures.shopping
 import app.stow.ui.helper.HelperScreenFixtures.shown
 import app.stow.ui.helper.HelperScreenFixtures.tidy
+import app.stow.ui.helper.HelperScreenFixtures.twelvePoints
 import app.stow.ui.helper.HelperScreenFixtures.walk
 import app.stow.ui.helper.HelperScreenFixtures.withoutHistory
 import app.stow.ui.resources.Res
@@ -65,6 +68,7 @@ import app.stow.ui.resources.moved_from
 import app.stow.ui.resources.next_anchored
 import app.stow.ui.resources.today_busy
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.getPluralString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -166,6 +170,63 @@ class HelperPlanScreenTest {
                 onNodeWithTag(HelperTags.day(LAST_DAY)).assertIsSelected()
                 assertSays(says(HelperTags.DAY), words(Res.string.helper_day_empty))
             }
+        }
+
+    // ---- The days on a phone 390 dp wide --------------------------------------------
+
+    private fun onPhone(
+        plan: HelperPlan = twelvePoints,
+        test: ComposeUiTest.() -> Unit,
+    ) = runComposeUiTest {
+        HelperPage(this, HelperPage.PHONE_390, shown(plan)).open(HelperArea.PLAN)
+        test()
+    }
+
+    private fun ComposeUiTest.day(date: LocalDate) = onNodeWithTag(HelperTags.day(date)).fetchSemanticsNode()
+
+    /** Whether the whole width of the day is on the screen: what is scrolled away is cut off its bounds. */
+    private fun ComposeUiTest.isInView(date: LocalDate) = day(date).run { boundsInRoot.width >= size.width - ROUNDING }
+
+    @Test
+    fun `AC-22 on a phone all days stand in one row with their points on one line`() {
+        // A day alone has the whole width, so its points cannot break.
+        var alone = 0
+        onPhone(twelvePoints.copy(days = twelvePoints.days.take(1))) { alone = day(TODAY).size.height }
+        onPhone {
+            val days = twelvePoints.days.map { day(it.date) }
+            assertEquals(1, days.map { it.positionInRoot.y }.distinct().size, "the days stand in more than one row")
+            assertEquals(setOf(alone), days.map { it.size.height }.toSet(), "the words of a day break onto more lines")
+        }
+    }
+
+    @Test
+    fun `AC-44 on a phone the last day can be scrolled to and chosen and focus brings a day into view`() =
+        onPhone {
+            assertTrue(isInView(TODAY), "today is not in view at first")
+            assertFalse(isInView(LAST_DAY), "all days are in view at once, so the row does not scroll")
+
+            choose(HelperTags.day(LAST_DAY))
+            onNodeWithTag(HelperTags.day(LAST_DAY)).assertIsSelected()
+            assertTrue(isInView(LAST_DAY), "the chosen day is not in view")
+            assertFalse(isInView(TODAY), "today is still in view beside the last day")
+
+            onNodeWithTag(HelperTags.day(TODAY)).requestFocus()
+            waitForIdle()
+            assertTrue(isInView(TODAY), "the day with keyboard focus is not in view")
+            onNodeWithTag(HelperTags.day(TODAY)).performKeyInput { pressKey(Key.Enter) }
+            waitForIdle()
+            onNodeWithTag(HelperTags.day(TODAY)).assertIsSelected()
+        }
+
+    @Test
+    fun `AC-24 on a phone the first task of today is on the first screen`() =
+        onPhone {
+            val today = twelvePoints.occurrences.filter { it.date == TODAY }
+            val rows = today.map { onNodeWithTag(HelperTags.task(it.taskId, TODAY)).fetchSemanticsNode() }
+            val first = rows.minBy { it.positionInRoot.y }
+            val bottom = first.positionInRoot.y + first.size.height - top(HelperPage.PAGE)
+            val screen = with(density) { HelperPage.PHONE_390.height.toPx() }
+            assertTrue(bottom <= screen, "the first task ends at $bottom, below the screen of $screen")
         }
 
     @Test
@@ -338,5 +399,8 @@ class HelperPlanScreenTest {
     private companion object {
         /** "Man" of "Mandag". */
         const val SHORT_DAY = 3
+
+        /** Pixels a place may be off by rounding. */
+        const val ROUNDING = 1
     }
 }

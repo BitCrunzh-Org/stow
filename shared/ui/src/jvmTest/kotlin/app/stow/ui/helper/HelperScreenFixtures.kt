@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -195,6 +196,10 @@ internal object HelperScreenFixtures {
         unreachable: Boolean = false,
     ) = HelperPlanState.Shown(connection, plan, FETCHED, unreachable)
 
+    /** The plan with 7 of 12 points every day, so that all days have the same words below their bars. */
+    val twelvePoints =
+        plan.copy(days = plan.days.map { HelperDayDto(it.date, 7, 12, 2, 5, 6, 1, DayLevelDto.ROOM_LEFT) })
+
     /** The plan for a helper without SEE_HISTORY (AC-20). */
     val withoutHistory = plan.copy(moves = null, waiting = null)
 }
@@ -213,7 +218,7 @@ internal class HelperPage(
     fun open(area: HelperArea? = null): HelperPage {
         ui.setContent {
             StowTheme {
-                Box(Modifier.requiredSize(size)) {
+                Box(Modifier.requiredSize(size).testTag(PAGE)) {
                     HelperFrame(
                         state = this@HelperPage.state,
                         now = now,
@@ -230,7 +235,10 @@ internal class HelperPage(
     }
 
     companion object {
+        /** The tag of the page itself, whose top is the top of the screen. */
+        const val PAGE = "test-page"
         val PHONE = DpSize(360.dp, 720.dp)
+        val PHONE_390 = DpSize(390.dp, 844.dp)
         val WIDE = DpSize(1000.dp, 760.dp)
     }
 }
