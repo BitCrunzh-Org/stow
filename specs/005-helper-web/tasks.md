@@ -82,7 +82,7 @@ connect two accounts on his own server.
 
 ### Alerts
 
-- [ ] **T-20 Alert rules and storing** — `AlertRules`, tables, the five
+- [x] **T-20 Alert rules and storing** — `AlertRules`, tables, the five
       kinds, closing, Late job. *(AC-35, AC-36)* — runs in: sandbox (with a
       DB), CI
 - [ ] **T-21 Attention** — alerts, waiting, sliding, Handled. *(AC-23)* —

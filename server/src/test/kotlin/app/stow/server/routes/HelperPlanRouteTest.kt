@@ -11,7 +11,11 @@ import app.stow.api.helper.DayLevelDto
 import app.stow.api.helper.HelperDayDto
 import app.stow.api.helper.HelperMoveReasonDto
 import app.stow.api.helper.HelperMoveReasonKind
+import app.stow.domain.CheckInAnswer
+import app.stow.domain.CheckInKind
+import app.stow.domain.IfNotDone
 import app.stow.domain.OccurrenceStatus
+import app.stow.domain.helper.Permission
 import app.stow.server.testing.ActionTestSupport.add
 import app.stow.server.testing.ActionTestSupport.edit
 import app.stow.server.testing.HelperServerTest
@@ -96,18 +100,21 @@ class HelperPlanRouteTest : HelperServerTest() {
                     withSubtasks(planTask("s"), "Trin"),
                     planTask("w"),
                     planTask("x"),
+                    planTask("n").copy(ifNotDone = IfNotDone.TELL_HELPER),
                 )
+            val helper = helperOf(user, SEE_ONLY + Permission.GET_ALERTS)
+            shouldApply(user.token, Action.AnswerCheckIn("no", CheckInKind.APPOINTMENT, "n", D, CheckInAnswer.NO))
             putOnWaitingList("w")
             putOnExpiredList("x", day(-1))
             storeMadeRoomMove(user, "s", madeRoomFor = "w")
 
-            val json = StowJson.parseToJsonElement(getPlan(helperOf(user)).bodyAsText()).jsonObject
+            val json = StowJson.parseToJsonElement(getPlan(helper).bodyAsText()).jsonObject
 
             fun fieldsOf(list: String) = ((json.getValue(list) as JsonArray).first() as JsonObject).keys
             json.keys shouldBe
                 "today permissions tasks occurrences days busy waiting moves expired viewSettings planSettings"
                     .split(" ")
-                    .toSet() + "reminderSettings" + "statistics"
+                    .toSet() + "reminderSettings" + "statistics" + "alerts"
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
                     (0 until type.elementsCount).map(type::getElementName).toSet() - setOf("private", "subtasks")
@@ -121,6 +128,8 @@ class HelperPlanRouteTest : HelperServerTest() {
             fieldsOf("waiting") shouldBe "taskId repeatDate waitingSince overrides".split(" ").toSet()
             fieldsOf("expired") shouldBe "taskId repeatDate date reason overrides".split(" ").toSet()
             fieldsOf("statistics") shouldBe "taskId date done moves".split(" ").toSet()
+            fieldsOf("alerts") shouldBe
+                "id kind taskId repeatDate date time doneBy title madeAt closedAt end".split(" ").toSet()
             fieldsOf("moves") shouldBe "id taskId fromDate fromTime to reason actor madeAt".split(" ").toSet()
         }
 

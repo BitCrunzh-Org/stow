@@ -72,6 +72,8 @@ class MigrationsTest {
                 "helper_end_notes",
                 // Slice 005 T-11 (spec 005 AC-40): what the helper has changed, for the user.
                 "helper_activity",
+                // Slice 005 T-20 (spec 005 AC-35, AC-36): the alerts made for the helper.
+                "helper_alerts",
             )
 
         const val FLYWAY_HISTORY_TABLE = "flyway_schema_history"

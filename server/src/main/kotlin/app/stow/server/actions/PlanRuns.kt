@@ -27,6 +27,7 @@ import app.stow.planner.MoveTarget
 import app.stow.planner.PlanInput
 import app.stow.planner.PlanResult
 import app.stow.planner.Planner
+import app.stow.planner.SignalKind
 import app.stow.planner.Slot
 import app.stow.server.store.MoveRows
 import app.stow.server.store.OccurrenceRows
@@ -108,9 +109,12 @@ internal fun dayOf(
  *
  * Nothing is planned before the phone has sent the plan settings, as "now"
  * needs the user's time zone: until then a task has no occurrences.
+ *
+ * [watch] is told of every planner run that is stored, in its transaction.
  */
 internal class PlanRuns(
     private val tasks: TaskStore,
+    private val watch: PlanWatch = PlanWatch.None,
 ) {
     /**
      * Stores the missing occurrences of the look-ahead window (see [window])
@@ -284,6 +288,7 @@ internal class PlanRuns(
         plan.changes(result.occurrences).forEach { OccurrenceRows.update(accountId, it, at) }
         MoveRows.insert(accountId, plannerMoves(plan, result, at, askedBy.actor), askedBy.push)
         SignalRows.insert(accountId, result.signals.map { SignalDto(it.kind.toDto(), it.taskId.value, it.date) }, at)
+        watch.changed(accountId, at, events = alertEvents(plan, result))
     }
 }
 
@@ -374,4 +379,4 @@ private fun Move.toDto(
         madeAt = at,
     )
 
-private fun app.stow.planner.SignalKind.toDto(): SignalKindDto = SignalKindDto.valueOf(name)
+private fun SignalKind.toDto(): SignalKindDto = SignalKindDto.valueOf(name)
