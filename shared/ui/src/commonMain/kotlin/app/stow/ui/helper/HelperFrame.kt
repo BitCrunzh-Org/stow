@@ -184,7 +184,7 @@ fun HelperFrame(
             if (shown != null) OpenSheet(sheet, doing, shown, now, isWide) { choices.openTask = null }
             overlay?.invoke(isWide)
         }
-        if (shown != null) PageNotes(doing)
+        if (shown != null) PageNotes(doing, shown.connection.nickname.orEmpty())
     }
 }
 

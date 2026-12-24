@@ -53,13 +53,13 @@ internal class SheetSender(
     }
 
     /**
-     * Sends [actions] unless some are on their way; returns whether it did. [onDone] when the server has done them, and
-     * [onLate] when it has not and the sheet is closed by then.
+     * Sends [actions] unless some are on their way; returns whether it did. [onDone] when the server has taken them,
+     * with whether they are done or wait for approval, and [onLate] when it has not and the sheet is closed by then.
      */
     fun send(
         actions: List<Action>,
         onLate: (StringResource) -> Unit = {},
-        onDone: () -> Unit,
+        onDone: (HelperSendResult) -> Unit,
     ): Boolean = send({ page.send(actions) }, { it.words(actions) }, onLate, onDone)
 
     /** As [send] with actions, for any [request], with the [words] for why it was not done. */
@@ -67,7 +67,7 @@ internal class SheetSender(
         request: suspend () -> HelperSendResult,
         words: (HelperSendResult) -> StringResource,
         onLate: (StringResource) -> Unit,
-        onDone: () -> Unit,
+        onDone: (HelperSendResult) -> Unit,
     ): Boolean {
         val mine = opening
         if (sendingIn == mine) return false
@@ -76,10 +76,10 @@ internal class SheetSender(
         scope.launch {
             val result = request()
             if (sendingIn == mine) sendingIn = null
-            val isDone = result == HelperSendResult.Done
+            val isTaken = result == HelperSendResult.Done || result == HelperSendResult.Proposed
             when {
-                opening != mine -> if (!isDone) onLate(words(result))
-                isDone -> onDone()
+                opening != mine -> if (!isTaken) onLate(words(result))
+                isTaken -> onDone(result)
                 else -> problem = words(result)
             }
         }
@@ -93,7 +93,7 @@ internal fun HelperSendResult.words(actions: List<Action>): StringResource = wor
 /** Why it was not done; [isAlone] when nothing else was sent with it. */
 internal fun HelperSendResult.words(isAlone: Boolean): StringResource =
     when (this) {
-        HelperSendResult.Done, HelperSendResult.NoAnswer -> {
+        HelperSendResult.Done, HelperSendResult.Proposed, HelperSendResult.NoAnswer -> {
             Res.string.helper_send_no_answer
         }
 

@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.api.helper.HelperPlan
+import app.stow.api.helper.HelperProposalDto
 import app.stow.client.helper.HelperExpiredTask
 import app.stow.client.helper.HelperListedTask
 import app.stow.client.helper.HelperTaskFilter
@@ -25,6 +26,7 @@ import app.stow.client.helper.HelperTasksView
 import app.stow.client.helper.HelperWaitingTask
 import app.stow.client.helper.timeOfDay
 import app.stow.domain.Now
+import app.stow.domain.TimeMode
 import app.stow.ui.pictogram.PictogramCatalogue
 import app.stow.ui.pictogram.rememberPictograms
 import app.stow.ui.resources.Res
@@ -40,14 +42,17 @@ import app.stow.ui.resources.helper_tasks_repeating
 import app.stow.ui.resources.helper_tasks_repeating_about
 import app.stow.ui.resources.helper_tasks_single
 import app.stow.ui.resources.helper_waits
+import app.stow.ui.resources.helper_waits_approval
 import app.stow.ui.resources.next_due_today
 import app.stow.ui.today.hourMinute
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.format
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Tasks area (slice 005 AC-27): all shared tasks, those that wait or those that expired, by type and priority.
+ * What the helper has added and the user has yet to approve is first among all tasks (AC-13).
  * While the helper may not see the waiting list (AC-20), all tasks show in its place.
  */
 @Composable
@@ -102,7 +107,7 @@ private fun TasksHeading(addButton: @Composable () -> Unit) {
 
 private fun HelperTaskLists.isEmpty(list: HelperTaskList): Boolean =
     when (list) {
-        HelperTaskList.ALL -> repeating.isEmpty() && single.isEmpty()
+        HelperTaskList.ALL -> proposals.isEmpty() && repeating.isEmpty() && single.isEmpty()
         HelperTaskList.WAITING -> waiting.isNullOrEmpty()
         HelperTaskList.EXPIRED -> expired.isEmpty()
     }
@@ -140,6 +145,12 @@ private fun AllTasks(
     lists: HelperTaskLists,
     rows: Rows,
 ) {
+    if (lists.proposals.isNotEmpty()) {
+        val title = stringResource(Res.string.helper_waits_approval)
+        Panel(title, below = null, Modifier.testTag(HelperTags.PROPOSALS)) {
+            WithDividers(lists.proposals, { it.id }) { ProposalRow(it, rows) }
+        }
+    }
     if (lists.repeating.isNotEmpty()) {
         val about = stringResource(Res.string.helper_tasks_repeating_about)
         Panel(stringResource(Res.string.helper_tasks_repeating), about) {
@@ -193,6 +204,22 @@ private fun ExpiredTasks(
     }
 }
 
+/** A task that waits for approval, with the day and time wished. There is nothing to do with it, so it is only read. */
+@Composable
+private fun ProposalRow(
+    proposal: HelperProposalDto,
+    rows: Rows,
+) {
+    val task = proposal.task
+    TaskRow(Modifier.testTag(HelperTags.proposal(proposal.id)).semantics(mergeDescendants = true) {}) {
+        TaskPicture(task.pictogram, task.type, rows.catalogue)
+        TaskWords(task.title, task, rows.isWide, Modifier.weight(1f)) {
+            QuietText(stringResource(Res.string.helper_waits_approval))
+        }
+        DayAndPoints(task.date, task.time.takeIf { task.timeMode == TimeMode.FIXED_TIME }, task.energy, rows.today)
+    }
+}
+
 /** A task or series with how often it comes, how it stands when that is not just planned, and its day. */
 @Composable
 private fun ListedRow(
@@ -212,13 +239,24 @@ private fun ListedRow(
                 ?.let { StatusText(it) }
             if (listed.waits) QuietText(stringResource(Res.string.helper_waits))
         }
-        Column(horizontalAlignment = Alignment.End) {
-            listed.day?.let { day ->
-                val words = if (day == rows.today) stringResource(Res.string.next_due_today) else dateWords(day)
-                Text(words, style = MaterialTheme.typography.bodyMedium)
-            }
-            val points = stringResource(Res.string.helper_points, listed.energy)
-            QuietText(listOfNotNull(listed.timeOfDay()?.format(hourMinute), points).joinToString(" · "))
+        DayAndPoints(listed.day, listed.timeOfDay(), listed.energy, rows.today)
+    }
+}
+
+/** At the end of a row: the day, and below it the time, if it has one, and the points. */
+@Composable
+private fun DayAndPoints(
+    day: LocalDate?,
+    time: LocalTime?,
+    energy: Int,
+    today: LocalDate,
+) {
+    Column(horizontalAlignment = Alignment.End) {
+        day?.let {
+            val words = if (it == today) stringResource(Res.string.next_due_today) else dateWords(it)
+            Text(words, style = MaterialTheme.typography.bodyMedium)
         }
+        val points = stringResource(Res.string.helper_points, energy)
+        QuietText(listOfNotNull(time?.format(hourMinute), points).joinToString(" · "))
     }
 }

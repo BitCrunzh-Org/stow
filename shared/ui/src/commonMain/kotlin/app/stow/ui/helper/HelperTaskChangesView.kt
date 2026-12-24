@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.api.Action
+import app.stow.client.helper.HelperPlanState
 import app.stow.client.views.FormScope
 import app.stow.ui.next.SCRIM_ALPHA
 import app.stow.ui.resources.Res
@@ -35,6 +36,7 @@ import app.stow.ui.resources.checkin_let_go_no
 import app.stow.ui.resources.checkin_let_go_question
 import app.stow.ui.resources.checkin_let_go_yes
 import app.stow.ui.resources.helper_delete_all_times
+import app.stow.ui.resources.helper_form_ask_first
 import app.stow.ui.task.TaskFormScreen
 import app.stow.ui.task.TaskFormState
 import org.jetbrains.compose.resources.StringResource
@@ -71,6 +73,7 @@ internal fun HelperTaskChanges.isOpen(form: TaskFormState): Boolean = form != Ta
 internal fun TaskChangesView(
     changes: HelperTaskChanges,
     form: TaskFormState,
+    shown: HelperPlanState.Shown,
     isWide: Boolean,
 ) {
     val deletion = changes.deletion
@@ -78,9 +81,25 @@ internal fun TaskChangesView(
         DeleteQuestion(deletion, changes, isWide)
     } else {
         FormOverPage(isWide) {
-            TaskFormScreen(form, changes, changes.look.copy(inTheMiddle = isWide)) { SendProblem(changes.problem) }
+            TaskFormScreen(form, changes, changes.look.copy(inTheMiddle = isWide)) {
+                if (shown.plan.askFirst && form.form?.scope == FormScope.ADD) {
+                    AskFirstLine(shown.connection.nickname.orEmpty())
+                }
+                SendProblem(changes.problem)
+            }
         }
     }
+}
+
+/** Says before a new task is sent that it waits for the user to approve it (AC-13). */
+@Composable
+private fun AskFirstLine(nickname: String) {
+    Text(
+        stringResource(Res.string.helper_form_ask_first, nickname),
+        Modifier.testTag(HelperTags.FORM_ASK_FIRST),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /**

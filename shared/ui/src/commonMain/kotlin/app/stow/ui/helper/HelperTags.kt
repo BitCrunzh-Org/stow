@@ -44,6 +44,10 @@ object HelperTags {
     const val STATS_NONE = "helper-stats-none"
     const val STATS_NOT_ALLOWED = "helper-stats-not-allowed"
 
+    const val FORM_ASK_FIRST = "helper-form-ask-first"
+    const val PROPOSED = "helper-proposed"
+    const val PROPOSALS = "helper-proposals"
+
     const val TASK_ADD = "helper-task-add"
     const val TASK_EDIT = "helper-task-edit"
     const val TASK_DELETE = "helper-task-delete"
@@ -135,6 +139,8 @@ object HelperTags {
         taskId: String,
         repeatDate: LocalDate,
     ) = "helper-expired-$taskId-$repeatDate"
+
+    fun proposal(id: Long) = "helper-proposal-$id"
 
     fun alert(id: Long) = "helper-alert-$id"
 

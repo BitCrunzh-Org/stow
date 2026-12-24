@@ -661,6 +661,12 @@
     <string name="helper_send_refused">Det kunne ikke lade sig gøre. Se på planen, og prøv igen.</string>
     <string name="helper_send_no_answer">Vi ved ikke, om det nåede frem. Prøv igen om lidt.</string>
 
+    <!-- "Ask me first" (slice 005 AC-13): %1$s is the user's nickname. The last is over the tasks that wait and also in
+         each of their rows -->
+    <string name="helper_form_ask_first">%1$s godkender opgaven, før den kommer i planen.</string>
+    <string name="helper_proposed">Sendt. Opgaven venter på, at %1$s godkender den.</string>
+    <string name="helper_waits_approval">Venter på godkendelse</string>
+
     <string name="helper_delete_all_times">Alle gange bliver slettet.</string>
 
     <!-- The helper moves, marks and pushes (slice 005 AC-31, AC-34): %1$s is a day such as Onsdag 16/12, or the title
