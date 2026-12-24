@@ -56,7 +56,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The Plan area (slice 005 AC-24): the load of every day up to the look-ahead limit, then the tasks and busy time
  * of the chosen one. While [chosenDay] is not in the plan, it is the first. [besideHeading] is at the end of the
- * heading, and [belowToday] below today's tasks.
+ * heading or below it, and [belowToday] below today's tasks.
  */
 @Composable
 internal fun PlanPage(
@@ -72,8 +72,8 @@ internal fun PlanPage(
     val nickname = shown.connection.nickname.orEmpty()
     val days = remember(shown.plan, now) { HelperPlanView.days(shown.plan, now) }
     val chosen = days.firstOrNull { it.date == chosenDay } ?: days.firstOrNull()
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
+    BesideOrBelow(end = besideHeading, gap = 12.dp) {
+        Column {
             PageHeading(ownedBy(nickname, Res.string.helper_plan_of, Res.string.helper_plan_of_s))
             Text(
                 dateWords(now.date),
@@ -81,7 +81,6 @@ internal fun PlanPage(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        besideHeading()
     }
     if (chosen == null) {
         Text(stringResource(Res.string.helper_no_plan_yet), style = MaterialTheme.typography.bodyLarge)
@@ -152,21 +151,28 @@ private fun TaskLine(
 ) {
     OpeningRow(HelperTags.task(row.taskId, row.repeatDate), isOpen, onOpen) {
         TaskPicture(row.pictogram, row.type, catalogue)
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(row.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
-                if (row.anchored) AnchorIcon(Modifier.size(18.dp))
-                // Decorative: the line below says that it moved.
-                if (row.moved) Icon(painterResource(Res.drawable.ic_moved), null, Modifier.size(18.dp))
+        BesideOrBelow(end = { TimeAndPoints(row) }, Modifier.weight(1f)) {
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(row.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
+                    if (row.anchored) AnchorIcon(Modifier.size(18.dp))
+                    // Decorative: the line below says that it moved.
+                    if (row.moved) Icon(painterResource(Res.drawable.ic_moved), null, Modifier.size(18.dp))
+                }
+                StatusText(row.status)
+                if (row.moved) QuietText(movedWords(row.lastMove))
             }
-            StatusText(row.status)
-            if (row.moved) QuietText(movedWords(row.lastMove))
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(timeWords(row), style = MaterialTheme.typography.bodyMedium)
-            QuietText(stringResource(Res.string.helper_points, row.energy))
         }
     }
+}
+
+@Composable
+private fun TimeAndPoints(row: HelperTaskRow) {
+    Text(timeWords(row), style = MaterialTheme.typography.bodyMedium)
+    QuietText(stringResource(Res.string.helper_points, row.energy))
 }
 
 @Composable

@@ -3,10 +3,6 @@ package app.stow.ui.helper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.FilterChip
@@ -17,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -183,16 +178,14 @@ private fun Numbers(statistics: HelperStatistics) {
     }
     Panel(stringResource(Res.string.helper_statistics_weeks), below = null) {
         WithDividers(statistics.weeks, { it.monday }) { week ->
-            CountRow(HelperTags.statsWeek(week.monday), week.count) {
-                RowName(stringResource(Res.string.helper_statistics_week, week.monday.format(dayMonth)))
-            }
+            val name = stringResource(Res.string.helper_statistics_week, week.monday.format(dayMonth))
+            CountRow(HelperTags.statsWeek(week.monday), name, week.count)
         }
     }
     Panel(stringResource(Res.string.helper_statistics_types), below = null) {
         WithDividers(statistics.types, { it.type }) { entry ->
-            CountRow(HelperTags.statsType(entry.type), entry.count) {
+            CountRow(HelperTags.statsType(entry.type), stringResource(entry.type.plainWords()), entry.count) {
                 TaskPicture(pictogram = null, entry.type, catalogue = null)
-                RowName(stringResource(entry.type.plainWords()))
             }
         }
     }
@@ -204,44 +197,37 @@ private fun RepeatingTasks(tasks: List<HelperTaskStatistics>) {
     val catalogue = rememberPictograms(wanted = true)
     Panel(stringResource(Res.string.helper_tasks_repeating), below = null) {
         WithDividers(tasks, { it.task.id }) { entry ->
+            val task = entry.task
             val moved = pluralStringResource(Res.plurals.helper_statistics_moved, entry.moves, entry.moves)
-            CountRow(HelperTags.statsTask(entry.task.id), entry.count, moved) {
-                TaskPicture(entry.task.pictogram, entry.task.type, catalogue)
-                RowName(entry.task.title)
+            CountRow(HelperTags.statsTask(entry.task.id), entry.task.title, entry.count, moved) {
+                TaskPicture(task.pictogram, task.type, catalogue)
             }
         }
     }
 }
 
-/** What is counted, with its [count] at the end and [below] under that. A screen reader reads it as one (AC-44). */
+/**
+ * The [name] of what is counted, with its [count] at the end and [below] under that. A screen reader reads it as one
+ * (AC-44).
+ */
 @Composable
 private fun CountRow(
     tag: String,
+    name: String,
     count: DoneOfPlanned,
     below: String? = null,
-    name: @Composable RowScope.() -> Unit,
+    picture: @Composable () -> Unit = {},
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .testTag(tag)
-            .semantics(mergeDescendants = true) {}
-            .heightIn(min = 48.dp)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        name()
-        Column(horizontalAlignment = Alignment.End) {
-            Text(count.words(), style = MaterialTheme.typography.bodyMedium)
-            below?.let { QuietText(it) }
-        }
+    TaskRow(Modifier.testTag(tag).semantics(mergeDescendants = true) {}) {
+        picture()
+        BesideOrBelow(
+            end = {
+                Text(count.words(), style = MaterialTheme.typography.bodyMedium)
+                below?.let { QuietText(it) }
+            },
+            Modifier.weight(1f),
+        ) { Text(name, style = MaterialTheme.typography.bodyLarge) }
     }
-}
-
-@Composable
-private fun RowScope.RowName(words: String) {
-    Text(words, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable

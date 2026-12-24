@@ -1,13 +1,10 @@
 package app.stow.ui.helper
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -89,11 +86,11 @@ internal fun TasksPage(
     if (lists.isEmpty(list)) NoTasks(list, filter)
 }
 
-/** The heading, with the button that adds a task at its end (AC-30). */
+/** The heading, with the button that adds a task at its end or below it (AC-30). */
 @Composable
 private fun TasksHeading(addButton: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    BesideOrBelow(end = addButton, gap = 12.dp) {
+        Column {
             PageHeading(stringResource(Res.string.helper_area_tasks))
             Text(
                 stringResource(Res.string.helper_tasks_about),
@@ -101,7 +98,6 @@ private fun TasksHeading(addButton: @Composable () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        addButton()
     }
 }
 
@@ -176,10 +172,14 @@ private fun WaitingTasks(
             val tag = HelperTags.waiting(entry.task.id, entry.repeatDate)
             OpeningRow(tag, open == rows.openTask, { rows.onOpen(open) }) {
                 TaskPicture(entry.task.pictogram, entry.task.type, rows.catalogue)
-                TaskWords(entry.title, entry.task, rows.isWide, Modifier.weight(1f))
-                entry.waitingSince?.let {
-                    Text(waitingSinceWords(it), style = MaterialTheme.typography.bodyMedium)
-                }
+                BesideOrBelow(
+                    end = {
+                        entry.waitingSince?.let {
+                            Text(waitingSinceWords(it), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    },
+                    Modifier.weight(1f),
+                ) { TaskWords(entry.title, entry.task, rows.isWide) }
             }
         }
     }
@@ -197,8 +197,10 @@ private fun ExpiredTasks(
             val tag = HelperTags.expired(entry.task.id, entry.repeatDate)
             OpeningRow(tag, open == rows.openTask, { rows.onOpen(open) }) {
                 TaskPicture(entry.task.pictogram, entry.task.type, rows.catalogue)
-                TaskWords(entry.title, entry.task, rows.isWide, Modifier.weight(1f)) { QuietText(entry.reason.words()) }
-                Text(dateWords(entry.date), style = MaterialTheme.typography.bodyMedium)
+                BesideOrBelow(
+                    end = { Text(dateWords(entry.date), style = MaterialTheme.typography.bodyMedium) },
+                    Modifier.weight(1f),
+                ) { TaskWords(entry.title, entry.task, rows.isWide) { QuietText(entry.reason.words()) } }
             }
         }
     }
@@ -213,10 +215,10 @@ private fun ProposalRow(
     val task = proposal.task
     TaskRow(Modifier.testTag(HelperTags.proposal(proposal.id)).semantics(mergeDescendants = true) {}) {
         TaskPicture(task.pictogram, task.type, rows.catalogue)
-        TaskWords(task.title, task, rows.isWide, Modifier.weight(1f)) {
-            QuietText(stringResource(Res.string.helper_waits_approval))
+        val time = task.time.takeIf { task.timeMode == TimeMode.FIXED_TIME }
+        BesideOrBelow(end = { DayAndPoints(task.date, time, task.energy, rows.today) }, Modifier.weight(1f)) {
+            TaskWords(task.title, task, rows.isWide) { QuietText(stringResource(Res.string.helper_waits_approval)) }
         }
-        DayAndPoints(task.date, task.time.takeIf { task.timeMode == TimeMode.FIXED_TIME }, task.energy, rows.today)
     }
 }
 
@@ -232,18 +234,22 @@ private fun ListedRow(
     val open = OpenTask(task.id, listed.next?.repeatDate)
     OpeningRow(HelperTags.listed(task.id), isOpen, { rows.onOpen(open) }) {
         TaskPicture(task.pictogram, task.type, rows.catalogue)
-        TaskWords(listed.title, task, rows.isWide, Modifier.weight(1f)) {
-            listed.next
-                ?.status
-                ?.takeIf { it != HelperTaskStatus.PLANNED }
-                ?.let { StatusText(it) }
-            if (listed.waits) QuietText(stringResource(Res.string.helper_waits))
+        BesideOrBelow(
+            end = { DayAndPoints(listed.day, listed.timeOfDay(), listed.energy, rows.today) },
+            Modifier.weight(1f),
+        ) {
+            TaskWords(listed.title, task, rows.isWide) {
+                listed.next
+                    ?.status
+                    ?.takeIf { it != HelperTaskStatus.PLANNED }
+                    ?.let { StatusText(it) }
+                if (listed.waits) QuietText(stringResource(Res.string.helper_waits))
+            }
         }
-        DayAndPoints(listed.day, listed.timeOfDay(), listed.energy, rows.today)
     }
 }
 
-/** At the end of a row: the day, and below it the time, if it has one, and the points. */
+/** For the end of a row: the day, and below it the time, if it has one, and the points. */
 @Composable
 private fun DayAndPoints(
     day: LocalDate?,
@@ -251,12 +257,10 @@ private fun DayAndPoints(
     energy: Int,
     today: LocalDate,
 ) {
-    Column(horizontalAlignment = Alignment.End) {
-        day?.let {
-            val words = if (it == today) stringResource(Res.string.next_due_today) else dateWords(it)
-            Text(words, style = MaterialTheme.typography.bodyMedium)
-        }
-        val points = stringResource(Res.string.helper_points, energy)
-        QuietText(listOfNotNull(time?.format(hourMinute), points).joinToString(" · "))
+    day?.let {
+        val words = if (it == today) stringResource(Res.string.next_due_today) else dateWords(it)
+        Text(words, style = MaterialTheme.typography.bodyMedium)
     }
+    val points = stringResource(Res.string.helper_points, energy)
+    QuietText(listOfNotNull(time?.format(hourMinute), points).joinToString(" · "))
 }

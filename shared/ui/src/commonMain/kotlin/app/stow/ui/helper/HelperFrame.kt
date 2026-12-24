@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
@@ -272,28 +271,17 @@ private fun Header(
     if (LocalReadOnly.current) return
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            BesideOrBelow(
+                end = { SignedIn(helperNickname, onSignOut) },
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                gap = 16.dp,
             ) {
                 Text(
                     stringResource(Res.string.helper_app_title),
-                    Modifier.weight(1f).testTag(HelperTags.TITLE),
+                    Modifier.testTag(HelperTags.TITLE),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                helperNickname?.let {
-                    Text(
-                        stringResource(Res.string.helper_signed_in_as, it),
-                        Modifier.testTag(HelperTags.NICKNAME),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                OutlinedButton(onClick = onSignOut, modifier = Modifier.testTag(HelperTags.SIGN_OUT)) {
-                    Text(stringResource(Res.string.settings_sign_out))
-                }
             }
             if (signOutFailed) {
                 Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
@@ -301,6 +289,26 @@ private fun Header(
                 }
             }
             HorizontalDivider()
+        }
+    }
+}
+
+@Composable
+private fun SignedIn(
+    helperNickname: String?,
+    onSignOut: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        helperNickname?.let {
+            Text(
+                stringResource(Res.string.helper_signed_in_as, it),
+                Modifier.testTag(HelperTags.NICKNAME),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedButton(onClick = onSignOut, modifier = Modifier.testTag(HelperTags.SIGN_OUT)) {
+            Text(stringResource(Res.string.settings_sign_out))
         }
     }
 }

@@ -141,12 +141,12 @@ private fun FilterLine(
     isWide: Boolean,
     choices: @Composable RowScope.() -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // The label scrolls with the choices, so that these have all the width of a narrow page.
+    Row(
+        if (isWide) Modifier else Modifier.horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         QuietText(stringResource(label), Modifier.padding(end = 12.dp))
-        Row(
-            if (isWide) Modifier else Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(CHIP_GAP),
-            content = choices,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(CHIP_GAP), content = choices)
     }
 }
