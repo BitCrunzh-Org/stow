@@ -4,6 +4,7 @@ import app.stow.api.helper.ConnectedHelperDto
 import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.PermissionRequestDto
 import app.stow.api.helper.PermissionsChanged
+import app.stow.api.helper.ProposalDto
 import app.stow.client.auth.SessionManager
 import app.stow.client.net.StowApi
 import app.stow.domain.helper.Permission
@@ -21,11 +22,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
 /**
- * The user's helper and invitation, for the phone's Helpers page (slice 005 AC-6, AC-8, AC-11, AC-14 to AC-16).
- * One for the whole app, used from one thread.
+ * The user's helper and invitation, for the phone's Helpers page, and the tasks that wait for the user's yes, also for
+ * Today (slice 005 AC-6, AC-8, AC-11, AC-13 to AC-16). One for the whole app, used from one thread.
  *
  * Everything here needs the server: nothing is stored or sent later. Each action is true only when the server has
- * done it; otherwise [HelpersState.problem] says why, unless the session ended meanwhile.
+ * done it; otherwise [HelpersState.problem] says why, or [HelpersState.proposalProblem] for an answer to a proposal,
+ * unless the session ended meanwhile. [onTaskAdded] is called when the server has added an approved task to the plan.
  *
  * Requests take turns. A change of permissions sends the whole set, so it must build on the answer to the one before
  * it. An action that has begun is finished also when its caller is cancelled, as when the page is left: the link and
@@ -35,6 +37,7 @@ import kotlinx.datetime.LocalDate
 class Helpers(
     api: StowApi,
     session: SessionManager,
+    private val onTaskAdded: () -> Unit = {},
 ) {
     private val memory = HelpersMemory(session.sessionNumber)
     private val requests = HelpersRequests(api, session, memory)
@@ -47,9 +50,14 @@ class Helpers(
     fun start(scope: CoroutineScope): Job = scope.launch { memory.followSession() }
 
     /** Asks the server how it is now: when the page is opened, and when the app comes back to it. */
-    suspend fun load() {
+    suspend fun load() = load(quietly = false)
+
+    /** Asks as [load], for each time the app syncs; one that fails changes nothing and says nothing (AC-13). */
+    suspend fun refresh() = load(quietly = true)
+
+    private suspend fun load(quietly: Boolean) {
         val session = memory.session()
-        turn.withLock { if (session == memory.session()) requests.load(session) }
+        turn.withLock { if (session == memory.session()) requests.load(session, quietly) }
     }
 
     /** Makes an invitation that offers [permissions], in place of an open one (AC-6). */
@@ -81,6 +89,15 @@ class Helpers(
 
     suspend fun resume(): Boolean = once(HelpersAction.Pause(until = null))
 
+    /** Whether each task the helper adds waits for the user's yes (AC-13). */
+    suspend fun askFirst(on: Boolean): Boolean = once(HelpersAction.AskFirst(on))
+
+    /** Adds the task of [proposal] to the plan (AC-13). */
+    suspend fun approve(proposal: ProposalDto): Boolean = once(HelpersAction.Answer(proposal.id, approve = true))
+
+    /** Drops the task of [proposal] (AC-13). */
+    suspend fun decline(proposal: ProposalDto): Boolean = once(HelpersAction.Answer(proposal.id, approve = false))
+
     /** Ends the helper's access at once, or turns a waiting helper away (AC-16). */
     suspend fun remove(): Boolean = once(HelpersAction.Remove)
 
@@ -104,6 +121,7 @@ class Helpers(
             } finally {
                 sending.done.complete(done)
             }
+            if (done && action is HelpersAction.Answer && action.approve) onTaskAdded()
             done
         }
     }

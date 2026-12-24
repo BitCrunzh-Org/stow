@@ -37,6 +37,16 @@ internal sealed interface HelpersAction {
         val until: LocalDate?,
     ) : HelpersAction
 
+    data class AskFirst(
+        val on: Boolean,
+    ) : HelpersAction
+
+    /** To a task that waits for the user's yes. */
+    data class Answer(
+        val proposalId: Long,
+        val approve: Boolean,
+    ) : HelpersAction
+
     data object Remove : HelpersAction
 
     data class ConfirmEnded(
@@ -57,8 +67,12 @@ internal class HelpersRequests(
     private val sessions: SessionManager,
     private val memory: HelpersMemory,
 ) {
-    suspend fun load(session: Long) {
-        inSession(session)?.load()
+    /** A failure is not told when it is asked [quietly]. */
+    suspend fun load(
+        session: Long,
+        quietly: Boolean,
+    ) {
+        inSession(session)?.load(quietly)
     }
 
     /** Whether the server has done [action]. */
@@ -80,8 +94,21 @@ private class SessionRequests(
     private val session: Long,
     private val memory: HelpersMemory,
 ) {
-    suspend fun load() {
-        finish(api.helpers()) { memory.with(it) }
+    suspend fun load(quietly: Boolean) {
+        val overview = api.helpers()
+        show(overview, quietly) { memory.with(it) }
+        // Shown first: there is no settled helper to ask about when the session has ended meanwhile.
+        if (overview is ApiResult.Ok && memory.state.value.hasSettledHelper) {
+            show(api.proposals(), quietly) { memory.state.value.withProposals(it.proposals) }
+        }
+    }
+
+    private suspend fun <T> show(
+        result: ApiResult<T>,
+        quietly: Boolean,
+        done: (T) -> HelpersState,
+    ) {
+        if (result is ApiResult.Ok || !quietly) finish(result) { done(it) }
     }
 
     suspend fun send(action: HelpersAction): Boolean =
@@ -112,6 +139,14 @@ private class SessionRequests(
                 finish(api.pauseHelper(action.until), DAY_HAS_COME) { memory.with(it) }
             }
 
+            is HelpersAction.AskFirst -> {
+                finish(api.askFirst(action.on)) { memory.with(it) }
+            }
+
+            is HelpersAction.Answer -> {
+                answer(action)
+            }
+
             HelpersAction.Remove -> {
                 finish(api.removeHelper()) { askAgain(otherwise = memory::withoutHelper) }
             }
@@ -134,6 +169,40 @@ private class SessionRequests(
                 api.changeHelper(helper.permissions.toSet().with(action.permission, action.on))
             }
         return finish(result) { memory.with(it) }
+    }
+
+    /** What was not done is said at the proposal and not on the page (AC-13). */
+    private suspend fun answer(action: HelpersAction.Answer): Boolean {
+        val id = action.proposalId
+        val result = api.answerProposal(id, action.approve)
+        val left = (result as? ApiResult.Ok)?.value?.proposals
+        val isDone = left != null && left.none { it.id == id }
+        val isGone = result is ApiResult.Rejected && result.code == ResultResponse.NOT_FOUND
+        // Answered on another phone, or the helper has left.
+        val now = if (isGone) (api.proposals() as? ApiResult.Ok)?.value?.proposals else left
+        val before = memory.state.value
+        val next =
+            when {
+                now != null && (isDone || isGone) -> {
+                    before.withProposals(now)
+                }
+
+                now != null -> {
+                    val problem = ProposalProblem(id, ProposalProblem.Reason.NOT_ADDED)
+                    before.copy(proposals = now, proposalProblem = problem)
+                }
+
+                isGone -> {
+                    before.withoutProposal(id)
+                }
+
+                else -> {
+                    before.copy(proposalProblem = ProposalProblem(id, ProposalProblem.Reason.NO_CONTACT))
+                }
+            }
+        // After a 401 the api has told the session, whose end clears the memory.
+        if (result != ApiResult.Unauthorized) memory.show(session, next)
+        return isDone
     }
 
     /** Shows what [result] means: [done] when it is Ok, otherwise the problem. */

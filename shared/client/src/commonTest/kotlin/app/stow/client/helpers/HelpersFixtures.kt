@@ -4,6 +4,7 @@ import app.stow.api.AccountDto
 import app.stow.api.ResultResponse
 import app.stow.api.Routes
 import app.stow.api.StowJson
+import app.stow.api.helper.AskFirstRequest
 import app.stow.api.helper.ConnectedHelperDto
 import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.HelpersResponse
@@ -107,6 +108,11 @@ class FakeHelpersServer(
     /** A request under `/api/helpers` is carried out at once and answered when the gate opens. */
     var gate: CompletableDeferred<Unit>? = null
 
+    val proposals = FakeProposals()
+
+    /** The paths asked for with `GET`. */
+    val reads = mutableListOf<String>()
+
     /** Every request but `GET`, as `POST /api/helpers/invitation`, and the session token each came with. */
     val sent = mutableListOf<String>()
     val sentWith = mutableListOf<String?>()
@@ -150,7 +156,9 @@ class FakeHelpersServer(
         request: HttpRequestData,
         path: String,
     ): Pair<HttpStatusCode, String> {
-        if (request.method != HttpMethod.Get) {
+        if (request.method == HttpMethod.Get) {
+            reads += path
+        } else {
             sent += "${request.method.value} ${request.url.encodedPathAndQuery}"
             sentWith += request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
         }
@@ -164,6 +172,9 @@ class FakeHelpersServer(
                 HttpMethod.Delete to Routes.HELPERS_CONNECTION -> end(request.url.parameters["ended"])
                 HttpMethod.Post to Routes.HELPERS_SETUP -> setup(StowJson.decodeFromString(body))
                 HttpMethod.Post to Routes.HELPERS_PAUSE -> pause(StowJson.decodeFromString(body))
+                HttpMethod.Post to Routes.HELPERS_ASK_FIRST -> askFirst(StowJson.decodeFromString(body))
+                HttpMethod.Get to Routes.HELPERS_PROPOSALS -> proposals.now()
+                HttpMethod.Post to proposals.pathOf(path) -> proposals.answer(path, StowJson.decodeFromString(body))
                 else -> settle(path, StowJson.decodeFromString(body))
             }
         gate?.await()
@@ -215,8 +226,15 @@ class FakeHelpersServer(
         return if (isPossible) now() else HttpStatusCode.BadRequest to resultBody(ResultResponse.INVALID_REQUEST)
     }
 
+    private fun askFirst(request: AskFirstRequest): Pair<HttpStatusCode, String> {
+        val helper = overview.helper?.takeIf { !it.waiting } ?: return refused(ResultResponse.NOT_CONNECTED)
+        overview = overview.copy(helper = helper.copy(askFirst = request.active))
+        return now()
+    }
+
     /** With the id of a note it only confirms that one; without, it ends the connection, also a waiting one. */
     private fun end(noteId: String?): Pair<HttpStatusCode, String> {
+        if (noteId == null) proposals.waiting = emptyList()
         overview =
             if (noteId == null) {
                 overview.copy(helper = null)

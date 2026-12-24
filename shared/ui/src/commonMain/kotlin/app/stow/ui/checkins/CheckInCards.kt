@@ -55,16 +55,20 @@ private val MAX_HEIGHT = 360.dp
 /**
  * The check-in cards in Today (spec 004 AC-17 … AC-20, AC-23): the Let it go question while it is asked, the
  * follow-up offer while it shows, then one card per question with its answers and a dismiss control.
- * Nothing at all while there is nothing to ask. Stateless; shows [state] and reports taps to [actions].
+ * Below them in the same room is [more], when there is more to answer. Nothing at all while there is nothing to ask.
+ * Stateless; shows [state] and reports taps to [actions].
  */
 @Composable
 fun CheckInCards(
     state: CheckInState,
     actions: CheckInActions,
+    more: (@Composable () -> Unit)? = null,
 ) {
-    if (state.cards.isEmpty() && state.followUp == null && state.confirmLetGo == null) return
+    val hasQuestions = state.cards.isNotEmpty() || state.followUp != null || state.confirmLetGo != null
+    if (!hasQuestions && more == null) return
     Column(
         Modifier
+            .testTag(CheckInTags.AREA)
             .fillMaxWidth()
             .heightIn(max = MAX_HEIGHT)
             .verticalScroll(rememberScrollState())
@@ -74,6 +78,7 @@ fun CheckInCards(
         state.confirmLetGo?.let { LetGoQuestion(it, actions) }
         state.followUp?.let { FollowUpCard(it, actions) }
         state.cards.forEach { QuestionCard(it, actions) }
+        more?.invoke()
     }
 }
 

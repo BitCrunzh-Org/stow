@@ -12,6 +12,9 @@ import app.stow.api.PushPreviewResponse
 import app.stow.api.Routes
 import app.stow.api.SessionRequest
 import app.stow.api.SessionResponse
+import app.stow.api.helper.AnswerProposalRequest
+import app.stow.api.helper.AskFirstRequest
+import app.stow.api.helper.HelperProposalsResponse
 import app.stow.api.helper.HelpersResponse
 import app.stow.api.helper.InvitationResponse
 import app.stow.api.helper.InviteHelperRequest
@@ -174,6 +177,32 @@ class StowApi private constructor(
     suspend fun pauseHelper(until: LocalDate?): ApiResult<HelpersResponse> =
         call(HttpMethod.Post, Routes.HELPERS_PAUSE, read = parse(HelpersResponse.serializer())) {
             jsonBody(PauseRequest(until))
+        }
+
+    /** `POST /api/helpers/ask-first` (slice 005 AC-13): whether each task the helper adds waits for the user. */
+    suspend fun askFirst(active: Boolean): ApiResult<HelpersResponse> =
+        call(HttpMethod.Post, Routes.HELPERS_ASK_FIRST, read = parse(HelpersResponse.serializer())) {
+            jsonBody(AskFirstRequest(active))
+        }
+
+    /** `GET /api/helpers/proposals` (slice 005 AC-13): the tasks that wait for the user, oldest first. */
+    suspend fun proposals(): ApiResult<HelperProposalsResponse> =
+        call(HttpMethod.Get, Routes.HELPERS_PROPOSALS, read = parse(HelperProposalsResponse.serializer()))
+
+    /**
+     * `POST /api/helpers/proposals/{id}` (slice 005 AC-13): approves the task that waits, or declines it. Gives those
+     * that wait after that; an approved one is still there when it could not be added.
+     */
+    suspend fun answerProposal(
+        id: Long,
+        approve: Boolean,
+    ): ApiResult<HelperProposalsResponse> =
+        call(
+            HttpMethod.Post,
+            Routes.HELPERS_PROPOSAL.replace("{id}", id.toString()),
+            read = parse(HelperProposalsResponse.serializer()),
+        ) {
+            jsonBody(AnswerProposalRequest(approve))
         }
 
     /** `DELETE /api/helpers/connection` (slice 005 AC-16): ends the helper's access; also Ok when there is none. */

@@ -17,8 +17,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.api.helper.ConnectedHelperDto
-import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.PermissionRequestDto
+import app.stow.client.helpers.HelpersState
 import app.stow.client.helpers.asked
 import app.stow.domain.helper.Permission
 import app.stow.domain.helper.with
@@ -29,6 +29,8 @@ import app.stow.ui.resources.helpers_adjust
 import app.stow.ui.resources.helpers_adjust_about
 import app.stow.ui.resources.helpers_adjust_send
 import app.stow.ui.resources.helpers_approve
+import app.stow.ui.resources.helpers_ask_first
+import app.stow.ui.resources.helpers_ask_first_about
 import app.stow.ui.resources.helpers_asked_less
 import app.stow.ui.resources.helpers_asked_more
 import app.stow.ui.resources.helpers_asks
@@ -44,6 +46,7 @@ import app.stow.ui.resources.helpers_setup
 import app.stow.ui.resources.helpers_setup_done
 import app.stow.ui.resources.helpers_waiting
 import app.stow.ui.resources.helpers_waiting_about
+import app.stow.ui.settings.SwitchRow
 import app.stow.ui.text.dayMonth
 import app.stow.ui.today.hourMinute
 import kotlinx.datetime.LocalDate
@@ -54,7 +57,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The [helper], connected or waiting for an answer (slice 005 AC-8, AC-11, AC-14 to AC-16), or the page for adjusting
+ * The [helper], connected or waiting for an answer (slice 005 AC-8, AC-11, AC-13 to AC-16), or the page for adjusting
  * what they ask for. That page closes when their request is no longer the same: the user answers only what they have
  * seen.
  *
@@ -63,7 +66,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun HelperPages(
     helper: ConnectedHelperDto,
-    ended: List<EndedConnectionDto>,
+    state: HelpersState,
     zone: TimeZone,
     today: () -> LocalDate,
     actions: HelpersActions,
@@ -76,7 +79,7 @@ internal fun HelperPages(
         return
     }
     ScrollingPage(scroll) {
-        EndedNotes(ended, actions::confirmEnded)
+        EndedNotes(state.now?.ended.orEmpty(), actions::confirmEnded)
         val title = if (helper.waiting) Res.string.helpers_waiting else Res.string.helpers_connected
         Text(
             stringResource(title, helper.nickname),
@@ -86,11 +89,16 @@ internal fun HelperPages(
         if (helper.waiting) BodyText(stringResource(Res.string.helpers_waiting_about, helper.nickname))
         StatePart(helper, zone, actions)
         if (request != null) RequestPart(helper, request, actions) { isAdjusting = true }
+        ProposalsPart(state.proposals, state.proposalProblem, actions::answer)
         // Someone who waits has no access to change yet.
         if (!helper.waiting) {
             NamedHeading(Res.string.helpers_can, helper.nickname)
             BodyText(stringResource(Res.string.helpers_can_about))
             UserSwitches(helper.permissions.toSet(), actions::change)
+            SwitchRow(stringResource(Res.string.helpers_ask_first), HelpersTags.ASK_FIRST, helper.askFirst) {
+                actions.askFirst(it)
+            }
+            BodyText(stringResource(Res.string.helpers_ask_first_about, helper.nickname))
             // What has begun is said at the top.
             if (helper.setupUntil == null) {
                 SetupPart(helper.nickname) { actions.setupRights(on = true) { scroll.animateScrollTo(0) } }

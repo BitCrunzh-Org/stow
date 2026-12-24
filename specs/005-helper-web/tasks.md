@@ -63,7 +63,7 @@ connect two accounts on his own server.
       skip, push, capacity and settings pages. *(AC-31, AC-33, AC-34)* — runs
       in: sandbox
 - [x] **T-15 Anchored tasks and helpers** — server guard and form. *(AC-32)* — runs in: sandbox (with a DB), CI
-- [ ] **T-16 Ask me first** — proposals on the server, card in Today, Helpers
+- [x] **T-16 Ask me first** — proposals on the server, card in Today, Helpers
       screen, "Waiting for approval" on the web. *(AC-13)* — runs in: sandbox
       (with a DB), CI; after slice 004 T-10
 

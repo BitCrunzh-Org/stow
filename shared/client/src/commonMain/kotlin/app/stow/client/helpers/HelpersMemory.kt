@@ -3,12 +3,16 @@ package app.stow.client.helpers
 import app.stow.api.helper.HelpersResponse
 import app.stow.api.helper.InvitationResponse
 import app.stow.api.helper.OpenInvitationDto
+import app.stow.api.helper.ProposalDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.time.Duration.Companion.milliseconds
 
-/** What the Helpers page shows; all null when signed out. The link and code in [made] are not printed (AC-45). */
+/**
+ * What the Helpers page shows, and Today of the proposals; nothing when signed out. The link and code in [made] are
+ * not printed (AC-45).
+ */
 data class HelpersState(
     /** The server's last answer; null before the first. */
     val now: HelpersResponse?,
@@ -16,6 +20,10 @@ data class HelpersState(
     val made: InvitationResponse?,
     /** Why the last thing was not done. */
     val problem: HelpersProblem?,
+    /** The tasks of the helper that wait for the user's yes, oldest first (AC-13). */
+    val proposals: List<ProposalDto> = emptyList(),
+    /** Why the last answer to a proposal was not done. */
+    val proposalProblem: ProposalProblem? = null,
 )
 
 enum class HelpersProblem {
@@ -62,11 +70,17 @@ internal class HelpersMemory(
         if (session == session()) mutableState.value = state
     }
 
-    /** The state with the server's answer [now]; the link and code stay only while their invitation is open. */
+    /**
+     * The state with the server's answer [now]. The link and code stay only while their invitation is open, and the
+     * proposals only while there is a settled helper.
+     */
     fun with(
         now: HelpersResponse,
         problem: HelpersProblem? = null,
-    ) = HelpersState(now, state.value.made?.takeIf { it.isOpenIn(now) }, problem)
+    ): HelpersState {
+        val next = state.value.copy(now = now, made = state.value.made?.takeIf { it.isOpenIn(now) }, problem = problem)
+        return if (next.hasSettledHelper) next else next.withProposals(emptyList())
+    }
 
     /** The state once the server has [made] an invitation, which it does only for a user without a helper. */
     fun withInvitation(
@@ -82,7 +96,10 @@ internal class HelpersMemory(
     fun withoutInvitation() = HelpersState(state.value.now?.copy(invitation = null), made = null, problem = null)
 
     /** The state once the helper is removed, when the server could not be asked how it is after that. */
-    fun withoutHelper() = state.value.copy(now = state.value.now?.copy(helper = null), problem = null)
+    fun withoutHelper(): HelpersState {
+        val now = state.value.now?.copy(helper = null)
+        return state.value.copy(now = now, problem = null).withProposals(emptyList())
+    }
 
     /** The state once the note [noteId] is confirmed, when the server could not be asked how it is after that. */
     fun withoutNote(noteId: Long): HelpersState {

@@ -10,7 +10,10 @@ import app.stow.client.store.LocalStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
@@ -115,6 +118,14 @@ class SyncEngine(
 
     /** The plan the views show; null until the store has been read. */
     val plan: StateFlow<ShownPlan?> = shown.plan
+
+    private val mutablePullCount = MutableStateFlow(0L)
+
+    /**
+     * Another number after each stored pull, also one that changed nothing in [plan]: for what is kept beside the plan
+     * and asked for as often (spec 005 AC-13).
+     */
+    val pullCount: StateFlow<Long> = mutablePullCount.asStateFlow()
 
     /**
      * Sends every due action; returns when nothing is due any more, or at once on a 401.
@@ -247,6 +258,7 @@ class SyncEngine(
         kind: FeedKind,
     ): PullOutcome {
         store.applyFeed(feed, kind, pulledAt = clock.now())
+        mutablePullCount.update { it + 1 }
         return PullOutcome.PULLED
     }
 }

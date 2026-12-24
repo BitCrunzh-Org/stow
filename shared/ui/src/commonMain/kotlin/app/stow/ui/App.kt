@@ -52,6 +52,7 @@ import app.stow.ui.task.TaskSheetFlow
 import app.stow.ui.theme.StowTheme
 import app.stow.ui.today.PushScreenFlow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -118,7 +119,10 @@ fun StowApp() {
     }
     LaunchedEffect(sessionState) {
         // Runs in this effect's scope, so it stops when the session ends.
-        if (sessionState == SessionState.SIGNED_IN) engine.start(this)
+        if (sessionState != SessionState.SIGNED_IN) return@LaunchedEffect
+        // The tasks that wait for a yes are not in the plan, so they are asked for at each sync (slice 005 AC-13).
+        launch { engine.pullCount.drop(1).collect { helpers.refresh() } }
+        engine.start(this)
     }
     val firstStart = remember(store, engine) { FirstStart(store, engine::enqueue) }
     val setup by produceState(SetupNeed.WAIT_FOR_PULL, sessionState, plan) {
