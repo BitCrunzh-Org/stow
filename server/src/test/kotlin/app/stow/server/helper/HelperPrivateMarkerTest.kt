@@ -7,9 +7,11 @@ import app.stow.api.SubtaskDto
 import app.stow.api.ViewSettingsDto
 import app.stow.domain.CheckInAnswer
 import app.stow.domain.CheckInKind
+import app.stow.domain.IfNotDone
 import app.stow.domain.TaskType
 import app.stow.domain.helper.Permission
 import app.stow.server.testing.ActionTestSupport.batchOf
+import app.stow.server.testing.ActionTestSupport.edit
 import app.stow.server.testing.ChangeFeedTestSupport.getChanges
 import app.stow.server.testing.FakeMailer
 import app.stow.server.testing.HelperServerTest
@@ -68,7 +70,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         const val SHARED = "Delt vasketøj Ok55"
 
         /** What the plan must hold, so that the test looks at all of it. */
-        val TOLD = listOf(SHARED, """"planSettings":{""", """"reminderSettings":{""")
+        val TOLD = listOf(SHARED, """"planSettings":{""", """"reminderSettings":{""", """"alerts":[{""")
 
         /** Private content of the plan. The type and the time belong to the private task only. */
         val PRIVATE =
@@ -86,6 +88,8 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 "ExpiredMarker",
                 "expired-id-Hb93",
                 "BusyMarker",
+                "AlertMarker",
+                "alerted-id-Fk27",
             )
         val PRIVATE_FACTS = listOf(TaskType.APPOINTMENT.name, "13:37", "KEEPS_SLIDING", "HEAVIER")
 
@@ -137,6 +141,9 @@ class HelperPrivateMarkerTest : HelperServerTest() {
             )
     }
 
+    /** Shared just long enough to give the helper an alert, which is then stored with this title (T-20). */
+    private val alerted =
+        planTask("alerted-id-Fk27", title = "AlertMarker").copy(private = true, ifNotDone = IfNotDone.TELL_HELPER)
     private val mailer = FakeMailer()
     private var calls = 0
 
@@ -149,12 +156,14 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 pictogram = "picmarker_vd37",
                 subtasks = listOf(SubtaskDto("subtask-id-Tr22", "SubtaskMarker")),
             )
-        val waiting = planTask("waiting-id-Zu68", title = "WaitingMarker").copy(private = true)
+        val waiting =
+            planTask("waiting-id-Zu68", title = "WaitingMarker")
+                .copy(private = true, ifNotDone = IfNotDone.TELL_HELPER)
         val expired = planTask("expired-id-Hb93", title = "ExpiredMarker").copy(private = true)
         val therapy =
             BusyBlockDto(DayOfWeek.entries, time(20), time(21), 1, 0, emptyList(), "BusyMarker terapi", private = true)
-        val shared = planTask("shared-id", title = SHARED)
-        val user = signedIn(plan.copy(busy = listOf(therapy)), private, waiting, expired, shared)
+        val shared = planTask("shared-id", title = SHARED).copy(ifNotDone = IfNotDone.TELL_HELPER)
+        val user = signedIn(plan.copy(busy = listOf(therapy)), private, waiting, expired, alerted, shared)
         shouldApply(
             user.token,
             Action.EditOccurrence("a1", PRIVATE_ID, D, title = "OnceTitleMarker", note = "OnceNoteMarker"),
@@ -175,6 +184,27 @@ class HelperPrivateMarkerTest : HelperServerTest() {
             (PRIVATE + PRIVATE_FACTS).forEach { own shouldContain it }
         }
         return user
+    }
+
+    /**
+     * A helper who may do everything, with alerts about a shared task, one that is private by now and, if the server
+     * were wrong, one that always was.
+     */
+    private suspend fun ApplicationTestBuilder.helperWithAlerts(user: User): String {
+        val helper = helperOf(user, Permission.entries.toSet())
+        val ids = listOf("shared-id", alerted.id, "waiting-id-Zu68")
+        shouldApply(
+            user.token,
+            edit("share", alerted.copy(private = false)),
+            *ids
+                .map { Action.AnswerCheckIn("no-$it", CheckInKind.APPOINTMENT, it, D, CheckInAnswer.NO) }
+                .toTypedArray(),
+        )
+        withClue("precondition: the alert was there") {
+            helperPlan(helper).alerts.orEmpty().map { it.title } shouldContain "AlertMarker"
+        }
+        shouldApply(user.token, edit("hide", alerted))
+        return helper
     }
 
     /** Calls [route] as the helper, with [taskId] wherever the path or the body names a task. */
@@ -209,7 +239,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         LogCapture().use { logs ->
             withServer(clock, mailer, testRoutes = { routes = servedRoutes() }) {
                 val user = markedPlan()
-                val helper = helperOf(user, Permission.entries.toSet())
+                val helper = helperWithAlerts(user)
                 execute("UPDATE accounts SET nickname = CONCAT('NickMarker', id)")
                 client.post("/auth/link") {
                     contentType(ContentType.Application.Json)
