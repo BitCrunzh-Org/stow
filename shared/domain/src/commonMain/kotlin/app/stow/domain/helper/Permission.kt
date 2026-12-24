@@ -54,4 +54,31 @@ enum class PermissionPreset(
     FULL_SUPPORT(
         CO_PLANNER.permissions + setOf(Permission.MARK, Permission.CHANGE_CAPACITY, Permission.CHANGE_SETTINGS),
     ),
+    ;
+
+    companion object {
+        /** The preset that lets a helper do exactly what [permissions] do, or null when none does. */
+        fun of(permissions: Set<Permission>): PermissionPreset? {
+            val covered = permissions.withCovered()
+            return entries.find { it.permissions.withCovered() == covered }
+        }
+    }
 }
+
+/** These permissions with one switched [on] or off. See the plan stays on (spec 005 OQ-5 no. 1). */
+fun Set<Permission>.with(
+    permission: Permission,
+    on: Boolean,
+): Set<Permission> =
+    when {
+        on -> this + permission
+        permission == Permission.SEE_PLAN -> this
+        else -> this - permission
+    }
+
+/** These permissions and those they cover: whoever may edit all tasks may also edit the ones they added. */
+fun Set<Permission>.withCovered(): Set<Permission> =
+    when {
+        Permission.EDIT_ALL in this -> this + Permission.EDIT_ADDED
+        else -> this
+    }
