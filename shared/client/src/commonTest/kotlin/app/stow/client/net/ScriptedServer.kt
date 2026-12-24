@@ -3,6 +3,7 @@ package app.stow.client.net
 import app.stow.api.Action
 import app.stow.client.auth.FakeTokenStore
 import app.stow.client.auth.TokenStore
+import app.stow.domain.helper.PermissionPreset
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -113,6 +114,10 @@ val apiRoutes: List<RouteCall> =
         RouteCall("GET /api/changes?since=42") { it.changes(since = 42L) },
         RouteCall("GET /api/push-preview") { it.pushPreview() },
         RouteCall("GET /api/tasks/task-1/moves") { it.taskMoves("task-1") },
+        RouteCall("GET /api/helpers") { it.helpers() },
+        RouteCall("POST /api/helpers/invitation") { it.inviteHelper(PermissionPreset.SUPPORT.permissions) },
+        RouteCall("PATCH /api/helpers/connection") { it.changeHelper(PermissionPreset.SUPPORT.permissions) },
+        RouteCall("POST /api/helpers/requests/5") { it.settleRequest(5, permissions = null) },
     )
 
 /** The sign-in routes, which need no session. */
@@ -124,4 +129,7 @@ val signInRoutes: List<RouteCall> =
 
 val signOutRoute = RouteCall("POST /auth/sign-out") { it.signOut() }
 
-val allRoutes: List<RouteCall> = signInRoutes + signOutRoute + apiRoutes
+/** Beside [apiRoutes], as its answer has no body to read. */
+val cancelInvitationRoute = RouteCall("DELETE /api/helpers/invitation") { it.cancelInvitation() }
+
+val allRoutes: List<RouteCall> = signInRoutes + signOutRoute + apiRoutes + cancelInvitationRoute
