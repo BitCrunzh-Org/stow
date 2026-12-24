@@ -5,20 +5,25 @@ import app.stow.api.NextDetailsDto
 import app.stow.api.PauseDto
 import app.stow.api.TodayDetailsDto
 import app.stow.api.WeekDetailsDto
+import app.stow.client.sync.ShownPlan
 import app.stow.client.views.AnotherDayChoice
 import app.stow.client.views.MoveReasonKey
 import app.stow.client.views.MoveWhy
 import app.stow.client.views.MovedMark
 import app.stow.client.views.Next
 import app.stow.client.views.PostponeChoices
+import app.stow.client.views.TaskForm
+import app.stow.client.views.TaskForms
 import app.stow.client.views.Today
 import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
 import app.stow.client.views.Week
 import app.stow.client.views.WeekDay
 import app.stow.domain.Priority
+import app.stow.domain.TaskType
 import app.stow.planner.LoadLevel
 import app.stow.ui.next.NextFixtures.TODAY
+import app.stow.ui.next.NextFixtures.at
 import app.stow.ui.next.NextState
 import app.stow.ui.next.PostponeSheet
 import app.stow.ui.next.UndoOffer
@@ -159,6 +164,13 @@ object A11yFixtures {
         val sheet = TaskSheet(medicine, anchored = true, private = true, addedBy = "Anne-Margrethe fra bostøtten")
         return TaskSheetState(sheet)
     }
+
+    /** An appointment about medicine, so both helper fields and the suggestion show (slice 005 AC-42). */
+    fun formForHelper(): TaskForm =
+        TaskForms
+            .add(ShownPlan(emptyList(), emptyList(), emptyList(), null), at(15, 0), "task-new-1")
+            .withType(TaskType.APPOINTMENT)
+            .copy(title = "Hent medicin", time = LocalTime(10, 0))
 
     /** School with one pause, so the editor shows a remove-pause control. */
     fun busyDraft(): BusyDraft {

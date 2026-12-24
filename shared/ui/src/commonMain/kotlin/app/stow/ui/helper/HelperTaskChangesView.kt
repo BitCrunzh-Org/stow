@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import app.stow.api.Action
 import app.stow.client.helper.HelperPlanState
 import app.stow.client.views.FormScope
+import app.stow.client.views.formHelper
 import app.stow.ui.next.SCRIM_ALPHA
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.add_task
@@ -88,7 +89,8 @@ internal fun TaskChangesView(
         )
     } else {
         FormOverPage(isWide) {
-            TaskFormScreen(form, changes, changes.look.copy(inTheMiddle = isWide)) {
+            val look = changes.look.copy(inTheMiddle = isWide, helper = shown.plan.permissions.formHelper())
+            TaskFormScreen(form, changes, look) {
                 if (shown.plan.askFirst && form.form?.scope == FormScope.ADD) {
                     AskFirstLine(shown.connection.nickname.orEmpty())
                 }

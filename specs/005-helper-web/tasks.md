@@ -92,7 +92,7 @@ connect two accounts on his own server.
 - [x] **T-23 Browser notifications** — *(AC-37, AC-38)* — runs in: CI, manual
 - [x] **T-24 Keeps sliding goes to the helper** — *(AC-39)* — runs in: sandbox
       (with a DB), CI; after slice 004 T-10
-- [ ] **T-25 Helper fields in the task form** — *(AC-42)* — runs in: sandbox;
+- [x] **T-25 Helper fields in the task form** — *(AC-42)* — runs in: sandbox;
       after slice 004 T-11
 
 ### Checks and walk-through

@@ -6,6 +6,7 @@ import app.stow.api.RepeatRuleDto
 import app.stow.api.SubtaskDto
 import app.stow.api.toDto
 import app.stow.client.sync.ShownPlan
+import app.stow.domain.IfNotDone
 import app.stow.domain.Now
 import app.stow.domain.PreferredTime
 import app.stow.domain.Priority
@@ -72,7 +73,9 @@ sealed class FormSave {
  * [subtasks] is the task's ordered list (spec 006 AC-8), saved for the whole
  * task in every scope; [remindBefore] is when a task with a fixed time
  * reminds and [ownReminder] the own reminder of a task open for the day
- * (spec 004 AC-1, AC-2).
+ * (spec 004 AC-1, AC-2). [alertHelperAfterMinutes] is how long after its time the
+ * helper is told, null for off, and [ifNotDone] what happens when the task is not
+ * done; [helperFields] says when they show (spec 005 AC-42).
  */
 @Suppress("LongParameterList") // one property per task field the sheet shows
 data class TaskForm(
@@ -100,8 +103,13 @@ data class TaskForm(
     val subtasks: List<SubtaskDto> = emptyList(),
     val remindBefore: RemindBefore = RemindBefore.AT_TIME,
     val ownReminder: LocalTime? = null,
+    val alertHelperAfterMinutes: Int? = null,
+    val ifNotDone: IfNotDone = IfNotDone.NOTHING,
 ) {
-    /** The form with [type] and its defaults; the time is dropped when the type is open for the day. */
+    /**
+     * The form with [type] and its defaults; the time is dropped when the type is open for the day. An If not done
+     * that is not the default of the type before was chosen, so it stays (spec 005 AC-42).
+     */
     fun withType(type: TaskType): TaskForm {
         val defaults = TypeDefaults.of(type)
         return copy(
@@ -111,6 +119,7 @@ data class TaskForm(
             timeMode = defaults.timeMode,
             repeat = defaults.repeat.toDto(),
             time = if (defaults.timeMode == TimeMode.OPEN_FOR_DAY) null else time,
+            ifNotDone = if (ifNotDone == TypeDefaults.of(this.type).ifNotDone) defaults.ifNotDone else ifNotDone,
         )
     }
 

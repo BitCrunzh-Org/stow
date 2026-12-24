@@ -30,6 +30,8 @@ import app.stow.client.helpers.PagedListState
 import app.stow.client.helpers.ProposalProblem
 import app.stow.client.helpers.SeenByHelperState
 import app.stow.client.sync.SyncStatus
+import app.stow.client.views.FormHelper
+import app.stow.domain.IfNotDone
 import app.stow.domain.Now
 import app.stow.ui.A11yFixtures.noActions
 import app.stow.ui.helpers.ALL_PERMISSIONS
@@ -53,9 +55,16 @@ import app.stow.ui.nav.ShellTags
 import app.stow.ui.nav.StowShell
 import app.stow.ui.next.NextScreen
 import app.stow.ui.next.NextTags
+import app.stow.ui.task.TaskFormActions
+import app.stow.ui.task.TaskFormLook
+import app.stow.ui.task.TaskFormScreen
+import app.stow.ui.task.TaskFormState
+import app.stow.ui.task.TaskFormTags
 import app.stow.ui.task.TaskSheetActions
 import app.stow.ui.task.TaskSheetTags
 import app.stow.ui.task.TaskSheetView
+import app.stow.ui.task.alertAfter
+import app.stow.ui.task.ifNotDone
 import app.stow.ui.theme.StowTheme
 import app.stow.ui.today.PushScreenState
 import app.stow.ui.today.TodayActions
@@ -290,6 +299,21 @@ class FontScaleTest {
                 TaskSheetTags.DELETE,
                 TaskSheetTags.CLOSE,
             )
+        }
+
+    @Test
+    fun `AC-43 slice 005 AC-42 the helper fields at the largest font size cut off no text and stay in reach`() =
+        runComposeUiTest {
+            val form = A11yFixtures.formForHelper()
+            val state = TaskFormState(form = form, timeShown = true, moreShown = true)
+            val look = TaskFormLook(helper = FormHelper.NO_ALERTS)
+            showOnPhone { TaskFormScreen(state, noActions<TaskFormActions>(), look) }
+
+            assertNoTextIsCutOff("the task form with the helper fields")
+            val waits = listOf(null, 15, 30, 60, 120).map { TaskFormTags.alertAfter(it) }
+            val choices = IfNotDone.entries.map { TaskFormTags.ifNotDone(it) }
+            val lines = listOf(TaskFormTags.ALERT_SUGGESTED, TaskFormTags.HELPER_NO_ALERTS, TaskFormTags.SAVE)
+            assertReachable(*(waits + choices + lines).toTypedArray())
         }
 
     @Test

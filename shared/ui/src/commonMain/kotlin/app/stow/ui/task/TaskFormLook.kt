@@ -1,7 +1,9 @@
 package app.stow.ui.task
 
+import app.stow.client.views.FormHelper
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.task_form_cancel_near_follow
+import app.stow.ui.resources.task_form_helper_no_alerts
 import app.stow.ui.resources.task_form_title
 import org.jetbrains.compose.resources.StringResource
 
@@ -18,4 +20,8 @@ data class TaskFormLook(
     val inTheMiddle: Boolean = false,
     val titleLabel: StringResource = Res.string.task_form_title,
     val cancelNearFollow: StringResource = Res.string.task_form_cancel_near_follow,
+    /** Whom the helper fields are about (spec 005 AC-42). */
+    val helper: FormHelper = FormHelper.NONE,
+    /** Says that [helper] may not get alerts. */
+    val noAlerts: StringResource = Res.string.task_form_helper_no_alerts,
 )

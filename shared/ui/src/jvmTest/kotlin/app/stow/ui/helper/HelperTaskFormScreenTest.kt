@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
@@ -40,7 +41,10 @@ import app.stow.ui.resources.helper_send_gone
 import app.stow.ui.resources.helper_send_no_answer
 import app.stow.ui.resources.helper_send_not_allowed
 import app.stow.ui.resources.helper_send_refused
+import app.stow.ui.resources.task_form_helper_no_alerts
 import app.stow.ui.task.TaskFormTags
+import app.stow.ui.task.alertAfter
+import app.stow.ui.task.ifNotDone
 import org.jetbrains.compose.resources.StringResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,7 +71,9 @@ import kotlin.time.Duration.Companion.hours
  *
  * Readings:
  * - The helper gets every field of a task but Private and the subtasks, so the form hides those two and has the
- *   reminders. "Alert helper if late" and "If not done" are not in the phone's form either and stay as they were.
+ *   reminders. T-25 adds "Alert helper if late" and "Tell the helper" (AC-42), always, as the one who fills in the form
+ *   is the helper. `TaskFormHelperFieldsScreenTest` tests the fields. Without "Get alerts" in the plan's permissions
+ *   the form says so to the helper, never in the words the user gets.
  * - A new task can be set Anchored on and off until it is saved. For one that is Anchored there is no switch, and
  *   choosing another type does not unanchor it.
  * - "Only this time" moves a task when its day or time changes. So both are hidden there without "Move tasks", and
@@ -180,6 +186,46 @@ class HelperTaskFormScreenTest {
         }
 
     @Test
+    fun `AC-42 the helper can choose to be told of a task and sees what is chosen`() =
+        onTasks { page ->
+            edit(dentist)
+            choose(TaskFormTags.MORE)
+            onNodeWithTag(TaskFormTags.alertAfter(30)).assertIsSelected()
+            onNodeWithTag(TaskFormTags.ifNotDone(IfNotDone.TELL_HELPER)).assertIsSelected()
+            choose(TaskFormTags.alertAfter(120))
+            choose(TaskFormTags.ifNotDone(IfNotDone.NOTHING))
+            choose(TaskFormTags.SAVE)
+            val changed = page.sentTask()
+            assertEquals(120 to IfNotDone.NOTHING, changed.alertHelperAfterMinutes to changed.ifNotDone)
+
+            choose(HelperTags.TASK_ADD)
+            onNodeWithTag(TaskFormTags.TITLE).performTextInput("Læge")
+            choose(TaskFormTags.type(TaskType.APPOINTMENT))
+            choose(TaskFormTags.MORE)
+            choose(TaskFormTags.alertAfter(15))
+            choose(TaskFormTags.ifNotDone(IfNotDone.TELL_HELPER))
+            choose(TaskFormTags.SAVE)
+            val added = assertIs<Action.AddTask>(page.sent.last().single()).task
+            assertEquals(15 to IfNotDone.TELL_HELPER, added.alertHelperAfterMinutes to added.ifNotDone)
+        }
+
+    @Test
+    fun `AC-42 the form tells the helper when they may not get alerts in words meant for them`() =
+        onTasks { page ->
+            edit(dentist)
+            choose(TaskFormTags.MORE)
+            assertFalse(isShown(TaskFormTags.HELPER_NO_ALERTS))
+
+            page.state = with(PermissionPreset.FULL_SUPPORT.permissions - Permission.GET_ALERTS)
+            waitForIdle()
+
+            assertEquals("Du må ikke få beskeder lige nu.", says(TaskFormTags.HELPER_NO_ALERTS).trim())
+            assertFalse(words(Res.string.task_form_helper_no_alerts) in pageSays())
+            onNodeWithTag(TaskFormTags.alertAfter(30)).assertIsSelected()
+            onNodeWithTag(TaskFormTags.ifNotDone(IfNotDone.TELL_HELPER)).assertIsSelected()
+        }
+
+    @Test
     fun `AC-32 an anchored task can change day in its form but is never unanchored`() =
         onTasks { page ->
             edit(dentist)
@@ -192,7 +238,8 @@ class HelperTaskFormScreenTest {
 
             val task = page.sentTask()
             assertEquals(listOf(TaskType.HOUSEHOLD, TUESDAY, true), listOf(task.type, task.date, task.anchored))
-            assertEquals(30 to IfNotDone.TELL_HELPER, task.alertHelperAfterMinutes to task.ifNotDone)
+            // Household is open for the day, so there is no time to be late for.
+            assertEquals(null to IfNotDone.TELL_HELPER, task.alertHelperAfterMinutes to task.ifNotDone)
 
             edit(tidy)
             choose(TaskFormTags.MORE)

@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.minutes
  * A form for a task or time no longer in the plan sends nothing.
  */
 internal object TaskFormSaves {
-    /** `AddTask` with the task as `Task.create` makes it from the form; the helper fields keep their type default. */
+    /** `AddTask` with the task as `Task.create` makes it from the form. */
     fun add(
         form: TaskForm,
         plan: ShownPlan,
@@ -49,12 +49,14 @@ internal object TaskFormSaves {
                 timesOfDay = timesOfDay(plan),
                 remindBefore = form.remindBefore,
                 ownReminder = form.savedOwnReminder,
+                alertHelperAfter = form.savedAlertAfterMinutes?.minutes,
+                ifNotDone = form.ifNotDone,
             )
         val dto = task.toDto().copy(pictogram = form.pictogram, subtasks = form.subtasks)
         return FormSave.Send(listOf(Action.AddTask("", dto)))
     }
 
-    /** `EditTask` with the form's fields over the task's, the helper fields unchanged; nothing when nothing changed. */
+    /** `EditTask` with the form's fields over the task's; nothing when nothing changed. */
     fun series(
         form: TaskForm,
         plan: ShownPlan,
@@ -84,6 +86,8 @@ internal object TaskFormSaves {
                 subtasks = form.subtasks,
                 remindBefore = form.remindBefore,
                 ownReminder = form.savedOwnReminder,
+                alertHelperAfterMinutes = form.savedAlertAfterMinutes,
+                ifNotDone = form.ifNotDone,
             )
         val actions = if (edited == task) emptyList() else listOf(Action.EditTask("", edited))
         return FormSave.Send(actions)
@@ -151,6 +155,10 @@ internal object TaskFormSaves {
 
     /** The own reminder as saved: only on a task open for the day (the domain refuses it with a fixed time). */
     private val TaskForm.savedOwnReminder get() = ownReminder.takeIf { timeMode == TimeMode.OPEN_FOR_DAY }
+
+    /** The wait as saved: only on a task with a fixed time, as another has no time to be late for (spec 005 AC-42). */
+    private val TaskForm.savedAlertAfterMinutes
+        get() = alertHelperAfterMinutes.takeIf { timeMode == TimeMode.FIXED_TIME }
 
     private fun timesOfDay(plan: ShownPlan): TimesOfDay =
         try {
