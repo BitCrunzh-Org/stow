@@ -18,6 +18,7 @@ import app.stow.client.views.BusyItem
 import app.stow.client.views.TodayRow
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.today_busy
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.format
 import org.jetbrains.compose.resources.stringResource
 
@@ -32,16 +33,28 @@ internal fun SetTimeRows(
     look: RowLook,
     taskRow: @Composable (TodayRow) -> Unit,
 ) {
+    BusyAmongRows(rows, { it.time }, busy, busyRow = { BusyRow(it, look) }, taskRow)
+}
+
+/** [rows] in their order, each busy block above the first of them that starts after it or has no time. */
+@Composable
+internal fun <T> BusyAmongRows(
+    rows: List<T>,
+    timeOf: (T) -> LocalTime?,
+    busy: List<BusyItem>,
+    busyRow: @Composable (BusyItem) -> Unit,
+    taskRow: @Composable (T) -> Unit,
+) {
     var nextBusy = 0
     rows.forEach { row ->
-        val time = row.time
+        val time = timeOf(row)
         while (nextBusy < busy.size && (time == null || busy[nextBusy].start <= time)) {
-            BusyRow(busy[nextBusy], look)
+            busyRow(busy[nextBusy])
             nextBusy++
         }
         taskRow(row)
     }
-    busy.drop(nextBusy).forEach { BusyRow(it, look) }
+    busy.drop(nextBusy).forEach { busyRow(it) }
 }
 
 /**

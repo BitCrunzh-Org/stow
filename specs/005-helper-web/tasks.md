@@ -32,7 +32,7 @@ connect two accounts on his own server.
 - [x] **T-5 Web shell and sign-in** — serving `/helper`, headers, the plain
       fallback page, web sign-in with cookie. *(AC-2 … AC-5)* — runs in:
       sandbox, CI
-- [ ] **T-6 Helper view frame and Plan** — the six areas' navigation, Plan,
+- [x] **T-6 Helper view frame and Plan** — the six areas' navigation, Plan,
       polling, offline line. *(AC-21, AC-22, AC-24)* — runs in: sandbox
 
 ### Connecting

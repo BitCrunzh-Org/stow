@@ -2,31 +2,41 @@
 
 package app.stow.helperweb
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import app.stow.client.helper.HelperApi
 import app.stow.client.helper.HelperLink
+import app.stow.client.helper.HelperPlanHolder
 import app.stow.client.helper.HelperSession
 import app.stow.ui.OpenedLinks
 import app.stow.ui.helper.HelperApp
 import io.ktor.client.engine.js.Js
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.LocalResourceReader
 import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.time.Clock
 
 /**
  * The helper web app's entry point, started by `start.js` in a browser that can run it. Compose for Web fetches
  * fallback fonts from another host by default; `fontFallbackUrl = null` turns that off, so the page loads nothing
- * from other hosts (spec 005 AC-2).
+ * from other hosts (spec 005 AC-2). [PageResources] keeps the pictures shown out of the browser's storage (AC-5).
  */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalResourceApi::class)
 fun main() {
     val links = OpenedLinks(HelperLink::token)
     watchAddress(links)
-    val session = HelperSession(HelperApi(pageOrigin(), Js.create()))
+    val api = HelperApi(pageOrigin(), Js.create())
+    val session = HelperSession(api)
+    val plan = HelperPlanHolder(api, session, Clock.System)
+    watchVisibility(plan::onShown, plan::onHidden)
     ComposeViewport(
         viewportContainerId = "stow",
         configure = { fontFallbackUrl = null },
     ) {
-        FocusVoice { HelperApp(session, links) }
+        CompositionLocalProvider(LocalResourceReader provides PageResources) {
+            FocusVoice { HelperApp(session, links, plan, Clock.System) }
+        }
     }
 }
 
