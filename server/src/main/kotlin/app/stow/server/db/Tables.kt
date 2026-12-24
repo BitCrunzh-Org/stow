@@ -42,6 +42,7 @@ object Tables {
             HelperEndNotesTable,
             HelperActivityTable,
             HelperAlertsTable,
+            HelperHandledTable,
         )
 }
 
@@ -405,5 +406,17 @@ object HelperAlertsTable : Table("helper_alerts") {
     /** Both null while the alert is open. */
     val closedAt = utcInstant("closed_at").nullable()
     val endReason = code("end_reason", LENGTH_32).nullable()
+
+    /** When the helper marked it Handled (V19, spec 005 AC-36). */
+    val handledAt = utcInstant("handled_at").nullable()
     override val primaryKey = PrimaryKey(id)
+}
+
+/** The times of waiting and sliding tasks that a helper has marked Handled (V19, spec 005 AC-23). */
+object HelperHandledTable : Table("helper_handled") {
+    val connectionId = long("connection_id")
+    val kind = code("kind", LENGTH_32)
+    val taskId = binId("task_id")
+    val repeatDate = date("repeat_date")
+    override val primaryKey = PrimaryKey(connectionId, kind, taskId, repeatDate)
 }

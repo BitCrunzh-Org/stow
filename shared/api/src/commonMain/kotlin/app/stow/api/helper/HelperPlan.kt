@@ -68,10 +68,15 @@ data class HelperPlan(
      */
     val statistics: List<HelperEndedDto>? = null,
     /**
-     * The alerts about shared tasks that are open, or closed yesterday or today (AC-35, AC-36), newest first; null
-     * without [Permission.GET_ALERTS] now.
+     * The alerts about shared tasks that are open, or closed yesterday or today (AC-35, AC-36), newest first, without
+     * those marked Handled; null without [Permission.GET_ALERTS] now.
      */
     val alerts: List<HelperAlertDto>? = null,
+    /**
+     * Those of [occurrences] that keep sliding (AC-23), in the same order, without those marked Handled; null without
+     * [Permission.SEE_HISTORY] now.
+     */
+    val sliding: List<HelperSlidingDto>? = null,
 )
 
 /** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */
@@ -157,6 +162,16 @@ data class HelperWaitingDto(
     val repeatDate: LocalDate,
     val waitingSince: LocalDateTime?,
     val overrides: OccurrenceOverridesDto?,
+    /** The helper has marked it Handled since it last went to the waiting list (AC-23). */
+    val handled: Boolean = false,
+)
+
+/** An occurrence of a shared task that is still to be done and has moved [moves] times, the user's limit or more. */
+@Serializable
+data class HelperSlidingDto(
+    val taskId: String,
+    val repeatDate: LocalDate,
+    val moves: Int,
 )
 
 /**
