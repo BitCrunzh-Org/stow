@@ -82,6 +82,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 """"alerts":[{""",
                 """"sliding":[{""",
                 """"alertSettings":{""",
+                """"toTell":[""",
             )
 
         /** Private content of the plan. The type and the time belong to the private task only. */

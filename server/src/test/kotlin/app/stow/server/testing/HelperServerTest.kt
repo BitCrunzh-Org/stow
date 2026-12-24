@@ -66,6 +66,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *         val alerts: List<HelperAlertDto>? = null,  // T-20; see HelperAlertsServerTest
  *         val sliding: List<HelperSlidingDto>? = null, // T-21; see HelperSlidingRouteTest
  *         val alertSettings: AlertSettingsDto? = null, // T-22; see HelperAlertSettingsRouteTest
+ *         val toTell: List<Long> = emptyList(),      // T-23; see HelperToTellRouteTest
  *     )
  *     // HelperTaskDto: every field of TaskDto but `private` and `subtasks` (subtasks come with T-29)
  *     data class HelperOccurrenceDto(

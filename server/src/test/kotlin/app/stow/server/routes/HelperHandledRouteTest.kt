@@ -131,7 +131,7 @@ class HelperHandledRouteTest : HelperAlertsServerTest() {
 
             repeat(2) { handle(bo, alerts = gone.map { it.id }).shouldBeDone() }
 
-            helperPlan(bo.token) shouldBe before.copy(alerts = left)
+            helperPlan(bo.token) shouldBe before.copy(alerts = left, toTell = left.map { it.id })
             stored(alma.id) shouldBe storedBefore
             activityOf(alma).shouldBeEmpty()
             withClue("kept for the user's list (AC-40)") { count(ALERTS_TABLE) shouldBe 2 }
