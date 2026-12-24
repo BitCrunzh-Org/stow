@@ -74,7 +74,7 @@ connect two accounts on his own server.
 
 - [ ] **T-17 User's view** — Next, Today and Week read only with the server's
       load. *(AC-25)* — runs in: sandbox
-- [ ] **T-18 Completion statistics** — `CompletionStats` and the Statistics
+- [x] **T-18 Completion statistics** — `CompletionStats` and the Statistics
       area. *(AC-26)* — runs in: sandbox
 - [ ] **T-19 Phone: transparency** — See what <helper> sees, Activity, Alerts
       sent, last active, helper marks. *(AC-12, AC-40, AC-41)* — runs in:
