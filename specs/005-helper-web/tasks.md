@@ -50,7 +50,7 @@ connect two accounts on his own server.
 
 ### What the helper can do
 
-- [ ] **T-11 Helper actions on the server** — the one who acts in
+- [x] **T-11 Helper actions on the server** — the one who acts in
       `ActionService`, `NOT_ALLOWED`, helper marks on tasks and moves,
       activity log. *(AC-29 … AC-31, AC-40)* — runs in: sandbox (with a DB),
       CI

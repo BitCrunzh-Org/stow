@@ -80,8 +80,13 @@ class ActionService(
             applied.findInTransaction(by.resultsId, action.clientActionId)?.let { return@inTransaction it to false }
             val result =
                 when (val checked = by.checkInTransaction(action, now())) {
-                    is Checked.Allowed -> applyAllowed(by, checked.action)
-                    is Checked.Refused -> ActionResult.Rejected(action.clientActionId, checked.reason)
+                    is Checked.Allowed -> {
+                        by.applyInTransaction(checked.action, now()) { applyAllowed(by, checked.action) }
+                    }
+
+                    is Checked.Refused -> {
+                        ActionResult.Rejected(action.clientActionId, checked.reason)
+                    }
                 }
             applied.recordInTransaction(by.resultsId, result, now())
             result to true

@@ -76,6 +76,18 @@ private class ActingHelper(
         }
     }
 
+    /** Lists what the action did for the user, together with it or not at all (AC-40). */
+    override fun applyInTransaction(
+        action: Action,
+        at: Instant,
+        apply: () -> ActionResult,
+    ): ActionResult {
+        val outcome = HelperActivityWatch(userId, tasks).before(action)
+        val result = apply()
+        if (result is ActionResult.Applied) insertActivity(userId, helperId, outcome(), at)
+        return result
+    }
+
     /** Whether the user has or had a task [taskId]: shared, private and deleted ones give the helper one answer. */
     private fun wasUsed(taskId: String): Boolean = ChangeLogRows.has(userId, EntityKind.TASK, taskId)
 
