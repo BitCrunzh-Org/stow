@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -184,7 +183,7 @@ private fun HandledButton(
     onHandled: () -> Unit,
 ) {
     val name = stringResource(Res.string.helper_attention_handled_name, title)
-    OutlinedButton(
+    ChangeOutlinedButton(
         onClick = onHandled,
         modifier =
             Modifier

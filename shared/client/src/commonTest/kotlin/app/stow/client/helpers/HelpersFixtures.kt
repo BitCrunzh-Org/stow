@@ -110,6 +110,7 @@ class FakeHelpersServer(
 
     val proposals = FakeProposals()
     val lists = FakeHelperLists()
+    val preview = FakePreview()
 
     /** The paths asked for with `GET`. */
     val reads = mutableListOf<String>()
@@ -176,7 +177,7 @@ class FakeHelpersServer(
                 HttpMethod.Post to Routes.HELPERS_ASK_FIRST -> askFirst(StowJson.decodeFromString(body))
                 HttpMethod.Get to Routes.HELPERS_PROPOSALS -> proposals.now()
                 HttpMethod.Get to lists.pathOf(path) -> lists.answer(request)
-                else -> settleOrAnswer(path, body)
+                else -> previewOrAnswer(request, path, body)
             }
         gate?.await()
         if (loseAnswer) {
@@ -186,14 +187,15 @@ class FakeHelpersServer(
         return answer
     }
 
-    /** The user's answer to a proposal or to the helper's request. */
-    private fun settleOrAnswer(
+    /** What the helper sees, or the user's answer to a proposal or to the helper's request. */
+    private fun previewOrAnswer(
+        request: HttpRequestData,
         path: String,
         body: String,
-    ) = if (proposals.pathOf(path) != null) {
-        proposals.answer(path, StowJson.decodeFromString(body))
-    } else {
-        settle(path, StowJson.decodeFromString(body))
+    ) = when {
+        path == Routes.HELPERS_PREVIEW -> preview.answer(request)
+        proposals.pathOf(path) != null -> proposals.answer(path, StowJson.decodeFromString(body))
+        else -> settle(path, StowJson.decodeFromString(body))
     }
 
     private fun now() = HttpStatusCode.OK to StowJson.encodeToString(overview)

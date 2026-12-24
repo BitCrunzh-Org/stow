@@ -3,6 +3,9 @@
 
 package app.stow.ui.helpers
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -14,16 +17,17 @@ import app.stow.ui.resources.helpers_last_active_day
 import app.stow.ui.resources.helpers_last_active_today
 import app.stow.ui.resources.helpers_last_active_yesterday
 import app.stow.ui.resources.helpers_not_active_yet
+import app.stow.ui.resources.helpers_seen
 import app.stow.ui.resources.helpers_sent_alerts
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.stringResource
 
-/** What the user can look back on, each on a page of its own (AC-40). */
-internal enum class HelperList { ACTIVITY, SENT_ALERTS }
+/** What the user can look at, each on a page of its own: what the helper sees (AC-12), and what they did (AC-40). */
+internal enum class HelperList { SEEN, ACTIVITY, SENT_ALERTS }
 
-/** The rows for the lists in [shown]; [onOpen] opens the page of one. */
+/** The rows for those in [shown]; [onOpen] opens the page of one. */
 internal class HelperListRows(
     val shown: Set<HelperList>,
     val onOpen: (HelperList) -> Unit,
@@ -38,6 +42,26 @@ internal interface HelperListActions {
     fun retry()
 
     fun back()
+}
+
+/** What the page of what the helper sees reports. */
+internal interface SeenByHelperActions {
+    /** Asks for it again. */
+    fun retry()
+
+    fun back()
+}
+
+/** Opens what [helperNickname] sees (AC-12), while they are connected. */
+@Composable
+internal fun SeenRow(
+    rows: HelperListRows,
+    helperNickname: String,
+) {
+    if (HelperList.SEEN !in rows.shown) return
+    OutlinedButton({ rows.onOpen(HelperList.SEEN) }, Modifier.fillMaxWidth().testTag(HelpersTags.SEEN)) {
+        Text(stringResource(Res.string.helpers_seen, helperNickname))
+    }
 }
 
 @Composable

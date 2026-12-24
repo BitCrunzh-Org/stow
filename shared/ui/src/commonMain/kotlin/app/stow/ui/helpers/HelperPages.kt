@@ -95,6 +95,7 @@ internal fun HelperPages(
         StatePart(helper, zone, actions)
         if (request != null) RequestPart(helper, request, actions) { isAdjusting = true }
         ProposalsPart(state.proposals, state.proposalProblem, actions::answer)
+        SeenRow(lists, helper.nickname)
         ListRows(lists)
         // Someone who waits has no access to change yet.
         if (!helper.waiting) {

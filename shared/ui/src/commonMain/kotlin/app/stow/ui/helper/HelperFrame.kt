@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.stow.api.Action
 import app.stow.api.helper.HandledRequest
@@ -111,6 +112,8 @@ private class PlanChoices {
  * whether the page is wide. [notes] are above whichever area is open, and [connectionArea] is the Connection area
  * with its heading, shown also without a plan (AC-28). It places the alert settings it is given, which show nothing
  * when the helper has none (AC-37).
+ *
+ * With [LocalReadOnly] it is what the user sees of it on their phone (AC-12): always narrow, and without the header.
  */
 @Composable
 fun HelperFrame(
@@ -156,7 +159,7 @@ fun HelperFrame(
 
     Column(Modifier.fillMaxSize().testTag(HelperTags.PAGE)) {
         BoxWithConstraints(Modifier.weight(1f)) {
-            val isWide = maxWidth >= WIDE_FROM
+            val isWide = isWide(maxWidth)
             val isCovered = sheet != null || overlay != null
             // Under an open task the page is not there for screen readers, as it is not for the keyboard.
             Column(if (isCovered) Modifier.clearAndSetSemantics {} else Modifier) {
@@ -187,6 +190,9 @@ fun HelperFrame(
         if (shown != null) PageNotes(doing, shown.connection.nickname.orEmpty())
     }
 }
+
+@Composable
+private fun isWide(width: Dp): Boolean = width >= WIDE_FROM && !LocalReadOnly.current
 
 /** The chosen [area] of those that show the plan, with the buttons for what the helper may do there. */
 @Composable
@@ -253,13 +259,17 @@ private fun PlanArea(
     }
 }
 
-/** The web app's name, who is signed in where there is room for it ([helperNickname]), and Sign out. */
+/**
+ * The web app's name, who is signed in where there is room for it ([helperNickname]), and Sign out; nothing with
+ * [LocalReadOnly].
+ */
 @Composable
 private fun Header(
     helperNickname: String?,
     signOutFailed: Boolean,
     onSignOut: () -> Unit,
 ) {
+    if (LocalReadOnly.current) return
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column {
             Row(

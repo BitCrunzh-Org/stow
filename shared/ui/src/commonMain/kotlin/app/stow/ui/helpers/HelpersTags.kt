@@ -44,6 +44,11 @@ object HelpersTags {
     const val REMOVE_CONFIRM = "helpers-remove-confirm"
     const val REMOVE_CANCEL = "helpers-remove-cancel"
 
+    const val SEEN = "helpers-seen"
+    const val SEEN_ABOUT = "helpers-seen-about"
+    const val SEEN_PAUSED = "helpers-seen-paused"
+    const val SEEN_ALERTS = "helpers-seen-alerts"
+
     const val ACTIVITY = "helpers-activity"
     const val SENT_ALERTS = "helpers-sent-alerts"
 

@@ -25,6 +25,9 @@ import app.stow.api.helper.SentAlertsResponse
 import app.stow.api.helper.SettleRequest
 import app.stow.api.helper.SetupRequest
 import app.stow.client.auth.TokenStore
+import app.stow.client.helpers.SeenByHelperState
+import app.stow.client.helpers.readPausedPreview
+import app.stow.client.helpers.readPreview
 import app.stow.domain.helper.Permission
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
@@ -226,16 +229,30 @@ class StowApi private constructor(
             if (before != null) parameter("before", before)
         }
 
+    /** `GET /api/helpers/preview` (slice 005 AC-12): what the helper gets of the plan now, or that they are paused. */
+    internal suspend fun helperPreview(): ApiResult<SeenByHelperState> =
+        withTokenFor(Routes.HELPERS_PREVIEW) { token ->
+            client.send(HttpMethod.Get, base + Routes.HELPERS_PREVIEW, ::readPreview, ::readPausedPreview) {
+                if (token != null) bearerAuth(token)
+            }
+        }
+
     private suspend fun <T> call(
         method: HttpMethod,
         path: String,
         withSession: Boolean = true,
         read: BodyReader<T>,
         configure: HttpRequestBuilder.() -> Unit = {},
+    ): ApiResult<T> = withTokenFor(path, withSession) { token -> send(method, path, token, read, configure) }
+
+    /** Gives [request] the session token, null only without a session, and tells when the answer is unauthorized. */
+    private suspend fun <T> withTokenFor(
+        path: String,
+        withSession: Boolean = true,
+        request: suspend (token: String?) -> ApiResult<T>,
     ): ApiResult<T> {
         val token = if (withSession) readToken() else null
-        val result =
-            if (withSession && token == null) ApiResult.Unauthorized else send(method, path, token, read, configure)
+        val result = if (withSession && token == null) ApiResult.Unauthorized else request(token)
         if (result == ApiResult.Unauthorized && path.startsWith(API_PREFIX)) unauthorizedListener?.invoke(token)
         return result
     }

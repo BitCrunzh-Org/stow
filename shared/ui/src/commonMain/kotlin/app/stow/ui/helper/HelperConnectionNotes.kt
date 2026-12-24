@@ -50,9 +50,12 @@ internal sealed interface Request {
     ) : Request
 }
 
-/** Sends the helper's requests in [scope], and holds which one the server did not carry out. */
+/**
+ * Sends the helper's requests in [scope], and holds which one the server did not carry out. Without a [connection], as
+ * when the user looks at the helper's pages, nothing is sent.
+ */
 internal class ConnectionRequests(
-    private val connection: HelperConnection,
+    private val connection: HelperConnection?,
     private val scope: CoroutineScope,
 ) {
     private val sending = mutableSetOf<Request>()
@@ -67,7 +70,7 @@ internal class ConnectionRequests(
         onDone: () -> Unit = {},
         request: suspend HelperConnection.() -> Boolean,
     ) {
-        if (!sending.add(what)) return
+        if (connection == null || !sending.add(what)) return
         forgetFailure()
         scope.launch {
             val isDone = connection.request()

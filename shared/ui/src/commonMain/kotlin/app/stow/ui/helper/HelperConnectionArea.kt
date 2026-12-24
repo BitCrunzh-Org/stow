@@ -7,7 +7,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -122,7 +121,7 @@ private fun AskMoreButton(
     onAsk: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
-    OutlinedButton(
+    ChangeOutlinedButton(
         onClick = onAsk,
         modifier = Modifier.padding(top = 12.dp).focusRequester(focus).testTag(HelperTags.ASK_MORE),
     ) {
@@ -163,7 +162,7 @@ private fun LeaveButton(
         if (hasBeenOpen && !isLeaving) focus.requestFocus()
         hasBeenOpen = isLeaving
     }
-    TextButton(onClick = onLeave, modifier = Modifier.focusRequester(focus).testTag(HelperTags.LEAVE)) {
+    ChangeTextButton(onClick = onLeave, modifier = Modifier.focusRequester(focus).testTag(HelperTags.LEAVE)) {
         val words = userNickname?.let { stringResource(Res.string.helper_leave_name, it) }
         Text(words ?: stringResource(Res.string.helper_leave))
     }

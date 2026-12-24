@@ -28,17 +28,25 @@ import app.stow.api.AppViewDto
 import app.stow.api.ViewSettingsDto
 import app.stow.client.helpers.PagedListState
 import app.stow.client.helpers.ProposalProblem
+import app.stow.client.helpers.SeenByHelperState
 import app.stow.client.sync.SyncStatus
+import app.stow.domain.Now
 import app.stow.ui.A11yFixtures.noActions
+import app.stow.ui.helpers.ALL_PERMISSIONS
 import app.stow.ui.helpers.CHOIR
 import app.stow.ui.helpers.HelperActivityPage
 import app.stow.ui.helpers.HelperListActions
 import app.stow.ui.helpers.HelpersTags
 import app.stow.ui.helpers.LONG_ACTIVITY
 import app.stow.ui.helpers.LONG_ALERT
+import app.stow.ui.helpers.LONG_NAME
 import app.stow.ui.helpers.MONDAY
 import app.stow.ui.helpers.ProposalCards
+import app.stow.ui.helpers.SEEN_PLAN
+import app.stow.ui.helpers.SeenByHelperActions
+import app.stow.ui.helpers.SeenByHelperPage
 import app.stow.ui.helpers.SentAlertsPage
+import app.stow.ui.helpers.bo
 import app.stow.ui.helpers.proposed
 import app.stow.ui.nav.ShellState
 import app.stow.ui.nav.ShellTags
@@ -56,6 +64,8 @@ import app.stow.ui.today.TodayTags
 import app.stow.ui.week.WeekActions
 import app.stow.ui.week.WeekScreen
 import app.stow.ui.week.WeekTags
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -226,6 +236,28 @@ class FontScaleTest {
 
                 assertNoTextIsCutOff(name)
                 assertReachable(HelpersTags.LIST_PROBLEM, HelpersTags.LIST_MORE, HelpersTags.BACK)
+            }
+        }
+    }
+
+    @Test
+    fun `AC-43 slice 005 AC-12 the page around what the helper sees cuts off no text at the largest font size`() {
+        val pages =
+            mapOf(
+                SeenByHelperState.Shown(SEEN_PLAN) to HelpersTags.SEEN_ABOUT,
+                SeenByHelperState.Paused(LocalDate(2026, 12, 21)) to HelpersTags.SEEN_PAUSED,
+                SeenByHelperState.NoContact to HelpersTags.LIST_RETRY,
+            )
+        val helper = checkNotNull(bo(ALL_PERMISSIONS).helper).copy(nickname = LONG_NAME)
+        pages.forEach { (state, tag) ->
+            runComposeUiTest {
+                showOnPhone {
+                    val now = Now(MONDAY, LocalTime(0, 30))
+                    SeenByHelperPage(state, helper, "Kim", now, TimeZone.UTC, noActions<SeenByHelperActions>())
+                }
+
+                assertNoTextIsCutOff(tag)
+                assertReachable(tag, HelpersTags.BACK)
             }
         }
     }

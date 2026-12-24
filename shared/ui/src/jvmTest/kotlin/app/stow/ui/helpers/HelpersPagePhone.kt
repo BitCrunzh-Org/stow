@@ -61,6 +61,7 @@ import io.ktor.http.headersOf
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -104,18 +105,27 @@ internal class HelpersPageServer {
     /** How many requests under `/api/helpers` have come. */
     @Volatile var asked = 0
 
+    /** `GET /api/me` gets no useful answer. */
+    @Volatile var accountFails = false
+
+    /** Every request, as `GET /api/helpers`. */
+    val requests = CopyOnWriteArrayList<String>()
+
     @Volatile private var invitations = 0
 
     val proposals = PageProposals()
     val lists = PageLists()
+    val preview = PagePreview()
 
     val engine =
         MockEngine { request ->
             val path = request.url.encodedPath
+            requests += "${request.method.value} $path"
             if (path.startsWith(Routes.HELPERS)) asked++
             val (status, json) =
                 when {
                     path == Routes.CHANGES -> proposals.changes()
+                    path == Routes.ME && accountFails -> HttpStatusCode.ServiceUnavailable to ""
                     !path.startsWith(Routes.HELPERS) -> HttpStatusCode.OK to ME
                     failing -> HttpStatusCode.ServiceUnavailable to ""
                     request.url.parameters.contains("ended") -> confirm(request.url.parameters["ended"])
@@ -133,6 +143,7 @@ internal class HelpersPageServer {
     ): Pair<HttpStatusCode, String> =
         when (method to path) {
             HttpMethod.Get to Routes.HELPERS -> now()
+            HttpMethod.Get to Routes.HELPERS_PREVIEW -> preview.answer(overview.helper)
             HttpMethod.Post to Routes.HELPERS_INVITATION -> invite(StowJson.decodeFromString(body))
             HttpMethod.Delete to Routes.HELPERS_INVITATION -> cancel()
             HttpMethod.Patch to Routes.HELPERS_CONNECTION -> change(StowJson.decodeFromString(body))
@@ -255,8 +266,10 @@ internal class HelpersPagePhone(
             }
         }
 
-    fun open() {
-        show { SettingsRoot(koin.koin.get<SyncEngine>(), onClose = {}) }
+    /** On a small phone when it [isSmall], else in a window as wide as a tablet. */
+    fun open(isSmall: Boolean = false) {
+        val size = if (isSmall) Modifier.requiredSize(WIDTH.dp, HEIGHT.dp) else Modifier
+        show { Box(size) { SettingsRoot(koin.koin.get<SyncEngine>(), onClose = {}) } }
         ui.choose(SettingsTags.page(SettingsPage.HELPERS))
     }
 

@@ -48,7 +48,7 @@ internal fun AddTaskButton(changes: HelperTaskChanges) {
     val form by changes.form.collectAsState()
     val isAdding = form.form?.scope == FormScope.ADD
     val focus = rememberReturningFocus(isAdding)
-    Button(onClick = changes::openAdd, modifier = Modifier.focusRequester(focus).testTag(HelperTags.TASK_ADD)) {
+    ChangeButton(onClick = changes::openAdd, modifier = Modifier.focusRequester(focus).testTag(HelperTags.TASK_ADD)) {
         Text(stringResource(Res.string.add_task))
     }
 }

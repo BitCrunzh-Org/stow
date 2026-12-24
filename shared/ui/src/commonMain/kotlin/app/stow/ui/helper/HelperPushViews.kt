@@ -54,7 +54,7 @@ internal fun PushControls(
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         pushing.made?.takeIf { it.push.date == today }?.let { PushNote(it, pushing) }
         if (pushing.isUndone) UndoneNote(pushing::undoneSaid)
-        OutlinedButton(
+        ChangeOutlinedButton(
             onClick = pushing::open,
             modifier = Modifier.focusRequester(focus).testTag(HelperTags.PUSH),
         ) {
@@ -80,7 +80,7 @@ private fun PushNote(
                 Text(stringResource(words), Modifier.isReadOut(), style = MaterialTheme.typography.bodyLarge)
             }
             SendProblem(problem)
-            OutlinedButton(onClick = pushing::undo, modifier = Modifier.testTag(HelperTags.PUSH_UNDO)) {
+            ChangeOutlinedButton(onClick = pushing::undo, modifier = Modifier.testTag(HelperTags.PUSH_UNDO)) {
                 Text(stringResource(Res.string.undo))
             }
         }

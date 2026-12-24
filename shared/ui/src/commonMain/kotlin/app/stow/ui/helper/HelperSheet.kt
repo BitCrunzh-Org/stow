@@ -2,7 +2,6 @@ package app.stow.ui.helper
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -88,7 +87,7 @@ private fun DetailsOf(
         undo = { move ->
             SendProblem(doing.moving.undoProblem(move.id))
             if (move.id in undoable) {
-                TextButton(
+                ChangeTextButton(
                     onClick = { doing.moving.undo(details, move.id) },
                     modifier = Modifier.testTag(HelperTags.undoMove(move.id)),
                     contentPadding = PaddingValues(0.dp),
