@@ -1,7 +1,10 @@
 package app.stow.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,8 +26,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.stow.api.AppViewDto
 import app.stow.api.ViewSettingsDto
+import app.stow.client.helpers.ProposalProblem
 import app.stow.client.sync.SyncStatus
 import app.stow.ui.A11yFixtures.noActions
+import app.stow.ui.helpers.CHOIR
+import app.stow.ui.helpers.HelpersTags
+import app.stow.ui.helpers.ProposalCards
+import app.stow.ui.helpers.proposed
 import app.stow.ui.nav.ShellState
 import app.stow.ui.nav.ShellTags
 import app.stow.ui.nav.StowShell
@@ -177,6 +185,22 @@ class FontScaleTest {
         }
 
     @Test
+    fun `AC-43 slice 005 AC-13 a helper's proposal at the largest font size cuts off no text and keeps its buttons`() =
+        runComposeUiTest {
+            val title = "Hente medicin på apoteket ved siden af genbrugsstationen"
+            val proposal = CHOIR.copy(title = title).proposed(1)
+            val problem = ProposalProblem(1, ProposalProblem.Reason.NOT_ADDED)
+            showOnPhone {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ProposalCards(listOf(proposal), problem) { _, _ -> false }
+                }
+            }
+
+            assertNoTextIsCutOff("a helper's proposal")
+            assertReachable(HelpersTags.proposalApprove(1), HelpersTags.proposalDecline(1))
+        }
+
+    @Test
     fun `AC-43 Week at the largest font size cuts off no text and keeps every day in reach`() =
         runComposeUiTest {
             val state = A11yFixtures.week()
@@ -242,7 +266,9 @@ class FontScaleTest {
         const val PHONE_WIDTH = 360
         const val PHONE_HEIGHT = 720
         const val CLIPPING_HEIGHT = 12
-        const val ROUNDING_PX = 1f
+
+        /** "Afvis" alone in a wide row gets a box 1.4 px narrower than its line on the JVM. */
+        const val ROUNDING_PX = 2f
         const val PART_OF_A_LINE = 0.25f
     }
 }

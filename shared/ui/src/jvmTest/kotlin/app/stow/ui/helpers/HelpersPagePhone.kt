@@ -1,15 +1,22 @@
 package app.stow.ui.helpers
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -17,6 +24,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.stow.api.ResultResponse
 import app.stow.api.Routes
 import app.stow.api.StowJson
+import app.stow.api.helper.AskFirstRequest
 import app.stow.api.helper.ConnectedHelperDto
 import app.stow.api.helper.HelpersResponse
 import app.stow.api.helper.InvitationResponse
@@ -33,9 +41,11 @@ import app.stow.client.sync.SyncEngine
 import app.stow.domain.helper.Permission
 import app.stow.domain.helper.PermissionPreset
 import app.stow.ui.SettingsRoot
+import app.stow.ui.StowApp
 import app.stow.ui.di.stowModules
 import app.stow.ui.helper.choose
 import app.stow.ui.helper.isShown
+import app.stow.ui.helper.says
 import app.stow.ui.settings.SettingsPage
 import app.stow.ui.settings.SettingsTags
 import app.stow.ui.settings.page
@@ -70,6 +80,20 @@ internal fun bo(
 
 internal fun HelpersPageServer.offered() = overview.invitation?.permissions?.toSet()
 
+/** Whether the part tagged [tag] shows, also when it is read as one with what is around it. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.hasPart(tag: String): Boolean {
+    val parts = onAllNodesWithTag(tag, useUnmergedTree = true)
+    return parts.fetchSemanticsNodes().isNotEmpty()
+}
+
+/** What the part tagged [tag] says, also when it is read as one with what is around it. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.partSays(tag: String): String {
+    val part = onNodeWithTag(tag, useUnmergedTree = true)
+    return part.fetchSemanticsNode().says().trim()
+}
+
 /** Kim's server. It keeps what it is told, as the real one does; `HelpersTest` tests the harder cases. */
 internal class HelpersPageServer {
     @Volatile var overview = NOBODY
@@ -77,16 +101,24 @@ internal class HelpersPageServer {
     /** Nothing under `/api/helpers` gets a useful answer or is carried out. */
     @Volatile var failing = false
 
+    /** How many requests under `/api/helpers` have come. */
+    @Volatile var asked = 0
+
     @Volatile private var invitations = 0
+
+    val proposals = PageProposals()
 
     val engine =
         MockEngine { request ->
             val path = request.url.encodedPath
+            if (path.startsWith(Routes.HELPERS)) asked++
             val (status, json) =
                 when {
+                    path == Routes.CHANGES -> proposals.changes()
                     !path.startsWith(Routes.HELPERS) -> HttpStatusCode.OK to ME
                     failing -> HttpStatusCode.ServiceUnavailable to ""
                     request.url.parameters.contains("ended") -> confirm(request.url.parameters["ended"])
+                    path.startsWith(Routes.HELPERS_PROPOSALS) -> proposals.answer(path, request.body.toByteArray())
                     else -> answer(request.method, path, request.body.toByteArray().decodeToString())
                 }
             respond(json, status, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -105,6 +137,7 @@ internal class HelpersPageServer {
             HttpMethod.Delete to Routes.HELPERS_CONNECTION -> remove()
             HttpMethod.Post to Routes.HELPERS_SETUP -> setup(StowJson.decodeFromString(body))
             HttpMethod.Post to Routes.HELPERS_PAUSE -> pause(StowJson.decodeFromString(body))
+            HttpMethod.Post to Routes.HELPERS_ASK_FIRST -> askFirst(StowJson.decodeFromString(body))
             else -> settle(path, StowJson.decodeFromString(body))
         }
 
@@ -134,6 +167,11 @@ internal class HelpersPageServer {
 
     private fun pause(request: PauseRequest): Pair<HttpStatusCode, String> {
         overview = overview.copy(helper = overview.helper?.copy(pausedUntil = request.until))
+        return now()
+    }
+
+    private fun askFirst(request: AskFirstRequest): Pair<HttpStatusCode, String> {
+        overview = overview.copy(helper = overview.helper?.copy(askFirst = request.active))
         return now()
     }
 
@@ -215,8 +253,19 @@ internal class HelpersPagePhone(
             }
         }
 
-    @Suppress("DEPRECATION")
     fun open() {
+        show { SettingsRoot(koin.koin.get<SyncEngine>(), onClose = {}) }
+        ui.choose(SettingsTags.page(SettingsPage.HELPERS))
+    }
+
+    /** The whole app instead, signed in, on a small phone. */
+    fun openApp() = show { Box(Modifier.requiredSize(WIDTH.dp, HEIGHT.dp)) { StowApp() } }
+
+    /** The app comes to the front again, or its time to sync has come. */
+    fun sync() = koin.koin.get<SyncEngine>().onForeground()
+
+    @Suppress("DEPRECATION")
+    private fun show(content: @Composable () -> Unit) {
         screen.lifecycle.currentState = Lifecycle.State.RESUMED
         ui.setContent {
             CompositionLocalProvider(
@@ -225,11 +274,10 @@ internal class HelpersPagePhone(
                 LocalClipboardManager provides clipboard,
             ) {
                 KoinIsolatedContext(koin) {
-                    StowTheme { SettingsRoot(koin.koin.get<SyncEngine>(), onClose = {}) }
+                    StowTheme { content() }
                 }
             }
         }
-        ui.choose(SettingsTags.page(SettingsPage.HELPERS))
     }
 
     /** The user leaves the app and comes back to it, by when the server has [overview]. */
@@ -262,6 +310,8 @@ internal class HelpersPagePhone(
 
     private companion object {
         const val TIMEOUT = 10_000L
+        const val WIDTH = 360
+        const val HEIGHT = 720
 
         /** Monday 14 December, 00:30 in Copenhagen; still the 13th in UTC. */
         val AFTER_MIDNIGHT =
