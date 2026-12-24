@@ -262,7 +262,10 @@ internal class HelperPage(
                             handledSent += it
                             handledAnswer()
                         },
-                        connectionArea = { PageHeading(words(Res.string.helper_area_connection)) },
+                        connectionArea = { alertSettings ->
+                            PageHeading(words(Res.string.helper_area_connection))
+                            alertSettings()
+                        },
                     )
                 }
             }

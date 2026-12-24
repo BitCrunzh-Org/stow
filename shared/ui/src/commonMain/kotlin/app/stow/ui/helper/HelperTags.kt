@@ -90,6 +90,12 @@ object HelperTags {
     const val ASK_BACK = "helper-ask-back"
 
     const val PERMISSIONS = "helper-permissions"
+    const val ALERT_SETTINGS = "helper-alert-settings"
+    const val ALERT_EMAIL = "helper-alert-email"
+    const val ALERT_AT_ONCE = "helper-alert-at-once"
+    const val ALERT_DAILY = "helper-alert-daily"
+    const val ALERT_QUIET_START = "helper-alert-quiet-start"
+    const val ALERT_QUIET_END = "helper-alert-quiet-end"
     const val ASKED = "helper-asked"
     const val SETUP = "helper-setup"
     const val ASK_MORE = "helper-ask-more"

@@ -54,7 +54,7 @@ private fun SaveBar(
 
 /** Without a Save; not there until something is tapped. */
 @Composable
-private fun SavedBar(
+internal fun SavedBar(
     settings: SavedAtOnce<*>,
     isWide: Boolean,
 ) {
