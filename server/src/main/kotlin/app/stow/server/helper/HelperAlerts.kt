@@ -19,8 +19,9 @@ import kotlin.time.Instant
 
 /**
  * Looks at a user's stored plan with [AlertRules] and stores the alerts this
- * gives their helper and those that close (spec 005 AC-35, AC-36). Without a
- * connection it does nothing.
+ * gives their helper and those that close (spec 005 AC-35, AC-36). A waiting
+ * task the helper marked Handled is unmarked when it no longer waits (AC-23).
+ * Without a connection it does nothing.
  *
  * Every function runs inside the caller's transaction with the user's account
  * locked, so the looks at one plan come one after the other and none makes an
@@ -57,6 +58,7 @@ class HelperAlerts(
         val input = input(connection, occurrences, lookedAt).copy(now = now, events = events, answers = answers)
         val result = AlertRules.look(input)
         result.closed.forEach(HelperAlertRows::close)
+        HelperHandledRows.forgetNoLongerWaiting(connection.id, occurrences)
         if (result.opened.isNotEmpty()) {
             val titles = input.tasks.associate { it.id to it.title }
             val ownTitles = occurrences.associate { (it.taskId to it.repeatDate) to it.overrides?.title }

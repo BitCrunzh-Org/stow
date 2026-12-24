@@ -64,6 +64,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *         val reminderSettings: ReminderSettingsDto? = null, // T-14; null without CHANGE_SETTINGS
  *         val statistics: List<HelperEndedDto>? = null, // T-18; null without SEE_HISTORY; by date, then task id
  *         val alerts: List<HelperAlertDto>? = null,  // T-20; see HelperAlertsServerTest
+ *         val sliding: List<HelperSlidingDto>? = null, // T-21; see HelperSlidingRouteTest
  *     )
  *     // HelperTaskDto: every field of TaskDto but `private` and `subtasks` (subtasks come with T-29)
  *     data class HelperOccurrenceDto(
@@ -80,7 +81,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *     // `mayChange: Boolean = false`: the helper holds CHANGE_CAPACITY now and the block is not private
  *     data class HelperWaitingDto(
  *         val taskId: String, val repeatDate: LocalDate, val waitingSince: LocalDateTime?,
- *         val overrides: OccurrenceOverridesDto?,
+ *         val overrides: OccurrenceOverridesDto?, val handled: Boolean = false, // T-21; see HelperHandledRouteTest
  *     )
  *     data class HelperExpiredDto(                    // reason: DONE_BY_PASSED, or why it was cancelled
  *         val taskId: String, val repeatDate: LocalDate, val date: LocalDate, val reason: HelperMoveReasonDto,

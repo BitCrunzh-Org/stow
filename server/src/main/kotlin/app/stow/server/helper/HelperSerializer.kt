@@ -22,6 +22,7 @@ import app.stow.api.helper.HelperOccurrenceDto
 import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperPushPreview
 import app.stow.api.helper.HelperPushTaskDto
+import app.stow.api.helper.HelperSlidingDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.api.helper.HelperWaitingDto
 import app.stow.domain.BusyBlock
@@ -59,6 +60,8 @@ internal class StoredOfHelper(
     val addedTasks: Set<String>,
     /** The alerts made for their connection that are still shown, newest first. */
     val alerts: List<HelperAlertDto>,
+    /** The waiting and sliding tasks they have marked. */
+    val handled: Set<Handled>,
 )
 
 internal class StoredSettings(
@@ -104,7 +107,7 @@ internal object HelperSerializer {
                     ?.busy
                     .orEmpty()
                     .map { forHelper(it).toHelper(mayChange = changesBusy && !it.private) },
-            waiting = if (seesHistory) waiting.map { it.toHelperWaiting() } else null,
+            waiting = if (seesHistory) waiting.map { it.toHelperWaiting(stored.ofHelper.handled) } else null,
             moves =
                 if (seesHistory) {
                     stored.moves.filter { it.taskId in sharedIds }.map { it.toHelper(sharedIds) }
@@ -123,7 +126,20 @@ internal object HelperSerializer {
                 stored.ofHelper.alerts
                     .filter { it.taskId in sharedIds }
                     .takeIf { Permission.GET_ALERTS in permissions },
+            sliding = if (seesHistory) slidingOf(others, stored) else null,
         )
+    }
+
+    /** Those of the [shared] occurrences that keep sliding and are not Handled, in their order. */
+    private fun slidingOf(
+        shared: List<OccurrenceDto>,
+        stored: StoredForHelper,
+    ): List<HelperSlidingDto> {
+        val askAfterMoves = stored.settings.plan?.askAfterMoves ?: 0
+        return shared
+            .filter { it.keepsSliding(askAfterMoves, stored.today) }
+            .filterNot { Handled(HandledKind.SLIDING, it.named) in stored.ofHelper.handled }
+            .map { HelperSlidingDto(it.taskId, it.repeatDate, moves = it.moveCount) }
     }
 
     /** Those of the [shared] occurrences that count in the statistics (AC-26), by date and then task id. */
@@ -254,8 +270,14 @@ private fun OccurrenceDto.toHelper(): HelperOccurrenceDto =
         overrides = overrides,
     )
 
-private fun OccurrenceDto.toHelperWaiting(): HelperWaitingDto =
-    HelperWaitingDto(taskId = taskId, repeatDate = repeatDate, waitingSince = waitingSince, overrides = overrides)
+private fun OccurrenceDto.toHelperWaiting(handled: Set<Handled>): HelperWaitingDto =
+    HelperWaitingDto(
+        taskId = taskId,
+        repeatDate = repeatDate,
+        waitingSince = waitingSince,
+        overrides = overrides,
+        handled = Handled(HandledKind.WAITING, named) in handled,
+    )
 
 /** Null when the task is not in [sharedTitles]. */
 private fun OccurrenceDto.toHelperPush(sharedTitles: Map<String, String>): HelperPushTaskDto? =

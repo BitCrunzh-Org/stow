@@ -34,6 +34,9 @@ object Routes {
     /** What a push of the rest of that user's day would do now. */
     const val HELPER_PUSH_PREVIEW = "/api/helper/push-preview"
 
+    /** What the helper marks Handled in Attention. */
+    const val HELPER_HANDLED = "/api/helper/handled"
+
     /** The user's own side of the connection: their invitation, their helper and what the helper asks for. */
     const val HELPERS = "/api/helpers"
     const val HELPERS_INVITATION = "/api/helpers/invitation"

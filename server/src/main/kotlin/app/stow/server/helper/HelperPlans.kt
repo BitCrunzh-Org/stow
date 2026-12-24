@@ -64,6 +64,7 @@ class HelperPlans(
                         StoredOfHelper(
                             addedTasks = TaskHelperRows.addedBy(userId, helperId),
                             alerts = HelperAlertRows.between(userId, helperId, closedSince = yesterday),
+                            handled = HelperHandledRows.between(userId, helperId),
                         ),
                 ),
                 permissions,

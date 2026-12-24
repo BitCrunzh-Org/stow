@@ -9,6 +9,7 @@ import app.stow.api.Routes
 import app.stow.api.SessionRequest
 import app.stow.api.WebSessionResponse
 import app.stow.api.helper.AnswerOfferRequest
+import app.stow.api.helper.HandledRequest
 import app.stow.api.helper.HelperConnectionResponse
 import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperPushPreview
@@ -143,6 +144,10 @@ class HelperApi(
     /** `GET /api/helper/push-preview`: what pushing the rest of the user's day would do now. */
     internal suspend fun pushPreview(): ApiResult<HelperPushPreview> =
         call(HttpMethod.Get, Routes.HELPER_PUSH_PREVIEW, parse(HelperPushPreview.serializer()))
+
+    /** `POST /api/helper/handled`: marks what [handled] names in Attention. */
+    internal suspend fun markHandled(handled: HandledRequest): ApiResult<Unit> =
+        call(HttpMethod.Post, Routes.HELPER_HANDLED, noBody) { jsonBody(handled) }
 
     private suspend fun <T> call(
         method: HttpMethod,

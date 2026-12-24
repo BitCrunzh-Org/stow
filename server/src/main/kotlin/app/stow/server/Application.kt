@@ -20,6 +20,7 @@ import app.stow.server.helper.HelperActions
 import app.stow.server.helper.HelperActivity
 import app.stow.server.helper.HelperConnections
 import app.stow.server.helper.HelperEndNotes
+import app.stow.server.helper.HelperHandled
 import app.stow.server.helper.HelperInvitations
 import app.stow.server.helper.HelperOverview
 import app.stow.server.helper.HelperPermissions
@@ -43,6 +44,7 @@ import app.stow.server.routes.healthRoute
 import app.stow.server.routes.helperActionsRoute
 import app.stow.server.routes.helperActivityRoute
 import app.stow.server.routes.helperConnectingRoutes
+import app.stow.server.routes.helperHandledRoute
 import app.stow.server.routes.helperPermissionRoutes
 import app.stow.server.routes.helperPlanRoute
 import app.stow.server.routes.helperPushRoute
@@ -152,7 +154,7 @@ fun Application.module(
                 changesRoute(feed)
                 planReadRoutes(reads)
                 val plans = HelperPlans(db.database, tasks, clock)
-                val stores = ConnectionStores(db.database, clock, alerts)
+                val stores = ConnectionStores(db.database, tasks, clock, alerts)
                 helperRoutes(config.publicBaseUrl, stores, plans, HelperActions(actions, tasks), clock)
             }
         }
@@ -162,6 +164,7 @@ fun Application.module(
 /** The stores behind the routes of a user and their helper; [alerts] is told when what the helper may do changes. */
 private class ConnectionStores(
     database: Database,
+    tasks: TaskStore,
     clock: Clock,
     alerts: PlanWatch,
 ) {
@@ -171,6 +174,7 @@ private class ConnectionStores(
     val accessTimes = HelperAccessTimes(database, clock, alerts)
     val notes = HelperEndNotes(database)
     val activity = HelperActivity(database)
+    val handled = HelperHandled(database, tasks, clock)
     val overview = HelperOverview(AccountStore(database), invitations, connections, notes, clock)
 }
 
@@ -205,6 +209,7 @@ private fun Route.helperRoutes(
             helperPlanRoute(plans)
             helperPushRoute(plans)
             helperActionsRoute(actions)
+            helperHandledRoute(stores.handled)
             helperPermissionRoutes(permissions, overview)
         }
     }

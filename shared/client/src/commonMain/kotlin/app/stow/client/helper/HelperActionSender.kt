@@ -3,9 +3,9 @@ package app.stow.client.helper
 import app.stow.api.AccountDto
 import app.stow.api.Action
 import app.stow.api.ActionResult
-import app.stow.api.ActionsResponse
 import app.stow.api.RejectReason
 import app.stow.api.ResultResponse
+import app.stow.api.helper.HandledRequest
 import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperPushPreview
 import app.stow.api.helper.PausedResponse
@@ -94,6 +94,17 @@ class HelperActionSender(
     }
 
     /**
+     * Marks what [handled] names in Attention (AC-23, AC-36), and then asks for the plan. Sending the same again is
+     * safe, so it needs no id.
+     */
+    suspend fun markHandled(handled: HandledRequest): HelperSendResult {
+        val account = (session.state.value as? HelperState.SignedIn)?.account ?: return HelperSendResult.NoAccess
+        val answer = session.whileSignedInAs(account) { api.markHandled(handled) }
+        plan.reload()
+        return answer?.let { resultOf(it) { HelperSendResult.Done } } ?: HelperSendResult.NoAccess
+    }
+
+    /**
      * Puts [change] onto the user's settings as they are now and sends them (AC-33). The plan is asked for first, as
      * settings have no version and an older one would undo what the user has changed since.
      */
@@ -150,9 +161,6 @@ class HelperActionSender(
         return unsent
     }
 
-    private fun ApiResult<*>?.hasNoAccess(): Boolean =
-        this == null || this == ApiResult.Unauthorized || (this is ApiResult.Rejected && code in NO_ACCESS)
-
     private suspend fun sendNow(batch: Batch): HelperSendResult {
         val answer = CompletableDeferred<HelperSendResult>()
         sending[batch] = answer
@@ -171,16 +179,22 @@ class HelperActionSender(
     private suspend fun ask(batch: Batch): HelperSendResult {
         val withIds = unanswered?.takeIf { it.first == batch }?.second ?: batch.actions.map(::withId)
         unanswered = batch to withIds
-        val result = resultOf(api.act(withIds))
+        val result =
+            resultOf(api.act(withIds)) { answer ->
+                val refused = answer.results.firstNotNullOfOrNull { it as? ActionResult.Rejected }
+                refused?.let { HelperSendResult.Refused(it.reason) } ?: HelperSendResult.Done
+            }
         if (result != HelperSendResult.NoAnswer) unanswered = null
         return result
     }
 
-    private fun resultOf(answer: ApiResult<ActionsResponse>): HelperSendResult =
+    private fun <T> resultOf(
+        answer: ApiResult<T>,
+        whenTaken: (T) -> HelperSendResult,
+    ): HelperSendResult =
         when (answer) {
             is ApiResult.Ok -> {
-                val refused = answer.value.results.firstNotNullOfOrNull { it as? ActionResult.Rejected }
-                refused?.let { HelperSendResult.Refused(it.reason) } ?: HelperSendResult.Done
+                whenTaken(answer.value)
             }
 
             is ApiResult.Rejected -> {
@@ -217,9 +231,12 @@ class HelperActionSender(
     )
 
     private companion object {
-        val NO_ACCESS = setOf(PausedResponse.PAUSED, ResultResponse.NOT_CONNECTED, ResultResponse.NOT_ALLOWED)
-
         /** The server did not take the request as it was. */
         val NOT_TAKEN = HelperSendResult.Refused(RejectReason.NOT_APPLICABLE)
     }
 }
+
+private val NO_ACCESS = setOf(PausedResponse.PAUSED, ResultResponse.NOT_CONNECTED, ResultResponse.NOT_ALLOWED)
+
+private fun ApiResult<*>?.hasNoAccess(): Boolean =
+    this == null || this == ApiResult.Unauthorized || (this is ApiResult.Rejected && code in NO_ACCESS)
