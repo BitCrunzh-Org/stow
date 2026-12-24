@@ -1,10 +1,15 @@
 package app.stow.server.db
 
+import app.stow.api.StowJson
 import app.stow.domain.helper.Permission
 import app.stow.server.helper.HelperConnections
 import app.stow.server.testing.HelperTestSupport.Companion.accessTo
+import app.stow.server.testing.HelperWebTestSupport.send
 import app.stow.server.testing.MutableClock
+import app.stow.server.testing.RequestLogSupport.withServer
 import app.stow.server.testing.SessionTestSupport
+import app.stow.server.testing.SessionTestSupport.json
+import app.stow.server.testing.SessionTestSupport.signIn
 import app.stow.server.testing.SessionTestSupport.utc
 import app.stow.server.testing.TestDatabase
 import io.kotest.assertions.withClue
@@ -13,6 +18,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
+import io.ktor.http.HttpMethod
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.jdbc.Database
 import java.time.Instant
@@ -21,8 +27,9 @@ import kotlin.test.Test
 
 /**
  * Spec 005 T-7: what the migrations V13 (AC-11, permissions last shown to the
- * helper), V14 (AC-14 to AC-16, setup rights, pause and end notes) and V18 (T-20,
- * AC-35, the last look for alerts) do to a connection made before them.
+ * helper), V14 (AC-14 to AC-16, setup rights, pause and end notes), V18 (T-20,
+ * AC-35, the last look for alerts) and V20 (T-22, AC-37, alert settings) do to a
+ * connection made before them.
  */
 class HelperConnectionsMigrationTest {
     private val clock = MutableClock(Instant.parse("2026-12-15T08:00:00Z"))
@@ -101,6 +108,27 @@ class HelperConnectionsMigrationTest {
             SessionTestSupport.query("SELECT alerts_looked_at FROM helper_connections") { it.utc("alerts_looked_at") }
         withClue("$lookedAt") { (lookedAt.single() in before..utcNow()) shouldBe true }
         SessionTestSupport.count("helper_alerts") shouldBe 0
+    }
+
+    /** The server brings the schema from V19 up to date when it starts. */
+    @Test
+    fun `AC-37 an existing connection has the default alert settings after migration V20`() {
+        storeConnectionAtV12()
+        TestDatabase.connect().use { connection ->
+            connection.createStatement().use {
+                it.executeUpdate("UPDATE helper_connections SET permissions = 'SEE_PLAN,GET_ALERTS'")
+            }
+        }
+        migrateTo("19")
+
+        withServer(clock) {
+            val answer = send(HttpMethod.Get, "/api/helper/plan", bearer = signIn("bo@example.test", clock, null))
+
+            answer.json()["alertSettings"] shouldBe
+                StowJson.parseToJsonElement(
+                    """{"email": true, "browser": true, "daily": false, "quietStart": "22:00", "quietEnd": "07:00"}""",
+                )
+        }
     }
 
     /** The database's own clock, which a migration has. */

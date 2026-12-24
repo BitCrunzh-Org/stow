@@ -115,7 +115,7 @@ class HelperPlanRouteTest : HelperServerTest() {
             json.keys shouldBe
                 "today permissions tasks occurrences days busy waiting moves expired viewSettings planSettings"
                     .split(" ")
-                    .toSet() + "reminderSettings" + "statistics" + "alerts" + "sliding"
+                    .toSet() + "reminderSettings" + "statistics" + "alerts" + "sliding" + "alertSettings"
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
                     (0 until type.elementsCount).map(type::getElementName).toSet() - setOf("private", "subtasks")
@@ -132,6 +132,8 @@ class HelperPlanRouteTest : HelperServerTest() {
             fieldsOf("statistics") shouldBe "taskId date done moves".split(" ").toSet()
             fieldsOf("alerts") shouldBe
                 "id kind taskId repeatDate date time doneBy title madeAt closedAt end".split(" ").toSet()
+            json.getValue("alertSettings").jsonObject.keys shouldBe
+                "email browser daily quietStart quietEnd".split(" ").toSet()
             fieldsOf("moves") shouldBe "id taskId fromDate fromTime to reason actor madeAt".split(" ").toSet()
         }
 
