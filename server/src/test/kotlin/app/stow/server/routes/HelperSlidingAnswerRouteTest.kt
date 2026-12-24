@@ -1,6 +1,8 @@
 package app.stow.server.routes
 
 import app.stow.api.Action
+import app.stow.api.OccurrenceOverridesDto
+import app.stow.api.PlanSettingsDto
 import app.stow.api.RejectReason
 import app.stow.api.RejectReason.NOT_ALLOWED
 import app.stow.api.RejectReason.NOT_APPLICABLE
@@ -18,6 +20,7 @@ import app.stow.domain.CheckInAnswer.SMALLER
 import app.stow.domain.CheckInKind
 import app.stow.domain.FollowUpLevel
 import app.stow.domain.OccurrenceStatus
+import app.stow.domain.helper.AlertKind
 import app.stow.domain.helper.Permission
 import app.stow.server.testing.ActionTestSupport.actionJson
 import app.stow.server.testing.ActionTestSupport.applied
@@ -36,6 +39,7 @@ import app.stow.server.testing.PlanTestSupport.at
 import app.stow.server.testing.PlanTestSupport.day
 import app.stow.server.testing.PlanTestSupport.occurrence
 import app.stow.server.testing.PlanTestSupport.planTask
+import app.stow.server.testing.PlanTestSupport.settings
 import app.stow.server.testing.PlanTestSupport.tick
 import app.stow.server.testing.PlanTestSupport.time
 import app.stow.server.testing.SessionTestSupport.count
@@ -128,9 +132,10 @@ class HelperSlidingAnswerRouteTest : HelperAlertsServerTest() {
     private suspend fun ApplicationTestBuilder.endDay(
         user: User,
         offset: Int,
+        settings: PlanSettingsDto = plan,
     ) {
         clock.setTo(at(day(offset), time(22, 30)))
-        tick(user.token, plan)
+        tick(user.token, settings)
     }
 
     /** Alma at level None with [task], which has just moved for the third time, and Bo as her helper. */
@@ -261,6 +266,50 @@ class HelperSlidingAnswerRouteTest : HelperAlertsServerTest() {
             shouldRefuse(bo, NOT_APPLICABLE, answer("late", LET_GO, "r"))
         }
 
+    @Test
+    fun `AC-35 AC-39 when two times of a series reach the limit at once all is about the one that was signalled`() =
+        withServer {
+            val oneTaskADay = settings(tasksPerDay = 1)
+            val alma = almaWith(oneTaskADay, planTask("r", repeat = WEEKLY, energy = 2))
+            setLevel(alma, FollowUpLevel.NONE)
+            val bo = helperFor(alma)
+            // Next week's time is done early, on D too, and is placed first as it takes less energy.
+            shouldApply(alma.token, Action.EditOccurrence("light", "r", day(7), energy = 1))
+            execute("UPDATE occurrences SET move_count = 2 WHERE task_id = 'r' AND repeat_date <= '${day(7)}'")
+            execute("UPDATE occurrences SET planned_date = '$D' WHERE task_id = 'r' AND repeat_date = '${day(7)}'")
+
+            endDay(alma, 0, oneTaskADay)
+
+            withClue("precondition") {
+                listOf(D, day(7)).map { time -> occurrence(alma.id, "r", time).run { date to moveCount } } shouldBe
+                    listOf(day(2) to 3, day(1) to 3)
+            }
+            val signals = "SELECT signal_date, repeat_date FROM signals WHERE kind = 'KEEPS_SLIDING'"
+            query(signals) { it.getString(1) to it.getString(2) } shouldBe listOf("${day(1)}" to "${day(7)}")
+            questionsOf(bo) shouldBe listOf(HelperSlidingQuestionDto("r", day(7), day(1)))
+            alertsOf(bo).map { it.kind to it.repeatDate } shouldBe listOf(AlertKind.KEEPS_SLIDING to day(7))
+        }
+
+    @Test
+    fun `AC-39 a signal that does not say its time is about the next one that slides when none is on its day`() =
+        withServer {
+            val alma = almaWith(plan, planTask("r", repeat = WEEKLY))
+            setLevel(alma, FollowUpLevel.NONE)
+            val bo = helperFor(alma, ANSWER_ONLY)
+            signalSliding(alma, "r", day(2))
+
+            fun about(time: LocalDate) = listOf(HelperSlidingQuestionDto("r", time, day(2)))
+            questionsOf(bo) shouldBe about(D)
+            shouldApply(alma.token, Action.MarkDone("done", "r", D))
+            questionsOf(bo) shouldBe about(day(7))
+            execute("UPDATE occurrences SET move_count = 0 WHERE task_id = 'r' AND repeat_date = '${day(7)}'")
+            questionsOf(bo) shouldBe about(day(14))
+
+            shouldAnswer(bo, answer("go", LET_GO, "r", day(2)))
+            listOf(day(7), day(14)).map { occurrence(alma.id, "r", it).status } shouldBe
+                listOf(OccurrenceStatus.PLANNED, OccurrenceStatus.SKIPPED)
+        }
+
     // ---------------------------------------------------------------- the three answers
 
     @Test
@@ -308,6 +357,51 @@ class HelperSlidingAnswerRouteTest : HelperAlertsServerTest() {
             occurrence(alma.id, "r", D) shouldBe before.copy(overrides = changed)
             occurrence(alma.id, "r", day(7)) shouldBe next
             tasks.get(alma.id, "r") shouldBe series
+        }
+
+    @Test
+    fun `AC-39 Make smaller shows for a one-off task whose one time has a title or energy of its own`() {
+        val own = listOf(OccurrenceOverridesDto(title = "Alt", note = "Kun i dag"), OccurrenceOverridesDto(energy = 2))
+        own.forEach { before ->
+            freshDatabase()
+            clock.setTo(at(D, time(9)))
+            withServer {
+                val (alma, bo) = asked()
+                val once = Action.EditOccurrence("once", "b", D, before.title, before.energy, note = before.note)
+                shouldApply(alma.token, once)
+
+                shouldAnswer(bo, answer("smaller", SMALLER, smaller = half))
+
+                val seen = helperPlan(bo.token).occurrences.single { it.taskId == "b" }
+                withClue(before) { seen.overrides shouldBe before.copy(title = half.title, energy = half.energy) }
+            }
+        }
+    }
+
+    @Test
+    fun `AC-39 the most energy Make smaller takes is that of the time itself and not of its task`() =
+        withServer {
+            val (alma, bo) = asked()
+            shouldApply(alma.token, Action.EditOccurrence("once", "b", D, energy = 2))
+            withClue("the task has 3") {
+                shouldRefuse(bo, NOT_APPLICABLE, answer("more", SMALLER, smaller = half.copy(energy = 3)))
+            }
+
+            shouldApply(alma.token, edit("light", laundry.copy(energy = 1)))
+            withClue("the task has 1") { shouldAnswer(bo, answer("same", SMALLER, smaller = half.copy(energy = 2))) }
+        }
+
+    @Test
+    fun `AC-39 Make smaller works with an own reminder from before the task got a fixed time`() =
+        withServer {
+            val (alma, bo) = asked(task = planTask("r", repeat = WEEKLY, energy = 3))
+            shouldApply(alma.token, Action.EditOccurrence("remind", "r", D, ownReminder = time(18)))
+            shouldApply(alma.token, edit("fixed", planTask("r", time = time(10), repeat = WEEKLY, energy = 3)))
+            withClue("precondition") { occurrence(alma.id, "r", D).overrides?.ownReminder shouldBe time(18) }
+
+            shouldAnswer(bo, answer("smaller", SMALLER, "r", smaller = half))
+
+            occurrence(alma.id, "r", D).overrides?.run { title to energy } shouldBe (half.title to half.energy)
         }
 
     @Test

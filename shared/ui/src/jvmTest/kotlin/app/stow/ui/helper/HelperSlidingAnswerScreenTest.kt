@@ -321,6 +321,52 @@ class HelperSlidingAnswerScreenTest {
             onNodeWithTag(HelperTags.handled(walkRow)).assertIsFocused()
         }
 
+    /** Opens the form of the first row with the keyboard, over a page that has both rows again. */
+    private fun ComposeUiTest.openSmaller(page: HelperPage) {
+        show(page, plan)
+        val button = HelperTags.answer(tidyRow, SMALLER)
+        onNodeWithTag(button).performScrollTo().requestFocus()
+        press(button, Key.Enter)
+        assertTrue(isShown(HelperTags.SMALLER))
+    }
+
+    @Test
+    fun `AC-44 when the row goes while its form is open the focus is on the next row or the heading after it`() {
+        val none = plan.copy(sliding = emptyList(), slidingQuestions = emptyList())
+        val focusIn = mapOf(without(tidy.id) to HelperTags.handled(walkRow), none to HelperTags.HEADING)
+        onAttention { page ->
+            focusIn.forEach { (left, focused) ->
+                listOf(HelperTags.SMALLER_SAVE, HelperTags.SMALLER_CANCEL).forEach { close ->
+                    openSmaller(page)
+                    show(page, left)
+                    assertTrue(isShown(HelperTags.SMALLER), "the form went with its row")
+
+                    choose(close)
+                    assertFalse(isShown(HelperTags.SMALLER))
+                    onNodeWithTag(focused).assertIsFocused()
+                }
+            }
+            assertEquals(focusIn.size, page.sent.size, "only Save sends")
+        }
+    }
+
+    @Test
+    fun `AC-44 when only the question goes the focus is on Handled in the same row`() =
+        onAttention { page ->
+            val unasked = plan.copy(slidingQuestions = without(tidy.id).slidingQuestions)
+            val keep = HelperTags.answer(tidyRow, KEEP)
+            onNodeWithTag(keep).performScrollTo().requestFocus()
+            waitForIdle()
+            show(page, unasked)
+            assertFalse(isShown(keep))
+            onNodeWithTag(HelperTags.handled(tidyRow)).assertIsFocused()
+
+            openSmaller(page)
+            show(page, unasked)
+            choose(HelperTags.SMALLER_CANCEL)
+            onNodeWithTag(HelperTags.handled(tidyRow)).assertIsFocused()
+        }
+
     @Test
     fun `AC-22 the answers fit the page also with a long title`() {
         val long = "Vask tøj, hæng det op og læg det på plads i skabet i soveværelset ".repeat(3).trim()
