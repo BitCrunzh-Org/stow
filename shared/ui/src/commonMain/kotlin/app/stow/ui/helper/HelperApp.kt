@@ -16,10 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -27,45 +26,46 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.stow.client.helper.HelperConnection
+import app.stow.client.helper.HelperInvitation
 import app.stow.client.helper.HelperLink
 import app.stow.client.helper.HelperPlanHolder
 import app.stow.client.helper.HelperSession
 import app.stow.client.helper.HelperState
-import app.stow.client.sync.planNow
+import app.stow.client.helper.InvitationState
 import app.stow.ui.OpenedLinks
 import app.stow.ui.QuietScreen
 import app.stow.ui.SignInRoot
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_checking
+import app.stow.ui.resources.helper_invitation_sign_in
 import app.stow.ui.resources.helper_try_again
 import app.stow.ui.resources.sign_in_problem_try_later
 import app.stow.ui.signin.SignInFlow
 import app.stow.ui.signin.SignInPlace
 import app.stow.ui.theme.StowTheme
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
 
 /** Keeps lines and fields a readable width in a wide window. */
-private val PAGE_WIDTH = 560.dp
-
-/** How often the time is read again, so that a task whose time has passed shows it. */
-private val CLOCK_INTERVAL = 30.seconds
+internal val PAGE_WIDTH = 560.dp
 
 /**
  * The helper web app (slice 005 AC-4): asks the server who is signed in, then uses the sign-in link the page was
  * opened with, if any, and shows the sign-in screens or, for a signed-in helper, [HelperFrame] with what [plan]
- * holds. "Now" is the [clock]'s time in [zone], which is the browser's.
+ * holds. An opened [invitation] waits for the sign-in and then lies in place of the areas (AC-7).
+ * "Now" is the [clock]'s time in [zone], which is the browser's.
  */
 @Composable
 fun HelperApp(
     session: HelperSession,
     links: OpenedLinks,
     plan: HelperPlanHolder,
+    invitation: HelperInvitation,
+    connection: HelperConnection,
     clock: Clock,
     zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
@@ -87,6 +87,7 @@ fun HelperApp(
     val scope = rememberCoroutineScope()
     LaunchedEffect(session) { session.restore() }
     LaunchedEffect(plan) { plan.start(this) }
+    LaunchedEffect(invitation) { invitation.start(this) }
     LaunchedEffect(openedToken, isKnown) {
         // Not before the server has answered: the link waits while the server cannot be reached.
         if (isKnown && openedToken != null) signIn.redeemOpened(links)
@@ -105,14 +106,17 @@ fun HelperApp(
 
                 HelperState.SignedOut -> {
                     if (openedToken == null) {
-                        NarrowPage { SignInRoot(signIn, SignInPlace.WEB) }
+                        NarrowPage { SignInPage(signIn, invitation) }
                     } else {
                         QuietScreen(Res.string.helper_checking)
                     }
                 }
 
                 is HelperState.SignedIn -> {
-                    SignedInPage(shown.account.nickname, session, plan, clock, zone)
+                    // Another account starts afresh.
+                    key(shown.account) {
+                        SignedInPage(shown.account.nickname, session, plan, invitation, connection, clock, zone)
+                    }
                 }
             }
         }
@@ -123,6 +127,28 @@ fun HelperApp(
 private fun NarrowPage(content: @Composable () -> Unit) {
     Box(contentAlignment = Alignment.TopCenter) {
         Box(Modifier.widthIn(max = PAGE_WIDTH)) { content() }
+    }
+}
+
+/** The sign-in screens, with a line above them while an invitation waits for the sign-in (AC-7). */
+@Composable
+private fun SignInPage(
+    signIn: SignInFlow,
+    invitation: HelperInvitation,
+) {
+    val invited by invitation.state.collectAsState()
+    Column {
+        if (invited != InvitationState.None) {
+            Text(
+                stringResource(Res.string.helper_invitation_sign_in),
+                Modifier
+                    .padding(start = 24.dp, top = 24.dp, end = 24.dp)
+                    .testTag(HelperTags.INVITE_SIGN_IN)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        SignInRoot(signIn, SignInPlace.WEB)
     }
 }
 
@@ -138,41 +164,6 @@ private fun UnreachablePage(onRetry: () -> Unit) {
             Text(stringResource(Res.string.helper_try_again))
         }
     }
-}
-
-/** The helper view, with its time and Sign out. */
-@Composable
-private fun SignedInPage(
-    nickname: String,
-    session: HelperSession,
-    plan: HelperPlanHolder,
-    clock: Clock,
-    zone: () -> TimeZone,
-) {
-    val scope = rememberCoroutineScope()
-    val planState by plan.state.collectAsState()
-    var isSigningOut by remember { mutableStateOf(false) }
-    var hasFailed by remember { mutableStateOf(false) }
-    var time by remember { mutableStateOf(clock.now()) }
-    // Read again with each answer from the server too, so a new day in the plan is never ahead of the time shown.
-    LaunchedEffect(planState) {
-        while (true) {
-            time = clock.now()
-            delay(CLOCK_INTERVAL)
-        }
-    }
-
-    fun signOut() {
-        if (isSigningOut) return
-        isSigningOut = true
-        hasFailed = false
-        scope.launch {
-            hasFailed = !session.signOut()
-            isSigningOut = false
-        }
-    }
-    val here = zone()
-    HelperFrame(planState, planNow(time, settings = null, here), here, nickname, hasFailed, ::signOut)
 }
 
 /** What went wrong, read out by screen readers when it appears. */

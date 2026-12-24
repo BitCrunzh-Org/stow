@@ -142,12 +142,13 @@ internal fun ChoiceRow(
     }
 }
 
-/** A switch with its words, tapped as one row. */
+/** A switch with its words, tapped as one row; one that is not [enabled] stays as it is. */
 @Composable
 internal fun SwitchRow(
     text: String,
     tag: String,
     on: Boolean,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -155,10 +156,10 @@ internal fun SwitchRow(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag(tag)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange),
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, Modifier.weight(1f))
-        Switch(checked = on, onCheckedChange = null)
+        Switch(checked = on, onCheckedChange = null, enabled = enabled)
     }
 }

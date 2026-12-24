@@ -557,7 +557,7 @@
     <string name="helper_state_unreachable">Stow kan ikke nås lige nu. Siden prøver selv igen om lidt.</string>
     <string name="helper_state_old">Stow kan ikke nås lige nu. Det, du ser, er fra kl. %1$s.</string>
     <string name="helper_state_old_day">Stow kan ikke nås lige nu. Det, du ser, er fra den %1$s kl. %2$s.</string>
-    <string name="helper_state_not_connected">Du er ikke forbundet med nogen lige nu.</string>
+    <string name="helper_state_not_connected">Du er ikke forbundet med nogen lige nu. Har du fået en invitation, så åbn linket i den.</string>
     <string name="helper_state_waiting">Du har bedt om andre tilladelser. Du kan se planen, når der er svaret på det.</string>
     <string name="helper_state_paused">Adgangen er på pause indtil %1$s.</string>
     <string name="helper_state_not_allowed">Du har ikke adgang til planen lige nu.</string>
@@ -597,4 +597,76 @@
     <string name="helper_repeat_every_n_days">Hver %1$d. dag</string>
     <string name="helper_repeat_monthly">Den %1$d. i hver måned</string>
     <string name="helper_repeat_last_day">Den sidste dag i hver måned</string>
+
+    <!-- What a helper may do (slice 005 AC-8, AC-10): each after "Det må du" -->
+    <string name="helper_may_bullet">•</string>
+    <string name="helper_may_see_plan">Se planen og brugerens visning</string>
+    <string name="helper_may_see_history">Se statistik, flyttehistorik og ventelisten</string>
+    <string name="helper_may_get_alerts">Få beskeder</string>
+    <string name="helper_may_add_tasks">Tilføje opgaver</string>
+    <string name="helper_may_edit_added">Redigere og slette opgaver, du selv har tilføjet</string>
+    <string name="helper_may_edit_all">Redigere og slette alle opgaver, der ikke er private</string>
+    <string name="helper_may_move_tasks">Flytte opgaver</string>
+    <string name="helper_may_answer_sliding">Svare, når en opgave bliver ved med at glide</string>
+    <string name="helper_may_mark">Markere opgaver som udført eller sprunget over</string>
+    <string name="helper_may_change_capacity">Ændre, hvor meget der er plads til på en dag, vågne timer og optaget tid</string>
+    <string name="helper_may_change_settings">Ændre andre indstillinger, for eksempel opfølgning</string>
+    <string name="helper_may_push_day">Skubbe resten af dagen</string>
+
+    <!-- An invitation (slice 005 AC-7 to AC-9): %1$s is the nickname of the user who invites -->
+    <string name="helper_invitation_sign_in">Log ind for at fortsætte med din invitation. Lad den her side være åben imens.</string>
+    <string name="helper_code_title">Din invitation</string>
+    <string name="helper_code_intro">Skriv koden på 6 tal, som du har fået sammen med linket.</string>
+    <string name="helper_code_label">Kode</string>
+    <string name="helper_code_send">Fortsæt</string>
+    <string name="helper_code_not_six">Koden er på 6 tal. Prøv at skrive den igen.</string>
+    <string name="helper_code_wrong">Koden passer ikke til invitationen. Se på den igen, og prøv en gang til. Efter fem koder, der ikke passer, skal du have en ny invitation.</string>
+    <string name="helper_code_try_later">Vi kan ikke komme i kontakt med Stow lige nu. Prøv igen om lidt.</string>
+    <string name="helper_offer_title">%1$s vil gerne have din hjælp</string>
+    <string name="helper_offer_may">Det kommer du til at måtte</string>
+    <string name="helper_offer_accept">Sig ja</string>
+    <string name="helper_offer_others">Bed om noget andet</string>
+    <string name="helper_invitation_later">Ikke nu</string>
+    <string name="helper_answer_unsure">Vi ved ikke, om dit svar nåede frem. Prøv igen om lidt.</string>
+    <string name="helper_invitation_closed_title">Invitationen kan ikke bruges</string>
+    <string name="helper_invitation_not_valid">Den gælder ikke længere. Bed om en ny.</string>
+    <string name="helper_invitation_own_helper">Den er lavet på den konto, du er logget ind med. Man kan ikke være sin egen hjælper.</string>
+    <string name="helper_invitation_user_has_helper">Den, der har inviteret dig, har allerede en hjælper. Man kan have én ad gangen.</string>
+    <string name="helper_invitation_helper_has_user">Du hjælper allerede en anden. Man kan hjælpe én ad gangen.</string>
+    <string name="helper_invitation_close">Luk</string>
+
+    <!-- Choosing which permissions to ask for (slice 005 AC-8, AC-11): %1$s is the user's nickname -->
+    <string name="helper_ask_title">Hvad vil du gerne kunne?</string>
+    <string name="helper_ask_about">Slå til eller fra, og send det til %1$s, som bestemmer.</string>
+    <string name="helper_ask_always">%1$s (altid med)</string>
+    <string name="helper_ask_send">Send</string>
+    <string name="helper_ask_back">Tilbage</string>
+
+    <!-- The Connection area (slice 005 AC-28, AC-16): %1$s is the user's nickname -->
+    <string name="helper_connected_with">Forbundet med %1$s</string>
+    <string name="helper_may_title">Det må du</string>
+    <string name="helper_may_about">%1$s bestemmer og kan ændre det når som helst.</string>
+    <string name="helper_ask_more">Bed om flere tilladelser</string>
+    <string name="helper_asked_title">Det har du bedt om</string>
+    <string name="helper_asked_about">Venter på svar fra %1$s.</string>
+    <string name="helper_setup_title">Hjælp til opsætning</string>
+    <!-- %1$s is a day such as 18/12, %2$s a time such as 14:05 -->
+    <string name="helper_setup_until">Gælder til den %1$s kl. %2$s</string>
+    <string name="helper_setup_about">Du må også tilføje og redigere opgaver og ændre, hvor meget der er plads til på en dag, vågne timer og optaget tid.</string>
+    <string name="helper_leave">Stop med at hjælpe</string>
+    <string name="helper_leave_name">Stop med at hjælpe %1$s</string>
+    <string name="helper_leave_question">Vil du stoppe med at hjælpe?</string>
+    <string name="helper_leave_question_name">Vil du stoppe med at hjælpe %1$s?</string>
+    <string name="helper_leave_about">Din adgang slutter med det samme, og den, du hjælper, får det at vide. I skal bruge en ny invitation for at begynde igen.</string>
+    <string name="helper_leave_confirm">Ja, stop</string>
+    <string name="helper_leave_cancel">Bliv ved med at hjælpe</string>
+    <string name="helper_request_failed">Det lykkedes ikke lige nu. Prøv igen om lidt.</string>
+
+    <!-- What the helper is told once (slice 005 AC-11, AC-16): %1$s is the other side's nickname -->
+    <string name="helper_changed_title">Dine tilladelser er ændret</string>
+    <string name="helper_changed_about">%1$s har ændret, hvad du må.</string>
+    <string name="helper_changed_added">Det må du nu også</string>
+    <string name="helper_changed_removed">Det må du ikke længere</string>
+    <string name="helper_ended">Din forbindelse med %1$s er afsluttet.</string>
+    <string name="helper_note_ok">OK</string>
 </resources>

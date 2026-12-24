@@ -1,4 +1,4 @@
-// The words of Plan that both its page and an opened task use (slice 005 AC-18, AC-24).
+// The words that several of the helper's pages use: of Plan (slice 005 AC-18, AC-24) and of permissions (AC-8).
 @file:Suppress("ktlint:standard:filename")
 
 package app.stow.ui.helper
@@ -10,11 +10,24 @@ import app.stow.api.helper.HelperDayDto
 import app.stow.client.helper.HelperMove
 import app.stow.client.helper.HelperTaskStatus
 import app.stow.client.views.MoveReasonKey
+import app.stow.domain.helper.Permission
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_day_energy
 import app.stow.ui.resources.helper_day_energy_private
 import app.stow.ui.resources.helper_day_tasks
 import app.stow.ui.resources.helper_day_tasks_private
+import app.stow.ui.resources.helper_may_add_tasks
+import app.stow.ui.resources.helper_may_answer_sliding
+import app.stow.ui.resources.helper_may_change_capacity
+import app.stow.ui.resources.helper_may_change_settings
+import app.stow.ui.resources.helper_may_edit_added
+import app.stow.ui.resources.helper_may_edit_all
+import app.stow.ui.resources.helper_may_get_alerts
+import app.stow.ui.resources.helper_may_mark
+import app.stow.ui.resources.helper_may_move_tasks
+import app.stow.ui.resources.helper_may_push_day
+import app.stow.ui.resources.helper_may_see_history
+import app.stow.ui.resources.helper_may_see_plan
 import app.stow.ui.resources.helper_move_made_room
 import app.stow.ui.resources.helper_moved
 import app.stow.ui.resources.helper_repeat_every_n_days
@@ -102,4 +115,21 @@ internal fun repeatWords(rule: RepeatRuleDto): String? =
         is RepeatRuleDto.MonthlyOnDay -> stringResource(Res.string.helper_repeat_monthly, rule.day)
         RepeatRuleDto.MonthlyLastDay -> stringResource(Res.string.helper_repeat_last_day)
         RepeatRuleDto.Yearly -> stringResource(Res.string.task_form_repeat_yearly)
+    }
+
+/** What the helper may do with this permission (AC-8). */
+internal fun Permission.words(): StringResource =
+    when (this) {
+        Permission.SEE_PLAN -> Res.string.helper_may_see_plan
+        Permission.SEE_HISTORY -> Res.string.helper_may_see_history
+        Permission.GET_ALERTS -> Res.string.helper_may_get_alerts
+        Permission.ADD_TASKS -> Res.string.helper_may_add_tasks
+        Permission.EDIT_ADDED -> Res.string.helper_may_edit_added
+        Permission.EDIT_ALL -> Res.string.helper_may_edit_all
+        Permission.MOVE_TASKS -> Res.string.helper_may_move_tasks
+        Permission.ANSWER_SLIDING -> Res.string.helper_may_answer_sliding
+        Permission.MARK -> Res.string.helper_may_mark
+        Permission.CHANGE_CAPACITY -> Res.string.helper_may_change_capacity
+        Permission.CHANGE_SETTINGS -> Res.string.helper_may_change_settings
+        Permission.PUSH_DAY -> Res.string.helper_may_push_day
     }
