@@ -43,6 +43,7 @@ import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperPreviewResult
 import app.stow.client.helper.HelperSendResult
+import app.stow.client.helper.HelperSettingsChange
 import app.stow.domain.IfNotDone
 import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
@@ -226,6 +227,10 @@ internal class HelperPage(
     var answer: suspend (List<Action>) -> HelperSendResult = { HelperSendResult.Done }
     var preview: suspend () -> HelperPreviewResult = { HelperPreviewResult.NoAnswer }
 
+    /** The changes of settings sent, and what comes of them. */
+    val settingsSent = mutableListOf<HelperSettingsChange>()
+    var settingsAnswer: suspend () -> HelperSendResult = { HelperSendResult.Done }
+
     fun open(area: HelperArea? = null): HelperPage {
         ui.setContent {
             StowTheme {
@@ -242,6 +247,10 @@ internal class HelperPage(
                             answer(it)
                         },
                         loadPushPreview = { preview() },
+                        sendSettings = {
+                            settingsSent += it
+                            settingsAnswer()
+                        },
                         connectionArea = { PageHeading(words(Res.string.helper_area_connection)) },
                     )
                 }
