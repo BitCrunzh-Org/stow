@@ -602,6 +602,22 @@
     <string name="helper_repeat_monthly">Den %1$d. i hver måned</string>
     <string name="helper_repeat_last_day">Den sidste dag i hver måned</string>
 
+    <!-- The helper's Tasks (slice 005 AC-27): %1$d is the number of tasks in the list -->
+    <string name="helper_tasks_about">Private opgaver er ikke med her.</string>
+    <string name="helper_tasks_all">Alle</string>
+    <string name="helper_tasks_waiting">Venteliste (%1$d)</string>
+    <string name="helper_tasks_expired">Udløbne (%1$d)</string>
+    <string name="helper_tasks_repeating">Gentager sig</string>
+    <string name="helper_tasks_repeating_about">Datoen er næste gang.</string>
+    <string name="helper_tasks_single">Enkelte opgaver</string>
+    <string name="helper_tasks_expired_about">Udløbet de sidste 30 dage</string>
+    <string name="helper_waits">Venter på plads</string>
+    <string name="helper_priority_low">Lav prioritet</string>
+    <string name="helper_filter_clear">Vis alle igen</string>
+    <string name="helper_tasks_none">Der er ingen opgaver at vise lige nu.</string>
+    <string name="helper_tasks_none_waiting">Ingen opgaver venter på plads lige nu.</string>
+    <string name="helper_tasks_none_expired">Ingen opgaver er udløbet de sidste 30 dage.</string>
+
     <!-- What a helper may do (slice 005 AC-8, AC-10): each after "Det må du" -->
     <string name="helper_may_bullet">•</string>
     <string name="helper_may_see_plan">Se planen og brugerens visning</string>

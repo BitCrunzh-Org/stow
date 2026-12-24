@@ -1,15 +1,11 @@
 package app.stow.ui.helper
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,17 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +32,6 @@ import app.stow.client.views.BusyItem
 import app.stow.domain.Now
 import app.stow.ui.next.AnchorIcon
 import app.stow.ui.pictogram.PictogramCatalogue
-import app.stow.ui.pictogram.icon
 import app.stow.ui.pictogram.rememberPictograms
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_busy_titled
@@ -150,7 +138,7 @@ private fun DayPanel(
     }
 }
 
-/** A task of the day; pressing it opens it. The focus comes back here when it is closed (AC-44). */
+/** A task of the day; pressing it opens it. */
 @Composable
 private fun TaskLine(
     row: HelperTaskRow,
@@ -158,24 +146,8 @@ private fun TaskLine(
     isOpen: Boolean,
     onOpen: () -> Unit,
 ) {
-    val focus = remember { FocusRequester() }
-    var hasBeenOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(isOpen) {
-        if (hasBeenOpen && !isOpen) focus.requestFocus()
-        hasBeenOpen = isOpen
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .testTag(HelperTags.task(row.taskId, row.repeatDate))
-            .focusRequester(focus)
-            .clickable(role = Role.Button, onClick = onOpen)
-            .heightIn(min = 48.dp)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Picture(row, catalogue)
+    OpeningRow(HelperTags.task(row.taskId, row.repeatDate), isOpen, onOpen) {
+        TaskPicture(row.pictogram, row.type, catalogue)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(row.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
@@ -194,7 +166,7 @@ private fun TaskLine(
 }
 
 @Composable
-private fun StatusText(status: HelperTaskStatus) {
+internal fun StatusText(status: HelperTaskStatus) {
     val stands = status == HelperTaskStatus.NOT_MARKED
     val colors = MaterialTheme.colorScheme
     Text(
@@ -223,24 +195,6 @@ internal fun QuietText(
 internal fun timeWords(row: HelperTaskRow): String {
     val time = row.time ?: return stringResource(Res.string.task_form_preferred_any)
     return time.format(hourMinute)
-}
-
-/**
- * The task's pictogram, or its type's icon when it has none the set knows. Decorative, as the title is beside it.
- * An empty space while the set loads, so the row does not jump.
- */
-@Composable
-private fun Picture(
-    row: HelperTaskRow,
-    catalogue: PictogramCatalogue?,
-) {
-    val size = Modifier.size(24.dp)
-    val pictogram = row.pictogram?.let { catalogue?.byId(it) }
-    when {
-        pictogram != null -> Image(painterResource(pictogram.drawable), null, size)
-        row.pictogram != null && catalogue == null -> Spacer(size)
-        else -> Icon(painterResource(row.type.icon()), null, size, tint = MaterialTheme.colorScheme.primary)
-    }
 }
 
 @Composable

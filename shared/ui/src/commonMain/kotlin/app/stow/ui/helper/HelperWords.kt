@@ -9,6 +9,7 @@ import app.stow.api.helper.DayLevelDto
 import app.stow.api.helper.HelperDayDto
 import app.stow.client.helper.HelperMove
 import app.stow.client.helper.HelperTaskStatus
+import app.stow.client.views.ExpiredReason
 import app.stow.client.views.MoveReasonKey
 import app.stow.domain.helper.Permission
 import app.stow.ui.resources.Res
@@ -43,9 +44,12 @@ import app.stow.ui.resources.load_over
 import app.stow.ui.resources.moved_from
 import app.stow.ui.resources.task_form_repeat_daily
 import app.stow.ui.resources.task_form_repeat_yearly
+import app.stow.ui.resources.waiting_since
 import app.stow.ui.text.dayMonth
 import app.stow.ui.text.dayName
+import app.stow.ui.text.plainWords
 import app.stow.ui.text.words
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -102,6 +106,19 @@ internal fun movedWords(lastMove: HelperMove?): String {
 internal fun whyWords(move: HelperMove): String {
     val forUnseen = move.why.key == MoveReasonKey.MADE_ROOM_FOR && move.why.madeRoomFor == null
     return if (forUnseen) stringResource(Res.string.helper_move_made_room) else move.why.words()
+}
+
+/** Why the task is on the expired list, in the phone's words. */
+@Composable
+internal fun ExpiredReason.words(): String {
+    val nextDate = (this as? ExpiredReason.NearNextRepeat)?.nextDate?.format(dayMonth).orEmpty()
+    return stringResource(kind.plainWords(), nextDate)
+}
+
+@Composable
+internal fun waitingSinceWords(since: LocalDateTime): String {
+    val day = since.date.format(dayMonth)
+    return stringResource(Res.string.waiting_since, day)
 }
 
 /** How often the task comes; null for one that does not repeat. */

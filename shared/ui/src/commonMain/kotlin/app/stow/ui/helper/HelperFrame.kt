@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +32,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperPlanState
-import app.stow.client.helper.HelperPlanView
+import app.stow.client.helper.HelperTaskFilter
+import app.stow.client.helper.HelperTaskList
+import app.stow.client.helper.HelperTasksView
 import app.stow.domain.Now
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_app_title
@@ -58,16 +61,31 @@ import org.jetbrains.compose.resources.stringResource
 /** Below this width the areas are tabs above the page, else a menu beside it. */
 private val WIDE_FROM = 760.dp
 
-/** The task shown over the page, by what names its occurrence. */
+/** The task shown over the page, by what names its occurrence; without [repeatDate] the task itself. */
 internal data class OpenTask(
     val taskId: String,
-    val repeatDate: LocalDate,
+    val repeatDate: LocalDate?,
 )
+
+/** What the helper has chosen to see in the Tasks area. */
+internal data class TaskChoices(
+    val list: HelperTaskList = HelperTaskList.ALL,
+    val filter: HelperTaskFilter = HelperTaskFilter(),
+)
+
+/** What the helper has chosen in the areas that show the plan; it holds nothing of the plan itself. */
+@Stable
+private class PlanChoices {
+    var day by mutableStateOf<LocalDate?>(null)
+    var tasks by mutableStateOf(TaskChoices())
+    var openTask by mutableStateOf<OpenTask?>(null)
+}
 
 /**
  * The helper view (slice 005 AC-21, AC-22): who is signed in, the six areas and the chosen one, or in its place why
- * there is no plan to show. An opened task lies over it all. Holds only the chosen area, the chosen day and which
- * task is open; everything shown of the plan comes from [state], so it is gone when the plan is (AC-5).
+ * there is no plan to show. An opened task lies over it all. Holds only the chosen area, the chosen day, the
+ * chosen list of tasks with its filter, and which task is open; everything shown of the plan comes from [state], so
+ * it is gone when the plan is (AC-5).
  *
  * [now] is the user's local date and time, and [zone] that of the time older data is from.
  *
@@ -89,15 +107,14 @@ fun HelperFrame(
     connectionArea: @Composable () -> Unit,
 ) {
     var area by remember { mutableStateOf(HelperArea.START) }
-    var chosenDay by remember { mutableStateOf<LocalDate?>(null) }
-    var openTask by remember { mutableStateOf<OpenTask?>(null) }
+    val choices = remember { PlanChoices() }
     val shown = state as? HelperPlanState.Shown
     val details =
-        openTask
+        choices.openTask
             ?.takeIf { invitationPage == null }
-            ?.let { open -> shown?.let { HelperPlanView.details(it.plan, open.taskId, open.repeatDate, now) } }
+            ?.let { open -> shown?.let { HelperTasksView.opened(it.plan, open.taskId, open.repeatDate, now) } }
     // Forgotten when it leaves the plan, so it does not open by itself if it comes back.
-    LaunchedEffect(openTask, details == null) { if (details == null) openTask = null }
+    LaunchedEffect(choices.openTask, details == null) { if (details == null) choices.openTask = null }
 
     BoxWithConstraints(Modifier.fillMaxSize().testTag(HelperTags.PAGE)) {
         val isWide = maxWidth >= WIDE_FROM
@@ -109,24 +126,47 @@ fun HelperFrame(
                 stateWords(state, now, zone)?.let { StateLine(it) }
                 notes()
                 when {
-                    area == HelperArea.CONNECTION -> {
-                        connectionArea()
-                    }
-
-                    shown != null && area == HelperArea.PLAN -> {
-                        PlanPage(shown, now, chosenDay, { chosenDay = it }, openTask) { openTask = it }
-                    }
-
-                    shown != null -> {
-                        ComingPage(area)
-                    }
+                    area == HelperArea.CONNECTION -> connectionArea()
+                    shown != null -> PlanArea(area, shown, now, isWide, choices)
                 }
             }
         }
         if (details != null) {
-            TaskDetails(details, shown?.connection?.nickname.orEmpty(), isWide) { openTask = null }
+            TaskDetails(details, shown?.connection?.nickname.orEmpty(), isWide) { choices.openTask = null }
         }
         overlay?.invoke(isWide)
+    }
+}
+
+/** The chosen [area] of those that show the plan. */
+@Composable
+private fun PlanArea(
+    area: HelperArea,
+    shown: HelperPlanState.Shown,
+    now: Now,
+    isWide: Boolean,
+    choices: PlanChoices,
+) {
+    when (area) {
+        HelperArea.PLAN -> {
+            PlanPage(shown, now, choices.day, { choices.day = it }, choices.openTask) { choices.openTask = it }
+        }
+
+        HelperArea.TASKS -> {
+            TasksPage(
+                plan = shown.plan,
+                now = now,
+                isWide = isWide,
+                choices = choices.tasks,
+                onChoose = { choices.tasks = it },
+                openTask = choices.openTask,
+                onOpenTask = { choices.openTask = it },
+            )
+        }
+
+        else -> {
+            ComingPage(area)
+        }
     }
 }
 

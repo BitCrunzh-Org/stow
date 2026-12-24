@@ -28,7 +28,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.api.ActorDto
 import app.stow.client.helper.HelperMove
-import app.stow.client.helper.HelperTaskDetails
+import app.stow.client.helper.HelperOpenedTask
+import app.stow.client.helper.HelperTaskPlace
 import app.stow.ui.next.AnchorIcon
 import app.stow.ui.next.SCRIM_ALPHA
 import app.stow.ui.resources.Res
@@ -37,6 +38,7 @@ import app.stow.ui.resources.helper_detail_when
 import app.stow.ui.resources.helper_history_by_helper
 import app.stow.ui.resources.helper_history_by_user
 import app.stow.ui.resources.helper_points
+import app.stow.ui.resources.helper_waits
 import app.stow.ui.resources.history_by_planner
 import app.stow.ui.resources.history_empty
 import app.stow.ui.resources.ic_close
@@ -58,12 +60,12 @@ import org.jetbrains.compose.resources.stringResource
 private val SHEET_WIDTH = 560.dp
 
 /**
- * An opened task over the page (slice 005 AC-24), read only: its details and, when the helper may see it, its move
- * history. The close button, Escape and a press on the dimmed page close it.
+ * An opened task over the page (slice 005 AC-24, AC-27), read only: its details and, when the helper may see it, its
+ * move history. The close button, Escape and a press on the dimmed page close it.
  */
 @Composable
 internal fun TaskDetails(
-    details: HelperTaskDetails,
+    details: HelperOpenedTask,
     userNickname: String,
     isWide: Boolean,
     onClose: () -> Unit,
@@ -115,7 +117,7 @@ internal fun OverPage(
 
 @Composable
 private fun TitleRow(
-    details: HelperTaskDetails,
+    details: HelperOpenedTask,
     onClose: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -125,11 +127,11 @@ private fun TitleRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                details.row.title,
+                details.title,
                 Modifier.weight(1f, fill = false).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
             )
-            if (details.row.anchored) AnchorIcon()
+            if (details.task.anchored) AnchorIcon()
         }
         IconButton(onClick = onClose, modifier = Modifier.testTag(HelperTags.DETAILS_CLOSE)) {
             Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.task_sheet_close))
@@ -138,21 +140,56 @@ private fun TitleRow(
 }
 
 @Composable
-private fun Facts(details: HelperTaskDetails) {
-    val row = details.row
-    Column {
-        Text(stringResource(row.status.words()), style = MaterialTheme.typography.bodyLarge)
-        if (row.moved) QuietText(movedWords(row.lastMove))
-    }
-    Fact(Res.string.helper_detail_when, listOf(dateWords(row.date), timeWords(row)).joinToString(", "))
-    Fact(Res.string.task_form_duration, row.durationMinutes.toString())
-    Fact(Res.string.task_form_energy, stringResource(Res.string.helper_points, row.energy))
-    Fact(Res.string.helper_detail_type, stringResource(row.type.plainWords()))
-    Fact(Res.string.task_form_priority, stringResource(row.priority.plainWords()))
-    repeatWords(details.task.repeat)?.let { Fact(Res.string.task_form_repeat, it) }
-    details.task.doneBy?.let { Fact(Res.string.task_form_done_by, dateWords(it)) }
-    row.note?.let { Fact(Res.string.task_form_note, it) }
+private fun Facts(details: HelperOpenedTask) {
+    val task = details.task
+    PlaceWords(details.place)
+    whenWords(details)?.let { Fact(Res.string.helper_detail_when, it) }
+    Fact(Res.string.task_form_duration, details.durationMinutes.toString())
+    Fact(Res.string.task_form_energy, stringResource(Res.string.helper_points, details.energy))
+    Fact(Res.string.helper_detail_type, stringResource(task.type.plainWords()))
+    Fact(Res.string.task_form_priority, stringResource(task.priority.plainWords()))
+    repeatWords(task.repeat)?.let { Fact(Res.string.task_form_repeat, it) }
+    task.doneBy?.let { Fact(Res.string.task_form_done_by, dateWords(it)) }
+    details.note?.let { Fact(Res.string.task_form_note, it) }
 }
+
+/** How it stands with the task; nothing for one without a time in the plan. */
+@Composable
+private fun PlaceWords(place: HelperTaskPlace) {
+    val (words, below) =
+        when (place) {
+            is HelperTaskPlace.InPlan -> {
+                stringResource(place.row.status.words()) to
+                    if (place.row.moved) movedWords(place.row.lastMove) else null
+            }
+
+            is HelperTaskPlace.Waiting -> {
+                stringResource(Res.string.helper_waits) to place.since?.let { waitingSinceWords(it) }
+            }
+
+            is HelperTaskPlace.Expired -> {
+                place.reason.words() to null
+            }
+
+            is HelperTaskPlace.Later -> {
+                return
+            }
+        }
+    Column {
+        Text(words, style = MaterialTheme.typography.bodyLarge)
+        below?.let { QuietText(it) }
+    }
+}
+
+/** The day and time of the task; null when it has none. */
+@Composable
+private fun whenWords(details: HelperOpenedTask): String? =
+    when (val place = details.place) {
+        is HelperTaskPlace.InPlan -> listOf(dateWords(place.row.date), timeWords(place.row)).joinToString(", ")
+        is HelperTaskPlace.Expired -> dateWords(place.date)
+        is HelperTaskPlace.Later -> place.day?.let { dateWords(it) }
+        is HelperTaskPlace.Waiting -> null
+    }
 
 /** One detail, read as one item. */
 @Composable
