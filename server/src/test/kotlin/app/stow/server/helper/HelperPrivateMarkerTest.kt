@@ -31,6 +31,8 @@ import io.kotest.matchers.maps.shouldContainKey
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.request
@@ -220,6 +222,10 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                     listOf(shared, private).forEach { answer ->
                         (answer.bodyAsText() + answer.headers).shouldHoldNone(PRIVATE + PRIVATE_FACTS, "$route")
                     }
+                }
+                withClue("the user's list of what the helper did holds the text and the log below does not") {
+                    val activity = client.get("/api/helpers/activity") { bearerAuth(user.token) }.bodyAsText()
+                    listOf(SHARED, "NickMarker").forEach { activity shouldContain it }
                 }
                 logs.text().shouldHoldNone(listOf(user.token, helper), "the log")
             }
