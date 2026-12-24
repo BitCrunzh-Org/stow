@@ -16,6 +16,7 @@ import app.stow.api.ActionsRequest
 import app.stow.api.ActionsResponse
 import app.stow.api.Routes
 import app.stow.api.StowJson
+import app.stow.api.helper.HelperPushPreview
 import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperApi
 import app.stow.client.helper.HelperArea
@@ -24,6 +25,7 @@ import app.stow.client.helper.HelperInvitation
 import app.stow.client.helper.HelperLink
 import app.stow.client.helper.HelperPlanHolder
 import app.stow.client.helper.HelperSession
+import app.stow.domain.helper.Permission
 import app.stow.ui.OpenedLinks
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_status_not_marked
@@ -319,6 +321,30 @@ class HelperAppTest {
             await(HelperTags.listed(added.task.id))
             assertFalse(isShown(TaskFormTags.SAVE))
             assertEquals(1, batches.size)
+        }
+
+    @Test
+    fun `AC-34 a push is undone by the id it reached the server with`() =
+        runComposeUiTest {
+            answerPlan()
+            val mayPush = HelperScreenFixtures.connection.run { copy(permissions = permissions + Permission.PUSH_DAY) }
+            answers[Routes.HELPER_CONNECTION] = HttpStatusCode.OK to StowJson.encodeToString(mayPush)
+            val preview = HelperPushPreview(emptyList(), privateMoving = 1, staying = emptyList())
+            answers[Routes.HELPER_PUSH_PREVIEW] = HttpStatusCode.OK to StowJson.encodeToString(preview)
+            actionGate.complete(Unit)
+            open()
+            await(HelperTags.USER)
+            choose(HelperTags.area(HelperArea.PLAN))
+
+            choose(HelperTags.PUSH)
+            await(HelperTags.PUSH_CONFIRM)
+            choose(HelperTags.PUSH_CONFIRM)
+            await(HelperTags.PUSH_UNDO)
+            choose(HelperTags.PUSH_UNDO)
+            waitUntil("the undo arrives", TIMEOUT) { batches.size == 2 }
+
+            val push = assertIs<Action.PushRestOfToday>(batches[0].single())
+            assertEquals(push.clientActionId, assertIs<Action.UndoMoves>(batches[1].single()).pushActionId)
         }
 
     @Test

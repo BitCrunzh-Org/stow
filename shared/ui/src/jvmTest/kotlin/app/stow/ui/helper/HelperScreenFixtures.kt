@@ -41,6 +41,7 @@ import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperTaskDto
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperPlanState
+import app.stow.client.helper.HelperPreviewResult
 import app.stow.client.helper.HelperSendResult
 import app.stow.domain.IfNotDone
 import app.stow.domain.Now
@@ -220,9 +221,10 @@ internal class HelperPage(
     var now by mutableStateOf(HelperScreenFixtures.at(hour = 9))
     var signOuts = 0
 
-    /** The actions sent, all with a blank id, and what comes of them. */
+    /** The actions sent, all with a blank id but a push, and what comes of them. */
     val sent = mutableListOf<List<Action>>()
     var answer: suspend (List<Action>) -> HelperSendResult = { HelperSendResult.Done }
+    var preview: suspend () -> HelperPreviewResult = { HelperPreviewResult.NoAnswer }
 
     fun open(area: HelperArea? = null): HelperPage {
         ui.setContent {
@@ -239,6 +241,7 @@ internal class HelperPage(
                             sent += it
                             answer(it)
                         },
+                        loadPushPreview = { preview() },
                         connectionArea = { PageHeading(words(Res.string.helper_area_connection)) },
                     )
                 }

@@ -11,6 +11,7 @@ import app.stow.api.StowJson
 import app.stow.api.helper.AnswerOfferRequest
 import app.stow.api.helper.ConnectionState
 import app.stow.api.helper.EndedConnectionDto
+import app.stow.api.helper.HelperPushPreview
 import app.stow.api.helper.OfferResponse
 import app.stow.api.helper.OpenInvitationRequest
 import app.stow.api.helper.PausedResponse
@@ -60,6 +61,9 @@ class ConnectingServer(
     val appliedActions = mutableListOf<Action>()
     private val actionResults = mutableMapOf<String, ActionResult>()
 
+    /** What a push would do; null when the helper may not push. */
+    var pushPreview: HelperPushPreview? = null
+
     /** The next request is carried out, but its answer never arrives. */
     var loseAnswer = false
 
@@ -101,6 +105,7 @@ class ConnectingServer(
             Routes.HELPER_ANSWER -> connect(body())
             Routes.HELPER_REQUESTS -> ask(body())
             Routes.HELPER_ACTIONS -> act(body())
+            Routes.HELPER_PUSH_PREVIEW -> preview()
             Routes.HELPER_CONNECTION_SEEN -> NO_CONTENT.also { seen(body()) }
             else -> null
         }
@@ -142,6 +147,10 @@ class ConnectingServer(
             }
         return HttpStatusCode.OK to StowJson.encodeToString(ActionsResponse(results))
     }
+
+    private fun preview() =
+        pushPreview?.let { HttpStatusCode.OK to StowJson.encodeToString(it) }
+            ?: (HttpStatusCode.Forbidden to resultBody(ResultResponse.NOT_ALLOWED))
 
     private fun seen(request: PermissionsRequest) {
         if (request.permissions == base.connection.permissions) base.connection = base.connection.copy(changed = null)

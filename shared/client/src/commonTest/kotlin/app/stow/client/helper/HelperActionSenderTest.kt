@@ -5,6 +5,8 @@ import app.stow.api.ActionsRequest
 import app.stow.api.RejectReason
 import app.stow.api.Routes
 import app.stow.api.helper.ConnectionState
+import app.stow.api.helper.HelperPushPreview
+import app.stow.api.helper.HelperPushTaskDto
 import app.stow.client.helper.HelperPlanFixtures.TODAY
 import app.stow.client.helper.HelperPlanFixtures.TOMORROW
 import kotlinx.coroutines.CompletableDeferred
@@ -25,11 +27,16 @@ import kotlin.test.assertTrue
  *   asks again after every answer or missing one.
  * - `sealed interface HelperSendResult`: `Done` (all applied), `Refused(reason: RejectReason)` (the first reason),
  *   `NoAnswer` (nobody knows whether it arrived) and `NoAccess` (paused, not connected or not signed in)
+ * - T-14: `suspend fun pushPreview(): HelperPreviewResult` on the sender: `Routes.HELPER_PUSH_PREVIEW` =
+ *   "/api/helper/push-preview", asked inside `whileSignedInAs`. `sealed interface HelperPreviewResult`:
+ *   `Preview(preview: HelperPushPreview)`, `NoAnswer` and `NoAccess`, after which the plan is asked for again.
  *
  * Readings:
  * - The server keeps a result under its id, refusals too. So only the very same actions sent again after
  *   `NoAnswer` have the same ids; after a change, a refusal or `Done` they get new ones. With an old id the server
  *   would answer for the old content.
+ * - T-14: an action that has a `clientActionId` keeps it, so that a push can be undone by the id it was sent with.
+ *   Its caller gives a new one for each push, and the same again only after `NoAnswer`.
  * - The same actions sent while they are on their way, as by a double tap, are one request with one answer.
  */
 class HelperActionSenderTest {
@@ -124,5 +131,42 @@ class HelperActionSenderTest {
             val before = requests.size
             assertEquals(HelperSendResult.NoAccess, sender.send(listOf(done)))
             assertEquals(before, requests.size)
+        }
+
+    @Test
+    fun `AC-34 a push keeps the id it was given so it can be undone by it`() =
+        page {
+            server.loseAnswer = true
+            val push = Action.PushRestOfToday("push-1", TODAY)
+            assertEquals(HelperSendResult.NoAnswer, sender.send(listOf(push)))
+            sender.send(listOf(done))
+            assertEquals(HelperSendResult.Done, sender.send(listOf(push)))
+
+            sender.send(listOf(Action.UndoMoves("", pushActionId = "push-1")))
+
+            val (pushed, _, undo) = server.appliedActions
+            assertEquals<Action>(push, pushed)
+            assertEquals(3, server.appliedActions.size, "the push was done twice")
+            assertEquals("push-1", assertIs<Action.UndoMoves>(undo).pushActionId)
+            assertTrue(undo.clientActionId.isNotBlank() && undo.clientActionId != "push-1")
+        }
+
+    @Test
+    fun `AC-34 the preview of a push comes from the server and lost rights show at once`() =
+        page {
+            val task = HelperPushTaskDto("a", TODAY, "Title a", null)
+            val preview = HelperPushPreview(listOf(task), privateMoving = 2, staying = emptyList())
+            server.pushPreview = preview
+            assertEquals<HelperPreviewResult>(HelperPreviewResult.Preview(preview), sender.pushPreview())
+
+            base.offline = true
+            assertEquals<HelperPreviewResult>(HelperPreviewResult.NoAnswer, sender.pushPreview())
+            base.offline = false
+
+            server.pushPreview = null
+            base.plan = HelperPlanFixtures.plan().copy(permissions = emptyList())
+            assertEquals<HelperPreviewResult>(HelperPreviewResult.NoAccess, sender.pushPreview())
+            test.runCurrent()
+            assertEquals(base.plan, assertIs<HelperPlanState.Shown>(plan.state.value).plan)
         }
 }
