@@ -47,6 +47,7 @@ object HelperTasksView {
                 plan.expired
                     .mapNotNull { expired -> tasksById[expired.taskId]?.let { expiredTask(it, expired) } }
                     .sortedWith(compareByDescending<HelperExpiredTask> { it.date }.thenBy { it.task.id }),
+            proposals = plan.proposals.filter { filter.matches(it.task) },
         )
     }
 

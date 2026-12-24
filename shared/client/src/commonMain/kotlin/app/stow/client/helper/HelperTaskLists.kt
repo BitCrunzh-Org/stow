@@ -3,6 +3,7 @@
 
 package app.stow.client.helper
 
+import app.stow.api.helper.HelperProposalDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.client.views.ExpiredReason
 import app.stow.domain.Priority
@@ -26,13 +27,15 @@ data class HelperTaskFilter(
 
 /**
  * All shared tasks in the order of their next day, those that repeat apart from the [single] ones; the [waiting]
- * ones, longest first, null when the helper may not see them (AC-20); and the [expired] ones, newest first.
+ * ones, longest first, null when the helper may not see them (AC-20); and the [expired] ones, newest first. The
+ * [proposals] wait for the user to approve them (AC-13), oldest first, and are in no other list.
  */
 data class HelperTaskLists(
     val repeating: List<HelperListedTask>,
     val single: List<HelperListedTask>,
     val waiting: List<HelperWaitingTask>?,
     val expired: List<HelperExpiredTask>,
+    val proposals: List<HelperProposalDto>,
 )
 
 /**

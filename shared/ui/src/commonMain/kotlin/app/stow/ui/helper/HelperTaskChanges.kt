@@ -8,6 +8,7 @@ import app.stow.api.Action
 import app.stow.api.RepeatRuleDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.client.helper.HelperActions
+import app.stow.client.helper.HelperSendResult
 import app.stow.client.helper.forTaskForm
 import app.stow.client.helper.formOccurrenceId
 import app.stow.client.sync.ShownPlan
@@ -71,6 +72,9 @@ internal class HelperTaskChanges private constructor(
 
     /** The button that opened what was closed without being done, until the focus is back on it (AC-44). */
     var returnsTo: TaskButton? = null
+
+    /** What was added last waits for the user to approve it (AC-13), until that has been said. */
+    var isProposed by mutableStateOf(false)
 
     /** The task being edited, and the time of it that "only this time" means, if any. */
     private var asked: Pair<String, LocalDate?>? = null
@@ -169,6 +173,7 @@ internal class HelperTaskChanges private constructor(
         asked = null
         opened = null
         deletion = null
+        isProposed = false
         core.close()
     }
 
@@ -180,7 +185,10 @@ internal class HelperTaskChanges private constructor(
 
     /** Sends [actions] for what is open, unless some are on their way, and closes it when they are done. */
     fun send(actions: List<Action>) {
-        sender.send(actions) { closeAsDone() }
+        sender.send(actions) { result ->
+            closeAsDone()
+            isProposed = result == HelperSendResult.Proposed
+        }
     }
 
     private companion object {

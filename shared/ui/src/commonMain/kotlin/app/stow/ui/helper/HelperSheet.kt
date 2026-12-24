@@ -62,7 +62,7 @@ internal fun OpenSheet(
 ) {
     when (sheet) {
         null -> Unit
-        is HelperSheet.Changes -> TaskChangesView(doing.changes, sheet.form, isWide)
+        is HelperSheet.Changes -> TaskChangesView(doing.changes, sheet.form, shown, isWide)
         is HelperSheet.Move -> MoveSheet(sheet.choice, doing.moving, shown.plan, now, isWide)
         HelperSheet.Push -> PushSheet(doing.pushing, isWide)
         is HelperSheet.Details -> DetailsOf(sheet.task, shown, isWide, doing, onCloseTask)

@@ -59,12 +59,22 @@ internal fun OpeningRow(
         if (hasBeenOpen && !isOpen) focus.requestFocus()
         hasBeenOpen = isOpen
     }
+    TaskRow(
+        Modifier.testTag(tag).focusRequester(focus).clickable(role = Role.Button, onClick = onOpen),
+        content,
+    )
+}
+
+/** How every row with a task is laid out. */
+@Composable
+internal fun TaskRow(
+    modifier: Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
-            .testTag(tag)
-            .focusRequester(focus)
-            .clickable(role = Role.Button, onClick = onOpen)
+            .then(modifier)
             .heightIn(min = 48.dp)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

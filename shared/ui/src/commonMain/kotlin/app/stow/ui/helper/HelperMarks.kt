@@ -13,6 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,9 +29,11 @@ import app.stow.client.helper.HelperSendResult
 import app.stow.ui.next.UNDO_HOLD
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_note_ok
+import app.stow.ui.resources.helper_proposed
 import app.stow.ui.resources.helper_will_be_done
 import app.stow.ui.resources.helper_will_be_skipped
 import app.stow.ui.resources.undo
+import app.stow.ui.today.MESSAGE_TIME
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -111,12 +114,40 @@ internal class HelperMarks(
     }
 }
 
-/** Below the page and what lies over it, so that it hides nothing: the mark that is held, and what was not done. */
+/**
+ * Below the page and what lies over it, so that it hides nothing: the mark that is held, what was not done, and
+ * that a task was sent for the user, [nickname], to approve.
+ */
 @Composable
-internal fun PageNotes(doing: HelperDoing) {
+internal fun PageNotes(
+    doing: HelperDoing,
+    nickname: String,
+) {
     val problems = doing.problems.all
     if (problems.isNotEmpty()) ProblemsNote(problems, doing.problems::clear)
     doing.marks.held?.let { MarkNote(it, doing.marks::undo) }
+    if (doing.changes.isProposed) ProposedNote(nickname) { doing.changes.isProposed = false }
+}
+
+/** The added task waits for approval (AC-13). It goes by itself, as the task's row says the same. */
+@Composable
+private fun ProposedNote(
+    nickname: String,
+    onSaid: () -> Unit,
+) {
+    LaunchedEffect(Unit) {
+        delay(MESSAGE_TIME)
+        onSaid()
+    }
+    val colors = MaterialTheme.colorScheme
+    NoteBar(colors.inverseSurface, Modifier.testTag(HelperTags.PROPOSED).isReadOut()) {
+        Text(
+            stringResource(Res.string.helper_proposed, nickname),
+            Modifier.weight(1f).padding(top = 12.dp, end = 12.dp, bottom = 12.dp),
+            color = colors.inverseOnSurface,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
 }
 
 @Composable

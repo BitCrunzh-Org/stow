@@ -23,6 +23,9 @@ sealed interface HelperSendResult {
     /** The server has done all of it. */
     data object Done : HelperSendResult
 
+    /** The server has taken all of it, and a task that was added waits for the user to approve it (AC-13). */
+    data object Proposed : HelperSendResult
+
     /** The server refused an action; [reason] is that of the first one. Others sent with it may be done. */
     data class Refused(
         val reason: RejectReason,
@@ -201,7 +204,11 @@ class HelperActionSender(
         val result =
             resultOf(api.act(withIds)) { answer ->
                 val refused = answer.results.firstNotNullOfOrNull { it as? ActionResult.Rejected }
-                refused?.let { HelperSendResult.Refused(it.reason) } ?: HelperSendResult.Done
+                when {
+                    refused != null -> HelperSendResult.Refused(refused.reason)
+                    answer.results.any { it is ActionResult.Proposed } -> HelperSendResult.Proposed
+                    else -> HelperSendResult.Done
+                }
             }
         if (result != HelperSendResult.NoAnswer) unanswered = null
         return result
