@@ -279,6 +279,22 @@ class HelperPrivateMarkerTest : HelperServerTest() {
             }
         }
 
+    /** What [user] is shown about their helper (AC-12, AC-40). */
+    private suspend fun ApplicationTestBuilder.shownTo(
+        user: User,
+        what: String,
+    ): String = client.get("/api/helpers/$what") { bearerAuth(user.token) }.bodyAsText()
+
+    /** The plan [helper] gets has something of everything, and the preview of [user] is the same (AC-12). */
+    private suspend fun ApplicationTestBuilder.shouldHoldAllTold(
+        user: User,
+        helper: String,
+    ) {
+        val seen = getPlan(helper).bodyAsText()
+        TOLD.forEach { seen shouldContain it }
+        shownTo(user, "preview") shouldBe seen
+    }
+
     /** An answer without the number of the call in the action ids it gives back. */
     private fun String.withoutCall() = replace(Regex("call-\\d+"), "call")
 
@@ -305,7 +321,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 callable shouldContain ServedRoute("GET", PLAN)
                 callable shouldContain ServedRoute("POST", HELPER_ACTIONS)
                 callable shouldContain ServedRoute("GET", HELPER_PUSH_PREVIEW)
-                TOLD.forEach { getPlan(helper).bodyAsText() shouldContain it }
+                shouldHoldAllTold(user, helper)
                 callable.sortedBy { it.toString() == LEAVE }.forEach { route ->
                     val shared = call(route, helper, "shared-id")
                     val private = call(route, helper, PRIVATE_ID)
@@ -333,9 +349,9 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                         ?.distinct() shouldBe listOf(30)
                     now?.busy?.map { it.title } shouldBe listOf("BusyMarker terapi")
                 }
-                withClue("the user's list of what the helper did holds the text and the log below does not") {
-                    val activity = client.get("/api/helpers/activity") { bearerAuth(user.token) }.bodyAsText()
-                    listOf(SHARED, "NickMarker").forEach { activity shouldContain it }
+                withClue("the user's lists hold the text, also of a task that is private now, and the log does not") {
+                    listOf(SHARED, "NickMarker").forEach { shownTo(user, "activity") shouldContain it }
+                    listOf(SHARED, "AlertMarker").forEach { shownTo(user, "alerts") shouldContain it }
                 }
                 logs.text().shouldHoldNone(listOf(user.token, helper), "the log")
             }

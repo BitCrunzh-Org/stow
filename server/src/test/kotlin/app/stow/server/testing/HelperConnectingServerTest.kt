@@ -16,6 +16,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -151,7 +152,13 @@ abstract class HelperConnectingServerTest : HelperServerTest() {
         status: HttpStatusCode = HttpStatusCode.OK,
     ) = withClue("${call.request.method.value} ${call.request.url.encodedPath}: ${bodyAsText()}") {
         this.status shouldBe status
-        Json.parseToJsonElement(bodyAsText()) shouldBe Json.parseToJsonElement(json)
+        withoutLastActive(Json.parseToJsonElement(bodyAsText())) shouldBe Json.parseToJsonElement(json)
+    }
+
+    /** The day the helper was last active depends on what they did before; `HelperLastActiveRouteTest` is about it. */
+    private fun withoutLastActive(answer: JsonElement): JsonElement {
+        val helper = (answer as? JsonObject)?.get("helper") as? JsonObject ?: return answer
+        return JsonObject(answer + ("helper" to JsonObject(helper - "lastActive")))
     }
 
     protected suspend fun HttpResponse.shouldRefuse(
