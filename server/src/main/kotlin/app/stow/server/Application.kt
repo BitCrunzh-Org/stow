@@ -16,6 +16,7 @@ import app.stow.server.db.Migrations
 import app.stow.server.helper.ConnectionSide
 import app.stow.server.helper.HelperAccessTimes
 import app.stow.server.helper.HelperActions
+import app.stow.server.helper.HelperActivity
 import app.stow.server.helper.HelperConnections
 import app.stow.server.helper.HelperEndNotes
 import app.stow.server.helper.HelperInvitations
@@ -37,6 +38,7 @@ import app.stow.server.routes.changesRoute
 import app.stow.server.routes.endConnectionRoute
 import app.stow.server.routes.healthRoute
 import app.stow.server.routes.helperActionsRoute
+import app.stow.server.routes.helperActivityRoute
 import app.stow.server.routes.helperConnectingRoutes
 import app.stow.server.routes.helperPermissionRoutes
 import app.stow.server.routes.helperPlanRoute
@@ -167,6 +169,7 @@ private fun Route.helperRoutes(
         userConnectionRoutes(permissions, overview)
         userAccessTimeRoutes(HelperAccessTimes(db.database, clock), overview)
         endConnectionRoute(ConnectionSide.USER, connections, notes)
+        helperActivityRoute(HelperActivity(db.database))
     }
     route("/helper") {
         // Outside both gates: a helper can leave at any time, also during a pause (AC-16).

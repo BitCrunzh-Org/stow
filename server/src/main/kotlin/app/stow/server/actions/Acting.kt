@@ -1,6 +1,7 @@
 package app.stow.server.actions
 
 import app.stow.api.Action
+import app.stow.api.ActionResult
 import app.stow.api.ActorDto
 import app.stow.api.RejectReason
 import app.stow.server.store.AccountStore
@@ -36,6 +37,16 @@ internal interface Acting {
         action: Action,
         at: Instant,
     ): Checked
+
+    /**
+     * Applies the allowed [action] at [at] with [apply], in the same
+     * transaction, and stores what else is to be known about it.
+     */
+    fun applyInTransaction(
+        action: Action,
+        at: Instant,
+        apply: () -> ActionResult,
+    ): ActionResult
 }
 
 /** The answer of [Acting.checkInTransaction]. */
@@ -70,4 +81,10 @@ internal class ActingUser(
         action: Action,
         at: Instant,
     ): Checked = Checked.Allowed(action)
+
+    override fun applyInTransaction(
+        action: Action,
+        at: Instant,
+        apply: () -> ActionResult,
+    ): ActionResult = apply()
 }

@@ -37,6 +37,9 @@ object Routes {
     const val HELPERS_SETUP = "/api/helpers/setup"
     const val HELPERS_PAUSE = "/api/helpers/pause"
 
+    /** What the helper changed, newest first; with `?before=<id>` the entries older than that one. */
+    const val HELPERS_ACTIVITY = "/api/helpers/activity"
+
     /** The user's answer to a request for permissions; `{id}` is the request id. */
     const val HELPERS_REQUEST = "/api/helpers/requests/{id}"
 

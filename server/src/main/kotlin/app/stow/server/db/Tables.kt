@@ -40,6 +40,7 @@ object Tables {
             HelperConnectionsTable,
             HelperRequestsTable,
             HelperEndNotesTable,
+            HelperActivityTable,
         )
 }
 
@@ -354,5 +355,20 @@ object HelperEndNotesTable : Table("helper_end_notes") {
 
     /** The other side's nickname when it ended. */
     val nickname = varchar("nickname", NICKNAME_LENGTH)
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** One change a helper made, with the texts and names of then (V16, spec 005 AC-40). Task content, never logged. */
+object HelperActivityTable : Table("helper_activity") {
+    val id = long("id").autoIncrement()
+
+    /** The user whose plan it was. */
+    val accountId = long("account_id")
+    val kind = code("kind", LENGTH_32)
+    val title = text("title").nullable()
+    val subtask = varchar("subtask", SUBTASK_TITLE_LENGTH).nullable()
+    val day = date("day").nullable()
+    val nickname = varchar("nickname", NICKNAME_LENGTH)
+    val madeAt = utcInstant("made_at")
     override val primaryKey = PrimaryKey(id)
 }
