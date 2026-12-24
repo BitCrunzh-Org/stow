@@ -293,7 +293,7 @@ internal fun Duration.toMinutes(): Int = inWholeMinutes.toInt()
 
 // Moves, signals and the account
 
-/** One move the planner or the user made, with its [reason] (design §5). */
+/** One move the planner, the user or their helper made, with its [reason] (design §5). */
 @Serializable
 data class MoveDto(
     val id: Long,
@@ -374,7 +374,8 @@ sealed class MoveReasonDto {
     ) : MoveReasonDto()
 }
 
-enum class ActorDto { PLANNER, USER }
+/** Who made a change; HELPER is any helper the user has or had (spec 005 AC-29). */
+enum class ActorDto { PLANNER, USER, HELPER }
 
 /** Something the app shows the user about a task on [date]. */
 @Serializable

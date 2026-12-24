@@ -15,6 +15,7 @@ import app.stow.server.db.Db
 import app.stow.server.db.Migrations
 import app.stow.server.helper.ConnectionSide
 import app.stow.server.helper.HelperAccessTimes
+import app.stow.server.helper.HelperActions
 import app.stow.server.helper.HelperConnections
 import app.stow.server.helper.HelperEndNotes
 import app.stow.server.helper.HelperInvitations
@@ -35,6 +36,7 @@ import app.stow.server.routes.authSessionRoutes
 import app.stow.server.routes.changesRoute
 import app.stow.server.routes.endConnectionRoute
 import app.stow.server.routes.healthRoute
+import app.stow.server.routes.helperActionsRoute
 import app.stow.server.routes.helperConnectingRoutes
 import app.stow.server.routes.helperPermissionRoutes
 import app.stow.server.routes.helperPlanRoute
@@ -140,7 +142,8 @@ fun Application.module(
                 actionsRoute(actions)
                 changesRoute(feed)
                 planReadRoutes(reads)
-                helperRoutes(config.publicBaseUrl, db, accounts, HelperPlans(db.database, tasks, clock), clock)
+                val plans = HelperPlans(db.database, tasks, clock)
+                helperRoutes(config.publicBaseUrl, db, plans, HelperActions(actions, tasks), clock)
             }
         }
     }
@@ -150,15 +153,15 @@ fun Application.module(
 private fun Route.helperRoutes(
     publicBaseUrl: String,
     db: Db,
-    accounts: AccountStore,
     plans: HelperPlans,
+    actions: HelperActions,
     clock: Clock,
 ) {
     val invitations = HelperInvitations(db.database, clock)
     val connections = HelperConnections(db.database, clock)
     val permissions = HelperPermissions(db.database, clock)
     val notes = HelperEndNotes(db.database)
-    val overview = HelperOverview(accounts, invitations, connections, notes, clock)
+    val overview = HelperOverview(AccountStore(db.database), invitations, connections, notes, clock)
     route("/helpers") {
         userInvitationRoutes(publicBaseUrl, invitations, overview)
         userConnectionRoutes(permissions, overview)
@@ -175,6 +178,7 @@ private fun Route.helperRoutes(
         // Every route to a user's plan for their helper goes behind this gate (spec 005 AC-10).
         helperGate(connections::ofHelper, plans::timeZoneOf, clock) {
             helperPlanRoute(plans)
+            helperActionsRoute(actions)
             helperPermissionRoutes(permissions, overview)
         }
     }

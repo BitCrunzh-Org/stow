@@ -1,5 +1,6 @@
 package app.stow.server.testing
 
+import app.stow.api.Action
 import app.stow.api.StowJson
 import app.stow.api.helper.HelperPlan
 import app.stow.domain.helper.Permission
@@ -11,6 +12,8 @@ import app.stow.server.helper.HelperConnections
 import app.stow.server.helper.HelperInvitations
 import app.stow.server.helper.RedeemInvitationResult
 import app.stow.server.testing.ActionTestSupport.accountIdOf
+import app.stow.server.testing.ActionTestSupport.batchOf
+import app.stow.server.testing.HelperWebTestSupport.send
 import app.stow.server.testing.SessionTestSupport.signIn
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -20,6 +23,7 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.HttpMethodRouteSelector
 import io.ktor.server.routing.PathSegmentConstantRouteSelector
@@ -84,6 +88,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
 abstract class HelperServerTest : PlanServerTest() {
     companion object {
         const val PLAN = "/api/helper/plan"
+        const val HELPER_ACTIONS = "/api/helper/actions"
         const val HELPER_EMAIL = "helper@example.test"
         val SEE_ONLY = PermissionPreset.SEE_ONLY.permissions
         val WITHOUT_HISTORY = setOf(Permission.SEE_PLAN)
@@ -98,9 +103,10 @@ abstract class HelperServerTest : PlanServerTest() {
         user: User,
         permissions: Set<Permission> = SEE_ONLY,
         asked: Set<Permission>? = null,
+        email: String = HELPER_EMAIL,
     ): String {
-        val token = signIn(HELPER_EMAIL, clock)
-        connect(user, permissions, asked)
+        val token = signIn(email, clock)
+        connect(user, permissions, asked, email)
         return token
     }
 
@@ -109,8 +115,9 @@ abstract class HelperServerTest : PlanServerTest() {
         user: User,
         permissions: Set<Permission> = SEE_ONLY,
         asked: Set<Permission>? = null,
+        email: String = HELPER_EMAIL,
     ): HelperConnection {
-        val helperId = accountIdOf(HELPER_EMAIL)
+        val helperId = accountIdOf(email)
         val invitation =
             invitations.create(user.id, permissions).shouldBeInstanceOf<CreateInvitationResult.Created>()
         val offer =
@@ -145,6 +152,12 @@ abstract class HelperServerTest : PlanServerTest() {
             "(${user.id}, '$taskId', '2026-12-15', 'SLOT', '2026-12-16', 'MADE_ROOM_FOR', '$madeRoomFor', " +
             "'PLANNER', '2026-12-15 07:00:00')",
     )
+
+    /** `POST /api/helper/actions` with [actions], in the body the phone sends to `/api/actions`. */
+    protected suspend fun ApplicationTestBuilder.postAsHelper(
+        bearer: String,
+        vararg actions: Action,
+    ): HttpResponse = send(HttpMethod.Post, HELPER_ACTIONS, batchOf(actions.toList()), bearer = bearer)
 
     protected suspend fun ApplicationTestBuilder.getPlan(
         bearer: String?,

@@ -51,7 +51,7 @@ data class HelperPlan(
     val viewSettings: ViewSettingsDto,
 )
 
-/** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks. */
+/** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */
 @Serializable
 data class HelperTaskDto(
     val id: String,
@@ -76,6 +76,8 @@ data class HelperTaskDto(
     val remindBefore: RemindBefore,
     val ownReminder: LocalTime?,
     val pictogram: String?,
+    /** The helper who gets the plan added this task (AC-30); false for one an earlier helper added. */
+    val addedByHelper: Boolean = false,
 )
 
 /** One occurrence of a shared task, named by its task and [repeatDate]. */

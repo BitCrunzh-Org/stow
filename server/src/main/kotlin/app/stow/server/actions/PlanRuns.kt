@@ -251,12 +251,13 @@ internal class PlanRuns(
 
     /**
      * Undoes the moves with [moveIds] (AC-15) as `Planner.undoMoves` does, last
-     * first, and stores one move per undone move with reason Undo by the user.
+     * first, and stores one move per undone move with reason Undo by [actor].
      * Rejected if a move is not the account's, if its task is Anchored now
      * (AC-18), or if none of them can be undone any more.
      */
     fun undo(
         accountId: Long,
+        actor: ActorDto,
         moveIds: List<Long>,
         at: Instant,
     ): RejectReason? {
@@ -269,7 +270,8 @@ internal class PlanRuns(
                 .map { it.id }
                 .toSet()
         val plan = load(accountId, at)
-        val (occurrences, undone) = plan?.let { undoEach(it, moves, at) } ?: (emptyList<Occurrence>() to emptyList())
+        val (occurrences, undone) =
+            plan?.let { undoEach(it, moves, actor, at) } ?: (emptyList<Occurrence>() to emptyList())
         return when {
             moves.size != ids.size || plan == null -> {
                 RejectReason.TASK_NOT_FOUND
@@ -295,6 +297,7 @@ internal class PlanRuns(
     private fun undoEach(
         plan: LoadedPlan,
         moves: List<MoveDto>,
+        actor: ActorDto,
         at: Instant,
     ): Pair<List<Occurrence>, List<MoveDto>> {
         var current = plan.input.occurrences
@@ -303,7 +306,7 @@ internal class PlanRuns(
             val input = plan.input.copy(occurrences = current)
             val after = Planner.undoMoves(input, listOf(move.toPlannerMove())).occurrences
             val index = after.indices.firstOrNull { after[it] != current[it] } ?: return@forEach
-            undone += userMove(current[index], after[index], MoveReasonDto.Undo, at)
+            undone += moveBy(actor, current[index], after[index], MoveReasonDto.Undo, at)
             current = after
         }
         return current to undone
@@ -311,32 +314,34 @@ internal class PlanRuns(
 
     /**
      * Stores the planner's [result] for [plan]: changed occurrences, its moves
-     * (actor PLANNER, or USER for a postpone to another day) and signals.
+     * (actor PLANNER, or [askedBy] for a postpone to another day) and signals.
      */
     fun store(
         accountId: Long,
         plan: LoadedPlan,
         result: PlanResult,
         at: Instant,
+        askedBy: ActorDto = ActorDto.USER,
     ) {
         plan.changes(result.occurrences).forEach { OccurrenceRows.update(accountId, it, at) }
-        MoveRows.insert(accountId, plannerMoves(plan, result, at))
+        MoveRows.insert(accountId, plannerMoves(plan, result, at, askedBy))
         SignalRows.insert(accountId, result.signals.map { SignalDto(it.kind.toDto(), it.taskId.value, it.date) }, at)
     }
 }
 
-/** The planner's moves in [result] as stored, actor PLANNER; none of an Anchored task (AC-18). */
+/** The planner's moves in [result] as stored (see [actorDto]); none of an Anchored task (AC-18). */
 private fun plannerMoves(
     plan: LoadedPlan,
     result: PlanResult,
     at: Instant,
-): List<MoveDto> = result.moves.filter { it.taskId !in plan.anchored }.map { it.toDto(at) }
+    askedBy: ActorDto = ActorDto.USER,
+): List<MoveDto> = result.moves.filter { it.taskId !in plan.anchored }.map { it.toDto(at, askedBy) }
 
-/** Who a stored move is by: a postpone to another day is the user's own move (spec 003 AC-47). */
-private fun Move.actorDto(): ActorDto =
+/** Who a stored move is by: a postpone to another day is by [askedBy], who asked for it (spec 003 AC-47). */
+private fun Move.actorDto(askedBy: ActorDto): ActorDto =
     when {
         reason == MoveReason.Postponed -> {
-            ActorDto.USER
+            askedBy
         }
 
         else -> {
@@ -354,8 +359,9 @@ private fun fresh(
     time: kotlinx.datetime.LocalTime?,
 ): OccurrenceDto = Occurrence(TaskId(taskId), repeatDate, time).toDto(id, repeatDate)
 
-/** A move the user made of [before] to the slot of [after]. */
-internal fun userMove(
+/** A move [actor] made of [before] to the slot of [after]. */
+internal fun moveBy(
+    actor: ActorDto,
     before: Occurrence,
     after: Occurrence,
     reason: MoveReasonDto,
@@ -368,7 +374,7 @@ internal fun userMove(
         fromTime = before.time,
         to = MoveTargetDto.Slot(after.date, after.time),
         reason = reason,
-        actor = ActorDto.USER,
+        actor = actor,
         madeAt = at,
     )
 
@@ -387,7 +393,10 @@ private fun MoveDto.toPlannerMove(): Move {
     return Move(TaskId(taskId), Slot(fromDate, fromTime), target, MoveReason.Automatic, Actor.PLANNER)
 }
 
-private fun Move.toDto(at: Instant): MoveDto =
+private fun Move.toDto(
+    at: Instant,
+    askedBy: ActorDto,
+): MoveDto =
     MoveDto(
         id = 0,
         taskId = taskId.value,
@@ -410,7 +419,7 @@ private fun Move.toDto(at: Instant): MoveDto =
                 is MoveReason.MadeRoomFor -> MoveReasonDto.MadeRoomFor(reason.taskId.value)
                 MoveReason.Postponed -> MoveReasonDto.Postponed
             },
-        actor = actorDto(),
+        actor = actorDto(askedBy),
         madeAt = at,
     )
 

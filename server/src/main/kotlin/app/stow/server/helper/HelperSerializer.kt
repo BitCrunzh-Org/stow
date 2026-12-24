@@ -36,6 +36,8 @@ internal class StoredForHelper(
     val plan: LoadedPlan?,
     val moves: List<MoveDto>,
     val viewSettings: ViewSettingsDto,
+    /** The ids of the tasks added by the helper who gets the plan. */
+    val addedByHelper: Set<String>,
 )
 
 /**
@@ -64,7 +66,7 @@ internal object HelperSerializer {
         return HelperPlan(
             today = stored.today,
             permissions = permissions.sorted(),
-            tasks = shared.map { it.toHelper() },
+            tasks = shared.map { it.toHelper(addedByHelper = it.id in stored.addedByHelper) },
             occurrences = others.filter { it.date in dates }.map { it.toHelper() },
             days = days,
             busy =
@@ -108,7 +110,7 @@ internal object HelperSerializer {
         }
 }
 
-private fun TaskDto.toHelper(): HelperTaskDto =
+private fun TaskDto.toHelper(addedByHelper: Boolean): HelperTaskDto =
     HelperTaskDto(
         id = id,
         title = title,
@@ -132,6 +134,7 @@ private fun TaskDto.toHelper(): HelperTaskDto =
         remindBefore = remindBefore,
         ownReminder = ownReminder,
         pictogram = pictogram,
+        addedByHelper = addedByHelper,
     )
 
 private fun OccurrenceDto.toHelper(): HelperOccurrenceDto =

@@ -251,4 +251,7 @@ enum class RejectReason {
 
     /** The action does not apply to the task in its current state. */
     NOT_APPLICABLE,
+
+    /** The user has not let their helper do this (spec 005 AC-29); only a helper gets it. */
+    NOT_ALLOWED,
 }
