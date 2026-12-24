@@ -79,6 +79,11 @@ data class HelperPlan(
     val sliding: List<HelperSlidingDto>? = null,
     /** The helper's own alert settings (AC-37); null without [Permission.GET_ALERTS] now. */
     val alertSettings: AlertSettingsDto? = null,
+    /**
+     * The ids of those of [alerts] that a browser notification may tell of now (AC-37), in the same order: the open
+     * ones, by [alertSettings]. It does not say whether one has been told already.
+     */
+    val toTell: List<Long> = emptyList(),
 )
 
 /** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */

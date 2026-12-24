@@ -30,6 +30,7 @@ import app.stow.domain.BusyBlock
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.forHelper
 import app.stow.domain.helper.AlertSettings
+import app.stow.domain.helper.BrowserAlertTimes
 import app.stow.domain.helper.Permission
 import app.stow.planner.CompletionStats
 import app.stow.planner.LoadLevel
@@ -39,22 +40,35 @@ import app.stow.server.actions.LoadedPlan
 import app.stow.server.actions.PushPreview
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /** How far back the expired list reaches, as on the phone (Tasks "Expired tasks"). */
 private const val EXPIRED_WINDOW_DAYS = 30
 
 /** A user's whole plan as stored, private tasks included. Only for [HelperSerializer]. */
 internal class StoredForHelper(
-    val today: LocalDate,
+    val time: TimeOfAnswer,
     val tasks: List<TaskDto>,
     /** Null before the user has plan settings. */
     val plan: LoadedPlan?,
     val moves: List<MoveDto>,
     val settings: StoredSettings,
     val ofHelper: StoredOfHelper,
-)
+) {
+    val today: LocalDate get() = time.today
+}
+
+/** The moment of the answer, and the user's time [zone]. */
+internal class TimeOfAnswer(
+    val now: Instant,
+    val zone: TimeZone,
+) {
+    val today: LocalDate = now.toLocalDateTime(zone).date
+}
 
 /** What there is of the helper who gets the plan. */
 internal class StoredOfHelper(
@@ -99,6 +113,10 @@ internal object HelperSerializer {
         val seesHistory = Permission.SEE_HISTORY in permissions
         val changesBusy = Permission.CHANGE_CAPACITY in permissions
         val changesOthers = Permission.CHANGE_SETTINGS in permissions
+        val alerts =
+            stored.ofHelper.alerts
+                .filter { it.taskId in sharedIds }
+                .takeIf { Permission.GET_ALERTS in permissions }
         return HelperPlan(
             today = stored.today,
             permissions = permissions.sorted(),
@@ -126,16 +144,26 @@ internal object HelperSerializer {
                     ?.toldToHelper(mayChangeBusy = changesBusy),
             reminderSettings = stored.settings.reminders.takeIf { changesOthers },
             statistics = if (seesHistory) endedOf(others) else null,
-            alerts =
-                stored.ofHelper.alerts
-                    .filter { it.taskId in sharedIds }
-                    .takeIf { Permission.GET_ALERTS in permissions },
+            alerts = alerts,
             sliding = if (seesHistory) slidingOf(others, stored) else null,
             alertSettings =
                 stored.ofHelper.alertSettings
                     ?.toDto()
                     .takeIf { Permission.GET_ALERTS in permissions },
+            toTell = toTell(alerts.orEmpty(), stored),
         )
+    }
+
+    /** The ids of those of [alerts], which the helper gets, that the browser may tell of now (AC-37). */
+    private fun toTell(
+        alerts: List<HelperAlertDto>,
+        stored: StoredForHelper,
+    ): List<Long> {
+        val settings = stored.ofHelper.alertSettings ?: return emptyList()
+        return alerts
+            .filter { it.closedAt == null }
+            .filter { BrowserAlertTimes.mayTell(settings, stored.time.zone, it.madeAt, stored.time.now) }
+            .map { it.id }
     }
 
     /** Those of the [shared] occurrences that keep sliding and are not Handled, in their order. */
