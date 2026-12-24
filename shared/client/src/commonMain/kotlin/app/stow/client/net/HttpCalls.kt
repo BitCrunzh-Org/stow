@@ -9,6 +9,7 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.request
 import io.ktor.client.request.url
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpMethod
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
@@ -35,11 +36,16 @@ internal fun stowHttpClient(
         }
     }
 
-/** Sends one request and reads its answer; a missing answer is a [ApiResult.NetworkError], never an exception. */
+/**
+ * Sends one request and reads its answer; a missing answer is a [ApiResult.NetworkError], never an exception.
+ * [readFirst] may take an answer of any status that means something of its own on this route; null leaves it to
+ * the usual reading.
+ */
 internal suspend fun <T> HttpClient.send(
     method: HttpMethod,
     address: String,
     read: BodyReader<T>,
+    readFirst: suspend (HttpResponse) -> ApiResult<T>? = { null },
     configure: HttpRequestBuilder.() -> Unit,
 ): ApiResult<T> =
     try {
@@ -49,7 +55,7 @@ internal suspend fun <T> HttpClient.send(
                 url(address)
                 configure()
             }
-        answer(response, read)
+        readFirst(response) ?: answer(response, read)
     } catch (e: CancellationException) {
         throw e
     } catch (_: HttpRequestTimeoutException) {

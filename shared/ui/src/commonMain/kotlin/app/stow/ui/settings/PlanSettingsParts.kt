@@ -4,10 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,11 +36,18 @@ import org.jetbrains.compose.resources.stringResource
 /** Time buttons move a time by half an hour, kept within the day. */
 private const val TIME_STEP_MINUTES = 30
 private const val MINUTES_PER_HOUR = 60
+private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
 private const val LAST_MINUTE_OF_DAY = 23 * MINUTES_PER_HOUR + TIME_STEP_MINUTES
 
 /** This time moved by [steps] half hours, kept within the day. */
 internal fun LocalTime.shifted(steps: Int): LocalTime {
     val minutes = (hour * MINUTES_PER_HOUR + minute + steps * TIME_STEP_MINUTES).coerceIn(0, LAST_MINUTE_OF_DAY)
+    return LocalTime(minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR)
+}
+
+/** This time moved by [steps] half hours, on over midnight. */
+internal fun LocalTime.shiftedOverMidnight(steps: Int): LocalTime {
+    val minutes = (hour * MINUTES_PER_HOUR + minute + steps * TIME_STEP_MINUTES).mod(MINUTES_PER_DAY)
     return LocalTime(minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR)
 }
 
@@ -85,7 +89,8 @@ internal class RangeLook(
 
 /**
  * Steppers for the start and the end of the range from [start] to [end], each moved by half an hour; [name]
- * (a weekday or a time of day) goes in the button labels, and [report] gets the whole new range.
+ * (as a weekday or a time of day) goes in the button labels, and [report] gets the whole new range. [shift] moves a
+ * time by a number of half hours.
  */
 @Composable
 internal fun RangeSteppers(
@@ -93,32 +98,30 @@ internal fun RangeSteppers(
     end: LocalTime,
     name: String,
     look: RangeLook,
+    shift: LocalTime.(Int) -> LocalTime = LocalTime::shifted,
     report: (LocalTime, LocalTime) -> Unit,
 ) {
     Stepper(
         value = stringResource(look.startWords, start.format(hourMinute)),
         tag = look.startTag,
-        less = Step(stringResource(Res.string.settings_start_earlier, name)) { report(start.shifted(-1), end) },
-        more = Step(stringResource(Res.string.settings_start_later, name)) { report(start.shifted(1), end) },
+        less = Step(stringResource(Res.string.settings_start_earlier, name)) { report(start.shift(-1), end) },
+        more = Step(stringResource(Res.string.settings_start_later, name)) { report(start.shift(1), end) },
     )
     Stepper(
         value = stringResource(look.endWords, end.format(hourMinute)),
         tag = look.endTag,
-        less = Step(stringResource(Res.string.settings_end_earlier, name)) { report(start, end.shifted(-1)) },
-        more = Step(stringResource(Res.string.settings_end_later, name)) { report(start, end.shifted(1)) },
+        less = Step(stringResource(Res.string.settings_end_earlier, name)) { report(start, end.shift(-1)) },
+        more = Step(stringResource(Res.string.settings_end_later, name)) { report(start, end.shift(1)) },
     )
 }
 
-/** A plan-settings page: a plain scrolling column, so every row is in place, with the [problem] on top. */
+/** A plan-settings page: a plain column, so every row is in place, with the [problem] on top. It does not scroll. */
 @Composable
 internal fun PlanPage(
     problem: PlanSettingsProblem?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ProblemLine(problem)
         content()
     }

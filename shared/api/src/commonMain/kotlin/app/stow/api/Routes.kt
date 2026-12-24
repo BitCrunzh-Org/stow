@@ -27,4 +27,38 @@ object Routes {
 
     /** Everything a helper sees of the plan of the user they help. */
     const val HELPER_PLAN = "/api/helper/plan"
+
+    /** The helper's changes to that plan; the body and the answer are those of [ACTIONS]. */
+    const val HELPER_ACTIONS = "/api/helper/actions"
+
+    /** What a push of the rest of that user's day would do now. */
+    const val HELPER_PUSH_PREVIEW = "/api/helper/push-preview"
+
+    /** What the helper marks Handled in Attention. */
+    const val HELPER_HANDLED = "/api/helper/handled"
+
+    /** How the helper wants their alerts. */
+    const val HELPER_ALERT_SETTINGS = "/api/helper/alert-settings"
+
+    /** The user's own side of the connection: their invitation, their helper and what the helper asks for. */
+    const val HELPERS = "/api/helpers"
+    const val HELPERS_INVITATION = "/api/helpers/invitation"
+    const val HELPERS_CONNECTION = "/api/helpers/connection"
+
+    /** Temporary setup rights for the helper, and pausing them. */
+    const val HELPERS_SETUP = "/api/helpers/setup"
+    const val HELPERS_PAUSE = "/api/helpers/pause"
+
+    /** What the helper changed, newest first; with `?before=<id>` the entries older than that one. */
+    const val HELPERS_ACTIVITY = "/api/helpers/activity"
+
+    /** The user's answer to a request for permissions; `{id}` is the request id. */
+    const val HELPERS_REQUEST = "/api/helpers/requests/{id}"
+
+    /** The helper's side: typing the code, answering the offer, the connection and asking for more. */
+    const val HELPER_INVITATION = "/api/helper/invitation"
+    const val HELPER_ANSWER = "/api/helper/answer"
+    const val HELPER_CONNECTION = "/api/helper/connection"
+    const val HELPER_CONNECTION_SEEN = "/api/helper/connection/seen"
+    const val HELPER_REQUESTS = "/api/helper/requests"
 }

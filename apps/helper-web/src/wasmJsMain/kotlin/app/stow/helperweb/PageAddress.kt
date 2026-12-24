@@ -2,17 +2,27 @@
 
 package app.stow.helperweb
 
+import app.stow.client.helper.HelperLink
 import app.stow.ui.OpenedLinks
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsAny
 
 /**
- * Gives a sign-in link in the page's address to [links], now and when the address changes later: a link opened in
- * a tab that already shows the page only changes the part after `#`. The token is taken out of the address and its
- * history entry at once (spec 005 AC-5). Call the answer to stop watching.
+ * Gives a sign-in link in the page's address to [links], and the token of an invitation link to [openInvitation]
+ * (AC-7), now and when the address changes later: a link opened in a tab that already shows the page only changes
+ * the part after `#`. The token is taken out of the address and its history entry at once (spec 005 AC-5). Call the
+ * answer to stop watching.
  */
-internal fun watchAddress(links: OpenedLinks): () -> Unit {
-    val take = { if (links.open(pageAddress())) dropAddressEnd() }
+internal fun watchAddress(
+    links: OpenedLinks,
+    openInvitation: (String) -> Unit,
+): () -> Unit {
+    val take = {
+        val address = pageAddress()
+        val invitation = HelperLink.invitation(address)
+        invitation?.let(openInvitation)
+        if (invitation != null || links.open(address)) dropAddressEnd()
+    }
     take()
     val listener = onHashChange(take)
     return { removeHashListener(listener) }

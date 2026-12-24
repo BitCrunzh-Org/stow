@@ -14,6 +14,7 @@ import app.stow.client.sync.SyncEngine
 import app.stow.domain.FollowUpLevel
 import app.stow.domain.PreferredTime
 import app.stow.domain.ReminderSound
+import app.stow.ui.helpers.HelpersRoot
 import app.stow.ui.settings.AccountActions
 import app.stow.ui.settings.AccountFlow
 import app.stow.ui.settings.BusyTimeActions
@@ -37,7 +38,8 @@ import org.koin.compose.koinInject
 /**
  * The settings over the main screen (AC-21, AC-35, AC-41, AC-49): the view, plan and reminder settings (spec 004
  * AC-3) change through the engine's queue, so the views and the bottom bar show each change at once; the account
- * and Sign out go through the session (AC-9, AC-10); [onClose] closes them.
+ * and Sign out go through the session (AC-9, AC-10); the Helpers page has its own [HelpersRoot] (slice 005
+ * AC-6); [onClose] closes them.
  */
 @Composable
 internal fun SettingsRoot(
@@ -65,7 +67,18 @@ internal fun SettingsRoot(
     LaunchedEffect(accountFlow) { accountFlow.load() }
     val account by accountFlow.state.collectAsState()
     val accountActions = remember(accountFlow) { AccountActionsOf(accountFlow) { scope.launch { it() } } }
-    SettingsScreen(state, actions, planState, planActions, onClose, account, accountActions, reminders, reminderActions)
+    SettingsScreen(
+        state,
+        actions,
+        planState,
+        planActions,
+        onClose,
+        account,
+        accountActions,
+        reminders,
+        reminderActions,
+        helpers = { HelpersRoot(engine) },
+    )
 }
 
 /** [ReminderSettingsActions] onto [flow]; suspending work goes to [launch]. */

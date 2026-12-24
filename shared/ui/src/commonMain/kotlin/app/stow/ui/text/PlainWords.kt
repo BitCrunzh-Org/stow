@@ -27,6 +27,7 @@ import app.stow.ui.resources.move_postponed
 import app.stow.ui.resources.move_push
 import app.stow.ui.resources.move_undo
 import app.stow.ui.resources.notice_anchored
+import app.stow.ui.resources.notice_not_allowed
 import app.stow.ui.resources.notice_not_applicable
 import app.stow.ui.resources.notice_task_not_found
 import app.stow.ui.resources.notice_too_late
@@ -55,6 +56,7 @@ fun RejectReason.noticeWords(): StringResource =
         RejectReason.ANCHORED -> Res.string.notice_anchored
         RejectReason.TOO_LATE -> Res.string.notice_too_late
         RejectReason.NOT_APPLICABLE -> Res.string.notice_not_applicable
+        RejectReason.NOT_ALLOWED -> Res.string.notice_not_allowed
     }
 
 /** A day's load in plain words (AC-42): room left, full or over. */

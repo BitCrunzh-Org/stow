@@ -26,7 +26,6 @@ import app.stow.ui.resources.Res
 import app.stow.ui.resources.ic_close
 import app.stow.ui.resources.task_form_cancel_near
 import app.stow.ui.resources.task_form_cancel_near_days
-import app.stow.ui.resources.task_form_cancel_near_follow
 import app.stow.ui.resources.task_form_cancel_near_off
 import app.stow.ui.resources.task_form_done_by
 import app.stow.ui.resources.task_form_done_by_clear
@@ -62,6 +61,7 @@ private enum class CancelKind { FOLLOW, OFF, DAYS }
 internal fun RepeatFields(
     form: TaskForm,
     change: (TaskForm) -> Unit,
+    cancelNearFollow: StringResource,
 ) {
     val repeat = form.repeat
     Choices(
@@ -79,7 +79,7 @@ internal fun RepeatFields(
             change(form.copy(repeat = RepeatRuleDto.EveryNDays(it)))
         }
     }
-    if (repeat != RepeatRuleDto.None) CancelNearField(form, change)
+    if (repeat != RepeatRuleDto.None) CancelNearField(form, change, cancelNearFollow)
 }
 
 private fun RepeatRuleDto.kind(): RepeatKind =
@@ -138,6 +138,7 @@ private fun WeekdayChips(
 private fun CancelNearField(
     form: TaskForm,
     change: (TaskForm) -> Unit,
+    follow: StringResource,
 ) {
     val cancel = form.cancelNearNextRepeat
     val kind =
@@ -147,7 +148,8 @@ private fun CancelNearField(
             is CancelNearNextRepeatDto.Days -> CancelKind.DAYS
         }
     Column(Modifier.testTag(TaskFormTags.CANCEL_NEAR_NEXT_REPEAT)) {
-        Choices(Res.string.task_form_cancel_near, null, CancelKind.entries.associateWith { it.words() }, kind) {
+        val options = CancelKind.entries.associateWith { it.words(follow) }
+        Choices(Res.string.task_form_cancel_near, null, options, kind) {
             val next =
                 when (it) {
                     CancelKind.FOLLOW -> CancelNearNextRepeatDto.FollowUser
@@ -164,9 +166,9 @@ private fun CancelNearField(
     }
 }
 
-private fun CancelKind.words(): StringResource =
+private fun CancelKind.words(follow: StringResource): StringResource =
     when (this) {
-        CancelKind.FOLLOW -> Res.string.task_form_cancel_near_follow
+        CancelKind.FOLLOW -> follow
         CancelKind.OFF -> Res.string.task_form_cancel_near_off
         CancelKind.DAYS -> Res.string.task_form_cancel_near_days
     }

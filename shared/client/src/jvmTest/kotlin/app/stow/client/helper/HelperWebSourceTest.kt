@@ -71,6 +71,51 @@ class HelperWebSourceTest {
         assertTrue("HelperApp(" in main, "Main.kt does not open HelperApp")
         assertTrue("SpikeScreen" !in main, "Main.kt opens the sample screen")
     }
+
+    @Test
+    fun `AC-5 the whole page reads its pictures with the reader that keeps nothing`() {
+        val main = codeOnly(File(HelperWebFolder.sources, "kotlin/app/stow/helperweb/Main.kt").readText())
+
+        val reader = main.indexOf("LocalResourceReader provides PageResources")
+        assertTrue(reader in 0..<main.indexOf("HelperApp("), "HelperApp is not inside the reader PageResources")
+    }
+
+    /** What `EmojiFonts` does with the files is in `EmojiFontsTest` in `apps/helper-web`. */
+    @Test
+    fun `AC-2 the emoji come from the web app's own files and never from another host`() {
+        val main = codeOnly(File(HelperWebFolder.sources, "kotlin/app/stow/helperweb/Main.kt").readText())
+        assertTrue("fontFallbackUrl = null" in main, "Compose would fetch fonts from another host")
+        val emoji = main.indexOf("EmojiFonts()")
+        assertTrue(emoji > main.indexOf("LocalResourceReader provides PageResources"), "no EmojiFonts in the reader")
+
+        val files =
+            HelperWebFolder.sources
+                .walkTopDown()
+                .filter { it.isFile }
+                .toList()
+        val fonts = files.filter { it.extension == "woff2" }
+        assertEquals(10, fonts.size, "emoji files: $fonts")
+        fonts.forEach { assertEquals("wOF2", it.readBytes().decodeToString(0, 4), "$it") }
+        val licence = Regex("SIL OPEN FONT LICENSE Version 1.1", RegexOption.IGNORE_CASE)
+        assertTrue(files.any { it.extension == "txt" && licence.containsMatchIn(it.readText()) }, "no licence there")
+        val notice = File(HelperWebFolder.repoRoot, "NOTICE").readText()
+        listOf("Noto Color Emoji", "SIL Open Font License").forEach { assertTrue(it in notice, "NOTICE: no $it") }
+    }
+
+    @Test
+    fun `AC-21 the plan's holder follows whether the page is seen`() {
+        val main = codeOnly(File(HelperWebFolder.sources, "kotlin/app/stow/helperweb/Main.kt").readText())
+
+        listOf("watchVisibility(", "::onShown", "::onHidden").forEach { assertTrue(it in main, "Main.kt has no $it") }
+    }
+
+    @Test
+    fun `AC-7 an invitation in the address is given to the app's invitation`() {
+        val main = codeOnly(File(HelperWebFolder.sources, "kotlin/app/stow/helperweb/Main.kt").readText())
+
+        listOf("HelperInvitation(", "HelperConnection(", "invitation::open")
+            .forEach { assertTrue(it in main, "Main.kt has no $it") }
+    }
 }
 
 /** Where the web app's own files are. */

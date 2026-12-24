@@ -2,31 +2,48 @@ package app.stow.server.helper
 
 import app.stow.api.MoveDto
 import app.stow.api.MoveReasonDto
+import app.stow.api.MoveTargetDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PauseDto
+import app.stow.api.PlanSettingsDto
+import app.stow.api.ReminderSettingsDto
 import app.stow.api.TaskDto
 import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.DayLevelDto
+import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperBusyDto
 import app.stow.api.helper.HelperDayDto
+import app.stow.api.helper.HelperEndedDto
+import app.stow.api.helper.HelperExpiredDto
 import app.stow.api.helper.HelperMoveDto
 import app.stow.api.helper.HelperMoveReasonDto
 import app.stow.api.helper.HelperMoveReasonKind
 import app.stow.api.helper.HelperOccurrenceDto
 import app.stow.api.helper.HelperPlan
+import app.stow.api.helper.HelperPushPreview
+import app.stow.api.helper.HelperPushTaskDto
+import app.stow.api.helper.HelperSlidingDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.api.helper.HelperWaitingDto
+import app.stow.api.helper.toDto
 import app.stow.domain.BusyBlock
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.forHelper
+import app.stow.domain.helper.AlertSettings
 import app.stow.domain.helper.Permission
+import app.stow.planner.CompletionStats
 import app.stow.planner.LoadLevel
 import app.stow.planner.PlanInput
 import app.stow.planner.Planner
 import app.stow.server.actions.LoadedPlan
+import app.stow.server.actions.PushPreview
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+
+/** How far back the expired list reaches, as on the phone (Tasks "Expired tasks"). */
+private const val EXPIRED_WINDOW_DAYS = 30
 
 /** A user's whole plan as stored, private tasks included. Only for [HelperSerializer]. */
 internal class StoredForHelper(
@@ -35,7 +52,27 @@ internal class StoredForHelper(
     /** Null before the user has plan settings. */
     val plan: LoadedPlan?,
     val moves: List<MoveDto>,
-    val viewSettings: ViewSettingsDto,
+    val settings: StoredSettings,
+    val ofHelper: StoredOfHelper,
+)
+
+/** What there is of the helper who gets the plan. */
+internal class StoredOfHelper(
+    /** The ids of the tasks they added. */
+    val addedTasks: Set<String>,
+    /** The alerts made for their connection that are still shown, newest first. */
+    val alerts: List<HelperAlertDto>,
+    /** The waiting and sliding tasks they have marked. */
+    val handled: Set<Handled>,
+    /** How they want their alerts; null when the connection has just ended. */
+    val alertSettings: AlertSettings?,
+)
+
+internal class StoredSettings(
+    /** Null before the user has any; the busy time has the private blocks too. */
+    val plan: PlanSettingsDto?,
+    val views: ViewSettingsDto,
+    val reminders: ReminderSettingsDto,
 )
 
 /**
@@ -53,7 +90,6 @@ internal object HelperSerializer {
         val shared = stored.tasks.filterNot { it.private }.sortedBy { it.id }
         val sharedIds = shared.map { it.id }.toSet()
         val days = stored.plan?.let { daysOf(it.input) }.orEmpty()
-        val dates = days.map { it.date }.toSet()
         val (waiting, others) =
             stored.plan
                 ?.occurrences
@@ -61,26 +97,121 @@ internal object HelperSerializer {
                 .filter { it.taskId in sharedIds }
                 .partition { it.status == OccurrenceStatus.WAITING }
         val seesHistory = Permission.SEE_HISTORY in permissions
+        val changesBusy = Permission.CHANGE_CAPACITY in permissions
+        val changesOthers = Permission.CHANGE_SETTINGS in permissions
         return HelperPlan(
             today = stored.today,
             permissions = permissions.sorted(),
-            tasks = shared.map { it.toHelper() },
-            occurrences = others.filter { it.date in dates }.map { it.toHelper() },
+            tasks = shared.map { it.toHelper(addedByHelper = it.id in stored.ofHelper.addedTasks) },
+            occurrences = others.filter { it.date >= stored.today }.map { it.toHelper() },
             days = days,
             busy =
                 stored.plan
                     ?.input
                     ?.busy
                     .orEmpty()
-                    .map { forHelper(it).toHelper() },
-            waiting = if (seesHistory) waiting.map { it.toHelperWaiting() } else null,
+                    .map { forHelper(it).toHelper(mayChange = changesBusy && !it.private) },
+            waiting = if (seesHistory) waiting.map { it.toHelperWaiting(stored.ofHelper.handled) } else null,
             moves =
                 if (seesHistory) {
                     stored.moves.filter { it.taskId in sharedIds }.map { it.toHelper(sharedIds) }
                 } else {
                     null
                 },
-            viewSettings = stored.viewSettings,
+            expired = expiredOf(others, stored),
+            viewSettings = stored.settings.views,
+            planSettings =
+                stored.settings.plan
+                    ?.takeIf { changesBusy || changesOthers }
+                    ?.toldToHelper(mayChangeBusy = changesBusy),
+            reminderSettings = stored.settings.reminders.takeIf { changesOthers },
+            statistics = if (seesHistory) endedOf(others) else null,
+            alerts =
+                stored.ofHelper.alerts
+                    .filter { it.taskId in sharedIds }
+                    .takeIf { Permission.GET_ALERTS in permissions },
+            sliding = if (seesHistory) slidingOf(others, stored) else null,
+            alertSettings =
+                stored.ofHelper.alertSettings
+                    ?.toDto()
+                    .takeIf { Permission.GET_ALERTS in permissions },
+        )
+    }
+
+    /** Those of the [shared] occurrences that keep sliding and are not Handled, in their order. */
+    private fun slidingOf(
+        shared: List<OccurrenceDto>,
+        stored: StoredForHelper,
+    ): List<HelperSlidingDto> {
+        val askAfterMoves = stored.settings.plan?.askAfterMoves ?: 0
+        return shared
+            .filter { it.keepsSliding(askAfterMoves, stored.today) }
+            .filterNot { Handled(HandledKind.SLIDING, it.named) in stored.ofHelper.handled }
+            .map { HelperSlidingDto(it.taskId, it.repeatDate, moves = it.moveCount) }
+    }
+
+    /** Those of the [shared] occurrences that count in the statistics (AC-26), by date and then task id. */
+    private fun endedOf(shared: List<OccurrenceDto>): List<HelperEndedDto> =
+        shared
+            .mapNotNull { occurrence ->
+                CompletionStats.countsAsDone(occurrence.status)?.let { done ->
+                    HelperEndedDto(occurrence.taskId, occurrence.date, done, occurrence.moveCount)
+                }
+            }.sortedWith(compareBy({ it.date }, { it.taskId }))
+
+    /** Those of the [shared] occurrences that expired or were cancelled in the last 30 days, each with why. */
+    private fun expiredOf(
+        shared: List<OccurrenceDto>,
+        stored: StoredForHelper,
+    ): List<HelperExpiredDto> {
+        val oldest = stored.today.minus(EXPIRED_WINDOW_DAYS, DateTimeUnit.DAY)
+        return shared
+            .filter { it.status == OccurrenceStatus.EXPIRED || it.status == OccurrenceStatus.CANCELLED }
+            .filter { it.date >= oldest }
+            .map { HelperExpiredDto(it.taskId, it.repeatDate, it.date, whyOut(it, stored.moves), it.overrides) }
+    }
+
+    /**
+     * Why [occurrence] is out of the plan, as the phone says it: a cancelled one takes the reason of its task's
+     * latest move to Cancelled, and without one the next repeat arrived.
+     */
+    private fun whyOut(
+        occurrence: OccurrenceDto,
+        moves: List<MoveDto>,
+    ): HelperMoveReasonDto {
+        if (occurrence.status == OccurrenceStatus.EXPIRED) {
+            return HelperMoveReasonDto(HelperMoveReasonKind.DONE_BY_PASSED)
+        }
+        val cancel =
+            moves
+                .filter { it.taskId == occurrence.taskId && it.to == MoveTargetDto.Cancelled }
+                .maxWithOrNull(compareBy({ it.madeAt }, { it.id }))
+        return when (val reason = cancel?.reason) {
+            is MoveReasonDto.NearNextRepeat -> {
+                HelperMoveReasonDto(HelperMoveReasonKind.NEAR_NEXT_REPEAT, reason.nextDate)
+            }
+
+            else -> {
+                HelperMoveReasonDto(HelperMoveReasonKind.NEXT_REPEAT_ARRIVED)
+            }
+        }
+    }
+
+    /**
+     * What a push would do (AC-34), chosen from the shared ones of [tasks]: of
+     * the private ones only how many move, and nothing about those that stay.
+     */
+    fun pushPreview(
+        tasks: List<TaskDto>,
+        preview: PushPreview?,
+    ): HelperPushPreview {
+        val titles = tasks.filterNot { it.private }.associate { it.id to it.title }
+        val moving = preview?.moving.orEmpty()
+        val shared = moving.mapNotNull { it.toHelperPush(titles) }
+        return HelperPushPreview(
+            moving = shared,
+            privateMoving = moving.size - shared.size,
+            staying = preview?.staying.orEmpty().mapNotNull { it.toHelperPush(titles) },
         )
     }
 
@@ -108,7 +239,7 @@ internal object HelperSerializer {
         }
 }
 
-private fun TaskDto.toHelper(): HelperTaskDto =
+private fun TaskDto.toHelper(addedByHelper: Boolean): HelperTaskDto =
     HelperTaskDto(
         id = id,
         title = title,
@@ -132,6 +263,7 @@ private fun TaskDto.toHelper(): HelperTaskDto =
         remindBefore = remindBefore,
         ownReminder = ownReminder,
         pictogram = pictogram,
+        addedByHelper = addedByHelper,
     )
 
 private fun OccurrenceDto.toHelper(): HelperOccurrenceDto =
@@ -146,10 +278,20 @@ private fun OccurrenceDto.toHelper(): HelperOccurrenceDto =
         overrides = overrides,
     )
 
-private fun OccurrenceDto.toHelperWaiting(): HelperWaitingDto =
-    HelperWaitingDto(taskId = taskId, repeatDate = repeatDate, waitingSince = waitingSince, overrides = overrides)
+private fun OccurrenceDto.toHelperWaiting(handled: Set<Handled>): HelperWaitingDto =
+    HelperWaitingDto(
+        taskId = taskId,
+        repeatDate = repeatDate,
+        waitingSince = waitingSince,
+        overrides = overrides,
+        handled = Handled(HandledKind.WAITING, named) in handled,
+    )
 
-private fun BusyBlock.toHelper(): HelperBusyDto =
+/** Null when the task is not in [sharedTitles]. */
+private fun OccurrenceDto.toHelperPush(sharedTitles: Map<String, String>): HelperPushTaskDto? =
+    sharedTitles[taskId]?.let { HelperPushTaskDto(taskId, repeatDate, overrides?.title ?: it, time) }
+
+private fun BusyBlock.toHelper(mayChange: Boolean): HelperBusyDto =
     HelperBusyDto(
         days = days.sorted(),
         start = start,
@@ -158,6 +300,7 @@ private fun BusyBlock.toHelper(): HelperBusyDto =
         restAfterMinutes = restAfter.inWholeMinutes.toInt(),
         pauses = pauses.map { PauseDto(it.start, it.endInclusive) },
         title = title,
+        mayChange = mayChange,
     )
 
 private fun MoveDto.toHelper(sharedIds: Set<String>): HelperMoveDto =

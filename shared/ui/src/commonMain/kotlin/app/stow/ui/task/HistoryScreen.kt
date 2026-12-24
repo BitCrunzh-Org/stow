@@ -19,21 +19,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.api.ActorDto
-import app.stow.api.MoveTargetDto
 import app.stow.client.views.HistoryRow
 import app.stow.ui.resources.Res
+import app.stow.ui.resources.history_by_helper
 import app.stow.ui.resources.history_by_planner
 import app.stow.ui.resources.history_by_you
-import app.stow.ui.resources.history_cancelled
 import app.stow.ui.resources.history_close
 import app.stow.ui.resources.history_empty
-import app.stow.ui.resources.history_expired
-import app.stow.ui.resources.history_moved
-import app.stow.ui.resources.history_to_waiting
 import app.stow.ui.resources.undo
-import app.stow.ui.text.dayMonth
+import app.stow.ui.text.moveWhereWords
 import app.stow.ui.text.words
-import kotlinx.datetime.format
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -79,7 +74,7 @@ private fun HistoryItem(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(Modifier.testTag(HistoryTags.row(row.moveId)).semantics(mergeDescendants = true) {}) {
-            Text(whereWords(row), style = MaterialTheme.typography.titleMedium)
+            Text(moveWhereWords(row.fromDate, row.to), style = MaterialTheme.typography.titleMedium)
             Text(row.why.words(), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(whoWords(row.actor)), style = MaterialTheme.typography.bodyMedium)
         }
@@ -89,20 +84,9 @@ private fun HistoryItem(
     }
 }
 
-/** From which day to where, by day/month. */
-@Composable
-private fun whereWords(row: HistoryRow): String {
-    val from = row.fromDate.format(dayMonth)
-    return when (val to = row.to) {
-        is MoveTargetDto.Slot -> stringResource(Res.string.history_moved, from, to.date.format(dayMonth))
-        MoveTargetDto.Waiting -> stringResource(Res.string.history_to_waiting, from)
-        MoveTargetDto.Cancelled -> stringResource(Res.string.history_cancelled, from)
-        MoveTargetDto.Expired -> stringResource(Res.string.history_expired, from)
-    }
-}
-
 private fun whoWords(actor: ActorDto) =
     when (actor) {
         ActorDto.PLANNER -> Res.string.history_by_planner
         ActorDto.USER -> Res.string.history_by_you
+        ActorDto.HELPER -> Res.string.history_by_helper
     }

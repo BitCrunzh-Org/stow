@@ -58,36 +58,67 @@ fun Route.helperGate(
                 // Already answered: the request has no valid session.
                 if (call.isHandled) return@on
                 val connection = withContext(Dispatchers.IO) { connectionOf(call.signedInAccountId) }
-                val pausedUntil = connection?.access?.pausedUntil
-                when {
-                    connection == null || connection.waiting -> {
-                        call.respond(HttpStatusCode.Forbidden, notConnected)
-                    }
-
-                    pausedUntil != null && clock.now() < pausedUntil -> {
-                        val zone = withContext(Dispatchers.IO) { zoneOf(connection.userId) }
-                        val until = pausedUntil.toLocalDateTime(zone).date
-                        call.respond(HttpStatusCode.Forbidden, PausedResponse(PausedResponse.PAUSED, until))
-                    }
-
-                    else -> {
-                        call.attributes.put(connectionKey, connection)
-                    }
+                if (connection == null || connection.waiting) {
+                    call.respond(HttpStatusCode.Forbidden, notConnected)
+                } else if (!call.refusedAsPaused(connection, zoneOf, clock)) {
+                    call.attributes.put(connectionKey, connection)
                 }
             }
         }
-    return createChild(HelperGateSelector).apply {
+    return createChild(HelperGateSelector("helper gate")).apply {
         install(gate)
         build()
     }
 }
 
-/** Matches every request without using up any of its path, so the gate covers only the routes inside it. */
-private object HelperGateSelector : RouteSelector() {
+/**
+ * The gate in front of the helper's other routes, those that also work without
+ * a connection (spec 005 AC-15): during a pause they give the same `403
+ * paused` as [helperGate], before any body is read, and otherwise they run. It
+ * gives no access: [helperConnection] fails here. Only leaving is outside both.
+ */
+fun Route.helperPauseGate(
+    connectionOf: (helperId: Long) -> HelperConnection?,
+    zoneOf: (userId: Long) -> TimeZone,
+    clock: Clock,
+    build: Route.() -> Unit,
+): Route {
+    val gate =
+        createRouteScopedPlugin("StowHelperPauseGate") {
+            on(AuthenticationChecked) { call ->
+                // Already answered: the request has no valid session.
+                if (call.isHandled) return@on
+                withContext(Dispatchers.IO) { connectionOf(call.signedInAccountId) }
+                    ?.let { call.refusedAsPaused(it, zoneOf, clock) }
+            }
+        }
+    return createChild(HelperGateSelector("helper pause gate")).apply {
+        install(gate)
+        build()
+    }
+}
+
+/** Answers `403 paused` with the day it ends and gives true, if [connection] is paused now. */
+private suspend fun ApplicationCall.refusedAsPaused(
+    connection: HelperConnection,
+    zoneOf: (userId: Long) -> TimeZone,
+    clock: Clock,
+): Boolean {
+    val pausedUntil = connection.access.pausedUntil?.takeIf { clock.now() < it } ?: return false
+    val zone = withContext(Dispatchers.IO) { zoneOf(connection.userId) }
+    val until = pausedUntil.toLocalDateTime(zone).date
+    respond(HttpStatusCode.Forbidden, PausedResponse(PausedResponse.PAUSED, until))
+    return true
+}
+
+/** Matches every request without using up any of its path, so the gate [name] covers only the routes inside it. */
+private class HelperGateSelector(
+    private val name: String,
+) : RouteSelector() {
     override suspend fun evaluate(
         context: RoutingResolveContext,
         segmentIndex: Int,
     ): RouteSelectorEvaluation = RouteSelectorEvaluation.Transparent
 
-    override fun toString(): String = "(helper gate)"
+    override fun toString(): String = "($name)"
 }

@@ -61,13 +61,16 @@ private const val REST_STEP_MINUTES = 15
 /**
  * The busy editor (AC-41, AC-50): title, Private, weekdays, hours, energy, rest after and pauses for a date
  * range. Every change is reported as the whole new draft; Save sends it, Cancel drops it, and Remove (only for
- * a block already saved) removes it.
+ * a block already saved) removes it. The Private switch is there unless [hasPrivate] is false, and [aboveSave] can
+ * say more than the [problem].
  */
 @Composable
 internal fun BusyEditor(
     draft: BusyDraft,
     problem: PlanSettingsProblem?,
-    actions: PlanSettingsActions,
+    actions: BusyTimeActions,
+    hasPrivate: Boolean = true,
+    aboveSave: @Composable () -> Unit = {},
 ) {
     val block = draft.block
     val change = actions::draft
@@ -78,14 +81,17 @@ internal fun BusyEditor(
         singleLine = true,
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp).testTag(SettingsTags.BUSY_TITLE),
     )
-    SwitchRow(stringResource(Res.string.settings_busy_private), SettingsTags.BUSY_PRIVATE, block.private) {
-        change(block.copy(private = it))
+    if (hasPrivate) {
+        SwitchRow(stringResource(Res.string.settings_busy_private), SettingsTags.BUSY_PRIVATE, block.private) {
+            change(block.copy(private = it))
+        }
     }
     BusyDays(block, change)
     BusyHours(block, change)
     BusyCost(block, change)
     Pauses(block, change)
     ProblemLine(problem)
+    aboveSave()
     Button(onClick = actions::saveBusy, modifier = Modifier.fillMaxWidth().testTag(SettingsTags.BUSY_SAVE)) {
         Text(stringResource(Res.string.setup_save))
     }

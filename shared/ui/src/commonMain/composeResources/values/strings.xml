@@ -104,6 +104,7 @@
     <string name="notice_anchored">%1$s er forankret og bliver, hvor den er. Ændringen blev ikke gemt.</string>
     <string name="notice_too_late">%1$s ligger for langt tilbage til at blive markeret nu. Ændringen blev ikke gemt.</string>
     <string name="notice_not_applicable">Ændringen passer ikke til %1$s, som den er nu, så den blev ikke gemt.</string>
+    <string name="notice_not_allowed">Din adgang dækker ikke denne ændring af %1$s, så den blev ikke gemt.</string>
 
     <!-- Notices for a rejected change without a task (AC-16, OQ-14 #91 item 4) -->
     <string name="notice_add_task">Den nye opgave blev ikke gemt.</string>
@@ -282,6 +283,7 @@
     <string name="history_expired">Fra %1$s: udløbet</string>
     <string name="history_by_planner">Flyttet af Stow</string>
     <string name="history_by_you">Flyttet af dig</string>
+    <string name="history_by_helper">Flyttet af din hjælper</string>
     <string name="history_empty">Opgaven er ikke flyttet endnu.</string>
     <string name="history_close">Luk</string>
 
@@ -419,6 +421,7 @@
     <string name="settings_follow_up_daily">Daglig</string>
     <string name="settings_inexact_alarms">Påmindelser kan komme lidt senere end planlagt, fordi telefonen ikke tillader præcise alarmer. Du kan tillade dem i telefonens indstillinger.</string>
     <!-- Account (T-28; AC-9, AC-10, AC-41) -->
+    <string name="settings_page_helpers">Hjælpere</string>
     <string name="settings_page_account">Konto</string>
     <string name="settings_account_nickname">Kaldenavn</string>
     <string name="settings_account_save">Gem kaldenavn</string>
@@ -541,4 +544,306 @@
     <string name="sample_doctor">Ring til lægen</string>
     <string name="sample_laundry">Vask tøj</string>
     <string name="sample_shopping">Køb ind</string>
+
+    <!-- The helper web app's frame (slice 005 AC-22): %1$s is the user's nickname -->
+    <string name="helper_app_title">Stow for hjælpere</string>
+    <string name="helper_helping">Du hjælper %1$s</string>
+    <string name="helper_area_attention">Opmærksomhed</string>
+    <string name="helper_area_plan">Plan</string>
+    <string name="helper_area_tasks">Opgaver</string>
+    <string name="helper_area_statistics">Statistik</string>
+    <string name="helper_area_connection">Forbindelse</string>
+    <string name="helper_area_user_view">Brugerens visning</string>
+    <string name="helper_coming">Den her side er ikke klar endnu.</string>
+
+    <!-- What the helper has of the plan (slice 005 AC-21, AC-15): times such as 14:05, days such as 18/12 -->
+    <string name="helper_state_unreachable">Stow kan ikke nås lige nu. Siden prøver selv igen om lidt.</string>
+    <string name="helper_state_old">Stow kan ikke nås lige nu. Det, du ser, er fra kl. %1$s.</string>
+    <string name="helper_state_old_day">Stow kan ikke nås lige nu. Det, du ser, er fra den %1$s kl. %2$s.</string>
+    <string name="helper_state_not_connected">Du er ikke forbundet med nogen lige nu. Har du fået en invitation, så åbn linket i den.</string>
+    <string name="helper_state_waiting">Du har bedt om andre tilladelser. Du kan se planen, når der er svaret på det.</string>
+    <string name="helper_state_paused">Adgangen er på pause indtil %1$s.</string>
+    <string name="helper_state_not_allowed">Du har ikke adgang til planen lige nu.</string>
+
+    <!-- The helper's Plan (slice 005 AC-18, AC-24): %1$d of %2$d, %3$d of them private -->
+    <string name="helper_plan_of">%1$ss plan</string>
+    <!-- For a nickname that ends in s, x or z -->
+    <string name="helper_plan_of_s">%1$s' plan</string>
+    <string name="helper_no_plan_yet">Der er ingen plan endnu. Den kommer, når Stow er sat op på telefonen.</string>
+    <string name="helper_days">Dagene</string>
+    <string name="helper_days_about">Energi pr. dag. Stregen viser, hvor meget %1$s kan på en dag.</string>
+    <string name="helper_day_energy_short">%1$d af %2$d</string>
+    <string name="helper_day_over_short">Over</string>
+    <string name="helper_day_energy">%1$d af %2$d point</string>
+    <string name="helper_day_energy_private">%1$d af %2$d point, %3$d fra private opgaver</string>
+    <string name="helper_day_tasks">%1$d af %2$d opgaver</string>
+    <plurals name="helper_day_tasks_private">
+        <item quantity="one">%1$d af %2$d opgaver, %3$d privat</item>
+        <item quantity="other">%1$d af %2$d opgaver, %3$d private</item>
+    </plurals>
+    <!-- Busy time takes energy too and is never part of the private share -->
+    <string name="helper_legend_shared">Opgaver, du kan se, og optaget tid</string>
+    <string name="helper_legend_private">Private opgaver</string>
+    <string name="helper_day_empty">Ingen opgaver, du kan se, på den her dag.</string>
+    <string name="helper_points">%1$d point</string>
+    <string name="helper_status_planned">Planlagt</string>
+    <string name="helper_status_not_marked">Ikke markeret endnu</string>
+    <string name="helper_status_done">Udført</string>
+    <string name="helper_status_skipped">Sprunget over</string>
+    <string name="helper_status_missed">Blev ikke til noget</string>
+    <string name="helper_moved">Flyttet</string>
+    <string name="helper_busy_titled">%1$s %2$s–%3$s</string>
+    <string name="helper_history_by_user">Flyttet af %1$s</string>
+    <string name="helper_history_by_helper">Flyttet af en hjælper</string>
+    <string name="helper_move_made_room">Gav plads til en anden opgave</string>
+    <string name="helper_detail_when">Hvornår</string>
+    <string name="helper_detail_type">Type</string>
+    <string name="helper_repeat_every_n_days">Hver %1$d. dag</string>
+    <string name="helper_repeat_monthly">Den %1$d. i hver måned</string>
+    <string name="helper_repeat_last_day">Den sidste dag i hver måned</string>
+
+    <!-- The helper's Tasks (slice 005 AC-27): %1$d is the number of tasks in the list -->
+    <string name="helper_tasks_about">Private opgaver er ikke med her.</string>
+    <string name="helper_tasks_all">Alle</string>
+    <string name="helper_tasks_waiting">Venteliste (%1$d)</string>
+    <string name="helper_tasks_expired">Udløbne (%1$d)</string>
+    <string name="helper_tasks_repeating">Gentager sig</string>
+    <string name="helper_tasks_repeating_about">Datoen er næste gang.</string>
+    <string name="helper_tasks_single">Enkelte opgaver</string>
+    <string name="helper_tasks_expired_about">Udløbet de sidste 30 dage</string>
+    <string name="helper_waits">Venter på plads</string>
+    <string name="helper_priority_low">Lav prioritet</string>
+    <string name="helper_filter_clear">Vis alle igen</string>
+    <string name="helper_tasks_none">Der er ingen opgaver at vise lige nu.</string>
+    <string name="helper_tasks_none_waiting">Ingen opgaver venter på plads lige nu.</string>
+    <string name="helper_tasks_none_expired">Ingen opgaver er udløbet de sidste 30 dage.</string>
+
+    <!-- The helper's Statistics (slice 005 AC-26): plain counts, and the days as day/month -->
+    <string name="helper_statistics_about">Private opgaver er ikke talt med.</string>
+    <string name="helper_statistics_last_7_days">Sidste 7 dage</string>
+    <string name="helper_statistics_last_30_days">Sidste 30 dage</string>
+    <string name="helper_statistics_dates">Vælg datoer</string>
+    <string name="helper_statistics_days">Fra %1$s til %2$s</string>
+    <string name="helper_statistics_count">%1$d af %2$d udført</string>
+    <string name="helper_statistics_overall">I alt</string>
+    <string name="helper_statistics_weeks">Pr. uge</string>
+    <string name="helper_statistics_week">Ugen fra %1$s</string>
+    <string name="helper_statistics_types">Pr. type</string>
+    <plurals name="helper_statistics_moved">
+        <item quantity="one">Flyttet %1$d gang</item>
+        <item quantity="other">Flyttet %1$d gange</item>
+    </plurals>
+    <string name="helper_statistics_none">Der er ingen opgaver at tælle med i de her dage.</string>
+    <string name="helper_statistics_not_allowed">Du har ikke adgang til statistik lige nu.</string>
+
+    <!-- The helper's Attention area (slice 005 AC-23, AC-35, AC-36): %1$s is the title of the task, the others days
+         such as tirsdag 8/12 and times such as 08:00. In helper_alert_done and helper_alert_done_day, which stand
+         below the title, they are only the day and the time -->
+    <string name="helper_alert_late">%1$s kl. %2$s er ikke markeret som udført endnu.</string>
+    <string name="helper_alert_late_day">%1$s %2$s kl. %3$s er ikke markeret som udført endnu.</string>
+    <string name="helper_alert_not_done">%1$s blev ikke til noget %2$s. Der skal måske findes en ny tid.</string>
+    <string name="helper_alert_waiting">%1$s venter på plads i planen.</string>
+    <string name="helper_alert_done_by_at_risk">%1$s (senest %2$s) ligger %3$s, som nu er over kapacitet.</string>
+    <string name="helper_alert_sliding">%1$s bliver ved med at glide.</string>
+    <string name="helper_alert_done">Udført kl. %1$s</string>
+    <string name="helper_alert_done_day">Udført %1$s kl. %2$s</string>
+    <string name="helper_attention_handled">Håndteret</string>
+    <string name="helper_attention_handled_name">Markér %1$s som håndteret</string>
+    <string name="helper_attention_none">Der er ikke noget, der har brug for dig lige nu.</string>
+    <string name="helper_attention_not_allowed">Du har ikke adgang til beskeder eller ventelisten lige nu.</string>
+
+    <!-- The helper adds, edits and deletes (slice 005 AC-30): the form's words that differ from the phone's, and why
+         something was not done -->
+    <string name="helper_form_title">Hvad skal gøres?</string>
+    <string name="helper_form_cancel_near_follow">Som i indstillingerne</string>
+    <string name="helper_send_not_allowed">Det må du ikke længere. Intet er ændret.</string>
+    <string name="helper_send_gone">Opgaven er her ikke længere.</string>
+    <string name="helper_send_refused">Det kunne ikke lade sig gøre. Se på planen, og prøv igen.</string>
+    <string name="helper_send_no_answer">Vi ved ikke, om det nåede frem. Prøv igen om lidt.</string>
+
+    <string name="helper_delete_all_times">Alle gange bliver slettet.</string>
+
+    <!-- The helper moves, marks and pushes (slice 005 AC-31, AC-34): %1$s is a day such as Onsdag 16/12, or the title
+         of the task, and %1$d a number of private tasks -->
+    <string name="helper_move">Flyt</string>
+    <string name="helper_move_anyway">Flyt alligevel</string>
+    <string name="helper_move_full">Dagen er fuld.</string>
+    <string name="helper_move_full_private">Dagen er fuld, delvist på grund af private opgaver.</string>
+    <string name="helper_move_suggested">%1$s har plads</string>
+    <string name="helper_will_be_done">%1$s bliver markeret som udført.</string>
+    <string name="helper_will_be_skipped">%1$s bliver sprunget over.</string>
+    <plurals name="helper_push_private">
+        <item quantity="one">%1$d privat opgave flyttes også.</item>
+        <item quantity="other">%1$d private opgaver flyttes også.</item>
+    </plurals>
+    <plurals name="helper_push_only_private">
+        <item quantity="one">%1$d privat opgave flyttes til senere dage.</item>
+        <item quantity="other">%1$d private opgaver flyttes til senere dage.</item>
+    </plurals>
+    <string name="helper_push_none">Der er ingen opgaver at flytte i dag.</string>
+    <string name="helper_pushed">Resten af dagen er skubbet.</string>
+
+    <!-- The user's settings, which the helper changes (slice 005 AC-33): %1$s is the user's nickname -->
+    <string name="helper_settings_of">%1$ss indstillinger</string>
+    <!-- For a nickname that ends in s, x or z -->
+    <string name="helper_settings_of_s">%1$s' indstillinger</string>
+    <string name="helper_settings_saved">Gemt.</string>
+    <string name="helper_settings_gone">Du kan ikke ændre indstillingerne længere.</string>
+    <string name="helper_settings_changed_meanwhile">Den optagede tid er ændret i mellemtiden. Se på den, og prøv igen.</string>
+    <string name="helper_busy_only_user">Kun %1$s kan ændre den.</string>
+    <!-- As settings_ask_after and settings_open_task_reminders: %2$s and %1$s are the user's nickname -->
+    <plurals name="helper_settings_ask_after">
+        <item quantity="one">Spørg %2$s, når en opgave er flyttet %1$d gang</item>
+        <item quantity="other">Spørg %2$s, når en opgave er flyttet %1$d gange</item>
+    </plurals>
+    <string name="helper_settings_open_task_reminders">Påmind %1$s om opgaver uden tidspunkt</string>
+
+    <!-- What a helper may do (slice 005 AC-8, AC-10): each after "Det må du" -->
+    <string name="helper_may_bullet">•</string>
+    <string name="helper_may_see_plan">Se planen og brugerens visning</string>
+    <string name="helper_may_see_history">Se statistik, flyttehistorik og ventelisten</string>
+    <string name="helper_may_get_alerts">Få beskeder</string>
+    <string name="helper_may_add_tasks">Tilføje opgaver</string>
+    <string name="helper_may_edit_added">Redigere og slette opgaver, du selv har tilføjet</string>
+    <string name="helper_may_edit_all">Redigere og slette alle opgaver, der ikke er private</string>
+    <string name="helper_may_move_tasks">Flytte opgaver</string>
+    <string name="helper_may_answer_sliding">Svare, når en opgave bliver ved med at glide</string>
+    <string name="helper_may_mark">Markere opgaver som udført eller sprunget over</string>
+    <string name="helper_may_change_capacity">Ændre, hvor meget der er plads til på en dag, vågne timer og optaget tid</string>
+    <string name="helper_may_change_settings">Ændre andre indstillinger, for eksempel opfølgning</string>
+    <string name="helper_may_push_day">Skubbe resten af dagen</string>
+
+    <!-- An invitation (slice 005 AC-7 to AC-9): %1$s is the nickname of the user who invites -->
+    <string name="helper_invitation_sign_in">Log ind for at fortsætte med din invitation. Lad den her side være åben imens.</string>
+    <string name="helper_code_title">Din invitation</string>
+    <string name="helper_code_intro">Skriv koden på 6 tal, som du har fået sammen med linket.</string>
+    <string name="helper_code_label">Kode</string>
+    <string name="helper_code_send">Fortsæt</string>
+    <string name="helper_code_not_six">Koden er på 6 tal. Prøv at skrive den igen.</string>
+    <string name="helper_code_wrong">Koden passer ikke til invitationen. Se på den igen, og prøv en gang til. Efter fem koder, der ikke passer, skal du have en ny invitation.</string>
+    <string name="helper_code_try_later">Vi kan ikke komme i kontakt med Stow lige nu. Prøv igen om lidt.</string>
+    <string name="helper_offer_title">%1$s vil gerne have din hjælp</string>
+    <string name="helper_offer_may">Det kommer du til at måtte</string>
+    <string name="helper_offer_accept">Sig ja</string>
+    <string name="helper_offer_others">Bed om noget andet</string>
+    <string name="helper_invitation_later">Ikke nu</string>
+    <string name="helper_answer_unsure">Vi ved ikke, om dit svar nåede frem. Prøv igen om lidt.</string>
+    <string name="helper_invitation_closed_title">Invitationen kan ikke bruges</string>
+    <string name="helper_invitation_not_valid">Den gælder ikke længere. Bed om en ny.</string>
+    <string name="helper_invitation_own_helper">Den er lavet på den konto, du er logget ind med. Man kan ikke være sin egen hjælper.</string>
+    <string name="helper_invitation_user_has_helper">Den, der har inviteret dig, har allerede en hjælper. Man kan have én ad gangen.</string>
+    <string name="helper_invitation_helper_has_user">Du hjælper allerede en anden. Man kan hjælpe én ad gangen.</string>
+    <string name="helper_invitation_close">Luk</string>
+
+    <!-- Choosing which permissions to ask for (slice 005 AC-8, AC-11): %1$s is the user's nickname -->
+    <string name="helper_ask_title">Hvad vil du gerne kunne?</string>
+    <string name="helper_ask_about">Slå til eller fra, og send det til %1$s, som bestemmer.</string>
+    <string name="helper_ask_always">%1$s (altid med)</string>
+    <string name="helper_ask_send">Send</string>
+    <string name="helper_ask_back">Tilbage</string>
+
+    <!-- The Connection area (slice 005 AC-28, AC-16): %1$s is the user's nickname -->
+    <string name="helper_connected_with">Forbundet med %1$s</string>
+    <string name="helper_may_title">Det må du</string>
+    <string name="helper_may_about">%1$s bestemmer og kan ændre det når som helst.</string>
+    <string name="helper_ask_more">Bed om flere tilladelser</string>
+    <string name="helper_asked_title">Det har du bedt om</string>
+    <string name="helper_asked_about">Venter på svar fra %1$s.</string>
+    <string name="helper_setup_title">Hjælp til opsætning</string>
+    <!-- %1$s is a day such as 18/12, %2$s a time such as 14:05 -->
+    <string name="helper_setup_until">Gælder til den %1$s kl. %2$s</string>
+    <string name="helper_setup_about">Du må også tilføje og redigere opgaver og ændre, hvor meget der er plads til på en dag, vågne timer og optaget tid.</string>
+    <!-- The helper's own alert settings (slice 005 AC-37) -->
+    <string name="helper_alerts_title">Dine beskeder</string>
+    <!-- %1$s is the user's nickname -->
+    <string name="helper_alerts_user_clock">Tiderne følger uret hos %1$s.</string>
+    <string name="helper_alerts_email">Send beskeder på mail</string>
+    <string name="helper_alerts_at_once">Hver besked med det samme</string>
+    <string name="helper_alerts_daily">Samlet én gang om dagen kl. 08:00</string>
+    <!-- Named by a screen reader on the buttons, before "start en halv time før" -->
+    <string name="helper_alerts_quiet">Stille timer</string>
+    <!-- %1$s is a time such as 22:00 -->
+    <string name="helper_alerts_quiet_start">Stille fra %1$s</string>
+    <string name="helper_alerts_quiet_end">Stille til %1$s</string>
+    <string name="helper_alerts_quiet_none">Ingen stille timer</string>
+    <string name="helper_leave">Stop med at hjælpe</string>
+    <string name="helper_leave_name">Stop med at hjælpe %1$s</string>
+    <string name="helper_leave_question">Vil du stoppe med at hjælpe?</string>
+    <string name="helper_leave_question_name">Vil du stoppe med at hjælpe %1$s?</string>
+    <string name="helper_leave_about">Din adgang slutter med det samme, og den, du hjælper, får det at vide. I skal bruge en ny invitation for at begynde igen.</string>
+    <string name="helper_leave_confirm">Ja, stop</string>
+    <string name="helper_leave_cancel">Bliv ved med at hjælpe</string>
+    <string name="helper_request_failed">Det lykkedes ikke lige nu. Prøv igen om lidt.</string>
+
+    <!-- What the helper is told once (slice 005 AC-11, AC-16): %1$s is the other side's nickname -->
+    <string name="helper_changed_title">Dine tilladelser er ændret</string>
+    <string name="helper_changed_about">%1$s har ændret, hvad du må.</string>
+    <string name="helper_changed_added">Det må du nu også</string>
+    <string name="helper_changed_removed">Det må du ikke længere</string>
+    <string name="helper_ended">Din forbindelse med %1$s er afsluttet.</string>
+    <string name="helper_note_ok">OK</string>
+
+    <!-- The phone's Helpers page (slice 005 AC-6, AC-8, AC-11, AC-14 to AC-16): %1$s is the helper's nickname -->
+    <string name="helpers_about">En hjælper er en, du stoler på, og som kan følge med i din plan på nettet. Du bestemmer, hvad hjælperen kan, og du kan ændre det når som helst. Hjælperen får aldrig at vide, hvad dine private opgaver er.</string>
+    <string name="helpers_invite">Invitér en hjælper</string>
+    <string name="helpers_no_contact">Stow kan ikke nås lige nu. Prøv igen om lidt.</string>
+    <string name="helpers_out_of_date">Noget har ændret sig i mellemtiden. Her er det, som det er nu.</string>
+    <string name="helpers_choose_about">Vælg et forslag, og slå til eller fra, som det passer dig. Du kan altid ændre det.</string>
+    <string name="helpers_choose_replaces">Den nye invitation kommer i stedet for den, der er åben nu.</string>
+    <string name="helpers_preset_see_only">Kun se</string>
+    <string name="helpers_preset_support">Støtte</string>
+    <string name="helpers_preset_co_planner">Medplanlægger</string>
+    <string name="helpers_preset_full_support">Fuld støtte</string>
+    <string name="helpers_can_any">Hjælperen kan</string>
+    <string name="helpers_make">Lav invitation</string>
+    <string name="helpers_back">Tilbage</string>
+    <!-- The open invitation: %1$s is a day such as 18/12, %2$s a time such as 14:05 -->
+    <string name="helpers_open_title">Din invitation er åben</string>
+    <string name="helpers_open_until">Den kan bruges til den %1$s kl. %2$s.</string>
+    <string name="helpers_open_about">Send linket til din hjælper. Fortæl koden for sig, for eksempel når I taler sammen.</string>
+    <string name="helpers_open_hidden">Linket og koden bliver kun vist, når invitationen lige er lavet. Lav en ny, hvis du får brug for dem igen.</string>
+    <string name="helpers_link">Link</string>
+    <string name="helpers_share">Del linket</string>
+    <string name="helpers_copy">Kopiér linket</string>
+    <string name="helpers_code">Kode</string>
+    <string name="helpers_new_invitation">Lav en ny invitation</string>
+    <string name="helpers_cancel_invitation">Annullér invitationen</string>
+    <!-- The helper, and what they ask for -->
+    <string name="helpers_connected">%1$s er din hjælper</string>
+    <string name="helpers_waiting">%1$s vil gerne hjælpe dig</string>
+    <string name="helpers_waiting_about">%1$s kan ikke se noget endnu. I bliver forbundet, når du svarer.</string>
+    <string name="helpers_paused">Adgangen er på pause indtil %1$s.</string>
+    <!-- %2$s is a day such as 15/12, %3$s a time such as 14:05 -->
+    <string name="helpers_setup">%1$s kan også hjælpe med opsætning til den %2$s kl. %3$s.</string>
+    <string name="helpers_can">%1$s kan</string>
+    <string name="helpers_can_about">Det gælder med det samme, når du slår noget til eller fra.</string>
+    <string name="helpers_asks">%1$s beder om en ændring</string>
+    <string name="helpers_asked_more">Vil også gerne kunne</string>
+    <string name="helpers_asked_less">Har ikke brug for at kunne</string>
+    <string name="helpers_approve">Sig ja</string>
+    <string name="helpers_adjust">Tilpas det</string>
+    <string name="helpers_decline_waiting">Nej, forbind med det, jeg har tilbudt</string>
+    <string name="helpers_decline_later">Nej, behold det, som det er</string>
+    <string name="helpers_adjust_about">Det her beder %1$s om. Slå til eller fra, som det passer dig.</string>
+    <string name="helpers_adjust_send">Godkend det valgte</string>
+    <!-- Setup rights, a pause and removing the helper -->
+    <string name="helpers_setup_about">Giver du lov, kan %1$s i 24 timer også tilføje opgaver, redigere dem, der ikke er private, og ændre, hvor meget du har plads til på en dag, dine vågne timer og din optagede tid. Det slutter af sig selv, og du kan slutte det før.</string>
+    <string name="helpers_setup_give">Giv lov i 24 timer</string>
+    <string name="helpers_setup_done">Opsætning færdig</string>
+    <string name="helpers_pause_title">Pause</string>
+    <string name="helpers_pause_about">Du vælger den dag, pausen slutter. Indtil da kan %1$s kun se, hvilken dag det bliver, og får ikke at vide hvorfor.</string>
+    <string name="helpers_pause">Hold pause</string>
+    <string name="helpers_resume">Slut pausen nu</string>
+    <string name="helpers_remove">Fjern hjælperen</string>
+    <string name="helpers_remove_question">Vil du fjerne %1$s?</string>
+    <string name="helpers_remove_about">%1$s mister adgangen med det samme og får at vide, at forbindelsen er afsluttet. De opgaver, %1$s har tilføjet, bliver i din plan.</string>
+    <string name="helpers_remove_waiting_about">I bliver ikke forbundet, og %1$s får det at vide.</string>
+    <string name="helpers_remove_confirm">Ja, fjern</string>
+    <string name="helpers_remove_cancel">Nej, gå tilbage</string>
+    <!-- What a helper can do, said to the user; the words without "you" are those of helper_may_* -->
+    <string name="helpers_may_see_plan">Se din plan og din visning</string>
+    <string name="helpers_may_edit_added">Redigere og slette opgaver, hjælperen selv har tilføjet</string>
+    <string name="helpers_may_change_capacity">Ændre, hvor meget du har plads til på en dag, dine vågne timer og din optagede tid</string>
+    <string name="helpers_may_change_settings">Ændre dine andre indstillinger, for eksempel opfølgning</string>
+    <string name="helpers_may_push_day">Skubbe resten af din dag</string>
 </resources>

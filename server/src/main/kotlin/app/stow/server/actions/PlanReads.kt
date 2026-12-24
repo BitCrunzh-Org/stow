@@ -23,7 +23,7 @@ class PlanReads(
 
     /** What pushing the rest of today would do now ([PlanRuns.previewPush]); empty before plan settings. */
     internal fun pushPreview(accountId: Long): PushPreview =
-        read { runs.previewPush(accountId, now()) } ?: PushPreview(emptyList(), emptyList(), emptyList())
+        read { runs.previewPush(accountId, now()) } ?: PushPreview(emptyList(), emptyList(), emptyList(), emptyList())
 
     /** Every move of [taskId], oldest first, or null when the account has no such task. */
     fun moves(

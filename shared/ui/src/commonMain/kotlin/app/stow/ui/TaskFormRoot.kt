@@ -25,7 +25,7 @@ internal fun rememberTaskFormFlow(engine: SyncEngine): TaskFormFlow {
 }
 
 @OptIn(ExperimentalUuidApi::class)
-private fun newTaskId(): String = Uuid.random().toString()
+internal fun newTaskId(): String = Uuid.random().toString()
 
 /** The add and edit sheet over the main screen while [flow] has one open. */
 @Composable

@@ -50,7 +50,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.seconds
 
 /** How long the push Undo's outcome shows before it goes. */
-private val MESSAGE_TIME = 6.seconds
+internal val MESSAGE_TIME = 6.seconds
 
 private const val SCRIM_ALPHA = 0.32f
 
@@ -173,9 +173,9 @@ private fun PreviewText(preview: PushScreen) {
     }
 }
 
-/** The staying tasks as one list, such as "Medicin kl. 20:00, Opvask og Tandlæge kl. 15:20". */
+/** The tasks as one list, such as "Medicin kl. 20:00, Opvask og Tandlæge kl. 15:20". */
 @Composable
-private fun listed(staying: List<StayingTask>): String {
+internal fun listed(staying: List<StayingTask>): String {
     val names =
         staying.map { task ->
             val time = task.time?.format(hourMinute)

@@ -1,15 +1,24 @@
 package app.stow.server.helper
 
 import app.stow.api.helper.HelperPlan
+import app.stow.api.helper.HelperPushPreview
 import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
 import app.stow.server.actions.PlanRuns
+import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.store.MoveRows
 import app.stow.server.store.PlanSettingsRows
+import app.stow.server.store.ReminderSettingsRows
+import app.stow.server.store.TaskHelperRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.sql.Connection
@@ -27,23 +36,56 @@ class HelperPlans(
 ) {
     private val runs = PlanRuns(tasks)
 
-    /** What a helper with [permissions] sees now of the plan of [userId]. The caller has checked that they may. */
+    /**
+     * What the helper [helperId] with [permissions] sees now of the plan of
+     * [userId]. The caller has checked that they may.
+     */
     fun of(
         userId: Long,
+        helperId: Long,
         permissions: Set<Permission>,
     ): HelperPlan {
         val now = clock.now()
         return read {
+            val zone = storedZone(userId)
+            val today = now.toLocalDateTime(zone).date
+            // Closed alerts are shown on the day they closed and the next one, so one look a day shows how it went.
+            val yesterday = today.minus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
             HelperSerializer.serialize(
                 StoredForHelper(
-                    today = now.toLocalDateTime(zoneInTransaction(userId)).date,
+                    today = today,
                     tasks = tasks.allInTransaction(userId),
                     plan = runs.load(userId, now, save = false),
                     moves = MoveRows.all(userId),
-                    viewSettings = ViewSettingsRows.get(userId),
+                    settings =
+                        StoredSettings(
+                            plan = PlanSettingsRows.get(userId),
+                            views = ViewSettingsRows.get(userId),
+                            reminders = ReminderSettingsRows.get(userId),
+                        ),
+                    ofHelper =
+                        StoredOfHelper(
+                            addedTasks = TaskHelperRows.addedBy(userId, helperId),
+                            alerts = HelperAlertRows.between(userId, helperId, closedSince = yesterday),
+                            handled = HelperHandledRows.between(userId, helperId),
+                            alertSettings =
+                                storedAlertSettings(
+                                    (HelperConnectionsTable.accountId eq userId) and
+                                        (HelperConnectionsTable.helperId eq helperId),
+                                ),
+                        ),
                 ),
                 permissions,
             )
+        }
+    }
+
+    /** What the helper is told of a push of the rest of today by [userId] now; empty before plan settings. */
+    fun pushPreview(userId: Long): HelperPushPreview {
+        val now = clock.now()
+        return read {
+            val preview = runs.previewPush(userId, now)
+            HelperSerializer.pushPreview(tasks.allInTransaction(userId), preview)
         }
     }
 
@@ -51,12 +93,7 @@ class HelperPlans(
     fun permissionsNow(access: HelperAccess): Set<Permission> = access.effective(clock.now())
 
     /** The time zone of [userId], a plan setting; UTC before the phone has sent it. */
-    fun timeZoneOf(userId: Long): TimeZone = read { zoneInTransaction(userId) }
-
-    private fun zoneInTransaction(userId: Long): TimeZone {
-        val settings = PlanSettingsRows.get(userId)
-        return if (settings == null) TimeZone.UTC else TimeZone.of(settings.timeZone)
-    }
+    fun timeZoneOf(userId: Long): TimeZone = read { storedZone(userId) }
 
     private fun <T> read(block: () -> T): T {
         val isolation = Connection.TRANSACTION_REPEATABLE_READ

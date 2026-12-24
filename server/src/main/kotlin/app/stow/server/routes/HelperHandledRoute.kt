@@ -1,0 +1,31 @@
+package app.stow.server.routes
+
+import app.stow.api.helper.HandledRequest
+import app.stow.server.helper.HelperHandled
+import app.stow.server.helper.helperConnection
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.post
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * `POST /api/helper/handled` with a [HandledRequest] (spec 005 AC-23, AC-36):
+ *
+ * - `204` when it is marked, and also when there was nothing to mark, so the
+ *   answer says nothing about what the helper cannot see (AC-17).
+ * - `400 invalid_request` for any other body, or one that names nothing.
+ * - `403 not_allowed`, and nothing is marked, without a permission it needs.
+ *
+ * Must be inside `helperGate`, which gives the connection.
+ */
+fun Route.helperHandledRoute(handled: HelperHandled) {
+    post("/handled") {
+        val request = readBody(call, HandledRequest.serializer())
+        if (request == null || request == HandledRequest()) {
+            call.respondInvalidRequest()
+            return@post
+        }
+        val connection = call.helperConnection
+        call.respondOwn(withContext(Dispatchers.IO) { handled.mark(connection, request) })
+    }
+}

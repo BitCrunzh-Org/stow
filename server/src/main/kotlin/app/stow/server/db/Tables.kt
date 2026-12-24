@@ -39,6 +39,10 @@ object Tables {
             HelperInvitationsTable,
             HelperConnectionsTable,
             HelperRequestsTable,
+            HelperEndNotesTable,
+            HelperActivityTable,
+            HelperAlertsTable,
+            HelperHandledTable,
         )
 }
 
@@ -128,6 +132,9 @@ object Tasks : Table("tasks") {
     val ifNotDone = code("if_not_done", LENGTH_24)
     val isPrivate = bool("is_private")
 
+    /** The account id of the helper who added the task, null for the user (V15, spec 005 AC-30). */
+    val addedByHelper = long("added_by_helper").nullable()
+
     /** When a fixed-time task reminds (V6, spec 004 AC-1); the own reminder is for open tasks only. */
     val remindBefore = code("remind_before", LENGTH_8).default("AT_TIME")
     val ownReminder = time("own_reminder").nullable()
@@ -201,6 +208,10 @@ object Moves : Table("moves") {
     val reasonTaskId = binId("reason_task_id").nullable()
     val actor = code("actor", LENGTH_16)
     val madeAt = utcInstant("made_at")
+
+    /** The account and client action id of the push that made the move (V17, spec 005 AC-34). */
+    val pushedBy = long("pushed_by").nullable()
+    val pushActionId = binId("push_action_id").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -317,7 +328,26 @@ object HelperConnectionsTable : Table("helper_connections") {
 
     /** While [waiting], only what was offered: it gives no access yet. */
     val permissions = code("permissions", PERMISSIONS_LENGTH)
+
+    /** The permissions last shown to the helper; the difference is what they are told has changed (V13, AC-11). */
+    val shownPermissions = code("shown_permissions", PERMISSIONS_LENGTH)
     val waiting = bool("waiting")
+
+    /** When the temporary setup rights end (V14, AC-14). */
+    val setupUntil = utcInstant("setup_until").nullable()
+
+    /** The day a pause ends, when it starts in the user's time zone at that time (V14, AC-15). */
+    val pausedUntil = date("paused_until").nullable()
+
+    /** When the server last looked for new alerts, at first when the two were connected (V18, AC-35). */
+    val alertsLookedAt = utcInstant("alerts_looked_at")
+
+    /** The helper's alert settings (V20, AC-37). */
+    val alertMail = bool("alert_mail")
+    val alertBrowser = bool("alert_browser")
+    val alertDaily = bool("alert_daily")
+    val quietStart = time("quiet_start")
+    val quietEnd = time("quiet_end")
     val createdAt = utcInstant("created_at")
     override val primaryKey = PrimaryKey(id)
 }
@@ -329,4 +359,74 @@ object HelperRequestsTable : Table("helper_requests") {
     val permissions = code("permissions", PERMISSIONS_LENGTH)
     val createdAt = utcInstant("created_at")
     override val primaryKey = PrimaryKey(id)
+}
+
+/** "Your connection with ... has ended", until [accountId] has been shown it (V14, spec 005 AC-16). */
+object HelperEndNotesTable : Table("helper_end_notes") {
+    val id = long("id").autoIncrement()
+    val accountId = long("account_id")
+
+    /** Whether [accountId] was the helper of that connection, not the user. */
+    val forHelper = bool("for_helper")
+
+    /** The other side's nickname when it ended. */
+    val nickname = varchar("nickname", NICKNAME_LENGTH)
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** One change a helper made, with the texts and names of then (V16, spec 005 AC-40). Task content, never logged. */
+object HelperActivityTable : Table("helper_activity") {
+    val id = long("id").autoIncrement()
+
+    /** The user whose plan it was. */
+    val accountId = long("account_id")
+    val kind = code("kind", LENGTH_32)
+    val title = text("title").nullable()
+    val subtask = varchar("subtask", SUBTASK_TITLE_LENGTH).nullable()
+    val day = date("day").nullable()
+
+    /** How many tasks a push moved or its undo put back (V17, spec 005 AC-34). */
+    val taskCount = integer("task_count").nullable()
+    val nickname = varchar("nickname", NICKNAME_LENGTH)
+    val madeAt = utcInstant("made_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** One alert made for a helper, with the title of then (V18, spec 005 AC-35, AC-36). Task content, never logged. */
+object HelperAlertsTable : Table("helper_alerts") {
+    val id = long("id").autoIncrement()
+
+    /** The user whose plan it is about. */
+    val accountId = long("account_id")
+
+    /** The connection it was made for, null when that has ended. */
+    val connectionId = long("connection_id").nullable()
+    val kind = code("kind", LENGTH_32)
+    val taskId = binId("task_id")
+    val repeatDate = date("repeat_date")
+    val alertDate = date("alert_date").nullable()
+    val alertTime = time("alert_time").nullable()
+    val doneBy = date("done_by").nullable()
+    val title = text("title")
+    val madeAt = utcInstant("made_at")
+
+    /** Both null while the alert is open. */
+    val closedAt = utcInstant("closed_at").nullable()
+    val endReason = code("end_reason", LENGTH_32).nullable()
+
+    /** When the helper marked it Handled (V19, spec 005 AC-36). */
+    val handledAt = utcInstant("handled_at").nullable()
+
+    /** When the email about it was sent; also set for those open before there were emails (V20, spec 005 AC-38). */
+    val mailedAt = utcInstant("mailed_at").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** The times of waiting and sliding tasks that a helper has marked Handled (V19, spec 005 AC-23). */
+object HelperHandledTable : Table("helper_handled") {
+    val connectionId = long("connection_id")
+    val kind = code("kind", LENGTH_32)
+    val taskId = binId("task_id")
+    val repeatDate = date("repeat_date")
+    override val primaryKey = PrimaryKey(connectionId, kind, taskId, repeatDate)
 }

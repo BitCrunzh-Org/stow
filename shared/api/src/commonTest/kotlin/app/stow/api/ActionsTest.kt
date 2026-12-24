@@ -153,6 +153,19 @@ class ActionsTest {
     }
 
     @Test
+    fun `AC-34 of spec 005 undo names either moves or the action that pushed the day`() {
+        val push: Action = Action.UndoMoves("u", pushActionId = "p")
+
+        assertEquals(push, roundTrip(Action.serializer(), push))
+        val fromOlderPhone = """{"type":"undo_moves","clientActionId":"u","moveIds":[7]}"""
+        assertEquals(
+            Action.UndoMoves("u", moveIds = listOf(7L)),
+            StowJson.decodeFromString(Action.serializer(), fromOlderPhone),
+        )
+        assertFailsWith<IllegalArgumentException> { Action.UndoMoves("u", listOf(7L), pushActionId = "p") }
+    }
+
+    @Test
     fun `AC-47 postpone to another day is written in the pinned wire format`() {
         val action = Action.PostponeToAnotherDay("a-13", taskId = "task-laundry", repeatDate = MONDAY)
 
@@ -280,6 +293,12 @@ class ActionsTest {
             names.containsAll(listOf("TASK_NOT_FOUND", "ANCHORED", "TOO_LATE", "NOT_APPLICABLE")),
             "reject reasons were $names",
         )
+    }
+
+    @Test
+    fun `AC-29 of spec 005 a helper without permission has a reason of its own and a helper is an actor`() {
+        assertTrue("NOT_ALLOWED" in RejectReason.entries.map { it.name })
+        assertEquals(listOf("PLANNER", "USER", "HELPER"), ActorDto.entries.map { it.name })
     }
 
     /** Exhaustive, so a new action fails to compile here until its wire name is pinned. */

@@ -68,6 +68,17 @@ data class ResultResponse(
 
         /** The user has not given the helper the permission this needs (spec 005 AC-10). */
         const val NOT_ALLOWED = "not_allowed"
+
+        /** The invitation can be used, but not with this code (spec 005 AC-7). */
+        const val WRONG_CODE = "wrong_code"
+
+        /** Expired, used, cancelled, ended by wrong codes or unknown: always the same (spec 005 AC-7). */
+        const val INVALID_INVITATION = "invalid_invitation"
+
+        /** Why two accounts cannot be connected, without saying who is in the way (spec 005 AC-9). */
+        const val OWN_HELPER = "own_helper"
+        const val USER_HAS_HELPER = "user_has_helper"
+        const val HELPER_HAS_USER = "helper_has_user"
     }
 }
 

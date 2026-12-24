@@ -77,7 +77,15 @@ class SessionManager(
     private val mutableState = MutableStateFlow(SessionState.SIGNED_OUT)
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
-    private val guard = TokenGuard(tokens, mutableState)
+    private val mutableSessionNumber = MutableStateFlow(0L)
+
+    /**
+     * Another number each time a session starts or ends. [state] stays [SessionState.SIGNED_IN] when another account
+     * signs in over the last one; whoever holds an account's data in memory drops it when this changes (AC-9).
+     */
+    val sessionNumber: StateFlow<Long> = mutableSessionNumber.asStateFlow()
+
+    private val guard = TokenGuard(tokens, mutableState, mutableSessionNumber)
 
     init {
         api.onUnauthorized(guard::signOutIfStored)
@@ -89,6 +97,15 @@ class SessionManager(
         mutableState.value = restored
         return restored
     }
+
+    /**
+     * [api] for requests that belong to session [number]: they keep its token also when another account signs in
+     * before they are sent. Null when that session is over.
+     */
+    internal suspend fun bind(
+        api: StowApi,
+        number: Long,
+    ): StowApi? = guard.ifNow(number) { api.withToken(it) }
 
     /** `POST /auth/link` (AC-5). The answer never tells whether the address has an account. */
     suspend fun requestLink(email: String): LinkResult = linkResult(api.requestLink(email))
@@ -165,16 +182,24 @@ class SessionManager(
 private class TokenGuard(
     private val tokens: TokenStore,
     private val state: MutableStateFlow<SessionState>,
+    private val sessionNumber: MutableStateFlow<Long>,
 ) {
     private val lock = Mutex()
 
     suspend fun signIn(token: String) =
         lock.withLock {
             tokens.set(token)
+            sessionNumber.value++
             state.value = SessionState.SIGNED_IN
         }
 
     suspend fun signOut() = lock.withLock { clear() }
+
+    /** [use] of the stored token, if the session is still [number]; a sign-in waits meanwhile. */
+    suspend fun <T : Any> ifNow(
+        number: Long,
+        use: (String?) -> T,
+    ): T? = lock.withLock { if (number == sessionNumber.value) use(tokens.get()) else null }
 
     /**
      * A 401 for a request sent with [sentWith] (AC-9): ends the session only while that is still the stored
@@ -187,6 +212,7 @@ private class TokenGuard(
 
     private suspend fun clear() {
         tokens.clear()
+        sessionNumber.value++
         state.value = SessionState.SIGNED_OUT
     }
 }

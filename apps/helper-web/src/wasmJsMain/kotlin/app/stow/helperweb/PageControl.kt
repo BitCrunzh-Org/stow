@@ -59,12 +59,19 @@ private fun PageRect.isAt(other: PageRect): Boolean =
 /** The word for an ARIA role; null for a role without one. */
 internal fun roleWord(role: String): StringResource? =
     when (role) {
-        "button" -> Res.string.role_button
+        // Only a heading that can be pressed gets the focus by Tab, and Compose gives it the role of a heading.
+        "button", "heading" -> Res.string.role_button
+
         "checkbox" -> Res.string.role_checkbox
+
         "switch" -> Res.string.role_switch
+
         "radio" -> Res.string.role_radio
+
         "tab" -> Res.string.role_tab
+
         "textbox" -> Res.string.role_textbox
+
         else -> null
     }
 

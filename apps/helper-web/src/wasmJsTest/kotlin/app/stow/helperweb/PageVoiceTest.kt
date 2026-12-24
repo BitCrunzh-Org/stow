@@ -145,26 +145,26 @@ class PageVoiceTest {
         assertTrue("Hemmelig opgave" in liveText(), "the title was not said")
         assertEquals(0, written)
     }
+}
 
-    /** An element of the hidden copy at a fixed place, in CSS pixels. */
-    private fun place(
-        left: Int,
-        top: Int,
-        width: Int,
-        height: Int,
-        attributes: String,
-        content: String,
-    ): String {
-        val style = "position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px"
-        return "<div $attributes style='$style'>$content</div>"
-    }
+/** An element of the hidden copy at a fixed place, in CSS pixels. */
+internal fun place(
+    left: Int,
+    top: Int,
+    width: Int,
+    height: Int,
+    attributes: String,
+    content: String,
+): String {
+    val style = "position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px"
+    return "<div $attributes style='$style'>$content</div>"
 }
 
 private const val HOST = "test-compose-page"
 
-private fun removeCopy() = removeElement(HOST)
+internal fun removeCopy() = removeElement(HOST)
 
-private fun addCopy(content: String) = addShadowPage(HOST, "<div id='cmp_a11y_root'>$content</div>")
+internal fun addCopy(content: String) = addShadowPage(HOST, "<div id='cmp_a11y_root'>$content</div>")
 
 private fun removeElement(id: String): Unit = js("{ const e = document.getElementById(id); if (e) e.remove(); }")
 
@@ -181,7 +181,7 @@ private fun addShadowPage(
     }""",
     )
 
-private fun liveText(): String = js("[...document.querySelectorAll('[aria-live]')].map(e => e.textContent).join('|')")
+internal fun liveText(): String = js("[...document.querySelectorAll('[aria-live]')].map(e => e.textContent).join('|')")
 
 private fun liveRegionIsExposed(): Boolean =
     js(

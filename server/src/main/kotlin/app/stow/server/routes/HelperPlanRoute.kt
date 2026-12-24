@@ -42,7 +42,7 @@ fun Route.helperPlanRoute(plans: HelperPlans) {
             call.respond(HttpStatusCode.Forbidden, notAllowed)
             return@get
         }
-        val plan = withContext(Dispatchers.IO) { plans.of(connection.userId, permissions) }
+        val plan = withContext(Dispatchers.IO) { plans.of(connection.userId, connection.helperId, permissions) }
         val body = StowJson.encodeToString(HelperPlan.serializer(), plan)
         val etag = etagOf(body)
         call.response.header(HttpHeaders.ETag, etag)

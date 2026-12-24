@@ -21,10 +21,14 @@ import kotlin.test.assertNull
  * address to [links] and takes the token out of the address and the history entry before it returns, and does the
  * same when the address changes later: a link opened in a tab that already shows the page only changes the part
  * after `#`, so the page is not loaded again. The answer stops watching.
+ *
+ * T-9 (AC-7) adds a last parameter `openInvitation: (String) -> Unit`, given the token of an invitation link in the
+ * same way; `Main` passes `invitation::open`.
  */
 class PageAddressTest {
     private val token = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdE"
     private val links = OpenedLinks(HelperLink::token)
+    private val invitations = mutableListOf<String>()
     private val before = pathAndHash()
     private var stop: () -> Unit = {}
 
@@ -39,7 +43,7 @@ class PageAddressTest {
         setAddress("/helper/#token=$token")
         val entries = historyLength()
 
-        stop = watchAddress(links)
+        stop = watchAddress(links) { invitations += it }
 
         assertEquals(token, links.token.value)
         assertEquals("/helper/", pathAndHash().removeSuffix("#"))
@@ -50,7 +54,7 @@ class PageAddressTest {
     @Test
     fun `AC-5 a link opened in a tab that already shows the page is taken too`() {
         setAddress("/helper/")
-        stop = watchAddress(links)
+        stop = watchAddress(links) { invitations += it }
         assertNull(links.token.value)
 
         setAddress("/helper/#token=$token")
@@ -64,9 +68,25 @@ class PageAddressTest {
     fun `AC-5 the token is written to no storage or cookie`() {
         setAddress("/helper/#token=$token")
 
-        stop = watchAddress(links)
+        stop = watchAddress(links) { invitations += it }
 
         assertFalse(token in allStored())
+    }
+
+    @Test
+    fun `AC-7 an invitation's token is taken out of the address and kept nowhere else`() {
+        setAddress("/helper/#invitation=$token")
+        val entries = historyLength()
+        stop = watchAddress(links) { invitations += it }
+        assertEquals("/helper/", pathAndHash().removeSuffix("#"))
+
+        setAddress("/helper/#invitation=second$token")
+        tellHashChanged()
+
+        assertEquals(listOf(token, "second$token"), invitations)
+        assertNull(links.token.value, "an invitation is not a sign-in link")
+        assertEquals(entries, historyLength())
+        listOf(pathAndHash(), historyState(), allStored()).forEach { assertFalse(token in it, it) }
     }
 }
 

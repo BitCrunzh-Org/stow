@@ -90,7 +90,7 @@ class TaskFormFlow private constructor(
         now: () -> Now,
         enqueue: suspend (Action) -> Action,
         newTaskId: () -> String,
-    ) : this(FormCore(plan, now), enqueue, newTaskId)
+    ) : this(FormCore({ plan.value }, now), enqueue, newTaskId)
 
     val state: StateFlow<TaskFormState> = core.shown.asStateFlow()
 
@@ -177,9 +177,9 @@ class TaskFormFlow private constructor(
     fun close() = core.close()
 }
 
-/** The shown sheet and the plan and time it works from, shared by [TaskFormFlow] and [FieldEdits]. */
+/** The shown sheet and the plan and time it works from, for [TaskFormFlow], the helper's form and [FieldEdits]. */
 internal class FormCore(
-    private val plan: StateFlow<ShownPlan?>,
+    private val plan: () -> ShownPlan?,
     val now: () -> Now,
 ) {
     val shown = MutableStateFlow(TaskFormState())
@@ -187,7 +187,7 @@ internal class FormCore(
     /** True while the form being opened is Make smaller's (spec 004 AC-18), also across the Edit question. */
     var smaller = false
 
-    fun current(): ShownPlan = plan.value ?: EMPTY_PLAN
+    fun current(): ShownPlan = plan() ?: EMPTY_PLAN
 
     fun open(form: TaskForm) {
         val opened = if (smaller) form.copy(energy = (form.energy - 1).coerceAtLeast(LIGHTEST)) else form

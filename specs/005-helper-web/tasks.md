@@ -11,7 +11,7 @@ connect two accounts on his own server.
 - [x] **T-1 Spike: Compose in the browser** — `apps/helper-web` with one real
       screen and sample data, `spike.md` with the findings and screenshots.
       *(AC-1)* — runs in: CI, manual (Safari, screen reader)
-- [ ] **T-1a Keyboard and screen reader on the web** — the focused control is
+- [x] **T-1a Keyboard and screen reader on the web** — the focused control is
       announced on Tab (tried first, as it is not proven), the task form takes
       the keyboard and closes on Escape, emoji from our own server. If the
       announcement cannot be made to work, the owner is asked again.
@@ -32,37 +32,37 @@ connect two accounts on his own server.
 - [x] **T-5 Web shell and sign-in** — serving `/helper`, headers, the plain
       fallback page, web sign-in with cookie. *(AC-2 … AC-5)* — runs in:
       sandbox, CI
-- [ ] **T-6 Helper view frame and Plan** — the six areas' navigation, Plan,
+- [x] **T-6 Helper view frame and Plan** — the six areas' navigation, Plan,
       polling, offline line. *(AC-21, AC-22, AC-24)* — runs in: sandbox
 
 ### Connecting
 
-- [ ] **T-7 Connection routes** — accept, ask for changes, change
+- [x] **T-7 Connection routes** — accept, ask for changes, change
       permissions, setup rights, pause, remove, leave, end notes. *(AC-8,
       AC-11, AC-14 … AC-16)* — runs in: sandbox (with a DB), CI
-- [ ] **T-8 Helpers in the phone app: invite and answer** — Helpers page,
+- [x] **T-8 Helpers in the phone app: invite and answer** — Helpers page,
       preset and permissions, link and code, share sheet, requests. *(AC-6,
       AC-8, AC-11)* — runs in: sandbox, CI
-- [ ] **T-9 Invitation and Connection on the web** — code, offered
+- [x] **T-9 Invitation and Connection on the web** — code, offered
       permissions, Connection area. *(AC-7, AC-8, AC-28)* — runs in: sandbox
-- [ ] **T-10 Helpers in the phone app: setup rights, pause, remove** —
+- [x] **T-10 Helpers in the phone app: setup rights, pause, remove** —
       *(AC-12 part, AC-14 … AC-16)* — runs in: sandbox
 
 ### What the helper can do
 
-- [ ] **T-11 Helper actions on the server** — the one who acts in
+- [x] **T-11 Helper actions on the server** — the one who acts in
       `ActionService`, `NOT_ALLOWED`, helper marks on tasks and moves,
       activity log. *(AC-29 … AC-31, AC-40)* — runs in: sandbox (with a DB),
       CI
-- [ ] **T-12 Settings and push by a helper** — private busy blocks kept,
+- [x] **T-12 Settings and push by a helper** — private busy blocks kept,
       split of plan settings, push preview, undo of the whole push. *(AC-33,
       AC-34)* — runs in: sandbox (with a DB), CI
-- [ ] **T-13 Tasks area** — list, filters, waiting and expired lists, add,
+- [x] **T-13 Tasks area** — list, filters, waiting and expired lists, add,
       edit, delete. *(AC-27, AC-30)* — runs in: sandbox
-- [ ] **T-14 Actions in Plan** — move with the full-day notice, undo, done,
+- [x] **T-14 Actions in Plan** — move with the full-day notice, undo, done,
       skip, push, capacity and settings pages. *(AC-31, AC-33, AC-34)* — runs
       in: sandbox
-- [ ] **T-15 Anchored tasks and helpers** — server guard and form. *(AC-32)* — runs in: sandbox (with a DB), CI
+- [x] **T-15 Anchored tasks and helpers** — server guard and form. *(AC-32)* — runs in: sandbox (with a DB), CI
 - [ ] **T-16 Ask me first** — proposals on the server, card in Today, Helpers
       screen, "Waiting for approval" on the web. *(AC-13)* — runs in: sandbox
       (with a DB), CI; after slice 004 T-10
@@ -74,7 +74,7 @@ connect two accounts on his own server.
 
 - [ ] **T-17 User's view** — Next, Today and Week read only with the server's
       load. *(AC-25)* — runs in: sandbox
-- [ ] **T-18 Completion statistics** — `CompletionStats` and the Statistics
+- [x] **T-18 Completion statistics** — `CompletionStats` and the Statistics
       area. *(AC-26)* — runs in: sandbox
 - [ ] **T-19 Phone: transparency** — See what <helper> sees, Activity, Alerts
       sent, last active, helper marks. *(AC-12, AC-40, AC-41)* — runs in:
@@ -82,12 +82,12 @@ connect two accounts on his own server.
 
 ### Alerts
 
-- [ ] **T-20 Alert rules and storing** — `AlertRules`, tables, the five
+- [x] **T-20 Alert rules and storing** — `AlertRules`, tables, the five
       kinds, closing, Late job. *(AC-35, AC-36)* — runs in: sandbox (with a
       DB), CI
-- [ ] **T-21 Attention** — alerts, waiting, sliding, Handled. *(AC-23)* —
+- [x] **T-21 Attention** — alerts, waiting, sliding, Handled. *(AC-23)* —
       runs in: sandbox
-- [ ] **T-22 Alert emails and settings** — text, at once or daily, quiet
+- [x] **T-22 Alert emails and settings** — text, at once or daily, quiet
       hours, retry. *(AC-37, AC-38, AC-45)* — runs in: sandbox (with a DB), CI
 - [ ] **T-23 Browser notifications** — *(AC-37, AC-38)* — runs in: CI, manual
 - [ ] **T-24 Keeps sliding goes to the helper** — *(AC-39)* — runs in: sandbox

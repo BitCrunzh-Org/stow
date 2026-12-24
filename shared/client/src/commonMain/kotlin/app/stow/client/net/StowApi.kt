@@ -12,13 +12,23 @@ import app.stow.api.PushPreviewResponse
 import app.stow.api.Routes
 import app.stow.api.SessionRequest
 import app.stow.api.SessionResponse
+import app.stow.api.helper.HelpersResponse
+import app.stow.api.helper.InvitationResponse
+import app.stow.api.helper.InviteHelperRequest
+import app.stow.api.helper.PauseRequest
+import app.stow.api.helper.PermissionsRequest
+import app.stow.api.helper.SettleRequest
+import app.stow.api.helper.SetupRequest
 import app.stow.client.auth.TokenStore
+import app.stow.domain.helper.Permission
+import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpMethod
 import io.ktor.http.encodeURLPathPart
+import kotlinx.datetime.LocalDate
 
 /** The routes that need a session; a 401 on one ends it (AC-9). */
 internal const val API_PREFIX = "/api/"
@@ -26,22 +36,23 @@ internal const val API_PREFIX = "/api/"
 /**
  * The Stow server's HTTP API, one suspend function per route the app uses
  * (plan 003 `net/StowApi.kt`). Every call gives an [ApiResult] instead of
- * throwing. The session token is read from [tokenStore] on every call and
+ * throwing. The session token is read from the token store on every call and
  * sent only as a bearer header. No logging plugin is installed: the client
  * logs no bodies or headers (AC-45).
- *
- * @param baseUrl the configured Stow server from the app shell, such as `https://stow.example.org`.
  */
 @Suppress("TooManyFunctions") // one function per route, by design
-class StowApi(
-    baseUrl: String,
-    private val tokenStore: TokenStore,
-    engine: HttpClientEngine,
-    requestTimeoutMillis: Long = REQUEST_TIMEOUT_MILLIS,
+class StowApi private constructor(
+    private val base: String,
+    private val client: HttpClient,
+    private val readToken: suspend () -> String?,
 ) : AutoCloseable {
-    private val base = baseUrl.trimEnd('/')
-
-    private val client = stowHttpClient(engine, requestTimeoutMillis)
+    /** @param baseUrl the configured Stow server from the app shell, such as `https://stow.example.org`. */
+    constructor(
+        baseUrl: String,
+        tokenStore: TokenStore,
+        engine: HttpClientEngine,
+        requestTimeoutMillis: Long = REQUEST_TIMEOUT_MILLIS,
+    ) : this(baseUrl.trimEnd('/'), stowHttpClient(engine, requestTimeoutMillis), tokenStore::get)
 
     private var unauthorizedListener: (suspend (sentWith: String?) -> Unit)? = null
 
@@ -54,6 +65,13 @@ class StowApi(
     fun onUnauthorized(listener: suspend (sentWith: String?) -> Unit) {
         unauthorizedListener = listener
     }
+
+    /**
+     * This api, but always with the session token [token], whoever has signed in since. It uses the same HTTP client,
+     * which is closed here and not there.
+     */
+    internal fun withToken(token: String?): StowApi =
+        StowApi(base, client) { token }.also { it.unauthorizedListener = unauthorizedListener }
 
     /** Releases the HTTP client, for example when the server URL changes. */
     override fun close() = client.close()
@@ -109,6 +127,62 @@ class StowApi(
             read = parse(MovesResponse.serializer()),
         )
 
+    /** `GET /api/helpers` (slice 005 AC-6, AC-8): the user's open invitation and their helper. */
+    suspend fun helpers(): ApiResult<HelpersResponse> {
+        val read = parse(HelpersResponse.serializer())
+        return call(HttpMethod.Get, Routes.HELPERS, read = read)
+    }
+
+    /** `POST /api/helpers/invitation` (slice 005 AC-6): offers [permissions], in place of any open invitation. */
+    suspend fun inviteHelper(permissions: Set<Permission>): ApiResult<InvitationResponse> =
+        call(HttpMethod.Post, Routes.HELPERS_INVITATION, read = parse(InvitationResponse.serializer())) {
+            jsonBody(InviteHelperRequest(permissions.sorted()))
+        }
+
+    /** `DELETE /api/helpers/invitation` (slice 005 AC-6); also Ok when there is none. */
+    suspend fun cancelInvitation(): ApiResult<Unit> = call(HttpMethod.Delete, Routes.HELPERS_INVITATION, read = noBody)
+
+    /** `PATCH /api/helpers/connection` (slice 005 AC-11): [permissions] are all the helper has from now on. */
+    suspend fun changeHelper(permissions: Set<Permission>): ApiResult<HelpersResponse> =
+        call(HttpMethod.Patch, Routes.HELPERS_CONNECTION, read = parse(HelpersResponse.serializer())) {
+            jsonBody(PermissionsRequest(permissions.sorted()))
+        }
+
+    /**
+     * `POST /api/helpers/requests/{id}` (slice 005 AC-8, AC-11): approves the helper's request [id], so that they
+     * have [permissions], or declines it with null.
+     */
+    suspend fun settleRequest(
+        id: Long,
+        permissions: Set<Permission>?,
+    ): ApiResult<HelpersResponse> =
+        call(
+            HttpMethod.Post,
+            Routes.HELPERS_REQUEST.replace("{id}", id.toString()),
+            read = parse(HelpersResponse.serializer()),
+        ) {
+            jsonBody(SettleRequest(approve = permissions != null, permissions = permissions?.sorted()))
+        }
+
+    /** `POST /api/helpers/setup` (slice 005 AC-14): gives the helper setup rights for 24 hours, or ends them. */
+    suspend fun setupHelper(active: Boolean): ApiResult<HelpersResponse> =
+        call(HttpMethod.Post, Routes.HELPERS_SETUP, read = parse(HelpersResponse.serializer())) {
+            jsonBody(SetupRequest(active))
+        }
+
+    /** `POST /api/helpers/pause` (slice 005 AC-15): pauses the helper until the day [until] begins; null resumes. */
+    suspend fun pauseHelper(until: LocalDate?): ApiResult<HelpersResponse> =
+        call(HttpMethod.Post, Routes.HELPERS_PAUSE, read = parse(HelpersResponse.serializer())) {
+            jsonBody(PauseRequest(until))
+        }
+
+    /** `DELETE /api/helpers/connection` (slice 005 AC-16): ends the helper's access; also Ok when there is none. */
+    suspend fun removeHelper(): ApiResult<Unit> = call(HttpMethod.Delete, Routes.HELPERS_CONNECTION, read = noBody)
+
+    /** `DELETE /api/helpers/connection?ended={id}` (slice 005 AC-16): the user has seen the note [noteId]. */
+    suspend fun confirmEnded(noteId: Long): ApiResult<Unit> =
+        call(HttpMethod.Delete, Routes.HELPERS_CONNECTION, read = noBody) { parameter("ended", noteId) }
+
     private suspend fun <T> call(
         method: HttpMethod,
         path: String,
@@ -116,7 +190,7 @@ class StowApi(
         read: BodyReader<T>,
         configure: HttpRequestBuilder.() -> Unit = {},
     ): ApiResult<T> {
-        val token = if (withSession) tokenStore.get() else null
+        val token = if (withSession) readToken() else null
         val result =
             if (withSession && token == null) ApiResult.Unauthorized else send(method, path, token, read, configure)
         if (result == ApiResult.Unauthorized && path.startsWith(API_PREFIX)) unauthorizedListener?.invoke(token)

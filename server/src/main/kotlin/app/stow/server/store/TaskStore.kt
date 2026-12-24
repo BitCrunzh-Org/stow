@@ -77,17 +77,23 @@ class TaskStore(
             .where { (Tasks.accountId eq accountId) and (Tasks.id eq taskId) }
             .empty()
 
-    /** Stores [task] as a new task of [accountId]; its id must not be in use for that account. */
+    /**
+     * Stores [task] as a new task of [accountId]; its id must not be in use
+     * for that account. [addedByHelper] is the account id of the helper who
+     * adds it, if one does; no later write changes that.
+     */
     fun addInTransaction(
         accountId: Long,
         task: TaskDto,
         now: Instant,
         actor: ActorDto = ActorDto.USER,
+        addedByHelper: Long? = null,
     ) {
         Tasks.insert {
             it[Tasks.accountId] = accountId
             it[id] = task.id
             it.setFields(task)
+            it[Tasks.addedByHelper] = addedByHelper
             it[createdAt] = now
             it[updatedAt] = now
         }

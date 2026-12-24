@@ -1,6 +1,7 @@
 package app.stow.server.actions
 
 import app.stow.api.Action
+import app.stow.api.BusyBlockDto
 import app.stow.api.PlanSettingsDto
 import app.stow.api.RepeatRuleDto
 import app.stow.api.StowJson
@@ -97,6 +98,8 @@ object ActionBatch {
 
                 is Action.EditOccurrence -> isUsable(action)
 
+                is Action.UndoMoves -> action.pushActionId?.let(::isId) != false
+
                 // As ReminderSettingsDto.toDomain() checks (spec 004 AC-3); the rest is checked by decoding.
                 is Action.UpdateReminderSettings -> action.settings.gentleRepeats in ReminderSettings.GENTLE_REPEATS
 
@@ -145,7 +148,7 @@ object ActionBatch {
                 settings.askAfterMoves in 0..MAX_SETTING_DAYS &&
                 settings.cancelNearNextRepeatDays.let { it == null || it in 0..MAX_SETTING_DAYS } &&
                 settings.busy.all { block -> block.title?.let(::isBusyTitle) != false } &&
-                fitsText(StowJson.encodeToString(settings.busy))
+                fitsBusyTime(settings.busy)
         } catch (ignored: IllegalArgumentException) {
             false
         } catch (ignored: DateTimeException) {
@@ -177,6 +180,9 @@ object ActionBatch {
 
 /** The most UTF-8 bytes a `TEXT` column (title, note) holds. */
 private const val MAX_TEXT_BYTES = 65_535
+
+/** Whether [busy] fits the `TEXT` column it is stored in. */
+internal fun fitsBusyTime(busy: List<BusyBlockDto>): Boolean = fitsText(StowJson.encodeToString(busy))
 
 private fun fitsText(text: String): Boolean = text.encodeToByteArray().size <= MAX_TEXT_BYTES
 

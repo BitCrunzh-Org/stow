@@ -39,7 +39,10 @@ class HelperSession(
     private val mutableState = MutableStateFlow<HelperState>(HelperState.Checking)
     val state: StateFlow<HelperState> = mutableState.asStateFlow()
 
-    /** Sign-in and sign-out take turns, so the last one asked for is the one that holds. */
+    /**
+     * Sign-in and sign-out take turns, so the last one asked for is the one that holds. So do the requests for the
+     * helper's data ([whileSignedInAs]).
+     */
     private val changing = Mutex()
 
     init {
@@ -66,6 +69,16 @@ class HelperSession(
             }
         }
     }
+
+    /**
+     * Runs [request] for the helper's data while [account] is signed in, and never at the same time as a sign-in or
+     * sign-out: one waits for the other. The server sets the cookie again with each answer, so a slow answer could
+     * otherwise put an old cookie back. Returns null, without asking, when [account] is no longer signed in.
+     */
+    internal suspend fun <T : Any> whileSignedInAs(
+        account: AccountDto,
+        request: suspend () -> T,
+    ): T? = changing.withLock { if (state.value == HelperState.SignedIn(account)) request() else null }
 
     /** Asks for a link that opens the web app. The answer never tells whether the address has an account. */
     suspend fun requestLink(email: String): LinkResult = linkResult(api.requestLink(email))

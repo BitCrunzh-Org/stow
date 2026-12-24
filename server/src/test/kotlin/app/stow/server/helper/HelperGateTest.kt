@@ -14,6 +14,7 @@ import app.stow.server.testing.RequestLogSupport.withServer
 import app.stow.server.testing.SessionTestSupport.signIn
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.header
 import io.ktor.client.request.request
@@ -49,14 +50,27 @@ import kotlin.test.Test
  * waits for the user; `403 {"result":"paused","until":"<day>"}` during a
  * pause, with the day it ends in the user's time zone.
  *
- * A pause cannot be stored before T-7, so the gate is tested with a given
- * connection on a route of the test's own.
+ * The gate is tested here with a given connection on a route of the test's
+ * own; `HelperPauseRouteTest` has a stored pause on the real routes.
  */
 class HelperGateTest : HelperServerTest() {
     private companion object {
         const val PROBE = "/test/gate"
         const val NOT_CONNECTED = """{"result":"not_connected"}"""
         const val PAUSED = """{"result":"paused","until":"2026-12-22"}"""
+
+        const val NO_CONNECTION =
+            """{"state":"NONE","nickname":null,"permissions":[],"asked":null,"changed":null}"""
+        const val INVALID = """{"result":"invalid_request"}"""
+
+        /** The routes a helper uses before or to end a connection, with what a stranger gets there (T-7). */
+        val OUTSIDE_GATE =
+            mapOf(
+                "POST /api/helper/invitation" to (HttpStatusCode.BadRequest to INVALID),
+                "POST /api/helper/answer" to (HttpStatusCode.BadRequest to INVALID),
+                "GET /api/helper/connection" to (HttpStatusCode.OK to NO_CONNECTION),
+                "DELETE /api/helper/connection" to (HttpStatusCode.NoContent to ""),
+            )
     }
 
     private suspend fun ApplicationTestBuilder.call(
@@ -162,14 +176,26 @@ class HelperGateTest : HelperServerTest() {
 
     @Test
     fun `AC-10 every helper route refuses someone without a connection`() {
-        // T-7 adds the few routes a helper uses before or to end a connection; only those may be left out here.
+        // Only the routes a helper uses before or to end a connection may be left out here, each by name.
         var routes = emptyList<ServedRoute>()
         withServer(clock, testRoutes = { routes = servedRoutes().filter { it.isForHelpers } }) {
             signedIn(plan, planTask("s"))
             val stranger = signIn(HELPER_EMAIL, clock)
 
             routes shouldContain ServedRoute("GET", PLAN)
-            routes.forEach { route ->
+            routes shouldContain ServedRoute("POST", HELPER_ACTIONS)
+            routes shouldContain ServedRoute("GET", HELPER_PUSH_PREVIEW)
+            routes shouldContain ServedRoute("POST", "/api/helper/handled")
+            routes shouldContain ServedRoute("PATCH", "/api/helper/alert-settings")
+            val (outside, gated) = routes.partition { it.toString() in OUTSIDE_GATE }
+            outside.map { it.toString() } shouldContainExactlyInAnyOrder OUTSIDE_GATE.keys
+            outside.forEach { route ->
+                withClue("$route tells a stranger nothing") {
+                    val answer = call(route.path, stranger, route.method)
+                    (answer.status to answer.bodyAsText()) shouldBe OUTSIDE_GATE[route.toString()]
+                }
+            }
+            gated.forEach { route ->
                 withClue(route) {
                     call(route.path.replace("{id}", "s"), stranger, route.method).shouldRefuseWith(NOT_CONNECTED)
                 }

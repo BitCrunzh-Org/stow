@@ -10,8 +10,8 @@ interface PlanSettingsActions :
     PlannerSettingsActions,
     BusyTimeActions
 
-/** What the days and planning pages report. */
-interface PlannerSettingsActions {
+/** What the days page reports. */
+interface DaysActions {
     fun dayLimit(
         day: DayOfWeek,
         energy: Int,
@@ -23,7 +23,15 @@ interface PlannerSettingsActions {
         start: LocalTime,
         end: LocalTime,
     )
+}
 
+/** What the days and planning pages report. */
+interface PlannerSettingsActions :
+    DaysActions,
+    PlanningActions
+
+/** What the planning page reports. */
+interface PlanningActions {
     fun gracePeriod(minutes: Int)
 
     fun lookAheadDays(days: Int)

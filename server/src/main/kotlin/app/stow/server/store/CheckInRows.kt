@@ -5,6 +5,7 @@ import app.stow.api.EntityKind
 import app.stow.domain.CheckInAnswer
 import app.stow.domain.CheckInKind
 import app.stow.server.db.CheckIns
+import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -54,23 +55,30 @@ internal object CheckInRows {
             .map(::toDto)
     }
 
-    /** Stores [checkIn] for [accountId] unless a check-in with its key is already stored. */
+    /** Whether the question of [kind] about [taskId] on [date] has been answered or dismissed. */
+    fun has(
+        accountId: Long,
+        kind: CheckInKind,
+        taskId: String?,
+        date: LocalDate,
+    ): Boolean =
+        !CheckIns
+            .selectAll()
+            .where {
+                (CheckIns.accountId eq accountId) and
+                    (CheckIns.kind eq kind.name) and
+                    (CheckIns.taskId eq (taskId ?: NO_TASK)) and
+                    (CheckIns.checkDate eq date)
+            }.empty()
+
+    /** Stores [checkIn] for [accountId] unless a check-in with its key is already stored; then false. */
     fun putIfAbsent(
         accountId: Long,
         checkIn: CheckInDto,
         now: Instant,
-    ) {
+    ): Boolean {
         val taskId = checkIn.taskId ?: NO_TASK
-        val exists =
-            CheckIns
-                .selectAll()
-                .where {
-                    (CheckIns.accountId eq accountId) and
-                        (CheckIns.kind eq checkIn.kind.name) and
-                        (CheckIns.taskId eq taskId) and
-                        (CheckIns.checkDate eq checkIn.date)
-                }.any()
-        if (exists) return
+        if (has(accountId, checkIn.kind, checkIn.taskId, checkIn.date)) return false
         val id =
             CheckIns.insert {
                 it[CheckIns.accountId] = accountId
@@ -81,6 +89,7 @@ internal object CheckInRows {
                 it[createdAt] = now
             } get CheckIns.id
         ChangeLogRows.record(accountId, EntityKind.SETTINGS, listOf("$ENTITY_PREFIX$id"), deleted = false, now)
+        return true
     }
 
     private fun toDto(row: ResultRow): CheckInDto =

@@ -5,6 +5,8 @@ import app.stow.api.CancelNearNextRepeatDto
 import app.stow.api.MoveTargetDto
 import app.stow.api.OccurrenceOverridesDto
 import app.stow.api.PauseDto
+import app.stow.api.PlanSettingsDto
+import app.stow.api.ReminderSettingsDto
 import app.stow.api.RepeatRuleDto
 import app.stow.api.ViewSettingsDto
 import app.stow.domain.IfNotDone
@@ -24,8 +26,8 @@ import kotlin.time.Instant
 
 /**
  * The answer to `GET /api/helper/plan`: everything a helper gets of the plan
- * (spec 005 AC-17 to AC-20). It has its own types and none has a `private`
- * field, so a private task has nowhere to go. A new field here must be asked
+ * (spec 005 AC-17 to AC-20). It has its own types for the plan and none has a
+ * `private` field, so a private task has nowhere to go. A new field here must be asked
  * about first: can it hold anything of a private task?
  *
  * Every list has a fixed order, so the same plan gives the same answer. It
@@ -39,7 +41,7 @@ data class HelperPlan(
     val permissions: List<Permission>,
     /** The shared tasks. */
     val tasks: List<HelperTaskDto>,
-    /** The occurrences of shared tasks from today to the look-ahead limit; those that wait are in [waiting]. */
+    /** The occurrences of shared tasks from today on, also after the last of [days]; none that wait. */
     val occurrences: List<HelperOccurrenceDto>,
     /** Each day from today to the look-ahead limit; empty before the user has plan settings. */
     val days: List<HelperDayDto>,
@@ -48,10 +50,38 @@ data class HelperPlan(
     val waiting: List<HelperWaitingDto>?,
     /** The moves of shared tasks, oldest first; null without [Permission.SEE_HISTORY]. */
     val moves: List<HelperMoveDto>?,
+    /** The shared tasks that expired or were cancelled, with a date up to 30 days back; needs no permission. */
+    val expired: List<HelperExpiredDto>,
     val viewSettings: ViewSettingsDto,
+    /**
+     * The settings the helper may change, as `UpdatePlanSettings` takes them (AC-33). Null before the user has any,
+     * and without both [Permission.CHANGE_CAPACITY] and [Permission.CHANGE_SETTINGS] now. With the first, their busy
+     * time is the shared blocks only. With the second alone it is all blocks as in [busy], where nothing tells a
+     * private one from one without a title, and it must be sent back as it is.
+     */
+    val planSettings: PlanSettingsDto? = null,
+    /** The reminder settings and follow-up level (AC-33); null without [Permission.CHANGE_SETTINGS] now. */
+    val reminderSettings: ReminderSettingsDto? = null,
+    /**
+     * Every ended time of the shared tasks that counts in the statistics, however old, by date and then task id
+     * (AC-26); null without [Permission.SEE_HISTORY].
+     */
+    val statistics: List<HelperEndedDto>? = null,
+    /**
+     * The alerts about shared tasks that are open, or closed yesterday or today (AC-35, AC-36), newest first, without
+     * those marked Handled; null without [Permission.GET_ALERTS] now.
+     */
+    val alerts: List<HelperAlertDto>? = null,
+    /**
+     * Those of [occurrences] that keep sliding (AC-23), in the same order, without those marked Handled; null without
+     * [Permission.SEE_HISTORY] now.
+     */
+    val sliding: List<HelperSlidingDto>? = null,
+    /** The helper's own alert settings (AC-37); null without [Permission.GET_ALERTS] now. */
+    val alertSettings: AlertSettingsDto? = null,
 )
 
-/** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks. */
+/** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */
 @Serializable
 data class HelperTaskDto(
     val id: String,
@@ -76,6 +106,8 @@ data class HelperTaskDto(
     val remindBefore: RemindBefore,
     val ownReminder: LocalTime?,
     val pictogram: String?,
+    /** The helper who gets the plan added this task (AC-30); false for one an earlier helper added. */
+    val addedByHelper: Boolean = false,
 )
 
 /** One occurrence of a shared task, named by its task and [repeatDate]. */
@@ -121,6 +153,8 @@ data class HelperBusyDto(
     val restAfterMinutes: Int,
     val pauses: List<PauseDto>,
     val title: String?,
+    /** The helper may change busy time now, and this block is not private (AC-33). */
+    val mayChange: Boolean = false,
 )
 
 /** An occurrence of a shared task that waits for room in the plan. */
@@ -130,6 +164,39 @@ data class HelperWaitingDto(
     val repeatDate: LocalDate,
     val waitingSince: LocalDateTime?,
     val overrides: OccurrenceOverridesDto?,
+    /** The helper has marked it Handled since it last went to the waiting list (AC-23). */
+    val handled: Boolean = false,
+)
+
+/** An occurrence of a shared task that is still to be done and has moved [moves] times, the user's limit or more. */
+@Serializable
+data class HelperSlidingDto(
+    val taskId: String,
+    val repeatDate: LocalDate,
+    val moves: Int,
+)
+
+/**
+ * An occurrence of a shared task that is out of the plan: [reason] is
+ * `DONE_BY_PASSED` when it expired, else why it was cancelled.
+ */
+@Serializable
+data class HelperExpiredDto(
+    val taskId: String,
+    val repeatDate: LocalDate,
+    val date: LocalDate,
+    val reason: HelperMoveReasonDto,
+    val overrides: OccurrenceOverridesDto?,
+)
+
+/** One time of a shared task that has ended, whether it was [done], and how many times it had moved. */
+@Serializable
+data class HelperEndedDto(
+    val taskId: String,
+    /** The day it stood on when it ended. */
+    val date: LocalDate,
+    val done: Boolean,
+    val moves: Int,
 )
 
 /** One move of a shared task. */

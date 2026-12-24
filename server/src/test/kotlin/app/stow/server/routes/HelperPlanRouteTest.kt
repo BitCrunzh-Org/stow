@@ -11,7 +11,11 @@ import app.stow.api.helper.DayLevelDto
 import app.stow.api.helper.HelperDayDto
 import app.stow.api.helper.HelperMoveReasonDto
 import app.stow.api.helper.HelperMoveReasonKind
+import app.stow.domain.CheckInAnswer
+import app.stow.domain.CheckInKind
+import app.stow.domain.IfNotDone
 import app.stow.domain.OccurrenceStatus
+import app.stow.domain.helper.Permission
 import app.stow.server.testing.ActionTestSupport.add
 import app.stow.server.testing.ActionTestSupport.edit
 import app.stow.server.testing.HelperServerTest
@@ -95,25 +99,41 @@ class HelperPlanRouteTest : HelperServerTest() {
                     plan.copy(busy = listOf(busy("Arbejde", private = false))),
                     withSubtasks(planTask("s"), "Trin"),
                     planTask("w"),
+                    planTask("x"),
+                    planTask("n").copy(ifNotDone = IfNotDone.TELL_HELPER),
                 )
+            val helper = helperOf(user, SEE_ONLY + Permission.GET_ALERTS)
+            shouldApply(user.token, Action.AnswerCheckIn("no", CheckInKind.APPOINTMENT, "n", D, CheckInAnswer.NO))
             putOnWaitingList("w")
+            putOnExpiredList("x", day(-1))
             storeMadeRoomMove(user, "s", madeRoomFor = "w")
+            execute("UPDATE occurrences SET move_count = 3 WHERE task_id = 's'")
 
-            val json = StowJson.parseToJsonElement(getPlan(helperOf(user)).bodyAsText()).jsonObject
+            val json = StowJson.parseToJsonElement(getPlan(helper).bodyAsText()).jsonObject
 
             fun fieldsOf(list: String) = ((json.getValue(list) as JsonArray).first() as JsonObject).keys
             json.keys shouldBe
-                "today permissions tasks occurrences days busy waiting moves viewSettings".split(" ").toSet()
+                "today permissions tasks occurrences days busy waiting moves expired viewSettings planSettings"
+                    .split(" ")
+                    .toSet() + "reminderSettings" + "statistics" + "alerts" + "sliding" + "alertSettings"
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
                     (0 until type.elementsCount).map(type::getElementName).toSet() - setOf("private", "subtasks")
-                }
+                } + "addedByHelper"
             fieldsOf("occurrences") shouldBe
                 "taskId repeatDate date time status moved notMoved overrides".split(" ").toSet()
             fieldsOf("days") shouldBe
                 "date energy energyLimit privateEnergy tasks taskLimit privateTasks level".split(" ").toSet()
-            fieldsOf("busy") shouldBe "days start end energy restAfterMinutes pauses title".split(" ").toSet()
-            fieldsOf("waiting") shouldBe "taskId repeatDate waitingSince overrides".split(" ").toSet()
+            fieldsOf("busy") shouldBe
+                "days start end energy restAfterMinutes pauses title mayChange".split(" ").toSet()
+            fieldsOf("waiting") shouldBe "taskId repeatDate waitingSince overrides handled".split(" ").toSet()
+            fieldsOf("sliding") shouldBe "taskId repeatDate moves".split(" ").toSet()
+            fieldsOf("expired") shouldBe "taskId repeatDate date reason overrides".split(" ").toSet()
+            fieldsOf("statistics") shouldBe "taskId date done moves".split(" ").toSet()
+            fieldsOf("alerts") shouldBe
+                "id kind taskId repeatDate date time doneBy title madeAt closedAt end".split(" ").toSet()
+            json.getValue("alertSettings").jsonObject.keys shouldBe
+                "email browser daily quietStart quietEnd".split(" ").toSet()
             fieldsOf("moves") shouldBe "id taskId fromDate fromTime to reason actor madeAt".split(" ").toSet()
         }
 
@@ -289,8 +309,60 @@ class HelperPlanRouteTest : HelperServerTest() {
             listOf("WAITING", "MADE_ROOM_FOR").forEach { after.bodyAsText() shouldNotContain it }
         }
 
+    /** So "Alle" can show it. Nothing tells that the other one waits (AC-20). */
     @Test
-    fun `AC-20 what was done on earlier days is not in the answer`() =
+    fun `AC-27 a task moved to a day after the look-ahead limit is told and one that waits is not`() =
+        withServer {
+            val moved = listOf(planTask("far"), planTask("w"), privateTask("p"))
+            val user = signedIn(settings(lookAheadDays = 14), *moved.toTypedArray())
+            moved.forEach { shouldApply(user.token, Action.MoveByHand("m-${it.id}", it.id, D, day(20), null)) }
+            putOnWaitingList("w")
+
+            val response = getPlan(helperOf(user, WITHOUT_HISTORY))
+
+            val answer = response.plan()
+            answer.occurrences.map { it.taskId to it.date } shouldContainExactly listOf("far" to day(20))
+            answer.waiting shouldBe null
+            response.bodyAsText() shouldNotContain "WAITING"
+            answer.days.last().date shouldBe day(14)
+        }
+
+    /** Reading: *Helpers* names statistics, move history and the waiting list, so the expired list needs none of it. */
+    @Test
+    fun `AC-27 without the history permission the answer still has the shared expired tasks and why`() =
+        withServer {
+            val shared = listOf("late", "near", "arrived", "edge", "old").map { planTask(it) }
+            val user = signedIn(plan, *shared.toTypedArray(), privateTask("p"))
+            shouldApply(user.token, Action.EditOccurrence("e", "late", D, title = "Kun denne gang"))
+            putOnExpiredList("late", day(-1))
+            putOnExpiredList("near", day(-2), OccurrenceStatus.CANCELLED)
+            putOnExpiredList("arrived", day(-3), OccurrenceStatus.CANCELLED)
+            putOnExpiredList("edge", day(-30))
+            putOnExpiredList("old", day(-31))
+            putOnExpiredList("p", day(-1))
+            execute(
+                "INSERT INTO moves (account_id, task_id, from_date, to_kind, reason, reason_date, actor, made_at) " +
+                    "VALUES (${user.id}, 'near', '${day(-2)}', 'CANCELLED', 'NEAR_NEXT_REPEAT', '${day(1)}', " +
+                    "'PLANNER', '2026-12-13 07:00:00')",
+            )
+
+            val answer = helperPlan(helperOf(user, WITHOUT_HISTORY))
+
+            answer.waiting shouldBe null
+            answer.moves shouldBe null
+            answer.expired.map { Triple(it.taskId, it.date, it.reason) } shouldContainExactlyInAnyOrder
+                listOf(
+                    Triple("late", day(-1), HelperMoveReasonDto(HelperMoveReasonKind.DONE_BY_PASSED)),
+                    Triple("near", day(-2), HelperMoveReasonDto(HelperMoveReasonKind.NEAR_NEXT_REPEAT, day(1))),
+                    Triple("arrived", day(-3), HelperMoveReasonDto(HelperMoveReasonKind.NEXT_REPEAT_ARRIVED)),
+                    Triple("edge", day(-30), HelperMoveReasonDto(HelperMoveReasonKind.DONE_BY_PASSED)),
+                )
+            val late = answer.expired.single { it.taskId == "late" }
+            late.overrides shouldBe OccurrenceOverridesDto(title = "Kun denne gang")
+        }
+
+    @Test
+    fun `AC-20 what was done on earlier days is not among the occurrences`() =
         withServer {
             val user = signedIn(plan, planTask("s"), planTask("t", date = day(2)))
             shouldApply(user.token, Action.MarkDone("done", "s", D))

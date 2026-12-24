@@ -144,6 +144,12 @@ class FocusVoiceTest {
         assertEquals(roles.size, words.toSet().size, "words shared between roles: $words")
     }
 
+    /** Compose for Web gives a button that is also a heading, as "Færdige (1)", the heading's role. */
+    @Test
+    fun `AC-44 a heading that Tab moves to is called a button`() {
+        assertEquals("role_button", roleWord("heading")?.key)
+    }
+
     @Test
     fun `AC-44 an unknown role has no word`() {
         assertNull(roleWord("generic"))

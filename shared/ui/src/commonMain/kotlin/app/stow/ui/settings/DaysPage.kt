@@ -21,20 +21,30 @@ import org.jetbrains.compose.resources.stringResource
 internal fun DaysPage(
     settings: PlanSettingsDto,
     problem: PlanSettingsProblem?,
-    actions: PlanSettingsActions,
+    actions: DaysActions,
 ) = PlanPage(problem) {
     DayOfWeek.entries.forEach { day ->
         Heading(day.dayName())
-        DayLimit(settings, day, actions)
-        WakingHours(settings, day, actions)
+        DaySettings(settings, day, actions)
     }
+}
+
+/** The limits and waking hours of one [day], without its name. */
+@Composable
+internal fun DaySettings(
+    settings: PlanSettingsDto,
+    day: DayOfWeek,
+    actions: DaysActions,
+) {
+    DayLimit(settings, day, actions)
+    WakingHours(settings, day, actions)
 }
 
 @Composable
 private fun DayLimit(
     settings: PlanSettingsDto,
     day: DayOfWeek,
-    actions: PlanSettingsActions,
+    actions: DaysActions,
 ) {
     val limit = settings.dayLimits[day] ?: return
     val name = stringResource(day.dayName())
@@ -58,7 +68,7 @@ private fun DayLimit(
 private fun WakingHours(
     settings: PlanSettingsDto,
     day: DayOfWeek,
-    actions: PlanSettingsActions,
+    actions: DaysActions,
 ) {
     val hours = settings.wakingHours[day] ?: return
     val look =

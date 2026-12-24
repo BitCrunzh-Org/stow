@@ -17,15 +17,11 @@ class SignInMail private constructor(
 
         /** Loads the text from the classpath; fails at start-up if it is missing or has no single placeholder. */
         fun load(): SignInMail {
-            val subject = resource("mail/sign-in-link-subject.txt").trim()
-            val body = resource("mail/sign-in-link-body.txt")
+            val subject = mailText("sign-in-link-subject.txt").trim()
+            val body = mailText("sign-in-link-body.txt")
             check(subject.isNotEmpty() && !subject.contains('\n')) { "Sign-in mail subject must be one line" }
-            check(body.split(PLACEHOLDER).size == 2) { "Sign-in mail body must hold $PLACEHOLDER exactly once" }
+            check(body.hasOnce(PLACEHOLDER)) { "Sign-in mail body must hold $PLACEHOLDER exactly once" }
             return SignInMail(subject, body)
         }
-
-        private fun resource(path: String): String =
-            checkNotNull(SignInMail::class.java.classLoader.getResource(path)) { "Missing resource $path" }
-                .readText(Charsets.UTF_8)
     }
 }
