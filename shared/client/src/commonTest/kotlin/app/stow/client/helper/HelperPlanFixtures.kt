@@ -101,6 +101,7 @@ object HelperPlanFixtures {
         busy = emptyList(),
         waiting = emptyList(),
         moves = emptyList(),
+        expired = emptyList(),
         viewSettings = ViewSettingsDto(),
     )
 

@@ -185,6 +185,7 @@ internal object HelperScreenFixtures {
                     move(1, tidy, HelperMoveReasonKind.MADE_ROOM_FOR),
                     move(2, tidy, HelperMoveReasonKind.BY_HAND, ActorDto.USER),
                 ),
+            expired = emptyList(),
             viewSettings = ViewSettingsDto(),
         )
 
