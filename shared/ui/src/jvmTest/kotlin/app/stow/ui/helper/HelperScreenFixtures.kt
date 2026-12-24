@@ -234,6 +234,8 @@ internal class HelperPage(
     val settingsSent = mutableListOf<HelperSettingsChange>()
     var settingsAnswer: suspend () -> HelperSendResult = { HelperSendResult.Done }
 
+    val notifications = FakeNotifications()
+
     /** What was marked Handled, and what comes of it. The plan changes only when the test changes [state]. */
     val handledSent = mutableListOf<HandledRequest>()
     var handledAnswer: suspend () -> HelperSendResult = { HelperSendResult.Done }
@@ -262,6 +264,7 @@ internal class HelperPage(
                             handledSent += it
                             handledAnswer()
                         },
+                        notifications = notifications,
                         connectionArea = { alertSettings ->
                             PageHeading(words(Res.string.helper_area_connection))
                             alertSettings()

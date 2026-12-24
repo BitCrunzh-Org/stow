@@ -27,7 +27,6 @@ import kotlin.test.assertIs
  * Readings:
  * - They are the helper's own settings and not in the user's plan settings, but they are saved in the same way: they
  *   too are sent whole and have no version, and the helper may have the page open in two places.
- * - The browser choice comes with T-23. Until then it goes back just as the newest plan told it.
  * - Sending the same again is safe, so it needs no id.
  */
 class HelperAlertSettingsTest {

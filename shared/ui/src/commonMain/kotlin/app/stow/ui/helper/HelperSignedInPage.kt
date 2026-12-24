@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import app.stow.api.helper.ConnectionState
+import app.stow.client.helper.BrowserNotifications
 import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperConnection
 import app.stow.client.helper.HelperInvitation
@@ -19,6 +20,7 @@ import app.stow.client.helper.InvitationState
 import app.stow.client.sync.planNow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
@@ -31,6 +33,7 @@ private val CLOCK_INTERVAL = 30.seconds
 /**
  * The helper view with its time, Sign out, and what the helper does about an invitation and the connection. An
  * opened [invitation] lies in place of the areas, until an answer that may not have arrived turns out to have.
+ * [opensAttention] is as in [HelperFrame].
  */
 @Composable
 internal fun SignedInPage(
@@ -40,6 +43,8 @@ internal fun SignedInPage(
     invitation: HelperInvitation,
     connection: HelperConnection,
     sender: HelperActionSender,
+    notifications: BrowserNotifications,
+    opensAttention: Flow<Unit>,
     clock: Clock,
     zone: () -> TimeZone,
 ) {
@@ -84,7 +89,9 @@ internal fun SignedInPage(
         sender::pushPreview,
         sender::sendSettings,
         sender::markHandled,
+        notifications,
         hidden = plan.hidden,
+        opensAttention = opensAttention,
         invitationPage = invitationPages.takeIf { isInvited },
         overlay = leaveQuestion.takeIf { isLeaving && canLeave && !isInvited },
         notes = { ConnectionNotes(connectionNow, requests) },

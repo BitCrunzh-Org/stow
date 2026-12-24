@@ -30,6 +30,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -225,7 +226,10 @@ class ConnectingPage(
     val server = ConnectingServer(base)
     private val api = HelperApi(BASE_URL, base.engine)
     val session = HelperSession(api)
-    val plan = HelperPlanHolder(api, session, SchedulerClock(test.testScheduler))
+
+    /** What the browser says to notifications. */
+    val permission = MutableStateFlow(NotificationPermission.ALLOWED)
+    val plan = HelperPlanHolder(api, session, SchedulerClock(test.testScheduler), permission)
     val invitation = HelperInvitation(api, session, plan)
     val connection = HelperConnection(api, session, plan)
     val sender = HelperActionSender(api, session, plan)

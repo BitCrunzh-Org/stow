@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.stow.client.helper.BrowserNotifications
 import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperConnection
 import app.stow.client.helper.HelperInvitation
@@ -57,7 +58,8 @@ internal val PAGE_WIDTH = 560.dp
 /**
  * The helper web app (slice 005 AC-4): asks the server who is signed in, then uses the sign-in link the page was
  * opened with, if any, and shows the sign-in screens or, for a signed-in helper, [HelperFrame] with what [plan]
- * holds. An opened [invitation] waits for the sign-in and then lies in place of the areas (AC-7).
+ * holds. An opened [invitation] waits for the sign-in and then lies in place of the areas (AC-7). New alerts are told
+ * of with [notifications] (AC-38).
  * "Now" is the [clock]'s time in [zone], which is the browser's.
  */
 @Composable
@@ -68,6 +70,7 @@ fun HelperApp(
     invitation: HelperInvitation,
     connection: HelperConnection,
     sender: HelperActionSender,
+    notifications: BrowserNotifications,
     clock: Clock,
     zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
@@ -90,6 +93,7 @@ fun HelperApp(
     LaunchedEffect(session) { session.restore() }
     LaunchedEffect(plan) { plan.start(this) }
     LaunchedEffect(invitation) { invitation.start(this) }
+    val opensAttention = tellNews(session, plan, notifications)
     LaunchedEffect(openedToken, isKnown) {
         // Not before the server has answered: the link waits while the server cannot be reached.
         if (isKnown && openedToken != null) signIn.redeemOpened(links)
@@ -118,7 +122,18 @@ fun HelperApp(
                     // Another account starts afresh.
                     key(shown.account) {
                         val nickname = shown.account.nickname
-                        SignedInPage(nickname, session, plan, invitation, connection, sender, clock, zone)
+                        SignedInPage(
+                            nickname,
+                            session,
+                            plan,
+                            invitation,
+                            connection,
+                            sender,
+                            notifications,
+                            opensAttention,
+                            clock,
+                            zone,
+                        )
                     }
                 }
             }

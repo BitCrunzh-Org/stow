@@ -31,7 +31,8 @@ fun main() {
     val links = OpenedLinks(HelperLink::token)
     val api = HelperApi(pageOrigin(), Js.create())
     val session = HelperSession(api)
-    val plan = HelperPlanHolder(api, session, Clock.System)
+    val notifications = PageNotifications()
+    val plan = HelperPlanHolder(api, session, Clock.System, notifications.permission)
     val invitation = HelperInvitation(api, session, plan)
     val connection = HelperConnection(api, session, plan)
     val sender = HelperActionSender(api, session, plan)
@@ -43,7 +44,9 @@ fun main() {
     ) {
         CompositionLocalProvider(LocalResourceReader provides PageResources) {
             EmojiFonts()
-            FocusVoice { HelperApp(session, links, plan, invitation, connection, sender, Clock.System) }
+            FocusVoice {
+                HelperApp(session, links, plan, invitation, connection, sender, notifications, Clock.System)
+            }
         }
     }
 }

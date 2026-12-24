@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -19,15 +20,23 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
-/** How often the plan is asked for while the page is shown (AC-21). */
+/** How often the plan is asked for (AC-21). */
 private val POLL_INTERVAL: Duration = 1.minutes
+
+/** One time that [account] is signed in: not equal to a later one, also of the same account. */
+internal class PlanSignIn(
+    val account: AccountDto,
+)
 
 /**
  * Gets the helper's plan and holds it in memory only (slice 005 AC-21, AC-5; plan 005 "The helper's data").
  *
  * One coroutine asks, so there is never more than one round at a time. It asks when somebody signs in, then once
- * per [POLL_INTERVAL] while the page is shown, and at once after [reload] and [onShown]. Those are signals on a
- * conflated channel: any number of them during a round give one more round after it.
+ * per [POLL_INTERVAL], and at once after [reload] and [onShown]. Those are signals on a conflated channel: any number
+ * of them during a round give one more round after it.
+ *
+ * A hidden page asks only while there may be something to tell: when the helper wants browser notifications, by the
+ * plan it has, and the browser allows them, by [notifications] (AC-37, AC-38).
  *
  * The plan is dropped when the server refuses it and when the signed-in account changes.
  */
@@ -35,6 +44,7 @@ class HelperPlanHolder(
     private val api: HelperApi,
     private val session: HelperSession,
     clock: Clock,
+    notifications: StateFlow<NotificationPermission>,
 ) {
     private val memory = HelperPlanMemory(clock)
     val state: StateFlow<HelperPlanState> = memory.state
@@ -50,6 +60,16 @@ class HelperPlanHolder(
     /** Each time the page goes into the background; the plan's own signal, see [onHidden]. */
     val hidden: Flow<Unit> = pageShown.filter { !it }.map { }
 
+    private val mayAsk: Flow<Boolean> =
+        combine(pageShown, notifications, state) { isShown, permission, held ->
+            val wantsNews = (held as? HelperPlanState.Shown)?.plan?.alertSettings?.browser == true
+            isShown || (wantsNews && permission == NotificationPermission.ALLOWED)
+        }
+
+    /** Whose plan is in [state], if there is one; null while nobody is signed in. */
+    internal var signIn: PlanSignIn? = null
+        private set
+
     private val triggers = Channel<Unit>(Channel.CONFLATED)
 
     /** Follows the session until the returned job is cancelled. */
@@ -60,6 +80,7 @@ class HelperPlanHolder(
                 .distinctUntilChanged()
                 .collectLatest { account ->
                     memory.clear()
+                    signIn = account?.let(::PlanSignIn)
                     if (account != null) keepAsking(account) else keepLookingForSignIn()
                 }
         }
@@ -73,7 +94,7 @@ class HelperPlanHolder(
         triggers.trySend(Unit)
     }
 
-    /** The page is in the background: nothing is asked for until [onShown]. */
+    /** The page is in the background: until [onShown] it asks only for what the browser may tell of. */
     fun onHidden() {
         pageShown.value = false
     }
@@ -92,7 +113,7 @@ class HelperPlanHolder(
 
     private suspend fun keepAsking(account: AccountDto) {
         while (true) {
-            pageShown.first { it }
+            mayAsk.first { it }
             // The round that starts now covers every signal before it; one that comes during it is kept.
             triggers.tryReceive()
             askOnce(account)

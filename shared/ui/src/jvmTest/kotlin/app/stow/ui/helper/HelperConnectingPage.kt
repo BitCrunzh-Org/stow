@@ -186,14 +186,16 @@ internal class ConnectingPage(
         object : Clock {
             override fun now(): Instant = HelperScreenFixtures.FETCHED
         }
-    val plan = HelperPlanHolder(api, session, clock)
+    private val notifications = FakeNotifications()
+    val plan = HelperPlanHolder(api, session, clock, notifications.permission)
     val invitation = HelperInvitation(api, session, plan)
     private val connection = HelperConnection(api, session, plan)
     private val sender = HelperActionSender(api, session, plan)
 
     fun open() =
         ui.setContent {
-            HelperApp(session, OpenedLinks(HelperLink::token), plan, invitation, connection, sender, clock) {
+            val links = OpenedLinks(HelperLink::token)
+            HelperApp(session, links, plan, invitation, connection, sender, notifications, clock) {
                 HelperScreenFixtures.COPENHAGEN
             }
         }

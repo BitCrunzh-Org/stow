@@ -3,6 +3,7 @@ package app.stow.client.helper
 import app.stow.api.ResultResponse
 import app.stow.api.StowJson
 import app.stow.api.helper.ConnectionState
+import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.PausedResponse
 import app.stow.client.auth.ALEX
 import app.stow.client.auth.LINK_TOKEN
@@ -13,6 +14,7 @@ import app.stow.client.sync.SchedulerClock
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -43,6 +45,14 @@ import kotlin.time.Duration.Companion.seconds
  * Readings: a `304` confirms the plan, so it renews `fetchedAt`; a `5xx` counts as not reached. A request for the
  * helper's data is never open together with a sign-in or sign-out, as the server sends the cookie again with each
  * answer and a slow one could put an old cookie back. Whether it is cancelled or waited for is free.
+ *
+ * T-23 (AC-37, AC-38) adds the last parameter `notifications: StateFlow<NotificationPermission>`, which is
+ * [BrowserNotifications.permission]. It has no default, so that no one leaves it out unseen. A hidden page goes on
+ * asking once a minute while the plan it has says `alertSettings.browser` and the browser allows notifications.
+ * Otherwise it asks for nothing until it is shown, as before.
+ *
+ * Readings: a page without a plan, as during a pause, has no such setting, so in the background it stops until it is
+ * shown. A server that cannot be reached takes no plan away, so there the asking goes on.
  */
 class HelperPlanHolderTest {
     private class Page(
@@ -51,7 +61,8 @@ class HelperPlanHolderTest {
         val server = FakeHelperServer(test.testScheduler)
         private val api = HelperApi(BASE_URL, server.engine)
         val session = HelperSession(api)
-        val holder = HelperPlanHolder(api, session, SchedulerClock(test.testScheduler))
+        val permission = MutableStateFlow(NotificationPermission.ALLOWED)
+        val holder = HelperPlanHolder(api, session, SchedulerClock(test.testScheduler), permission)
         val state get() = holder.state.value
         val shown get() = assertIs<HelperPlanState.Shown>(state)
 
@@ -136,6 +147,96 @@ class HelperPlanHolderTest {
             assertEquals(changedPlan, shown.plan)
             pass(1.minutes)
             assertEquals(3, server.planRequests.size, "the once-a-minute asking goes on")
+        }
+
+    private fun planWithBrowser(on: Boolean): HelperPlan {
+        val settings = HelperPlanFixtures.alertSettings(browser = on)
+        return HelperPlanFixtures.plan().copy(alertSettings = settings)
+    }
+
+    @Test
+    fun `AC-38 AC-21 a hidden page goes on asking once a minute while the browser can tell`() =
+        page {
+            server.plan = planWithBrowser(on = true)
+            open()
+            holder.onHidden()
+
+            pass(5.minutes)
+
+            assertTrue(server.planRequests.size in 5..7, "${server.planRequests.size} requests in five minutes")
+            server.offline = true
+            pass(3.minutes)
+            server.offline = false
+            val newer = planWithBrowser(on = true).copy(toTell = listOf(1))
+            server.plan = newer
+            pass(1.minutes)
+            assertEquals(newer, shown.plan, "after a time without the server")
+        }
+
+    @Test
+    fun `AC-37 AC-38 AC-10 a hidden page asks for nothing when the browser cannot tell`() =
+        page {
+            open()
+            val on = planWithBrowser(on = true)
+            val cases =
+                NotificationPermission.entries.filter { it != NotificationPermission.ALLOWED }.map { it to on } +
+                    (NotificationPermission.ALLOWED to planWithBrowser(on = false)) +
+                    // As without Get alerts.
+                    (NotificationPermission.ALLOWED to HelperPlanFixtures.plan())
+            cases.forEach { (says, plan) ->
+                permission.value = says
+                server.plan = plan
+                holder.onShown()
+                test.runCurrent()
+                val asked = server.planRequests.size
+
+                holder.onHidden()
+                pass(10.minutes)
+
+                assertEquals(asked, server.planRequests.size, "$says ${plan.alertSettings}")
+            }
+        }
+
+    @Test
+    fun `AC-37 AC-38 a hidden page stops asking when notifications are turned off meanwhile`() =
+        runTest {
+            val waysOff: List<Page.() -> Unit> =
+                listOf(
+                    { permission.value = NotificationPermission.BLOCKED },
+                    // On another page. This one hears it with its next question.
+                    { server.plan = planWithBrowser(on = false) },
+                )
+            waysOff.forEachIndexed { index, turnOff ->
+                Page(this).run {
+                    server.plan = planWithBrowser(on = true)
+                    open()
+                    holder.onHidden()
+                    pass(2.minutes)
+                    assertTrue(server.planRequests.size > 1, "it asks until then")
+                    turnOff()
+                    pass(1.minutes)
+                    val asked = server.planRequests.size
+
+                    pass(10.minutes)
+
+                    assertEquals(asked, server.planRequests.size, "way no. $index")
+                }
+            }
+        }
+
+    @Test
+    fun `AC-21 AC-38 a page opened in the background asks for nothing until it is shown`() =
+        page {
+            server.plan = planWithBrowser(on = true)
+            holder.onHidden()
+            open()
+            pass(5.minutes)
+            assertEquals(0, server.planRequests.size)
+
+            holder.onShown()
+            test.runCurrent()
+
+            assertEquals(server.plan, shown.plan)
         }
 
     @Test
