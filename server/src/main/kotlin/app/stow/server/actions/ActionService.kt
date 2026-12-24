@@ -3,7 +3,6 @@ package app.stow.server.actions
 import app.stow.api.Action
 import app.stow.api.ActionResult
 import app.stow.api.RejectReason
-import app.stow.api.TaskDto
 import app.stow.server.store.AccountStore
 import app.stow.server.store.AppliedActionStore
 import app.stow.server.store.ReminderSettingsRows
@@ -45,6 +44,7 @@ class ActionService(
 ) {
     private val applied = AppliedActionStore()
     private val runs = PlanRuns(tasks, watch)
+    private val taskActions = TaskActions(tasks, runs)
     private val planActions = PlanActions(tasks, runs)
     private val checkInActions = CheckInActions(tasks, watch)
     private val subtaskActions = SubtaskActions()
@@ -67,11 +67,32 @@ class ActionService(
             results += result
             changed = changed || (fresh && result is ActionResult.Applied && action.touchesPlan())
         }
-        if (changed) {
-            replan(by.userId)
-            onReplanned(by.userId)
-        }
+        if (changed) afterChange(by.userId)
         return results
+    }
+
+    /**
+     * Applies an action of [by] that waited for the user (spec 005 AC-13), as
+     * if [by] sent it now. [take] gives it in the same transaction, with the
+     * accounts locked, instead of [Acting.checkInTransaction]. Null when an
+     * account no longer exists or [take] finds no action. No result is stored.
+     */
+    internal fun applyApproved(
+        by: Acting,
+        take: () -> Checked?,
+    ): ActionResult? {
+        val result =
+            by.inTransaction(database) {
+                val taken = if (by.lockInTransaction()) take() else null
+                taken?.let { settle(by, clientActionId = "", it) }
+            }
+        if (result is ActionResult.Applied) afterChange(by.userId)
+        return result
+    }
+
+    private fun afterChange(accountId: Long) {
+        replan(accountId)
+        onReplanned(accountId)
     }
 
     /** The result of [action] and whether it was applied now (not a stored result); null without the account. */
@@ -82,27 +103,39 @@ class ActionService(
         by.inTransaction(database) {
             if (!by.lockInTransaction()) return@inTransaction null
             applied.findInTransaction(by.resultsId, action.clientActionId)?.let { return@inTransaction it to false }
-            val result =
-                when (val checked = by.checkInTransaction(action, now())) {
-                    is Checked.Allowed -> {
-                        by
-                            .applyInTransaction(checked.action, now()) { applyAllowed(by, checked.action) }
-                            .also { if (it is ActionResult.Applied) watch.changed(by.userId, now()) }
-                    }
-
-                    is Checked.Refused -> {
-                        ActionResult.Rejected(action.clientActionId, checked.reason)
-                    }
-                }
+            val result = settle(by, action.clientActionId, by.checkInTransaction(action, now()))
             applied.recordInTransaction(by.resultsId, result, now())
             result to true
+        }
+
+    /** Does what [checked] says of the action [clientActionId] of [by], inside the caller's transaction. */
+    private fun settle(
+        by: Acting,
+        clientActionId: String,
+        checked: Checked,
+    ): ActionResult =
+        when (checked) {
+            is Checked.Allowed -> {
+                by
+                    .applyInTransaction(checked.action, now()) { applyAllowed(by, checked.action) }
+                    .also { if (it is ActionResult.Applied) watch.changed(by.userId, now()) }
+            }
+
+            is Checked.Refused -> {
+                ActionResult.Rejected(clientActionId, checked.reason)
+            }
+
+            is Checked.AskFirst -> {
+                checked.store()
+                ActionResult.Proposed(clientActionId)
+            }
         }
 
     private fun applyAllowed(
         by: Acting,
         action: Action,
     ): ActionResult =
-        taskAction(by, action)
+        taskActions.applyInTransaction(by, action, now())
             ?: viewSettingsAction(by.userId, action)
             ?: subtaskActions.applyInTransaction(by.userId, by.actor, action, now())
             ?: checkInActions.applyInTransaction(by.userId, action, now())
@@ -113,18 +146,6 @@ class ActionService(
             if (accounts.lockInTransaction(accountId)) runs.replan(accountId, now())
         }
     }
-
-    /** The result of a task action (add, edit, delete), or null for any other action. */
-    private fun taskAction(
-        by: Acting,
-        action: Action,
-    ): ActionResult? =
-        when (action) {
-            is Action.AddTask -> addTask(by, action)
-            is Action.EditTask -> found(action, editTask(by, action.task))
-            is Action.DeleteTask -> found(action, tasks.deleteInTransaction(by.userId, action.taskId, now()))
-            else -> null
-        }
 
     /**
      * Stores the view settings of `UpdateViewSettings` (spec 003 AC-49) or
@@ -142,30 +163,6 @@ class ActionService(
             else -> null
         }?.let { ActionResult.Applied(action.clientActionId) }
 
-    /** Replaces the task; its occurrences nothing has touched yet follow the edit. */
-    private fun editTask(
-        by: Acting,
-        task: TaskDto,
-    ): Boolean {
-        val found = tasks.replaceInTransaction(by.userId, task, now(), by.actor)
-        if (found) runs.refreshAfterEdit(by.userId, task.id, now())
-        return found
-    }
-
-    /** Adds the task under the id the client chose, unless the account already has a task with that id. */
-    private fun addTask(
-        by: Acting,
-        action: Action.AddTask,
-    ): ActionResult {
-        if (tasks.existsInTransaction(by.userId, action.task.id)) {
-            return ActionResult.Rejected(action.clientActionId, RejectReason.NOT_APPLICABLE)
-        }
-        tasks.addInTransaction(by.userId, action.task, now(), by.actor, addedByHelper = by.helperId)
-        // Its occurrences are stored at once, so later actions in the batch can name them.
-        runs.fillWindow(by.userId, now())
-        return ActionResult.Applied(action.clientActionId)
-    }
-
     private fun now(): Instant {
         val instant = clock.instant()
         return Instant.fromEpochSeconds(instant.epochSecond, instant.nano)
@@ -182,14 +179,4 @@ private fun Action.touchesPlan(): Boolean =
         -> false
 
         else -> true
-    }
-
-private fun found(
-    action: Action,
-    found: Boolean,
-): ActionResult =
-    if (found) {
-        ActionResult.Applied(action.clientActionId)
-    } else {
-        ActionResult.Rejected(action.clientActionId, RejectReason.TASK_NOT_FOUND)
     }

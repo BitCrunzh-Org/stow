@@ -84,6 +84,10 @@ data class HelperPlan(
      * ones, by [alertSettings]. It does not say whether one has been told already.
      */
     val toTell: List<Long> = emptyList(),
+    /** A task the helper adds now waits for the user to approve it (AC-13). */
+    val askFirst: Boolean = false,
+    /** The tasks the helper has added that wait for the user, oldest first. They are in no other list here. */
+    val proposals: List<HelperProposalDto> = emptyList(),
 )
 
 /** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */

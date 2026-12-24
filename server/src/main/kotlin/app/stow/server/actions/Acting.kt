@@ -59,6 +59,11 @@ internal sealed interface Checked {
     data class Refused(
         val reason: RejectReason,
     ) : Checked
+
+    /** It is not to be applied: [store] keeps it for the user to answer, in the same transaction (spec 005 AC-13). */
+    class AskFirst(
+        val store: () -> Unit,
+    ) : Checked
 }
 
 /** The user themselves, on their own account. */
