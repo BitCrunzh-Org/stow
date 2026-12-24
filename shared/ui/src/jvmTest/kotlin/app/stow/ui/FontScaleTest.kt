@@ -26,12 +26,19 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.stow.api.AppViewDto
 import app.stow.api.ViewSettingsDto
+import app.stow.client.helpers.PagedListState
 import app.stow.client.helpers.ProposalProblem
 import app.stow.client.sync.SyncStatus
 import app.stow.ui.A11yFixtures.noActions
 import app.stow.ui.helpers.CHOIR
+import app.stow.ui.helpers.HelperActivityPage
+import app.stow.ui.helpers.HelperListActions
 import app.stow.ui.helpers.HelpersTags
+import app.stow.ui.helpers.LONG_ACTIVITY
+import app.stow.ui.helpers.LONG_ALERT
+import app.stow.ui.helpers.MONDAY
 import app.stow.ui.helpers.ProposalCards
+import app.stow.ui.helpers.SentAlertsPage
 import app.stow.ui.helpers.proposed
 import app.stow.ui.nav.ShellState
 import app.stow.ui.nav.ShellTags
@@ -201,6 +208,29 @@ class FontScaleTest {
         }
 
     @Test
+    fun `AC-43 slice 005 AC-40 the helper's activity and alerts at the largest font size cut off no text`() {
+        val pages =
+            mapOf<String, @Composable () -> Unit>(
+                "Activity" to {
+                    val state = PagedListState(listOf(LONG_ACTIVITY), hasMore = true, noContact = true)
+                    HelperActivityPage(state, TimeZone.UTC, { MONDAY }, noActions<HelperListActions>())
+                },
+                "Alerts sent" to {
+                    val state = PagedListState(listOf(LONG_ALERT), hasMore = true, noContact = true)
+                    SentAlertsPage(state, TimeZone.UTC, { MONDAY }, noActions<HelperListActions>())
+                },
+            )
+        pages.forEach { (name, page) ->
+            runComposeUiTest {
+                showOnPhone { page() }
+
+                assertNoTextIsCutOff(name)
+                assertReachable(HelpersTags.LIST_PROBLEM, HelpersTags.LIST_MORE, HelpersTags.BACK)
+            }
+        }
+    }
+
+    @Test
     fun `AC-43 Week at the largest font size cuts off no text and keeps every day in reach`() =
         runComposeUiTest {
             val state = A11yFixtures.week()
@@ -218,6 +248,7 @@ class FontScaleTest {
 
             assertNoTextIsCutOff("the task sheet")
             assertReachable(
+                TaskSheetTags.ADDED_BY,
                 TaskSheetTags.DONE,
                 TaskSheetTags.POSTPONE,
                 TaskSheetTags.EDIT,

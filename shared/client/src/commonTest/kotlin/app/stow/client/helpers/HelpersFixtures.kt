@@ -109,6 +109,7 @@ class FakeHelpersServer(
     var gate: CompletableDeferred<Unit>? = null
 
     val proposals = FakeProposals()
+    val lists = FakeHelperLists()
 
     /** The paths asked for with `GET`. */
     val reads = mutableListOf<String>()
@@ -174,8 +175,8 @@ class FakeHelpersServer(
                 HttpMethod.Post to Routes.HELPERS_PAUSE -> pause(StowJson.decodeFromString(body))
                 HttpMethod.Post to Routes.HELPERS_ASK_FIRST -> askFirst(StowJson.decodeFromString(body))
                 HttpMethod.Get to Routes.HELPERS_PROPOSALS -> proposals.now()
-                HttpMethod.Post to proposals.pathOf(path) -> proposals.answer(path, StowJson.decodeFromString(body))
-                else -> settle(path, StowJson.decodeFromString(body))
+                HttpMethod.Get to lists.pathOf(path) -> lists.answer(request)
+                else -> settleOrAnswer(path, body)
             }
         gate?.await()
         if (loseAnswer) {
@@ -183,6 +184,16 @@ class FakeHelpersServer(
             throw IOException("the answer is lost")
         }
         return answer
+    }
+
+    /** The user's answer to a proposal or to the helper's request. */
+    private fun settleOrAnswer(
+        path: String,
+        body: String,
+    ) = if (proposals.pathOf(path) != null) {
+        proposals.answer(path, StowJson.decodeFromString(body))
+    } else {
+        settle(path, StowJson.decodeFromString(body))
     }
 
     private fun now() = HttpStatusCode.OK to StowJson.encodeToString(overview)
