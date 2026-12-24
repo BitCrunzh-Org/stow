@@ -1,10 +1,14 @@
 package app.stow.ui.helper
 
 import app.stow.client.helper.HelperArea
+import app.stow.client.helper.HelperTaskList
+import app.stow.domain.Priority
+import app.stow.domain.TaskType
 import app.stow.domain.helper.Permission
 import kotlinx.datetime.LocalDate
 
 /** Test tags of the helper web app's own screens; never shown to the user. */
+@Suppress("TooManyFunctions") // One for each kind of item on the pages.
 object HelperTags {
     const val NICKNAME = "helper-nickname"
     const val SIGN_OUT = "helper-sign-out"
@@ -24,6 +28,9 @@ object HelperTags {
     const val DETAILS = "helper-details"
     const val DETAILS_CLOSE = "helper-details-close"
     const val HISTORY = "helper-history"
+
+    const val FILTER_CLEAR = "helper-filter-clear"
+    const val TASKS_NONE = "helper-tasks-none"
 
     const val INVITE_SIGN_IN = "helper-invite-sign-in"
     const val INVITE_CODE = "helper-invite-code"
@@ -54,6 +61,24 @@ object HelperTags {
         taskId: String,
         repeatDate: LocalDate,
     ) = "helper-task-$taskId-$repeatDate"
+
+    fun taskList(list: HelperTaskList) = "helper-task-list-$list"
+
+    fun filterType(type: TaskType) = "helper-filter-type-$type"
+
+    fun filterPriority(priority: Priority) = "helper-filter-priority-$priority"
+
+    fun listed(taskId: String) = "helper-listed-$taskId"
+
+    fun waiting(
+        taskId: String,
+        repeatDate: LocalDate,
+    ) = "helper-waiting-$taskId-$repeatDate"
+
+    fun expired(
+        taskId: String,
+        repeatDate: LocalDate,
+    ) = "helper-expired-$taskId-$repeatDate"
 
     fun move(id: Long) = "helper-move-$id"
 

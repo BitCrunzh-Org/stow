@@ -103,27 +103,27 @@ private fun Filters(
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TaskType.entries.forEach { type ->
-            Chip(type.plainWords(), type in filter.types, WeekTags.filterType(type)) {
+            FilterChoice(type.plainWords(), type in filter.types, WeekTags.filterType(type)) {
                 onFilter(filter.copy(types = filter.types.toggled(type)))
             }
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Priority.entries.forEach { priority ->
-            Chip(priority.plainWords(), priority in filter.priorities, WeekTags.filterPriority(priority)) {
+            FilterChoice(priority.plainWords(), priority in filter.priorities, WeekTags.filterPriority(priority)) {
                 onFilter(filter.copy(priorities = filter.priorities.toggled(priority)))
             }
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ExpiredReasonKind.entries.forEach { kind ->
-            Chip(kind.filterWords(), kind in filter.reasons, WeekTags.filterReason(kind)) {
+            FilterChoice(kind.filterWords(), kind in filter.reasons, WeekTags.filterReason(kind)) {
                 onFilter(filter.copy(reasons = filter.reasons.toggled(kind)))
             }
         }
         today?.let { day ->
             val on = filter.from != null || filter.to != null
-            Chip(Res.string.expired_filter_last_week, on, WeekTags.FILTER_LAST_WEEK) {
+            FilterChoice(Res.string.expired_filter_last_week, on, WeekTags.FILTER_LAST_WEEK) {
                 val from = if (on) null else day.minus(LAST_WEEK_DAYS_BEFORE, DateTimeUnit.DAY)
                 onFilter(filter.copy(from = from, to = null))
             }
@@ -131,22 +131,25 @@ private fun Filters(
     }
 }
 
+/** One choice of a filter, on or off. */
 @Composable
-private fun Chip(
+internal fun FilterChoice(
     words: StringResource,
     selected: Boolean,
     tag: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(stringResource(words)) },
-        modifier = Modifier.testTag(tag),
+        modifier = modifier.testTag(tag),
     )
 }
 
-private fun <T> Set<T>.toggled(value: T): Set<T> = if (value in this) this - value else this + value
+/** This set without [value] when it has it, else with it. */
+internal fun <T> Set<T>.toggled(value: T): Set<T> = if (value in this) this - value else this + value
 
 @Composable
 private fun ExpiredItem(

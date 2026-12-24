@@ -30,7 +30,7 @@ object HelperPlanView {
         plan: HelperPlan,
         now: Now,
     ): List<HelperPlanDay> {
-        val rows = Rows(plan, now)
+        val rows = HelperRows(plan, now)
         val busy = plan.busy.map { it.asBlock() }
         return plan.days.map { day ->
             HelperPlanDay(
@@ -50,7 +50,7 @@ object HelperPlanView {
         repeatDate: LocalDate,
         now: Now,
     ): HelperTaskDetails? {
-        val rows = Rows(plan, now)
+        val rows = HelperRows(plan, now)
         val task = rows.tasksById[taskId]
         val row = plan.occurrences.firstOrNull { it.taskId == taskId && it.repeatDate == repeatDate }?.let(rows::of)
         return if (task == null || row == null) null else HelperTaskDetails(row, task, rows.history(taskId))
@@ -61,7 +61,7 @@ object HelperPlanView {
 }
 
 /** The rows and moves of one [plan] at [now]. */
-private class Rows(
+internal class HelperRows(
     private val plan: HelperPlan,
     private val now: Now,
 ) {

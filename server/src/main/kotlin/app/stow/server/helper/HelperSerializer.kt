@@ -2,6 +2,7 @@ package app.stow.server.helper
 
 import app.stow.api.MoveDto
 import app.stow.api.MoveReasonDto
+import app.stow.api.MoveTargetDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PauseDto
 import app.stow.api.TaskDto
@@ -9,6 +10,7 @@ import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.DayLevelDto
 import app.stow.api.helper.HelperBusyDto
 import app.stow.api.helper.HelperDayDto
+import app.stow.api.helper.HelperExpiredDto
 import app.stow.api.helper.HelperMoveDto
 import app.stow.api.helper.HelperMoveReasonDto
 import app.stow.api.helper.HelperMoveReasonKind
@@ -29,7 +31,11 @@ import app.stow.server.actions.LoadedPlan
 import app.stow.server.actions.PushPreview
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+
+/** How far back the expired list reaches, as on the phone (Tasks "Expired tasks"). */
+private const val EXPIRED_WINDOW_DAYS = 30
 
 /** A user's whole plan as stored, private tasks included. Only for [HelperSerializer]. */
 internal class StoredForHelper(
@@ -85,8 +91,47 @@ internal object HelperSerializer {
                 } else {
                     null
                 },
+            expired = expiredOf(others, stored),
             viewSettings = stored.viewSettings,
         )
+    }
+
+    /** Those of the [shared] occurrences that expired or were cancelled in the last 30 days, each with why. */
+    private fun expiredOf(
+        shared: List<OccurrenceDto>,
+        stored: StoredForHelper,
+    ): List<HelperExpiredDto> {
+        val oldest = stored.today.minus(EXPIRED_WINDOW_DAYS, DateTimeUnit.DAY)
+        return shared
+            .filter { it.status == OccurrenceStatus.EXPIRED || it.status == OccurrenceStatus.CANCELLED }
+            .filter { it.date >= oldest }
+            .map { HelperExpiredDto(it.taskId, it.repeatDate, it.date, whyOut(it, stored.moves), it.overrides) }
+    }
+
+    /**
+     * Why [occurrence] is out of the plan, as the phone says it: a cancelled one takes the reason of its task's
+     * latest move to Cancelled, and without one the next repeat arrived.
+     */
+    private fun whyOut(
+        occurrence: OccurrenceDto,
+        moves: List<MoveDto>,
+    ): HelperMoveReasonDto {
+        if (occurrence.status == OccurrenceStatus.EXPIRED) {
+            return HelperMoveReasonDto(HelperMoveReasonKind.DONE_BY_PASSED)
+        }
+        val cancel =
+            moves
+                .filter { it.taskId == occurrence.taskId && it.to == MoveTargetDto.Cancelled }
+                .maxWithOrNull(compareBy({ it.madeAt }, { it.id }))
+        return when (val reason = cancel?.reason) {
+            is MoveReasonDto.NearNextRepeat -> {
+                HelperMoveReasonDto(HelperMoveReasonKind.NEAR_NEXT_REPEAT, reason.nextDate)
+            }
+
+            else -> {
+                HelperMoveReasonDto(HelperMoveReasonKind.NEXT_REPEAT_ARRIVED)
+            }
+        }
     }
 
     /**

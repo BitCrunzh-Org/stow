@@ -95,15 +95,17 @@ class HelperPlanRouteTest : HelperServerTest() {
                     plan.copy(busy = listOf(busy("Arbejde", private = false))),
                     withSubtasks(planTask("s"), "Trin"),
                     planTask("w"),
+                    planTask("x"),
                 )
             putOnWaitingList("w")
+            putOnExpiredList("x", day(-1))
             storeMadeRoomMove(user, "s", madeRoomFor = "w")
 
             val json = StowJson.parseToJsonElement(getPlan(helperOf(user)).bodyAsText()).jsonObject
 
             fun fieldsOf(list: String) = ((json.getValue(list) as JsonArray).first() as JsonObject).keys
             json.keys shouldBe
-                "today permissions tasks occurrences days busy waiting moves viewSettings".split(" ").toSet()
+                "today permissions tasks occurrences days busy waiting moves expired viewSettings".split(" ").toSet()
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
                     (0 until type.elementsCount).map(type::getElementName).toSet() - setOf("private", "subtasks")
@@ -114,6 +116,7 @@ class HelperPlanRouteTest : HelperServerTest() {
                 "date energy energyLimit privateEnergy tasks taskLimit privateTasks level".split(" ").toSet()
             fieldsOf("busy") shouldBe "days start end energy restAfterMinutes pauses title".split(" ").toSet()
             fieldsOf("waiting") shouldBe "taskId repeatDate waitingSince overrides".split(" ").toSet()
+            fieldsOf("expired") shouldBe "taskId repeatDate date reason overrides".split(" ").toSet()
             fieldsOf("moves") shouldBe "id taskId fromDate fromTime to reason actor madeAt".split(" ").toSet()
         }
 
@@ -287,6 +290,40 @@ class HelperPlanRouteTest : HelperServerTest() {
             answer.moves shouldBe null
             answer.occurrences.map { it.taskId } shouldContainExactly listOf("s")
             listOf("WAITING", "MADE_ROOM_FOR").forEach { after.bodyAsText() shouldNotContain it }
+        }
+
+    /** Reading: *Helpers* names statistics, move history and the waiting list, so the expired list needs none of it. */
+    @Test
+    fun `AC-27 without the history permission the answer still has the shared expired tasks and why`() =
+        withServer {
+            val shared = listOf("late", "near", "arrived", "edge", "old").map { planTask(it) }
+            val user = signedIn(plan, *shared.toTypedArray(), privateTask("p"))
+            shouldApply(user.token, Action.EditOccurrence("e", "late", D, title = "Kun denne gang"))
+            putOnExpiredList("late", day(-1))
+            putOnExpiredList("near", day(-2), OccurrenceStatus.CANCELLED)
+            putOnExpiredList("arrived", day(-3), OccurrenceStatus.CANCELLED)
+            putOnExpiredList("edge", day(-30))
+            putOnExpiredList("old", day(-31))
+            putOnExpiredList("p", day(-1))
+            execute(
+                "INSERT INTO moves (account_id, task_id, from_date, to_kind, reason, reason_date, actor, made_at) " +
+                    "VALUES (${user.id}, 'near', '${day(-2)}', 'CANCELLED', 'NEAR_NEXT_REPEAT', '${day(1)}', " +
+                    "'PLANNER', '2026-12-13 07:00:00')",
+            )
+
+            val answer = helperPlan(helperOf(user, WITHOUT_HISTORY))
+
+            answer.waiting shouldBe null
+            answer.moves shouldBe null
+            answer.expired.map { Triple(it.taskId, it.date, it.reason) } shouldContainExactlyInAnyOrder
+                listOf(
+                    Triple("late", day(-1), HelperMoveReasonDto(HelperMoveReasonKind.DONE_BY_PASSED)),
+                    Triple("near", day(-2), HelperMoveReasonDto(HelperMoveReasonKind.NEAR_NEXT_REPEAT, day(1))),
+                    Triple("arrived", day(-3), HelperMoveReasonDto(HelperMoveReasonKind.NEXT_REPEAT_ARRIVED)),
+                    Triple("edge", day(-30), HelperMoveReasonDto(HelperMoveReasonKind.DONE_BY_PASSED)),
+                )
+            val late = answer.expired.single { it.taskId == "late" }
+            late.overrides shouldBe OccurrenceOverridesDto(title = "Kun denne gang")
         }
 
     @Test

@@ -48,6 +48,8 @@ data class HelperPlan(
     val waiting: List<HelperWaitingDto>?,
     /** The moves of shared tasks, oldest first; null without [Permission.SEE_HISTORY]. */
     val moves: List<HelperMoveDto>?,
+    /** The shared tasks that expired or were cancelled, with a date up to 30 days back; needs no permission. */
+    val expired: List<HelperExpiredDto>,
     val viewSettings: ViewSettingsDto,
 )
 
@@ -131,6 +133,19 @@ data class HelperWaitingDto(
     val taskId: String,
     val repeatDate: LocalDate,
     val waitingSince: LocalDateTime?,
+    val overrides: OccurrenceOverridesDto?,
+)
+
+/**
+ * An occurrence of a shared task that is out of the plan: [reason] is
+ * `DONE_BY_PASSED` when it expired, else why it was cancelled.
+ */
+@Serializable
+data class HelperExpiredDto(
+    val taskId: String,
+    val repeatDate: LocalDate,
+    val date: LocalDate,
+    val reason: HelperMoveReasonDto,
     val overrides: OccurrenceOverridesDto?,
 )
 

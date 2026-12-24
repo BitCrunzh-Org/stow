@@ -5,6 +5,7 @@ import app.stow.api.StowJson
 import app.stow.api.helper.HelperActivityDto
 import app.stow.api.helper.HelperActivityResponse
 import app.stow.api.helper.HelperPlan
+import app.stow.domain.OccurrenceStatus
 import app.stow.domain.helper.Permission
 import app.stow.domain.helper.PermissionPreset
 import app.stow.server.helper.ConnectResult
@@ -34,6 +35,7 @@ import io.ktor.server.routing.Routing
 import io.ktor.server.routing.RoutingNode
 import io.ktor.server.routing.getAllRoutes
 import io.ktor.server.testing.ApplicationTestBuilder
+import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.v1.jdbc.Database
 
 /**
@@ -53,6 +55,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *         val busy: List<HelperBusyDto>,
  *         val waiting: List<HelperWaitingDto>?,      // null without SEE_HISTORY
  *         val moves: List<HelperMoveDto>?,           // null without SEE_HISTORY; oldest first
+ *         val expired: List<HelperExpiredDto>,       // T-13; as on the phone: Expired and Cancelled, 30 days back
  *         val viewSettings: ViewSettingsDto,
  *     )
  *     // HelperTaskDto: every field of TaskDto but `private` and `subtasks` (subtasks come with T-29)
@@ -69,6 +72,10 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *     // HelperBusyDto: every field of BusyBlockDto but `private`; title null for a private block
  *     data class HelperWaitingDto(
  *         val taskId: String, val repeatDate: LocalDate, val waitingSince: LocalDateTime?,
+ *         val overrides: OccurrenceOverridesDto?,
+ *     )
+ *     data class HelperExpiredDto(                    // reason: DONE_BY_PASSED, or why it was cancelled
+ *         val taskId: String, val repeatDate: LocalDate, val date: LocalDate, val reason: HelperMoveReasonDto,
  *         val overrides: OccurrenceOverridesDto?,
  *     )
  *     data class HelperMoveDto(
@@ -143,6 +150,13 @@ abstract class HelperServerTest : PlanServerTest() {
             "UPDATE occurrences SET status = 'WAITING', waiting_since = '2026-12-14 22:00:00' " +
                 "WHERE task_id = '$taskId'",
         )
+
+    /** Takes [taskId] out of the plan on [date]: [status] is EXPIRED or CANCELLED. */
+    protected fun putOnExpiredList(
+        taskId: String,
+        date: LocalDate,
+        status: OccurrenceStatus = OccurrenceStatus.EXPIRED,
+    ) = execute("UPDATE occurrences SET status = '$status', planned_date = '$date' WHERE task_id = '$taskId'")
 
     /** Stores that [taskId] of [user] moved from D to D+1 to make room for [madeRoomFor]. */
     protected fun storeMadeRoomMove(

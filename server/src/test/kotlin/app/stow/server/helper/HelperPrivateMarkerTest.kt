@@ -80,6 +80,8 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 "OnceNoteMarker",
                 "WaitingMarker",
                 "waiting-id-Zu68",
+                "ExpiredMarker",
+                "expired-id-Hb93",
                 "BusyMarker",
             )
         val PRIVATE_FACTS = listOf(TaskType.APPOINTMENT.name, "13:37", "KEEPS_SLIDING", "HEAVIER")
@@ -145,10 +147,11 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 subtasks = listOf(SubtaskDto("subtask-id-Tr22", "SubtaskMarker")),
             )
         val waiting = planTask("waiting-id-Zu68", title = "WaitingMarker").copy(private = true)
+        val expired = planTask("expired-id-Hb93", title = "ExpiredMarker").copy(private = true)
         val therapy =
             BusyBlockDto(DayOfWeek.entries, time(20), time(21), 1, 0, emptyList(), "BusyMarker terapi", private = true)
         val shared = planTask("shared-id", title = SHARED)
-        val user = signedIn(plan.copy(busy = listOf(therapy)), private, waiting, shared)
+        val user = signedIn(plan.copy(busy = listOf(therapy)), private, waiting, expired, shared)
         shouldApply(
             user.token,
             Action.EditOccurrence("a1", PRIVATE_ID, D, title = "OnceTitleMarker", note = "OnceNoteMarker"),
@@ -159,6 +162,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         )
         storeMadeRoomMove(user, "shared-id", madeRoomFor = PRIVATE_ID)
         putOnWaitingList("waiting-id-Zu68")
+        putOnExpiredList("expired-id-Hb93", day(-1))
         execute(
             "INSERT INTO signals (account_id, task_id, kind, signal_date, created_at) " +
                 "VALUES (${user.id}, '$PRIVATE_ID', 'KEEPS_SLIDING', '2026-12-15', '2026-12-15 08:00:00')",
