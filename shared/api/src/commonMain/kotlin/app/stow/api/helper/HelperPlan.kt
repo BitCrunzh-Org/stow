@@ -73,8 +73,8 @@ data class HelperPlan(
      */
     val alerts: List<HelperAlertDto>? = null,
     /**
-     * Those of [occurrences] that keep sliding (AC-23), in the same order, without those marked Handled; null without
-     * [Permission.SEE_HISTORY] now.
+     * Those of [occurrences] that keep sliding (AC-23), in the same order, without those marked Handled or of a task
+     * whose question is answered; null without [Permission.SEE_HISTORY] now.
      */
     val sliding: List<HelperSlidingDto>? = null,
     /** The helper's own alert settings (AC-37); null without [Permission.GET_ALERTS] now. */
@@ -88,6 +88,11 @@ data class HelperPlan(
     val askFirst: Boolean = false,
     /** The tasks the helper has added that wait for the user, oldest first. They are in no other list here. */
     val proposals: List<HelperProposalDto> = emptyList(),
+    /**
+     * The questions "This one keeps sliding" the helper is asked (AC-39), by task id, without those marked Handled;
+     * empty without [Permission.ANSWER_SLIDING] now and unless the user's follow-up level is None.
+     */
+    val slidingQuestions: List<HelperSlidingQuestionDto> = emptyList(),
 )
 
 /** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */
@@ -183,6 +188,15 @@ data class HelperSlidingDto(
     val taskId: String,
     val repeatDate: LocalDate,
     val moves: Int,
+)
+
+/** An open question about the time of a shared task on [repeatDate], which is among the plan's occurrences. */
+@Serializable
+data class HelperSlidingQuestionDto(
+    val taskId: String,
+    val repeatDate: LocalDate,
+    /** The day the question is kept under: `date` of `AnswerCheckIn`. */
+    val date: LocalDate,
 )
 
 /**

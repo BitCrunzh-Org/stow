@@ -6,6 +6,7 @@ import app.stow.api.RejectReason.NOT_ALLOWED
 import app.stow.api.RejectReason.NOT_APPLICABLE
 import app.stow.api.RejectReason.TASK_NOT_FOUND
 import app.stow.api.RepeatRuleDto
+import app.stow.api.SmallerTaskDto
 import app.stow.api.StowJson
 import app.stow.api.helper.HelperActivityDto
 import app.stow.api.helper.HelperActivityKind
@@ -160,7 +161,10 @@ class HelperActivityRouteTest : HelperServerTest() {
         id: String,
         taskId: String,
         answer: CheckInAnswer?,
-    ): Action = Action.AnswerCheckIn(id, CheckInKind.KEEPS_SLIDING, taskId, D, answer)
+    ): Action {
+        val smaller = SmallerTaskDto("Less", 1).takeIf { answer == CheckInAnswer.SMALLER }
+        return Action.AnswerCheckIn(id, CheckInKind.KEEPS_SLIDING, taskId, D, answer, smaller)
+    }
 
     @Test
     fun `AC-40 every kind of change a helper makes is listed newest first with the title and day of then`() =
@@ -176,6 +180,7 @@ class HelperActivityRouteTest : HelperServerTest() {
                 Action.MoveByHand("by-user-3", "n", D, day(1), null),
             )
             execute("UPDATE occurrences SET status = 'EXPIRED' WHERE task_id = 'p'")
+            askAboutSliding(user, "s1", "s2", "s3", "s4")
             val helper = helperOf(user, ALL)
             val undo = Action.UndoMoves("1", listOf("u", "v").map { movesOf(user.id, it).single().id })
 
@@ -252,10 +257,11 @@ class HelperActivityRouteTest : HelperServerTest() {
                     Action.MarkDone("2", "p", D) to TASK_NOT_FOUND,
                     add("3", planTask("s")) to NOT_APPLICABLE,
                     Action.ReplanExpired("4", "s", D) to NOT_APPLICABLE,
+                    sliding("6", "s", CheckInAnswer.LET_GO) to NOT_APPLICABLE,
                 )
             postAsHelper(helper, *refused.map { it.first }.toTypedArray()).results() shouldContainExactly
                 refused.map { (action, reason) -> rejected(action.clientActionId, reason) }
-            helperApplies(helper, mark("5", "s", D, "s1"), sliding("6", "s", CheckInAnswer.LET_GO))
+            helperApplies(helper, mark("5", "s", D, "s1"))
             did(user).shouldBeEmpty()
 
             repeat(2) { helperApplies(helper, Action.MarkDone("7", "s", D)) }

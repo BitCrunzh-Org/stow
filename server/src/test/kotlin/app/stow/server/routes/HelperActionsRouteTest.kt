@@ -114,6 +114,7 @@ class HelperActionsRouteTest : HelperServerTest() {
             Action.MoveByHand("setup-shared", "shared", D, day(1), null),
         )
         execute("UPDATE occurrences SET status = 'EXPIRED' WHERE task_id = 'expired'")
+        askAboutSliding(user, "sliding")
         return user
     }
 

@@ -25,7 +25,7 @@ class HelperAlertSettings(
         connection: HelperConnection,
         settings: AlertSettings,
     ): HelperOwnResult =
-        changingOwn(database, clock, connection, setOf(Permission.GET_ALERTS)) { current ->
+        changingOwn(database, clock, connection, { Permission.GET_ALERTS in it }) { current ->
             HelperConnectionsTable.update({ HelperConnectionsTable.id eq current.id }) { it.set(settings) }
             scheduleMail(current)
         }

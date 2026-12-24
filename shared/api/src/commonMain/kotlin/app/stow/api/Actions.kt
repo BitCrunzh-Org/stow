@@ -4,6 +4,8 @@ import app.stow.domain.CheckInAnswer
 import app.stow.domain.CheckInKind
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -199,7 +201,9 @@ sealed class Action {
     /**
      * Records the user's [answer] to a check-in question, or its dismissal
      * when [answer] is null (spec 004 AC-17 to AC-20). Kept once per account,
-     * kind, task and day; it never changes the plan.
+     * kind, task and day. From the user it never changes the plan. A helper's
+     * answer to `KEEPS_SLIDING` is also carried out (spec 005 AC-39): with
+     * `SMALLER` the task becomes [smaller], which no other answer may have.
      */
     @Serializable
     @SerialName("answer_check_in")
@@ -209,6 +213,9 @@ sealed class Action {
         val taskId: String? = null,
         val date: LocalDate,
         val answer: CheckInAnswer? = null,
+        @OptIn(ExperimentalSerializationApi::class)
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val smaller: SmallerTaskDto? = null,
     ) : Action()
 
     /**

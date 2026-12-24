@@ -102,12 +102,12 @@ class HelperPlanRouteTest : HelperServerTest() {
                     planTask("x"),
                     planTask("n").copy(ifNotDone = IfNotDone.TELL_HELPER),
                 )
-            val helper = helperOf(user, SEE_ONLY + Permission.GET_ALERTS)
+            val helper = helperOf(user, SEE_ONLY + Permission.GET_ALERTS + Permission.ANSWER_SLIDING)
             shouldApply(user.token, Action.AnswerCheckIn("no", CheckInKind.APPOINTMENT, "n", D, CheckInAnswer.NO))
             putOnWaitingList("w")
             putOnExpiredList("x", day(-1))
             storeMadeRoomMove(user, "s", madeRoomFor = "w")
-            execute("UPDATE occurrences SET move_count = 3 WHERE task_id = 's'")
+            askAboutSliding(user, "s")
 
             val json = StowJson.parseToJsonElement(getPlan(helper).bodyAsText()).jsonObject
 
@@ -115,7 +115,8 @@ class HelperPlanRouteTest : HelperServerTest() {
             json.keys shouldBe
                 (
                     "today permissions tasks occurrences days busy waiting moves expired viewSettings planSettings " +
-                        "reminderSettings statistics alerts sliding alertSettings toTell askFirst proposals"
+                        "reminderSettings statistics alerts sliding alertSettings toTell askFirst " +
+                        "proposals slidingQuestions"
                 ).split(" ").toSet()
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
@@ -130,6 +131,7 @@ class HelperPlanRouteTest : HelperServerTest() {
                 "days start end energy restAfterMinutes pauses title mayChange".split(" ").toSet()
             fieldsOf("waiting") shouldBe "taskId repeatDate waitingSince overrides handled".split(" ").toSet()
             fieldsOf("sliding") shouldBe "taskId repeatDate moves".split(" ").toSet()
+            fieldsOf("slidingQuestions") shouldBe "taskId repeatDate date".split(" ").toSet()
             fieldsOf("expired") shouldBe "taskId repeatDate date reason overrides".split(" ").toSet()
             fieldsOf("statistics") shouldBe "taskId date done moves".split(" ").toSet()
             fieldsOf("alerts") shouldBe

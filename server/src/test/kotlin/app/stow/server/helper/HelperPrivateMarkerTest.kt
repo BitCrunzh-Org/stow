@@ -3,11 +3,13 @@ package app.stow.server.helper
 import app.stow.api.Action
 import app.stow.api.BusyBlockDto
 import app.stow.api.ReminderSettingsDto
+import app.stow.api.SmallerTaskDto
 import app.stow.api.StowJson
 import app.stow.api.SubtaskDto
 import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.HelperProposalsResponse
 import app.stow.domain.CheckInAnswer
+import app.stow.domain.CheckInAnswer.SMALLER
 import app.stow.domain.CheckInKind
 import app.stow.domain.IfNotDone
 import app.stow.domain.TaskType
@@ -90,6 +92,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 """"alertSettings":{""",
                 """"toTell":[""",
                 """"proposals":[{""",
+                """"slidingQuestions":[{"taskId":"shared-id"""",
             )
 
         /** Private content of the plan. The type and the time belong to the private task only. */
@@ -121,6 +124,8 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         /** Ends the connection, so it is called after every other route. */
         const val LEAVE = "DELETE /api/helper/connection"
 
+        val LESS = SmallerTaskDto(SHARED, 1)
+
         /**
          * What a helper sends about a task, the settings and a push. `{call}` becomes new for every
          * call, as a client action id used before gives the stored answer.
@@ -130,7 +135,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 Action.EditTask("{call}-1", planTask("{id}", title = SHARED)),
                 Action.EditOccurrence("{call}-2", "{id}", D, title = SHARED),
                 mark("{call}-3", "{id}", D, "subtask-id-Tr22"),
-                Action.AnswerCheckIn("{call}-4", CheckInKind.KEEPS_SLIDING, "{id}", D, CheckInAnswer.KEEP),
+                Action.AnswerCheckIn("{call}-4", CheckInKind.KEEPS_SLIDING, "{id}", D, SMALLER, LESS),
                 Action.MoveByHand("{call}-5", "{id}", D, day(2), null),
                 Action.MarkDone("{call}-6", "{id}", D),
                 Action.UpdatePlanSettings("{call}-7", settings(energyPerDay = 30)),
@@ -238,6 +243,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         }
         shouldApply(user.token, edit("hide", alerted))
         execute("UPDATE occurrences SET move_count = 3")
+        askAboutSliding(user, "shared-id")
         proposeTasks(user, helper)
         return helper
     }

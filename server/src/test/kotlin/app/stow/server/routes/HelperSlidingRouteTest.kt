@@ -51,7 +51,7 @@ import kotlin.test.Test
  * 2. With that setting at 0 nothing keeps sliding, as the planner then never asks either.
  * 3. It does not depend on the follow-up level or on "Answer keeps sliding": those say who is asked, and this list
  *    asks nothing. The number of moves is move history, so it needs SEE_HISTORY (AC-20).
- * 4. An answer to "This one keeps sliding" does not take it off the list; the spec names only Handled for that.
+ * 4. An answer to "This one keeps sliding" takes the task off the list (T-24, `HelperSlidingAnswerRouteTest`).
  * 5. A Handled one stays off for good, also when it moves again, as the question comes only once. Another time of the
  *    same series is its own item.
  */

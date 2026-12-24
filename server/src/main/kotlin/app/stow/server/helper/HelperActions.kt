@@ -14,6 +14,7 @@ import app.stow.server.actions.Checked
 import app.stow.server.actions.fitsBusyTime
 import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.store.ChangeLogRows
+import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.TaskStore
 import org.jetbrains.exposed.v1.core.eq
@@ -106,7 +107,24 @@ internal class ActingHelper(
             request.tasks.any { it == null } -> Checked.Refused(RejectReason.TASK_NOT_FOUND)
             action is Action.AddTask && isTaken(action.task.id) -> Checked.Refused(RejectReason.NOT_APPLICABLE)
             action is Action.EditTask -> Checked.Allowed(withUnseenOf(request.tasks.single(), action))
+            action is Action.AnswerCheckIn -> checkAnswer(action, checkNotNull(request.tasks.single()), at)
             else -> Checked.Allowed(action)
+        }
+    }
+
+    /** Only what the helper is asked now can be answered, and the answer is carried out with it (AC-39). */
+    private fun checkAnswer(
+        answer: Action.AnswerCheckIn,
+        task: TaskDto,
+        at: Instant,
+    ): Checked {
+        val today = TimeOfAnswer(at, storedZone(userId)).today
+        val times = OccurrenceRows.all(userId).filter { it.taskId == task.id }
+        val question = SlidingQuestions.of(userId, today).openFor(times)?.takeIf { it.takes(answer, task) }
+        return if (question == null) {
+            Checked.Refused(RejectReason.NOT_APPLICABLE)
+        } else {
+            Checked.Allowed(answer, then = question.carryOut(answer, task))
         }
     }
 

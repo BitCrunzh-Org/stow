@@ -8,6 +8,7 @@ import app.stow.planner.PlanInput
 import app.stow.planner.PlanResult
 import app.stow.planner.Signal
 import app.stow.planner.SignalKind
+import kotlinx.datetime.LocalDate
 
 /** The signals of [result] that can give the helper an alert, each with the repeat date of its occurrence. */
 internal fun alertEvents(
@@ -17,11 +18,31 @@ internal fun alertEvents(
     result.signals
         .flatMap { signal ->
             val kind = signal.kind.toAlertKind() ?: return@flatMap emptyList()
-            plan.occurrences.indices
-                .filter { result.occurrences[it].taskId == signal.taskId }
-                .filter { gave(signal, plan.input.occurrences[it], result.occurrences[it], plan.input) }
-                .map { AlertEvent(kind, signal.taskId, plan.occurrences[it].repeatDate) }
+            timesOf(signal, plan, result).map { AlertEvent(kind, signal.taskId, it) }
         }.distinct()
+
+/**
+ * The repeat dates of the occurrences that [signal] of [result] is about. For
+ * Keeps sliding it is one at most, as the question is about one time: when two
+ * of a series reach the limit in the same run, the one put on the signal's day.
+ */
+internal fun timesOf(
+    signal: Signal,
+    plan: LoadedPlan,
+    result: PlanResult,
+): List<LocalDate> {
+    val gave =
+        plan.occurrences.indices
+            .filter { result.occurrences[it].taskId == signal.taskId }
+            .filter { gave(signal, plan.input.occurrences[it], result.occurrences[it], plan.input) }
+    val about =
+        if (signal.kind == SignalKind.KEEPS_SLIDING) {
+            gave.sortedByDescending { result.occurrences[it].date == signal.date }.take(1)
+        } else {
+            gave
+        }
+    return about.map { plan.occurrences[it].repeatDate }
+}
 
 /** Whether an occurrence of the signal's task that was [before] and is now [after] is the one it is about. */
 private fun gave(

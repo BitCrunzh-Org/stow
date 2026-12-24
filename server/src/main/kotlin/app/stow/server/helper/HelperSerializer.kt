@@ -24,6 +24,7 @@ import app.stow.api.helper.HelperProposalDto
 import app.stow.api.helper.HelperPushPreview
 import app.stow.api.helper.HelperPushTaskDto
 import app.stow.api.helper.HelperSlidingDto
+import app.stow.api.helper.HelperSlidingQuestionDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.api.helper.HelperWaitingDto
 import app.stow.api.helper.toDto
@@ -56,12 +57,18 @@ internal class StoredForHelper(
     val tasks: List<TaskDto>,
     /** Null before the user has plan settings. */
     val plan: LoadedPlan?,
-    val moves: List<MoveDto>,
+    val history: StoredHistory,
     val settings: StoredSettings,
     val ofHelper: StoredOfHelper,
 ) {
     val today: LocalDate get() = time.today
 }
+
+internal class StoredHistory(
+    /** Oldest first. */
+    val moves: List<MoveDto>,
+    val sliding: SlidingQuestions,
+)
 
 /** The moment of the answer, and the user's time [zone]. */
 internal class TimeOfAnswer(
@@ -137,7 +144,9 @@ internal object HelperSerializer {
             waiting = if (seesHistory) waiting.map { it.toHelperWaiting(stored.ofHelper.handled) } else null,
             moves =
                 if (seesHistory) {
-                    stored.moves.filter { it.taskId in sharedIds }.map { it.toHelper(sharedIds) }
+                    stored.history.moves
+                        .filter { it.taskId in sharedIds }
+                        .map { it.toHelper(sharedIds) }
                 } else {
                     null
                 },
@@ -157,10 +166,8 @@ internal object HelperSerializer {
                     .takeIf { Permission.GET_ALERTS in permissions },
             toTell = toTell(alerts.orEmpty(), stored),
             askFirst = stored.ofHelper.askFirst,
-            proposals =
-                stored.ofHelper.proposals.map {
-                    HelperProposalDto(it.id, it.madeAt, it.task.toHelper(addedByHelper = true))
-                },
+            proposals = stored.ofHelper.proposals.map { it.toHelper() },
+            slidingQuestions = questionsOf(others, stored, permissions),
         )
     }
 
@@ -176,17 +183,31 @@ internal object HelperSerializer {
             .map { it.id }
     }
 
-    /** Those of the [shared] occurrences that keep sliding and are not Handled, in their order. */
+    /** The open questions about the [shared] occurrences that are not Handled, by task id; none without permission. */
+    private fun questionsOf(
+        shared: List<OccurrenceDto>,
+        stored: StoredForHelper,
+        permissions: Set<Permission>,
+    ): List<HelperSlidingQuestionDto> {
+        if (Permission.ANSWER_SLIDING !in permissions) return emptyList()
+        return shared
+            .groupBy { it.taskId }
+            .values
+            .mapNotNull(stored.history.sliding::openFor)
+            .filterNot { Handled(HandledKind.SLIDING, it.occurrence.named) in stored.ofHelper.handled }
+            .map { HelperSlidingQuestionDto(it.occurrence.taskId, it.occurrence.repeatDate, it.date) }
+            .sortedBy { it.taskId }
+    }
+
+    /** Those of the [shared] occurrences that keep sliding, unanswered and not Handled, in their order. */
     private fun slidingOf(
         shared: List<OccurrenceDto>,
         stored: StoredForHelper,
-    ): List<HelperSlidingDto> {
-        val askAfterMoves = stored.settings.plan?.askAfterMoves ?: 0
-        return shared
-            .filter { it.keepsSliding(askAfterMoves, stored.today) }
+    ): List<HelperSlidingDto> =
+        shared
+            .filter(stored.history.sliding::slides)
             .filterNot { Handled(HandledKind.SLIDING, it.named) in stored.ofHelper.handled }
             .map { HelperSlidingDto(it.taskId, it.repeatDate, moves = it.moveCount) }
-    }
 
     /** Those of the [shared] occurrences that count in the statistics (AC-26), by date and then task id. */
     private fun endedOf(shared: List<OccurrenceDto>): List<HelperEndedDto> =
@@ -206,7 +227,7 @@ internal object HelperSerializer {
         return shared
             .filter { it.status == OccurrenceStatus.EXPIRED || it.status == OccurrenceStatus.CANCELLED }
             .filter { it.date >= oldest }
-            .map { HelperExpiredDto(it.taskId, it.repeatDate, it.date, whyOut(it, stored.moves), it.overrides) }
+            .map { HelperExpiredDto(it.taskId, it.repeatDate, it.date, whyOut(it, stored.history.moves), it.overrides) }
     }
 
     /**
@@ -303,6 +324,8 @@ private fun TaskDto.toHelper(addedByHelper: Boolean): HelperTaskDto =
         pictogram = pictogram,
         addedByHelper = addedByHelper,
     )
+
+private fun StoredProposal.toHelper() = HelperProposalDto(id, madeAt, task.toHelper(addedByHelper = true))
 
 private fun OccurrenceDto.toHelper(): HelperOccurrenceDto =
     HelperOccurrenceDto(

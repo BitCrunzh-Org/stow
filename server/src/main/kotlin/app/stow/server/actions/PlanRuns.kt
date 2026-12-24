@@ -30,6 +30,7 @@ import app.stow.planner.Planner
 import app.stow.planner.SignalKind
 import app.stow.planner.Slot
 import app.stow.server.store.MoveRows
+import app.stow.server.store.NewSignal
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.PushId
@@ -290,7 +291,13 @@ internal class PlanRuns(
     ) {
         plan.changes(result.occurrences).forEach { OccurrenceRows.update(accountId, it, at) }
         MoveRows.insert(accountId, plannerMoves(plan, result, at, askedBy.actor), askedBy.helperId, askedBy.push)
-        SignalRows.insert(accountId, result.signals.map { SignalDto(it.kind.toDto(), it.taskId.value, it.date) }, at)
+        val signals =
+            result.signals.map {
+                val sliding = it.kind == SignalKind.KEEPS_SLIDING
+                val repeatDate = if (sliding) timesOf(it, plan, result).singleOrNull() else null
+                NewSignal(SignalDto(it.kind.toDto(), it.taskId.value, it.date), repeatDate)
+            }
+        SignalRows.insert(accountId, signals, at)
         watch.changed(accountId, at, events = alertEvents(plan, result))
     }
 }

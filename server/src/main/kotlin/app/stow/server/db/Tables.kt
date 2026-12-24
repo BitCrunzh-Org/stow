@@ -228,6 +228,7 @@ object Signals : Table("signals") {
     val taskId = binId("task_id")
     val kind = code("kind", LENGTH_32)
     val signalDate = date("signal_date")
+    val repeatDate = date("repeat_date").nullable()
     val createdAt = utcInstant("created_at")
     override val primaryKey = PrimaryKey(id)
 }

@@ -7,16 +7,15 @@ import app.stow.server.testing.PlanTestSupport.D
 import app.stow.server.testing.PlanTestSupport.at
 import app.stow.server.testing.PlanTestSupport.day
 import app.stow.server.testing.PlanTestSupport.time
+import app.stow.server.testing.SessionTestSupport.count
 import app.stow.server.testing.SubtaskTestSupport.shouldApply
 import app.stow.server.testing.TimedMailer
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
-import io.kotest.matchers.ranges.shouldBeIn
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import io.ktor.server.testing.ApplicationTestBuilder
 import org.junit.jupiter.api.Timeout
-import java.time.Duration
 import kotlin.test.Test
 
 /**
@@ -24,22 +23,21 @@ import kotlin.test.Test
  * contract and the readings are on [HelperAlertMailServerTest].
  */
 class HelperAlertMailFailuresTest : HelperAlertMailServerTest() {
-    private companion object {
-        val STEP: Duration = Duration.ofMinutes(5)
-    }
-
     /** Alma, whose alert is made when the clock is where it is now and whose email to Bo is refused. */
     private suspend fun ApplicationTestBuilder.refusedMail(alma: User) {
         mailer.refused = setOf(BO)
         notDone(alma)
         eventually("the email is refused") { mailer.refusedCount > 0 }
+        failureIsStored()
     }
 
-    /** Lets time pass until Bo has [count] emails. */
-    private suspend fun passTimeUntilMailed(count: Int) =
-        eventually("Bo has $count emails") {
-            (mailer.sentTo(BO).size >= count).also { if (!it) clock.advanceBy(STEP) }
-        }
+    /**
+     * Waits until the failed job is stored with its next try, which is counted from the clock as it is then. If the
+     * clock moved before that, the next try would be later than the test expects.
+     */
+    private suspend fun failureIsStored() {
+        eventually("the failure is stored") { count("scheduled_tasks", "consecutive_failures > 0") > 0 }
+    }
 
     @Test
     @Timeout(TIMEOUT_SECONDS)
@@ -110,13 +108,13 @@ class HelperAlertMailFailuresTest : HelperAlertMailServerTest() {
             notDone(alma)
             shouldHaveMailed(at(D, time(12)))
 
+            failureIsStored()
             execute("DROP TRIGGER broken")
-            passTimeUntilMailed(2)
+            moveTo(D, time(13))
 
-            val again = mailer.sentTo(BO).last().at
-            again shouldBeIn at(D, time(12, 1))..at(D, time(13))
+            shouldHaveMailed(at(D, time(12)), at(D, time(13)))
             moveTo(D, time(15))
-            shouldHaveMailed(at(D, time(12)), again)
+            shouldHaveMailed(at(D, time(12)), at(D, time(13)))
         }
 
     @Test

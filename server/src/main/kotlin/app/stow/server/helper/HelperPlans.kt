@@ -58,7 +58,7 @@ class HelperPlans(
                     time = time,
                     tasks = tasks.allInTransaction(userId),
                     plan = runs.load(userId, now, save = false),
-                    moves = MoveRows.all(userId),
+                    history = StoredHistory(MoveRows.all(userId), SlidingQuestions.of(userId, time.today)),
                     settings =
                         StoredSettings(
                             plan = PlanSettingsRows.get(userId),

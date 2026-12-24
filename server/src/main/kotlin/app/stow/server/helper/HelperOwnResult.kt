@@ -19,8 +19,8 @@ enum class HelperOwnResult {
 }
 
 /**
- * Runs [change] in one transaction if the helper of [connection] has all of
- * [needs] now.
+ * Runs [change] in one transaction if what the helper of [connection] may do
+ * now [isEnough].
  *
  * The connection is read and locked again, after both accounts as everywhere,
  * so a permission taken away, a pause or an ending counts, and the plan does
@@ -30,7 +30,7 @@ internal fun changingOwn(
     database: Database,
     clock: Clock,
     connection: HelperConnection,
-    needs: Set<Permission>,
+    isEnough: (Set<Permission>) -> Boolean,
     change: (HelperConnection) -> Unit,
 ): HelperOwnResult =
     changing(database) {
@@ -38,7 +38,7 @@ internal fun changingOwn(
         val current = if (isThere) lockSettled(HelperConnectionsTable.id eq connection.id) else null
         when {
             current == null -> HelperOwnResult.NOT_CONNECTED
-            !current.access.effective(clock.now()).containsAll(needs) -> HelperOwnResult.NOT_ALLOWED
+            !isEnough(current.access.effective(clock.now())) -> HelperOwnResult.NOT_ALLOWED
             else -> HelperOwnResult.DONE.also { change(current) }
         }
     }
