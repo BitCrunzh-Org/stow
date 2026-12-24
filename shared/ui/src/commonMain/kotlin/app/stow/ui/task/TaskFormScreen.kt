@@ -33,6 +33,7 @@ import app.stow.client.views.FormProblem
 import app.stow.client.views.FormSave
 import app.stow.client.views.FormScope
 import app.stow.client.views.TaskForm
+import app.stow.client.views.helperFields
 import app.stow.ui.next.SCRIM_ALPHA
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.ic_close
@@ -162,8 +163,11 @@ private fun FormSheet(
         // "Only this time" changes only the title, energy, duration, note, day and time (OQ-4).
         if (form.scope != FormScope.ONCE) TypeIcons(form.type, actions)
         if (look.dayAndTime) TimeRow(form, state.timeShown, actions)
+        val helperFields = form.helperFields(look.helper)
+        // Beside the time, so that it is seen without opening More (spec 005 AC-42).
+        if (helperFields.suggested) AlertField(form, helperFields, look, actions::change)
         if (state.moreShown) {
-            MoreFields(form, actions, look)
+            MoreFields(form, actions, look, helperFields)
             if (look.subtasks) SubtaskSection(form, state.newSubtaskText, actions)
         } else {
             OutlinedButton(onClick = actions::showMore, modifier = Modifier.testTag(TaskFormTags.MORE)) {

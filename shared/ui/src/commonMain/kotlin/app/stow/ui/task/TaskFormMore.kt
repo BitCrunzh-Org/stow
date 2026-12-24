@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.stow.client.views.FormScope
+import app.stow.client.views.HelperFields
 import app.stow.client.views.TaskForm
 import app.stow.domain.PreferredTime
 import app.stow.domain.Priority
@@ -37,6 +38,7 @@ import app.stow.ui.resources.task_form_energy
 import app.stow.ui.resources.task_form_energy_heavy
 import app.stow.ui.resources.task_form_energy_light
 import app.stow.ui.resources.task_form_energy_medium
+import app.stow.ui.resources.task_form_helper_private
 import app.stow.ui.resources.task_form_note
 import app.stow.ui.resources.task_form_preferred_afternoon
 import app.stow.ui.resources.task_form_preferred_any
@@ -59,15 +61,16 @@ private val ENERGY_WORDS =
     listOf(Res.string.task_form_energy_light, Res.string.task_form_energy_medium, Res.string.task_form_energy_heavy)
 
 /**
- * The fields behind "More" (AC-36): every field of *Tasks* "Task fields" but the two helper fields (spec 003
- * Out of scope). Each reports the whole form with its field changed. "Only this time" shows only what it can
- * change: energy, duration, note and the own reminder (OQ-4; spec 004 AC-2).
+ * The fields behind "More" (AC-36): every field of *Tasks* "Task fields", the two about the helper as
+ * [helperFields] says (spec 005 AC-42). Each reports the whole form with its field changed. "Only this time"
+ * shows only what it can change: energy, duration, note and the own reminder (OQ-4; spec 004 AC-2).
  */
 @Composable
 internal fun MoreFields(
     form: TaskForm,
     actions: TaskFormActions,
     look: TaskFormLook,
+    helperFields: HelperFields,
 ) {
     val change = actions::change
     if (form.scope != FormScope.ONCE) {
@@ -83,7 +86,9 @@ internal fun MoreFields(
     }
     EnergyChoices(form.energy) { change(form.copy(energy = it)) }
     ReminderFields(form, change)
-    if (form.scope != FormScope.ONCE) SeriesFields(form, change, look)
+    if (form.scope != FormScope.ONCE) SeriesFields(form, change, look, helperFields.privateNote)
+    if (!helperFields.suggested) AlertField(form, helperFields, look, change)
+    IfNotDoneField(form, helperFields, look, change)
     OutlinedTextField(
         value = form.note,
         onValueChange = { change(form.copy(note = it)) },
@@ -116,6 +121,7 @@ private fun SeriesFields(
     form: TaskForm,
     change: (TaskForm) -> Unit,
     look: TaskFormLook,
+    privateNote: Boolean,
 ) {
     PictogramRow(form, change)
     Choices(
@@ -141,6 +147,7 @@ private fun SeriesFields(
     if (look.private) {
         SwitchRow(Res.string.task_form_private, TaskFormTags.PRIVATE, form.private) { change(form.copy(private = it)) }
     }
+    if (privateNote) FieldLine(Res.string.task_form_helper_private, TaskFormTags.HELPER_PRIVATE)
 }
 
 internal fun PreferredTime.words(): StringResource =
@@ -160,6 +167,17 @@ internal fun <T> Choices(
     chosen: T?,
     optionTag: (T) -> String? = { null },
     onChoose: (T) -> Unit,
+) = TextChoices(label, tag, options.mapValues { (_, words) -> stringResource(words) }, chosen, optionTag, onChoose)
+
+/** [Choices] with words that are made already, such as counted ones. */
+@Composable
+internal fun <T> TextChoices(
+    label: StringResource,
+    tag: String?,
+    options: Map<T, String>,
+    chosen: T?,
+    optionTag: (T) -> String?,
+    onChoose: (T) -> Unit,
 ) {
     Column(Modifier.optionalTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
@@ -168,7 +186,7 @@ internal fun <T> Choices(
                 FilterChip(
                     selected = option == chosen,
                     onClick = { if (option != chosen) onChoose(option) },
-                    label = { Text(stringResource(words)) },
+                    label = { Text(words) },
                     modifier = Modifier.optionalTag(optionTag(option)),
                 )
             }

@@ -350,6 +350,25 @@
     <string name="task_form_own_reminder">Egen påmindelse</string>
     <string name="task_form_own_reminder_add">Tilføj påmindelse</string>
     <string name="task_form_own_reminder_clear">Fjern påmindelse</string>
+    <!-- The helper fields (spec 005 AC-42), in the user's form and the helper's own; "no_alerts" is for the user, "no_alerts_self" for the helper -->
+    <string name="task_form_alert_helper">Besked til hjælperen, hvis opgaven ikke er markeret</string>
+    <string name="task_form_alert_off">Nej</string>
+    <plurals name="task_form_alert_minutes">
+        <item quantity="one">Efter %1$d minut</item>
+        <item quantity="other">Efter %1$d minutter</item>
+    </plurals>
+    <plurals name="task_form_alert_hours">
+        <item quantity="one">Efter %1$d time</item>
+        <item quantity="other">Efter %1$d timer</item>
+    </plurals>
+    <string name="task_form_alert_suggested">Et forslag, fordi det er medicin.</string>
+    <string name="task_form_if_not_done">Hvis det ikke bliver til noget</string>
+    <string name="task_form_if_not_done_nothing">Der sker ikke noget</string>
+    <string name="task_form_if_not_done_follow_up">Foreslå at finde en ny tid</string>
+    <string name="task_form_if_not_done_tell_helper">Fortæl hjælperen</string>
+    <string name="task_form_helper_private">Hjælperen får ingen besked om private opgaver.</string>
+    <string name="task_form_helper_no_alerts">Din hjælper må ikke få beskeder. Det kan du ændre under Hjælpere.</string>
+    <string name="task_form_helper_no_alerts_self">Du må ikke få beskeder lige nu.</string>
     <!-- Subtasks in the add and edit sheet (spec 006 AC-8): %1$s is the subtask's title -->
     <string name="task_form_subtasks">Delopgaver</string>
     <string name="task_form_subtask_new">Tilføj delopgave</string>

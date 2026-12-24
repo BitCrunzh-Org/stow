@@ -48,6 +48,21 @@ object TaskFormTags {
     /** The "Fjern påmindelse" button. */
     const val OWN_REMINDER_CLEAR = "task-form-own-reminder-clear"
 
+    /** The alert when the task is late, by its heading (spec 005 AC-42). */
+    const val ALERT_HELPER = "task-form-alert-helper"
+
+    /** Why the alert is suggested. */
+    const val ALERT_SUGGESTED = "task-form-alert-suggested"
+
+    /** The If not done choices, by their heading. */
+    const val IF_NOT_DONE = "task-form-if-not-done"
+
+    /** The line that the helper is told nothing of a private task. */
+    const val HELPER_PRIVATE = "task-form-helper-private"
+
+    /** The line that the helper may not get alerts. */
+    const val HELPER_NO_ALERTS = "task-form-helper-no-alerts"
+
     /** The "Delopgaver" section under More, by its heading (spec 006 AC-8). */
     const val SUBTASKS = "task-form-subtasks"
 

@@ -23,6 +23,7 @@ import app.stow.ui.resources.helper_form_cancel_near_follow
 import app.stow.ui.resources.helper_form_title
 import app.stow.ui.resources.helper_send_gone
 import app.stow.ui.resources.helper_send_not_allowed
+import app.stow.ui.resources.task_form_helper_no_alerts_self
 import app.stow.ui.task.FieldEdits
 import app.stow.ui.task.FormCore
 import app.stow.ui.task.TaskFormActions
@@ -198,6 +199,7 @@ internal class HelperTaskChanges private constructor(
                 subtasks = false,
                 titleLabel = Res.string.helper_form_title,
                 cancelNearFollow = Res.string.helper_form_cancel_near_follow,
+                noAlerts = Res.string.task_form_helper_no_alerts_self,
             )
     }
 }

@@ -168,5 +168,7 @@ object TaskForms {
             subtasks = task.subtasks,
             remindBefore = task.remindBefore,
             ownReminder = task.ownReminder,
+            alertHelperAfterMinutes = task.alertHelperAfterMinutes,
+            ifNotDone = task.ifNotDone,
         )
 }
