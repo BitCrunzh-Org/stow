@@ -10,6 +10,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import app.stow.ui.LocalDialogModifier
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.task_form_pick_cancel
 import app.stow.ui.resources.task_form_pick_ok
@@ -32,6 +33,7 @@ internal fun DateDialog(
     val picker = rememberDatePickerState(initialSelectedDateMillis = start?.let { it.toEpochDays() * MILLIS_PER_DAY })
     DatePickerDialog(
         onDismissRequest = onCancel,
+        modifier = LocalDialogModifier.current,
         confirmButton = {
             TextButton(
                 onClick = { picker.selectedDateMillis?.let { onPick(LocalDate.fromEpochDays(it / MILLIS_PER_DAY)) } },
@@ -63,6 +65,7 @@ internal fun TimeDialog(
         )
     AlertDialog(
         onDismissRequest = onCancel,
+        modifier = LocalDialogModifier.current,
         confirmButton = {
             TextButton(onClick = { onPick(LocalTime(picker.hour, picker.minute)) }) {
                 Text(stringResource(Res.string.task_form_pick_ok))

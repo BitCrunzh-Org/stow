@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.stow.client.views.TaskForm
+import app.stow.ui.LocalDialogModifier
 import app.stow.ui.pictogram.Pictogram
 import app.stow.ui.pictogram.PictogramCatalogue
 import app.stow.ui.pictogram.PictogramCategory
@@ -121,50 +123,65 @@ private fun PictogramPicker(
             query.isNotBlank() -> catalogue.search(query)
             else -> catalogue.inCategory(category)
         }
-    Dialog(onDismissRequest = onClose) {
-        Surface(
-            Modifier.fillMaxWidth().fillMaxHeight(PICKER_HEIGHT).testTag(TaskFormTags.PICTOGRAM_PICKER),
-            shape = MaterialTheme.shapes.large,
+    PickerDialog(onClose) {
+        Text(
+            stringResource(Res.string.task_form_pictogram),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+        )
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().testTag(TaskFormTags.PICTOGRAM_SEARCH),
+            label = { Text(stringResource(Res.string.task_form_pictogram_search)) },
+            singleLine = true,
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 88.dp),
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(Res.string.task_form_pictogram),
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth().testTag(TaskFormTags.PICTOGRAM_SEARCH),
-                    label = { Text(stringResource(Res.string.task_form_pictogram_search)) },
-                    singleLine = true,
-                )
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 88.dp),
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        // While searching the results come from every category, so no chip is shown as chosen.
-                        CategoryChips(category.takeIf { query.isBlank() }) {
-                            query = ""
-                            category = it
-                        }
-                    }
-                    if (chosen != null) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            TextButton(onClick = { onPick(null) }, Modifier.testTag(TaskFormTags.PICTOGRAM_CLEAR)) {
-                                Text(stringResource(Res.string.task_form_pictogram_clear))
-                            }
-                        }
-                    }
-                    items(shown, key = { it.id }) { pictogram -> Symbol(pictogram) { onPick(pictogram.id) } }
-                }
-                TextButton(onClick = onClose, Modifier.align(Alignment.End)) {
-                    Text(stringResource(Res.string.task_form_close))
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                // While searching the results come from every category, so no chip is shown as chosen.
+                CategoryChips(category.takeIf { query.isBlank() }) {
+                    query = ""
+                    category = it
                 }
             }
+            if (chosen != null) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    TextButton(onClick = { onPick(null) }, Modifier.testTag(TaskFormTags.PICTOGRAM_CLEAR)) {
+                        Text(stringResource(Res.string.task_form_pictogram_clear))
+                    }
+                }
+            }
+            items(shown, key = { it.id }) { pictogram -> Symbol(pictogram) { onPick(pictogram.id) } }
+        }
+        TextButton(onClick = onClose, Modifier.align(Alignment.End)) {
+            Text(stringResource(Res.string.task_form_close))
+        }
+    }
+}
+
+@Composable
+private fun PickerDialog(
+    onClose: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(onDismissRequest = onClose) {
+        Surface(
+            LocalDialogModifier.current
+                .fillMaxWidth()
+                .fillMaxHeight(PICKER_HEIGHT)
+                .testTag(TaskFormTags.PICTOGRAM_PICKER),
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Column(
+                Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = content,
+            )
         }
     }
 }

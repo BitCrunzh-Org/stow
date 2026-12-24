@@ -8,6 +8,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import app.stow.ui.LocalDialogModifier
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.task_form_pick_cancel
 import app.stow.ui.resources.task_form_pick_ok
@@ -31,6 +32,7 @@ internal fun PauseDialog(
     val last = picker.selectedEndDateMillis?.let { LocalDate.fromEpochDays(it / MILLIS_PER_DAY) }
     DatePickerDialog(
         onDismissRequest = onCancel,
+        modifier = LocalDialogModifier.current,
         confirmButton = {
             TextButton(onClick = { first?.let { onPick(it, last ?: it) } }, enabled = first != null) {
                 Text(stringResource(Res.string.task_form_pick_ok))

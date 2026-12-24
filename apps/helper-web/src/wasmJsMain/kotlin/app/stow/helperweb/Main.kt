@@ -20,7 +20,8 @@ import kotlin.time.Clock
 /**
  * The helper web app's entry point, started by `start.js` in a browser that can run it. Compose for Web fetches
  * fallback fonts from another host by default; `fontFallbackUrl = null` turns that off, so the page loads nothing
- * from other hosts (spec 005 AC-2). [PageResources] keeps the pictures shown out of the browser's storage (AC-5).
+ * from other hosts (spec 005 AC-2); [EmojiFonts] has the emoji. [PageResources] keeps the pictures shown out of
+ * the browser's storage (AC-5).
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalResourceApi::class)
 fun main() {
@@ -35,6 +36,7 @@ fun main() {
         configure = { fontFallbackUrl = null },
     ) {
         CompositionLocalProvider(LocalResourceReader provides PageResources) {
+            EmojiFonts()
             FocusVoice { HelperApp(session, links, plan, Clock.System) }
         }
     }

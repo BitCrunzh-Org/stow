@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.client.views.AnotherDayChoice
+import app.stow.ui.LocalDialogModifier
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.ic_close
 import app.stow.ui.resources.postpone_another_day
@@ -229,6 +230,7 @@ private fun TimeDialog(
         )
     AlertDialog(
         onDismissRequest = onCancel,
+        modifier = LocalDialogModifier.current,
         confirmButton = {
             TextButton(onClick = { onPick(LocalTime(picker.hour, picker.minute)) }) {
                 Text(stringResource(Res.string.postpone_pick_time_ok))
