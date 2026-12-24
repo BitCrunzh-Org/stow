@@ -107,6 +107,7 @@ internal class HelpersPageServer {
     @Volatile private var invitations = 0
 
     val proposals = PageProposals()
+    val lists = PageLists()
 
     val engine =
         MockEngine { request ->
@@ -118,6 +119,7 @@ internal class HelpersPageServer {
                     !path.startsWith(Routes.HELPERS) -> HttpStatusCode.OK to ME
                     failing -> HttpStatusCode.ServiceUnavailable to ""
                     request.url.parameters.contains("ended") -> confirm(request.url.parameters["ended"])
+                    path == Routes.HELPERS_ACTIVITY || path == Routes.HELPERS_ALERTS -> lists.answer(request)
                     path.startsWith(Routes.HELPERS_PROPOSALS) -> proposals.answer(path, request.body.toByteArray())
                     else -> answer(request.method, path, request.body.toByteArray().decodeToString())
                 }

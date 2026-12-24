@@ -154,7 +154,11 @@ object A11yFixtures {
 
     fun weekWithMarkOpen(): WeekState = week().copy(openMark = marks.getValue(laundry.occurrenceId))
 
-    fun taskSheet(): TaskSheetState = TaskSheetState(sheet = TaskSheet(medicine, anchored = true, private = true))
+    /** A helper added the task, and the user has made it private since (slice 005 AC-41). */
+    fun taskSheet(): TaskSheetState {
+        val sheet = TaskSheet(medicine, anchored = true, private = true, addedBy = "Anne-Margrethe fra bostøtten")
+        return TaskSheetState(sheet)
+    }
 
     /** School with one pause, so the editor shows a remove-pause control. */
     fun busyDraft(): BusyDraft {

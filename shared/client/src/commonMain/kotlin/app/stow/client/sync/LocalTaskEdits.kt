@@ -40,7 +40,8 @@ internal fun ShownPlan.addTask(
  * touch); all others stay as they are. Without plan settings nothing is made
  * again. Marks of subtasks the edited list no longer has are dropped on every
  * occurrence (spec 006 AC-2); a list the domain refuses (two subtasks under
- * one id) is not applied.
+ * one id) is not applied. Who added the task stays as the plan has it (spec 005
+ * AC-41): the server ignores that in an edit.
  */
 internal fun ShownPlan.editTask(
     task: TaskDto,
@@ -53,7 +54,8 @@ internal fun ShownPlan.editTask(
             settings != null && it.taskId == task.id && it.repeatDate >= now.date &&
                 it.copy(subtasksDone = emptyList()) == fresh(it.id, it.taskId, it.repeatDate, it.time)
         }
-    val kept = copy(tasks = tasks.map { if (it.id == task.id) task else it }, occurrences = occurrences - untouched)
+    val edited = tasks.map { if (it.id == task.id) task.copy(addedBy = it.addedBy) else it }
+    val kept = copy(tasks = edited, occurrences = occurrences - untouched)
     val ids = untouched.associate { it.repeatDate to it.id }
     val marks = untouched.associate { it.repeatDate to it.subtasksDone }
     val remade = kept.windowOf(domain, ids, now).map { it.copy(subtasksDone = marks[it.repeatDate].orEmpty()) }

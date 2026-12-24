@@ -284,6 +284,8 @@
     <string name="history_by_planner">Flyttet af Stow</string>
     <string name="history_by_you">Flyttet af dig</string>
     <string name="history_by_helper">Flyttet af din hjælper</string>
+    <!-- %1$s is the helper's nickname (slice 005 AC-41) -->
+    <string name="history_by_helper_name">Flyttet af %1$s</string>
     <string name="history_empty">Opgaven er ikke flyttet endnu.</string>
     <string name="history_close">Luk</string>
 
@@ -378,6 +380,8 @@
     <string name="task_form_all_later_times">Denne og alle senere gange</string>
 
     <!-- Task sheet (AC-37): Done and Postpone reuse next_done and next_postpone, Undo reuses undo -->
+    <!-- %1$s is the helper's nickname (slice 005 AC-41) -->
+    <string name="task_sheet_added_by">Tilføjet af %1$s</string>
     <string name="task_sheet_edit">Ret</string>
     <string name="task_sheet_anchor">Forankr</string>
     <string name="task_sheet_unanchor">Fjern forankring</string>
@@ -869,6 +873,61 @@
     <string name="helpers_proposal_decline_name">Afvis %1$s</string>
     <string name="helpers_proposal_approved">%1$s er godkendt og kommer i planen.</string>
     <string name="helpers_proposal_declined">%1$s kommer ikke i planen.</string>
+    <!-- When the helper was last active (AC-12): %1$s is a day such as fredag 11/12, and in the last their nickname -->
+    <string name="helpers_last_active_today">Sidst aktiv i dag</string>
+    <string name="helpers_last_active_yesterday">Sidst aktiv i går</string>
+    <string name="helpers_last_active_day">Sidst aktiv %1$s</string>
+    <string name="helpers_not_active_yet">%1$s har ikke været aktiv endnu.</string>
+    <!-- Activity and Alerts sent (AC-40) -->
+    <string name="helpers_activity">Aktivitet</string>
+    <string name="helpers_sent_alerts">Sendte beskeder</string>
+    <string name="helpers_activity_none">Ingen hjælper har ændret noget endnu.</string>
+    <string name="helpers_sent_alerts_none">Der er ikke sendt nogen beskeder endnu.</string>
+    <string name="helpers_list_more">Vis flere</string>
+    <string name="helpers_yesterday">I går</string>
+    <!-- Below an entry: %1$s is the helper's nickname, %2$s a time such as 14:05 -->
+    <string name="helpers_list_by">%1$s kl. %2$s</string>
+    <string name="helpers_list_at">Kl. %1$s</string>
+    <!-- What the helper did: %1$s is the task's title, %2$s a day such as torsdag 17/12, or the title of a subtask in
+         helpers_did_ticked and helpers_did_unticked -->
+    <string name="helpers_did_added">Tilføjede %1$s</string>
+    <string name="helpers_did_edited">Ændrede %1$s</string>
+    <string name="helpers_did_edited_day">Ændrede %1$s, som nu ligger %2$s</string>
+    <string name="helpers_did_edited_once">Ændrede %1$s %2$s, kun den ene gang</string>
+    <string name="helpers_did_deleted">Slettede %1$s</string>
+    <string name="helpers_did_moved">Flyttede %1$s til %2$s</string>
+    <string name="helpers_did_moved_only">Flyttede %1$s</string>
+    <string name="helpers_did_moved_waiting">Flyttede %1$s til ventelisten</string>
+    <string name="helpers_did_moved_cancelled">Flyttede %1$s. Den blev aflyst, fordi næste gang er tæt på.</string>
+    <string name="helpers_did_moved_expired">Flyttede %1$s. Den er udløbet, fordi senest-datoen er passeret.</string>
+    <string name="helpers_did_replanned">Satte %1$s tilbage i planen</string>
+    <string name="helpers_did_undone">Flyttede %1$s tilbage til %2$s</string>
+    <string name="helpers_did_undone_only">Fortrød en flytning af %1$s</string>
+    <string name="helpers_did_done">Markerede %1$s som udført</string>
+    <string name="helpers_did_skipped">Sprang %1$s over</string>
+    <string name="helpers_did_ticked">Satte flueben ved %2$s i %1$s</string>
+    <string name="helpers_did_unticked">Fjernede fluebenet ved %2$s i %1$s</string>
+    <string name="helpers_did_keep">Valgte at beholde %1$s, som den er</string>
+    <string name="helpers_did_smaller">Valgte at gøre %1$s mindre</string>
+    <string name="helpers_did_let_go">Valgte at lade %1$s gå</string>
+    <string name="helpers_did_dismissed">Sprang spørgsmålet om %1$s over</string>
+    <plurals name="helpers_did_pushed">
+        <item quantity="one">Skubbede resten af dagen (%1$d opgave)</item>
+        <item quantity="other">Skubbede resten af dagen (%1$d opgaver)</item>
+    </plurals>
+    <string name="helpers_did_pushed_only">Skubbede resten af dagen</string>
+    <plurals name="helpers_did_push_undone">
+        <item quantity="one">Fortrød at skubbe dagen (%1$d opgave)</item>
+        <item quantity="other">Fortrød at skubbe dagen (%1$d opgaver)</item>
+    </plurals>
+    <string name="helpers_did_push_undone_only">Fortrød at skubbe dagen</string>
+    <string name="helpers_did_capacity">Ændrede, hvor meget du har plads til på en dag</string>
+    <string name="helpers_did_waking">Ændrede dine vågne timer</string>
+    <string name="helpers_did_busy">Ændrede din optagede tid</string>
+    <string name="helpers_did_planning">Ændrede dine indstillinger for planlægning</string>
+    <string name="helpers_did_views">Ændrede dine visninger</string>
+    <string name="helpers_did_reminders">Ændrede dine påmindelser eller din opfølgning</string>
+    <string name="helpers_did_unknown">Ændrede noget</string>
     <!-- What a helper can do, said to the user; the words without "you" are those of helper_may_* -->
     <string name="helpers_may_see_plan">Se din plan og din visning</string>
     <string name="helpers_may_edit_added">Redigere og slette opgaver, hjælperen selv har tilføjet</string>

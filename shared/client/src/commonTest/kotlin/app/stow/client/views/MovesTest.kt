@@ -211,4 +211,19 @@ class MovesTest {
 
         assertEquals(expected.map { it.second }.reversed(), rows.map { it.why })
     }
+
+    // The helper's name (slice 005 AC-41): `HistoryRow` gains `movedBy: String? = null`, last
+
+    @Test
+    fun `slice 005 AC-41 the history has the name of the helper who made a move online and offline`() {
+        val byBo = move(8, laundry, YESTERDAY, slot(THURSDAY), MoveReasonDto.ByHand, ActorDto.HELPER)
+        val unnamed = move(9, laundry, THURSDAY, slot(FRIDAY), MoveReasonDto.ByHand, ActorDto.HELPER)
+        val moves = listOf(plannerMove, byBo.copy(movedBy = "Bo"), unnamed)
+        val stored = plan(listOf(laundry), listOf(onThursday), moves)
+        val empty = plan(listOf(laundry), listOf(onThursday), emptyList())
+
+        listOf(Moves.history(stored, laundry.id, null), Moves.history(empty, laundry.id, moves)).forEach { rows ->
+            assertEquals(listOf(9L to null, 8L to "Bo", 7L to null), rows.map { it.moveId to it.movedBy })
+        }
+    }
 }

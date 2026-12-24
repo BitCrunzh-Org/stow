@@ -54,6 +54,8 @@ data class HistoryRow(
     val why: MoveWhy,
     val actor: ActorDto,
     val undo: Action.UndoMoves,
+    /** The nickname of the helper who made the move, as it was then; null for others or when not known. */
+    val movedBy: String? = null,
 )
 
 /** The order of moves: when made, then id, so it is deterministic. */
@@ -100,7 +102,9 @@ object Moves {
         (serverMoves ?: plan.moves)
             .filter { it.taskId == taskId }
             .sortedWith(MoveOrder.oldestFirst.reversed())
-            .map { HistoryRow(it.id, it.fromDate, it.fromTime, it.to, whyOf(it, plan), it.actor, undoOf(it)) }
+            .map {
+                HistoryRow(it.id, it.fromDate, it.fromTime, it.to, whyOf(it, plan), it.actor, undoOf(it), it.movedBy)
+            }
 
     /** The mark of [occurrence] when its task's latest move to a slot on its date was the planner's. */
     private fun markOf(

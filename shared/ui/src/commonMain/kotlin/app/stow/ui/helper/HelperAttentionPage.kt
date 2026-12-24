@@ -205,7 +205,7 @@ private fun RowWords(
 ) {
     when (row) {
         is HelperAttentionRow.Open -> {
-            Sentence(alertWords(row.alert, now))
+            Sentence(alertWords(row.alert, now.date))
         }
 
         is HelperAttentionRow.Waiting -> {
@@ -220,7 +220,7 @@ private fun RowWords(
 
         is HelperAttentionRow.Done -> {
             Sentence(row.title)
-            row.alert.closedAt?.let { QuietText(doneWords(it, now, zone)) }
+            row.alert.closedAt?.let { QuietText(doneWords(it, now.date, zone)) }
         }
     }
 }
@@ -230,11 +230,11 @@ private fun Sentence(words: String) {
     Text(words, style = MaterialTheme.typography.bodyLarge)
 }
 
-/** What an open alert says (AC-35). Only the title if it lacks the day or time its sentence names. */
+/** What an alert says on [today] (AC-35). Only the title if it lacks the day or time its sentence names. */
 @Composable
-private fun alertWords(
+internal fun alertWords(
     alert: HelperAlertDto,
-    now: Now,
+    today: LocalDate,
 ): String {
     val title = alert.title
     val day = alert.date?.let { dateInSentence(it) }
@@ -262,7 +262,7 @@ private fun alertWords(
         }
 
         alert.kind == AlertKind.LATE && time != null -> {
-            if (alert.date == now.date) {
+            if (alert.date == today) {
                 stringResource(Res.string.helper_alert_late, title, time)
             } else {
                 stringResource(Res.string.helper_alert_late_day, title, day, time)
@@ -277,18 +277,18 @@ private fun alertWords(
 
 /** A date inside a sentence, as "torsdag 17/12". */
 @Composable
-private fun dateInSentence(date: LocalDate): String = dateWords(date).lowercase()
+internal fun dateInSentence(date: LocalDate): String = dateWords(date).lowercase()
 
-/** When the task was marked done (AC-36): the time, and the day too when that is not today. */
+/** When the task was marked done (AC-36): the time, and the day too when that is not [today]. */
 @Composable
-private fun doneWords(
+internal fun doneWords(
     closedAt: Instant,
-    now: Now,
+    today: LocalDate,
     zone: TimeZone,
 ): String {
     val done = closedAt.toLocalDateTime(zone)
     val time = done.time.format(hourMinute)
-    return if (done.date == now.date) {
+    return if (done.date == today) {
         stringResource(Res.string.helper_alert_done, time)
     } else {
         stringResource(Res.string.helper_alert_done_day, dateInSentence(done.date), time)

@@ -4,6 +4,7 @@ package app.stow.ui.task
 object TaskSheetTags {
     const val SHEET = "task-sheet"
     const val TITLE = "task-sheet-title"
+    const val ADDED_BY = "task-sheet-added-by"
     const val DONE = "task-sheet-done"
     const val POSTPONE = "task-sheet-postpone"
     const val EDIT = "task-sheet-edit"

@@ -2,9 +2,11 @@ package app.stow.client.helpers
 
 import app.stow.api.helper.ConnectedHelperDto
 import app.stow.api.helper.EndedConnectionDto
+import app.stow.api.helper.HelperActivityDto
 import app.stow.api.helper.PermissionRequestDto
 import app.stow.api.helper.PermissionsChanged
 import app.stow.api.helper.ProposalDto
+import app.stow.api.helper.SentAlertDto
 import app.stow.client.auth.SessionManager
 import app.stow.client.net.StowApi
 import app.stow.domain.helper.Permission
@@ -23,7 +25,8 @@ import kotlinx.datetime.LocalDate
 
 /**
  * The user's helper and invitation, for the phone's Helpers page, and the tasks that wait for the user's yes, also for
- * Today (slice 005 AC-6, AC-8, AC-11, AC-13 to AC-16). One for the whole app, used from one thread.
+ * Today (slice 005 AC-6, AC-8, AC-11, AC-13 to AC-16), and what helpers did and were told (AC-40). One for the whole
+ * app, used from one thread.
  *
  * Everything here needs the server: nothing is stored or sent later. Each action is true only when the server has
  * done it; otherwise [HelpersState.problem] says why, or [HelpersState.proposalProblem] for an answer to a proposal,
@@ -46,8 +49,21 @@ class Helpers(
 
     val state: StateFlow<HelpersState> = memory.state
 
+    /** What helpers changed in the plan, also those who have left (AC-40). */
+    val activity: PagedList<HelperActivityDto> =
+        PagedList(api, session) { before -> helperActivity(before).map { Page(it.entries, it.next) } }
+
+    /** The alerts helpers were sent, also those who have left (AC-40). */
+    val sentAlerts: PagedList<SentAlertDto> =
+        PagedList(api, session) { before -> sentAlerts(before).map { Page(it.alerts, it.next) } }
+
     /** Drops everything when the session ends or another account signs in, until the returned job is cancelled. */
-    fun start(scope: CoroutineScope): Job = scope.launch { memory.followSession() }
+    fun start(scope: CoroutineScope): Job =
+        scope.launch {
+            launch { memory.followSession() }
+            launch { activity.followSession() }
+            launch { sentAlerts.followSession() }
+        }
 
     /** Asks the server how it is now: when the page is opened, and when the app comes back to it. */
     suspend fun load() = load(quietly = false)

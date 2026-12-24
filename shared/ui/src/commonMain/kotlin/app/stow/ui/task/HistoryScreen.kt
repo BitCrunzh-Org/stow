@@ -22,6 +22,7 @@ import app.stow.api.ActorDto
 import app.stow.client.views.HistoryRow
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.history_by_helper
+import app.stow.ui.resources.history_by_helper_name
 import app.stow.ui.resources.history_by_planner
 import app.stow.ui.resources.history_by_you
 import app.stow.ui.resources.history_close
@@ -76,7 +77,7 @@ private fun HistoryItem(
         Column(Modifier.testTag(HistoryTags.row(row.moveId)).semantics(mergeDescendants = true) {}) {
             Text(moveWhereWords(row.fromDate, row.to), style = MaterialTheme.typography.titleMedium)
             Text(row.why.words(), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(whoWords(row.actor)), style = MaterialTheme.typography.bodyMedium)
+            Text(whoWords(row), style = MaterialTheme.typography.bodyMedium)
         }
         OutlinedButton(onClick = { actions.undo(row) }, modifier = Modifier.testTag(HistoryTags.undo(row.moveId))) {
             Text(stringResource(Res.string.undo))
@@ -84,9 +85,25 @@ private fun HistoryItem(
     }
 }
 
-private fun whoWords(actor: ActorDto) =
-    when (actor) {
-        ActorDto.PLANNER -> Res.string.history_by_planner
-        ActorDto.USER -> Res.string.history_by_you
-        ActorDto.HELPER -> Res.string.history_by_helper
+/** Who made the move; a helper by name when it is known (spec 005 AC-41). */
+@Composable
+private fun whoWords(row: HistoryRow): String {
+    val helper = row.movedBy
+    return when (row.actor) {
+        ActorDto.PLANNER -> {
+            stringResource(Res.string.history_by_planner)
+        }
+
+        ActorDto.USER -> {
+            stringResource(Res.string.history_by_you)
+        }
+
+        ActorDto.HELPER -> {
+            if (helper == null) {
+                stringResource(Res.string.history_by_helper)
+            } else {
+                stringResource(Res.string.history_by_helper_name, helper)
+            }
+        }
     }
+}

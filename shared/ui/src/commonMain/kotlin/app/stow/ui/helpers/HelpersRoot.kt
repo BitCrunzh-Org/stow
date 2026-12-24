@@ -4,14 +4,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.PermissionRequestDto
 import app.stow.api.helper.ProposalDto
 import app.stow.client.helpers.Helpers
+import app.stow.client.helpers.HelpersState
+import app.stow.client.helpers.PagedList
+import app.stow.client.helpers.PagedListState
 import app.stow.client.sync.SyncEngine
 import app.stow.domain.helper.Permission
 import app.stow.ui.viewZone
@@ -25,8 +31,8 @@ import org.koin.compose.koinInject
 import kotlin.time.Clock
 
 /**
- * The Helpers page (slice 005 AC-6, AC-8, AC-11, AC-13 to AC-16) over the app's one [Helpers]. Times are in the
- * plan's zone.
+ * The Helpers page (slice 005 AC-6, AC-8, AC-11 to AC-16) over the app's one [Helpers], and the pages of what helpers
+ * did and were told (AC-40). Times are in the plan's zone.
  */
 @Composable
 internal fun HelpersRoot(engine: SyncEngine) {
@@ -39,22 +45,101 @@ internal fun HelpersRoot(engine: SyncEngine) {
     val state by helpers.state.collectAsState()
     val plan by engine.plan.collectAsState()
     val zone = remember(plan) { viewZone(engine.plan)() }
-    LoadWhenShown(helpers)
-    HelpersPage(state, zone, { clock.todayIn(zone) }, actions, sharer)
+    val today = { clock.todayIn(zone) }
+    // Kept here, so that a list stays open when the helper leaves meanwhile.
+    var opened by remember { mutableStateOf<HelperList?>(null) }
+    val pages = rememberSaveableStateHolder()
+    WhenShown(helpers) { load() }
+    when (opened) {
+        null -> {
+            // So that the page is where it was when the user comes back from a list.
+            pages.SaveableStateProvider("helpers") {
+                HelpersPage(state, zone, today, actions, listRows(helpers, state) { opened = it }, sharer)
+            }
+        }
+
+        HelperList.ACTIVITY -> {
+            OpenedList(helpers.activity, scope, onBack = { opened = null }) { shown, listActions ->
+                HelperActivityPage(shown, zone, today, listActions)
+            }
+        }
+
+        HelperList.SENT_ALERTS -> {
+            OpenedList(helpers.sentAlerts, scope, onBack = { opened = null }) { shown, listActions ->
+                SentAlertsPage(shown, zone, today, listActions)
+            }
+        }
+    }
 }
 
-/** Asks the server how it is each time the page comes into view or in front again. */
+/** Asks the server for [what] each time the page comes into view or in front again. */
 @Composable
-private fun LoadWhenShown(helpers: Helpers) {
+private fun WhenShown(
+    helpers: Helpers,
+    what: suspend Helpers.() -> Unit,
+) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, helpers) {
         var before = Lifecycle.State.CREATED
         lifecycle.currentStateFlow.collectLatest { now ->
             val comesForward = now > before
             before = now
-            if (comesForward && now.isAtLeast(Lifecycle.State.STARTED)) helpers.load()
+            if (comesForward && now.isAtLeast(Lifecycle.State.STARTED)) helpers.what()
         }
     }
+}
+
+/**
+ * The rows of both lists with a connected helper. Otherwise only of those that have something, which is asked for
+ * here, so that someone who never had a helper sees nothing of them (AC-40).
+ */
+@Composable
+private fun listRows(
+    helpers: Helpers,
+    state: HelpersState,
+    onOpen: (HelperList) -> Unit,
+): HelperListRows {
+    val now = state.now
+    if (now?.helper?.waiting == false) return HelperListRows(HelperList.entries.toSet(), onOpen)
+    if (now != null) {
+        WhenShown(helpers) {
+            activity.open()
+            sentAlerts.open()
+        }
+    }
+    val activity by helpers.activity.state.collectAsState()
+    val sentAlerts by helpers.sentAlerts.state.collectAsState()
+    val shown =
+        buildSet {
+            if (!activity.entries.isNullOrEmpty()) add(HelperList.ACTIVITY)
+            if (!sentAlerts.entries.isNullOrEmpty()) add(HelperList.SENT_ALERTS)
+        }
+    return HelperListRows(shown, onOpen)
+}
+
+/** The [list] on its page, asked for each time that is opened. */
+@Composable
+private fun <T> OpenedList(
+    list: PagedList<T>,
+    scope: CoroutineScope,
+    onBack: () -> Unit,
+    page: @Composable (PagedListState<T>, HelperListActions) -> Unit,
+) {
+    val state by list.state.collectAsState()
+    LaunchedEffect(list) { list.open() }
+    val actions =
+        object : HelperListActions {
+            override fun more() {
+                scope.launch { list.more() }
+            }
+
+            override fun retry() {
+                scope.launch { list.open() }
+            }
+
+            override fun back() = onBack()
+        }
+    page(state, actions)
 }
 
 /** Whether the server has added the task of [proposal] to the plan, or dropped it (AC-13). */

@@ -35,6 +35,7 @@ import app.stow.ui.resources.Res
 import app.stow.ui.resources.ic_close
 import app.stow.ui.resources.next_done
 import app.stow.ui.resources.next_postpone
+import app.stow.ui.resources.task_sheet_added_by
 import app.stow.ui.resources.task_sheet_anchor
 import app.stow.ui.resources.task_sheet_close
 import app.stow.ui.resources.task_sheet_delete
@@ -83,9 +84,10 @@ interface TaskSheetActions :
 /**
  * The task sheet over a view (AC-37, AC-39): the task's title, Done and Postpone as in the Next view, Edit,
  * Anchor or Unanchor, Make private or Make shared, History, and Delete at the bottom; the dimmed view behind
- * it and its close button close it. The subtasks' ticks sit under the title, and "Er hele opgaven færdig?"
- * goes over the sheet while asked (spec 006 AC-9, AC-11). The Postpone sheet and the Undo bar go over it. Stateless; shows [state]
- * and reports taps to [actions].
+ * it and its close button close it. A task a helper added says so under the title (spec 005 AC-41). The
+ * subtasks' ticks sit under that, and "Er hele opgaven færdig?" goes over the sheet while asked (spec 006
+ * AC-9, AC-11). The Postpone sheet and the Undo bar go over it. Stateless; shows [state] and reports taps to
+ * [actions].
  */
 @Composable
 fun TaskSheetView(
@@ -139,6 +141,13 @@ private fun SheetPanel(
                             contentDescription = stringResource(Res.string.task_sheet_close),
                         )
                     }
+                }
+                sheet.addedBy?.let { name ->
+                    Text(
+                        stringResource(Res.string.task_sheet_added_by, name),
+                        Modifier.testTag(TaskSheetTags.ADDED_BY),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
                 SubtaskList(sheet.subtasks, actions)
                 SheetActions(sheet, actions)

@@ -14,12 +14,14 @@ import app.stow.api.SessionRequest
 import app.stow.api.SessionResponse
 import app.stow.api.helper.AnswerProposalRequest
 import app.stow.api.helper.AskFirstRequest
+import app.stow.api.helper.HelperActivityResponse
 import app.stow.api.helper.HelperProposalsResponse
 import app.stow.api.helper.HelpersResponse
 import app.stow.api.helper.InvitationResponse
 import app.stow.api.helper.InviteHelperRequest
 import app.stow.api.helper.PauseRequest
 import app.stow.api.helper.PermissionsRequest
+import app.stow.api.helper.SentAlertsResponse
 import app.stow.api.helper.SettleRequest
 import app.stow.api.helper.SetupRequest
 import app.stow.client.auth.TokenStore
@@ -211,6 +213,18 @@ class StowApi private constructor(
     /** `DELETE /api/helpers/connection?ended={id}` (slice 005 AC-16): the user has seen the note [noteId]. */
     suspend fun confirmEnded(noteId: Long): ApiResult<Unit> =
         call(HttpMethod.Delete, Routes.HELPERS_CONNECTION, read = noBody) { parameter("ended", noteId) }
+
+    /** `GET /api/helpers/activity` (slice 005 AC-40): what helpers changed, the newest, or those before [before]. */
+    suspend fun helperActivity(before: Long?): ApiResult<HelperActivityResponse> =
+        call(HttpMethod.Get, Routes.HELPERS_ACTIVITY, read = parse(HelperActivityResponse.serializer())) {
+            if (before != null) parameter("before", before)
+        }
+
+    /** `GET /api/helpers/alerts` (slice 005 AC-40): the alerts helpers were sent, as [helperActivity]. */
+    suspend fun sentAlerts(before: Long?): ApiResult<SentAlertsResponse> =
+        call(HttpMethod.Get, Routes.HELPERS_ALERTS, read = parse(SentAlertsResponse.serializer())) {
+            if (before != null) parameter("before", before)
+        }
 
     private suspend fun <T> call(
         method: HttpMethod,
