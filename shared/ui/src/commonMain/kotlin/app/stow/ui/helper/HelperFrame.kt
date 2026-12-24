@@ -98,14 +98,15 @@ private class PlanChoices {
  * list of tasks with its filter, the period of the statistics, and which task is open; everything shown of the plan
  * comes from [state], so it is gone when the plan is (AC-5). So is what the helper has typed in a task's form, which
  * is sent with [sendActions]; only a push has an id yet. [loadPushPreview] asks what a push would do. Done and Skip
- * are held a while before they are sent, but not when the page is [hidden]. What is changed in the user's settings
- * goes to [sendSettings], and what is marked Handled in Attention to [sendHandled].
+ * are held a while before they are sent, but not when the page is [hidden]. What is changed in the user's settings, or
+ * in the helper's own for alerts, goes to [sendSettings], and what is marked Handled in Attention to [sendHandled].
  *
  * [now] is the user's local date and time, and [zone] that of the time older data is from.
  *
  * An [invitationPage] lies in place of the areas. [overlay] lies over it all, as an opened task does, and is told
  * whether the page is wide. [notes] are above whichever area is open, and [connectionArea] is the Connection area
- * with its heading, shown also without a plan (AC-28).
+ * with its heading, shown also without a plan (AC-28). It places the alert settings it is given, which show nothing
+ * when the helper has none (AC-37).
  */
 @Composable
 fun HelperFrame(
@@ -123,7 +124,7 @@ fun HelperFrame(
     invitationPage: (@Composable () -> Unit)? = null,
     overlay: (@Composable (isWide: Boolean) -> Unit)? = null,
     notes: @Composable () -> Unit = {},
-    connectionArea: @Composable () -> Unit,
+    connectionArea: @Composable (alertSettings: @Composable () -> Unit) -> Unit,
 ) {
     var area by remember { mutableStateOf(HelperArea.START) }
     val choices = remember { PlanChoices() }
@@ -155,6 +156,7 @@ fun HelperFrame(
                 Header(helperNickname.takeIf { isWide }, signOutFailed) { doing.beforeSignOut(onSignOut) }
                 val settingsBar: @Composable () -> Unit = {
                     SettingsBar(doing.settings, shown.takeIf { area == HelperArea.PLAN }, isWide)
+                    if (area == HelperArea.CONNECTION) SavedBar(doing.alerts.changes, isWide)
                 }
                 val nickname = shown?.connection?.nickname
                 val pageKey = doing.settings.pageKey
@@ -162,7 +164,7 @@ fun HelperFrame(
                     stateWords(state, now, zone)?.let { StateLine(it) }
                     notes()
                     when {
-                        area == HelperArea.CONNECTION -> connectionArea()
+                        area == HelperArea.CONNECTION -> connectionArea { AlertSettingsPanel(doing.alerts, shown) }
                         shown != null -> PlanArea(area, shown, now, zone, isWide, choices, doing)
                     }
                 }

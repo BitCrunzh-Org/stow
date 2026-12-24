@@ -88,8 +88,8 @@ internal fun SignedInPage(
         invitationPage = invitationPages.takeIf { isInvited },
         overlay = leaveQuestion.takeIf { isLeaving && canLeave && !isInvited },
         notes = { ConnectionNotes(connectionNow, requests) },
-    ) {
-        ConnectionArea(connectionNow, here, requests, canLeave, isLeaving) {
+    ) { alertSettings ->
+        ConnectionArea(connectionNow, here, requests, alertSettings, canLeave, isLeaving) {
             requests.forgetFailure()
             isLeaving = true
         }

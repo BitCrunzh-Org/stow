@@ -52,15 +52,16 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
 /**
- * The Connection area (slice 005 AC-28): what the helper may do now, what waits for the user, setup rights, and
- * Leave when [canLeave]. [now] is null while it is not known, as during a pause. "Ask for more" opens a page of its
- * own here, which is closed when another area is chosen.
+ * The Connection area (slice 005 AC-28): what the helper may do now, what waits for the user, setup rights, the
+ * [alertSettings], and Leave when [canLeave]. [now] is null while it is not known, as during a pause. "Ask for more"
+ * opens a page of its own here, which is closed when another area is chosen.
  */
 @Composable
 internal fun ConnectionArea(
     now: HelperConnectionResponse?,
     zone: TimeZone,
     requests: ConnectionRequests,
+    alertSettings: @Composable () -> Unit,
     canLeave: Boolean,
     isLeaving: Boolean,
     onLeave: () -> Unit,
@@ -110,6 +111,7 @@ internal fun ConnectionArea(
         }
     }
     connected?.setupUntil?.let { SetupPanel(it, zone) }
+    alertSettings()
     if (canLeave) LeaveButton(now?.nickname, isLeaving, onLeave)
 }
 

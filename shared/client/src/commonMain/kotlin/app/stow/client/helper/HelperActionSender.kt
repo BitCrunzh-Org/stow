@@ -5,6 +5,7 @@ import app.stow.api.Action
 import app.stow.api.ActionResult
 import app.stow.api.RejectReason
 import app.stow.api.ResultResponse
+import app.stow.api.helper.AlertSettingsDto
 import app.stow.api.helper.HandledRequest
 import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperPushPreview
@@ -97,16 +98,19 @@ class HelperActionSender(
      * Marks what [handled] names in Attention (AC-23, AC-36), and then asks for the plan. Sending the same again is
      * safe, so it needs no id.
      */
-    suspend fun markHandled(handled: HandledRequest): HelperSendResult {
+    suspend fun markHandled(handled: HandledRequest): HelperSendResult = sendWithoutId { api.markHandled(handled) }
+
+    /** Sends a [request] that is not an action, and then asks for the plan. */
+    private suspend fun sendWithoutId(request: suspend () -> ApiResult<Unit>): HelperSendResult {
         val account = (session.state.value as? HelperState.SignedIn)?.account ?: return HelperSendResult.NoAccess
-        val answer = session.whileSignedInAs(account) { api.markHandled(handled) }
+        val answer = session.whileSignedInAs(account) { request() }
         plan.reload()
         return answer?.let { resultOf(it) { HelperSendResult.Done } } ?: HelperSendResult.NoAccess
     }
 
     /**
-     * Puts [change] onto the user's settings as they are now and sends them (AC-33). The plan is asked for first, as
-     * settings have no version and an older one would undo what the user has changed since.
+     * Puts [change] onto the settings as they are now and sends them (AC-33, AC-37). The plan is asked for first, as
+     * settings have no version and an older one would undo what has been changed since.
      */
     suspend fun sendSettings(change: HelperSettingsChange): HelperSendResult =
         changingSettings.withLock {
@@ -123,7 +127,7 @@ class HelperActionSender(
             }
         }
 
-    /** Sends the settings of the plan [now] with [change], each kind as the phone's own action. */
+    /** Sends the settings of the plan [now] with [change]: the user's as the phone's own actions. */
     private suspend fun sendOnto(
         now: HelperPlan,
         change: HelperSettingsChange,
@@ -140,7 +144,22 @@ class HelperActionSender(
             is HelperSettingsChange.Reminders -> {
                 sendChanged(now.reminderSettings, change::onto) { Action.UpdateReminderSettings("", it) }
             }
+
+            is HelperSettingsChange.Alerts -> {
+                sendAlerts(now.alertSettings, change)
+            }
         }
+
+    /** The helper's own settings are not an action. [settings] is null when the helper gets no alerts now. */
+    private suspend fun sendAlerts(
+        settings: AlertSettingsDto?,
+        change: HelperSettingsChange.Alerts,
+    ): HelperSendResult {
+        val changed = settings?.let(change::onto)
+        if (changed != null && changed != settings) return sendWithoutId { api.setAlerts(changed) }
+        plan.reload()
+        return if (changed == null) HelperSendResult.NoAccess else HelperSendResult.Done
+    }
 
     private suspend fun <T : Any> sendChanged(
         settings: T?,
@@ -188,55 +207,53 @@ class HelperActionSender(
         return result
     }
 
-    private fun <T> resultOf(
-        answer: ApiResult<T>,
-        whenTaken: (T) -> HelperSendResult,
-    ): HelperSendResult =
-        when (answer) {
-            is ApiResult.Ok -> {
-                whenTaken(answer.value)
-            }
-
-            is ApiResult.Rejected -> {
-                when (answer.code) {
-                    in NO_ACCESS -> HelperSendResult.NoAccess
-
-                    // Not from the server itself.
-                    ApiResult.Rejected.UNREADABLE -> HelperSendResult.NoAnswer
-
-                    else -> NOT_TAKEN
-                }
-            }
-
-            ApiResult.TooLarge -> {
-                NOT_TAKEN
-            }
-
-            ApiResult.Unauthorized -> {
-                HelperSendResult.NoAccess
-            }
-
-            ApiResult.NetworkError, ApiResult.ServerError -> {
-                HelperSendResult.NoAnswer
-            }
-        }
-
-    @OptIn(ExperimentalUuidApi::class)
-    private fun withId(action: Action) =
-        if (action.clientActionId.isBlank()) action.withClientActionId(Uuid.random().toString()) else action
-
     private data class Batch(
         val account: AccountDto,
         val actions: List<Action>,
     )
-
-    private companion object {
-        /** The server did not take the request as it was. */
-        val NOT_TAKEN = HelperSendResult.Refused(RejectReason.NOT_APPLICABLE)
-    }
 }
+
+/** The server did not take the request as it was. */
+private val NOT_TAKEN = HelperSendResult.Refused(RejectReason.NOT_APPLICABLE)
 
 private val NO_ACCESS = setOf(PausedResponse.PAUSED, ResultResponse.NOT_CONNECTED, ResultResponse.NOT_ALLOWED)
 
 private fun ApiResult<*>?.hasNoAccess(): Boolean =
     this == null || this == ApiResult.Unauthorized || (this is ApiResult.Rejected && code in NO_ACCESS)
+
+@OptIn(ExperimentalUuidApi::class)
+private fun withId(action: Action): Action =
+    if (action.clientActionId.isBlank()) action.withClientActionId(Uuid.random().toString()) else action
+
+private fun <T> resultOf(
+    answer: ApiResult<T>,
+    whenTaken: (T) -> HelperSendResult,
+): HelperSendResult =
+    when (answer) {
+        is ApiResult.Ok -> {
+            whenTaken(answer.value)
+        }
+
+        is ApiResult.Rejected -> {
+            when (answer.code) {
+                in NO_ACCESS -> HelperSendResult.NoAccess
+
+                // Not from the server itself.
+                ApiResult.Rejected.UNREADABLE -> HelperSendResult.NoAnswer
+
+                else -> NOT_TAKEN
+            }
+        }
+
+        ApiResult.TooLarge -> {
+            NOT_TAKEN
+        }
+
+        ApiResult.Unauthorized -> {
+            HelperSendResult.NoAccess
+        }
+
+        ApiResult.NetworkError, ApiResult.ServerError -> {
+            HelperSendResult.NoAnswer
+        }
+    }

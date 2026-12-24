@@ -79,6 +79,7 @@ internal class HelperDoing(
     val pushing = HelperPushing(afterMarks, scope, problems)
     val settings = HelperSettings(afterMarks, scope, problems)
     val handling = HelperHandling(page, scope)
+    val alerts = HelperAlertSettings(page, scope, problems)
 
     /** The button to give the focus, once. */
     fun takeReturnsTo(): TaskButton? {
@@ -139,6 +140,8 @@ internal fun rememberDoing(
     LaunchedEffect(shown == null) { if (shown == null) doing.close() }
     val settingsPages = shown?.settingsPages().orEmpty()
     LaunchedEffect(settingsPages) { doing.settings.keepOnly(settingsPages) }
+    val hasAlertSettings = shown?.plan?.alertSettings != null
+    LaunchedEffect(hasAlertSettings) { if (!hasAlertSettings) doing.alerts.changes.forget() }
     // What a push would do today says nothing of tomorrow.
     LaunchedEffect(now.date) { doing.pushing.close() }
     LaunchedEffect(hidden) { hidden.collect { doing.marks.sendNow() } }

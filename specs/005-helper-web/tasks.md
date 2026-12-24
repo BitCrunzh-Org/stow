@@ -87,7 +87,7 @@ connect two accounts on his own server.
       DB), CI
 - [x] **T-21 Attention** — alerts, waiting, sliding, Handled. *(AC-23)* —
       runs in: sandbox
-- [ ] **T-22 Alert emails and settings** — text, at once or daily, quiet
+- [x] **T-22 Alert emails and settings** — text, at once or daily, quiet
       hours, retry. *(AC-37, AC-38, AC-45)* — runs in: sandbox (with a DB), CI
 - [ ] **T-23 Browser notifications** — *(AC-37, AC-38)* — runs in: CI, manual
 - [ ] **T-24 Keeps sliding goes to the helper** — *(AC-39)* — runs in: sandbox

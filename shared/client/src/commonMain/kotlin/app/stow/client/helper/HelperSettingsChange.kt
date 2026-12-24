@@ -6,13 +6,14 @@ import app.stow.api.PlanSettingsDto
 import app.stow.api.ReminderSettingsDto
 import app.stow.api.StowJson
 import app.stow.api.ViewSettingsDto
+import app.stow.api.helper.AlertSettingsDto
 import app.stow.client.views.ViewPrefs
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
- * What the helper changes in the user's settings (slice 005 AC-33). Settings are sent whole, so only the change
- * itself is put onto the user's settings as they are when it is sent.
+ * What the helper changes in the user's settings (slice 005 AC-33) or in their own [Alerts] (AC-37). Settings are
+ * sent whole, so only the change itself is put onto the settings as they are when it is sent.
  */
 sealed interface HelperSettingsChange {
     /** A change of the plan settings. */
@@ -141,6 +142,24 @@ sealed interface HelperSettingsChange {
                 anchoredThroughFocus = kept { anchoredThroughFocus },
                 followUp = kept { followUp },
                 openTaskReminders = kept { openTaskReminders },
+            )
+        }
+    }
+
+    /** The helper's own alert settings of [chosen] that differ from those of [opened] (AC-37). */
+    data class Alerts(
+        val opened: AlertSettingsDto,
+        val chosen: AlertSettingsDto,
+    ) : HelperSettingsChange {
+        /** The settings [now] with the change. */
+        fun onto(now: AlertSettingsDto): AlertSettingsDto {
+            fun <T> kept(of: AlertSettingsDto.() -> T): T = newest(opened.of(), chosen.of(), now.of())
+            return now.copy(
+                email = kept { email },
+                browser = kept { browser },
+                daily = kept { daily },
+                quietStart = kept { quietStart },
+                quietEnd = kept { quietEnd },
             )
         }
     }

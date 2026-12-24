@@ -753,6 +753,19 @@
     <!-- %1$s is a day such as 18/12, %2$s a time such as 14:05 -->
     <string name="helper_setup_until">Gælder til den %1$s kl. %2$s</string>
     <string name="helper_setup_about">Du må også tilføje og redigere opgaver og ændre, hvor meget der er plads til på en dag, vågne timer og optaget tid.</string>
+    <!-- The helper's own alert settings (slice 005 AC-37) -->
+    <string name="helper_alerts_title">Dine beskeder</string>
+    <!-- %1$s is the user's nickname -->
+    <string name="helper_alerts_user_clock">Tiderne følger uret hos %1$s.</string>
+    <string name="helper_alerts_email">Send beskeder på mail</string>
+    <string name="helper_alerts_at_once">Hver besked med det samme</string>
+    <string name="helper_alerts_daily">Samlet én gang om dagen kl. 08:00</string>
+    <!-- Named by a screen reader on the buttons, before "start en halv time før" -->
+    <string name="helper_alerts_quiet">Stille timer</string>
+    <!-- %1$s is a time such as 22:00 -->
+    <string name="helper_alerts_quiet_start">Stille fra %1$s</string>
+    <string name="helper_alerts_quiet_end">Stille til %1$s</string>
+    <string name="helper_alerts_quiet_none">Ingen stille timer</string>
     <string name="helper_leave">Stop med at hjælpe</string>
     <string name="helper_leave_name">Stop med at hjælpe %1$s</string>
     <string name="helper_leave_question">Vil du stoppe med at hjælpe?</string>
