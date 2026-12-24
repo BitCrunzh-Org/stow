@@ -136,6 +136,9 @@ class FakeHelperServer(
     var refusal: Pair<HttpStatusCode, String>? = null
     var signOutStatus = HttpStatusCode.NoContent
 
+    /** Answers a request under `/api/helper` instead, when it gives an answer; see [ConnectingServer]. */
+    var connecting: suspend (HttpRequestData) -> Pair<HttpStatusCode, String>? = { null }
+
     /** A plan request, or a sign-in or sign-out, decides its answer at once and gives it when its gate opens. */
     var planGate: CompletableDeferred<Unit>? = null
     var authGate: CompletableDeferred<Unit>? = null
@@ -162,7 +165,10 @@ class FakeHelperServer(
 
     private suspend fun MockRequestHandleScope.answer(request: HttpRequestData): HttpResponseData {
         if (offline) throw IOException("no network")
-        return when (request.url.encodedPath) {
+        val path = request.url.encodedPath
+        val special = if (path.startsWith("/api/helper/")) helper { connecting(request) } else null
+        if (special != null) return respondJson(special.first, special.second)
+        return when (path) {
             Routes.ME -> respondJson(HttpStatusCode.OK, accountBody(account))
             Routes.AUTH_SESSION -> auth(HttpStatusCode.OK, StowJson.encodeToString(WebSessionResponse(account)))
             Routes.AUTH_SIGN_OUT -> auth(signOutStatus, "")
@@ -186,7 +192,7 @@ class FakeHelperServer(
         return respondJson(status, body)
     }
 
-    private suspend fun helper(answer: suspend () -> HttpResponseData): HttpResponseData {
+    private suspend fun <T> helper(answer: suspend () -> T): T {
         helperInFlight++
         noteCrossing()
         try {
