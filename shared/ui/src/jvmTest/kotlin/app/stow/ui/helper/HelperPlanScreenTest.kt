@@ -327,7 +327,8 @@ class HelperPlanScreenTest {
 
             choose(HelperTags.task(medicine.id, TODAY))
             val inDetails = hasClickAction() and hasAnyAncestor(hasTestTag(HelperTags.DETAILS))
-            assertEquals(setOf(HelperTags.DETAILS_CLOSE), controlTags(onAllNodes(inDetails).fetchSemanticsNodes()))
+            val inSheet = setOf(HelperTags.DETAILS_CLOSE, HelperTags.TASK_EDIT, HelperTags.TASK_DELETE)
+            assertEquals(inSheet, controlTags(onAllNodes(inDetails).fetchSemanticsNodes()))
         }
 
     private fun controlTags(nodes: List<SemanticsNode>) =

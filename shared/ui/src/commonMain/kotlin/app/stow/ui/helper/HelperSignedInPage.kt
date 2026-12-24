@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import app.stow.api.helper.ConnectionState
+import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperConnection
 import app.stow.client.helper.HelperInvitation
 import app.stow.client.helper.HelperPlanHolder
@@ -38,6 +39,7 @@ internal fun SignedInPage(
     plan: HelperPlanHolder,
     invitation: HelperInvitation,
     connection: HelperConnection,
+    sender: HelperActionSender,
     clock: Clock,
     zone: () -> TimeZone,
 ) {
@@ -78,6 +80,7 @@ internal fun SignedInPage(
         nickname,
         signOut.hasFailed,
         signOut::start,
+        sender::send,
         invitationPage = invitationPages.takeIf { isInvited },
         overlay = leaveQuestion.takeIf { isLeaving && canLeave && !isInvited },
         notes = { ConnectionNotes(connectionNow, requests) },

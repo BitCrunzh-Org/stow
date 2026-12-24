@@ -57,7 +57,7 @@ connect two accounts on his own server.
 - [x] **T-12 Settings and push by a helper** — private busy blocks kept,
       split of plan settings, push preview, undo of the whole push. *(AC-33,
       AC-34)* — runs in: sandbox (with a DB), CI
-- [ ] **T-13 Tasks area** — list, filters, waiting and expired lists, add,
+- [x] **T-13 Tasks area** — list, filters, waiting and expired lists, add,
       edit, delete. *(AC-27, AC-30)* — runs in: sandbox
 - [ ] **T-14 Actions in Plan** — move with the full-day notice, undo, done,
       skip, push, capacity and settings pages. *(AC-31, AC-33, AC-34)* — runs

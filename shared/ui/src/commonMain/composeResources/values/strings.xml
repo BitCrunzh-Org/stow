@@ -618,6 +618,15 @@
     <string name="helper_tasks_none_waiting">Ingen opgaver venter på plads lige nu.</string>
     <string name="helper_tasks_none_expired">Ingen opgaver er udløbet de sidste 30 dage.</string>
 
+    <!-- The helper adds, edits and deletes (slice 005 AC-30): the form's words that differ from the phone's, and why
+         something was not done -->
+    <string name="helper_form_title">Hvad skal gøres?</string>
+    <string name="helper_form_cancel_near_follow">Som i indstillingerne</string>
+    <string name="helper_send_not_allowed">Det må du ikke længere. Intet er ændret.</string>
+    <string name="helper_send_gone">Opgaven er her ikke længere.</string>
+    <string name="helper_send_refused">Det kunne ikke lade sig gøre. Se på planen, og prøv igen.</string>
+    <string name="helper_send_no_answer">Vi ved ikke, om det nåede frem. Prøv igen om lidt.</string>
+
     <!-- What a helper may do (slice 005 AC-8, AC-10): each after "Det må du" -->
     <string name="helper_may_bullet">•</string>
     <string name="helper_may_see_plan">Se planen og brugerens visning</string>

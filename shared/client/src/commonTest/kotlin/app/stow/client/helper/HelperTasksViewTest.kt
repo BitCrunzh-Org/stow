@@ -102,17 +102,19 @@ class HelperTasksViewTest {
         val beyond = task("beyond").copy(date = later)
         val over = task("over").copy(date = LocalDate(2026, 12, 1))
         val gone = task("gone")
+        val movedFar = task("moved far")
         val occurrences =
             listOf(
                 occurrence(doneToday, OccurrenceStatus.DONE),
                 occurrence(moved).copy(date = TOMORROW),
+                occurrence(movedFar).copy(date = later),
             )
 
-        val plan = plan(listOf(beyond, over, moved, gone, doneToday), occurrences)
+        val plan = plan(listOf(beyond, over, moved, movedFar, gone, doneToday), occurrences)
         val single = plan.copy(expired = listOf(expired(gone, day = 13))).lists().single
 
-        assertEquals(listOf("done", "moved", "beyond"), ids(single))
-        assertEquals(listOf(TODAY, TOMORROW, later), single.map { it.day })
+        assertEquals(listOf("done", "moved", "beyond", "moved far"), ids(single))
+        assertEquals(listOf(TODAY, TOMORROW, later, later), single.map { it.day })
         assertEquals(HelperTaskStatus.DONE, single.first().next?.status)
     }
 

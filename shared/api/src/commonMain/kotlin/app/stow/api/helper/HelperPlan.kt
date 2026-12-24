@@ -39,7 +39,7 @@ data class HelperPlan(
     val permissions: List<Permission>,
     /** The shared tasks. */
     val tasks: List<HelperTaskDto>,
-    /** The occurrences of shared tasks from today to the look-ahead limit; those that wait are in [waiting]. */
+    /** The occurrences of shared tasks from today on, also after the last of [days]; none that wait. */
     val occurrences: List<HelperOccurrenceDto>,
     /** Each day from today to the look-ahead limit; empty before the user has plan settings. */
     val days: List<HelperDayDto>,

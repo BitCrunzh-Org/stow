@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperConnection
 import app.stow.client.helper.HelperInvitation
 import app.stow.client.helper.HelperLink
@@ -66,6 +67,7 @@ fun HelperApp(
     plan: HelperPlanHolder,
     invitation: HelperInvitation,
     connection: HelperConnection,
+    sender: HelperActionSender,
     clock: Clock,
     zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
@@ -115,7 +117,8 @@ fun HelperApp(
                 is HelperState.SignedIn -> {
                     // Another account starts afresh.
                     key(shown.account) {
-                        SignedInPage(shown.account.nickname, session, plan, invitation, connection, clock, zone)
+                        val nickname = shown.account.nickname
+                        SignedInPage(nickname, session, plan, invitation, connection, sender, clock, zone)
                     }
                 }
             }

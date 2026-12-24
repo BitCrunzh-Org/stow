@@ -32,6 +32,14 @@ object HelperTags {
     const val FILTER_CLEAR = "helper-filter-clear"
     const val TASKS_NONE = "helper-tasks-none"
 
+    const val TASK_ADD = "helper-task-add"
+    const val TASK_EDIT = "helper-task-edit"
+    const val TASK_DELETE = "helper-task-delete"
+    const val DELETE_DIALOG = "helper-delete-dialog"
+    const val DELETE_CONFIRM = "helper-delete-confirm"
+    const val DELETE_CANCEL = "helper-delete-cancel"
+    const val SEND_PROBLEM = "helper-send-problem"
+
     const val INVITE_SIGN_IN = "helper-invite-sign-in"
     const val INVITE_CODE = "helper-invite-code"
     const val INVITE_SEND = "helper-invite-send"

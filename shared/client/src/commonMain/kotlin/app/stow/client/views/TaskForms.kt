@@ -83,6 +83,12 @@ object TaskForms {
         now: Now,
     ): TaskForm? = find(plan, occurrenceId)?.let { (_, task) -> formOf(task, FormScope.SERIES) }
 
+    /** The series form for [taskId], also for a task without a time in the plan; null when it is not in the plan. */
+    fun editTask(
+        plan: ShownPlan,
+        taskId: String,
+    ): TaskForm? = plan.tasks.find { it.id == taskId }?.let { formOf(it, FormScope.SERIES) }
+
     /**
      * The "Only this time" form (scope ONCE): the values this time shows (its
      * changes, else the series), its day and time; null when it is not in the plan.

@@ -1,5 +1,10 @@
 package app.stow.client.helper
 
+import app.stow.api.Action
+import app.stow.api.ActionResult
+import app.stow.api.ActionsRequest
+import app.stow.api.ActionsResponse
+import app.stow.api.RejectReason
 import app.stow.api.ResultResponse
 import app.stow.api.Routes
 import app.stow.api.StowJson
@@ -50,6 +55,11 @@ class ConnectingServer(
     /** Refuses the code (once it is right) or the answer to the offer with this `409`. */
     var refusal: String? = null
 
+    /** Why an action is refused, if it is. As on the real server, the result is kept under the action's id. */
+    var refuseAction: (Action) -> RejectReason? = { null }
+    val appliedActions = mutableListOf<Action>()
+    private val actionResults = mutableMapOf<String, ActionResult>()
+
     /** The next request is carried out, but its answer never arrives. */
     var loseAnswer = false
 
@@ -75,11 +85,7 @@ class ConnectingServer(
             when {
                 request.method == HttpMethod.Delete -> end(request.url.parameters["ended"])
                 pausedUntil != null -> HttpStatusCode.Forbidden to paused(checkNotNull(pausedUntil))
-                path == Routes.HELPER_INVITATION -> open(body())
-                path == Routes.HELPER_ANSWER -> connect(body())
-                path == Routes.HELPER_REQUESTS -> ask(body())
-                path == Routes.HELPER_CONNECTION_SEEN -> NO_CONTENT.also { seen(body()) }
-                else -> null
+                else -> posted(path)
             }
         if (read) connectionGate?.takeIf { path == Routes.HELPER_CONNECTION }?.await() else gate?.await()
         if (!read && loseAnswer) {
@@ -88,6 +94,16 @@ class ConnectingServer(
         }
         return result
     }
+
+    private fun posted(path: String): Pair<HttpStatusCode, String>? =
+        when (path) {
+            Routes.HELPER_INVITATION -> open(body())
+            Routes.HELPER_ANSWER -> connect(body())
+            Routes.HELPER_REQUESTS -> ask(body())
+            Routes.HELPER_ACTIONS -> act(body())
+            Routes.HELPER_CONNECTION_SEEN -> NO_CONTENT.also { seen(body()) }
+            else -> null
+        }
 
     private fun open(request: OpenInvitationRequest): Pair<HttpStatusCode, String> {
         val valid = request.token == INVITATION_TOKEN && wrongCodes < 5 && !isConnected()
@@ -112,6 +128,19 @@ class ConnectingServer(
         if (!isConnected()) return HttpStatusCode.Forbidden to resultBody(ResultResponse.NOT_CONNECTED)
         base.connection = base.connection.copy(asked = request.permissions)
         return connection()
+    }
+
+    private fun act(request: ActionsRequest): Pair<HttpStatusCode, String> {
+        val results =
+            request.actions.map { action ->
+                val id = action.clientActionId
+                actionResults.getOrPut(id) {
+                    val reason = refuseAction(action)
+                    if (reason == null) appliedActions += action
+                    reason?.let { ActionResult.Rejected(id, it) } ?: ActionResult.Applied(id)
+                }
+            }
+        return HttpStatusCode.OK to StowJson.encodeToString(ActionsResponse(results))
     }
 
     private fun seen(request: PermissionsRequest) {
@@ -157,6 +186,7 @@ class ConnectingPage(
     val plan = HelperPlanHolder(api, session, SchedulerClock(test.testScheduler))
     val invitation = HelperInvitation(api, session, plan)
     val connection = HelperConnection(api, session, plan)
+    val sender = HelperActionSender(api, session, plan)
 
     fun start() {
         plan.start(test.backgroundScope)

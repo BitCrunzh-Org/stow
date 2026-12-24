@@ -50,7 +50,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *         val today: LocalDate,                      // in the user's time zone; UTC before plan settings
  *         val permissions: List<Permission>,         // what holds now, in enum order
  *         val tasks: List<HelperTaskDto>,            // shared tasks only
- *         val occurrences: List<HelperOccurrenceDto>, // dated on one of [days], never waiting
+ *         val occurrences: List<HelperOccurrenceDto>, // from today on, also after [days]; never waiting
  *         val days: List<HelperDayDto>,              // today to the look-ahead limit; empty before plan settings
  *         val busy: List<HelperBusyDto>,
  *         val waiting: List<HelperWaitingDto>?,      // null without SEE_HISTORY

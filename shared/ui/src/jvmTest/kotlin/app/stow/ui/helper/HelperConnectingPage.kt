@@ -15,6 +15,7 @@ import app.stow.api.helper.OfferResponse
 import app.stow.api.helper.OpenInvitationRequest
 import app.stow.api.helper.PausedResponse
 import app.stow.api.helper.PermissionsRequest
+import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperApi
 import app.stow.client.helper.HelperConnection
 import app.stow.client.helper.HelperInvitation
@@ -188,10 +189,11 @@ internal class ConnectingPage(
     val plan = HelperPlanHolder(api, session, clock)
     val invitation = HelperInvitation(api, session, plan)
     private val connection = HelperConnection(api, session, plan)
+    private val sender = HelperActionSender(api, session, plan)
 
     fun open() =
         ui.setContent {
-            HelperApp(session, OpenedLinks(HelperLink::token), plan, invitation, connection, clock) {
+            HelperApp(session, OpenedLinks(HelperLink::token), plan, invitation, connection, sender, clock) {
                 HelperScreenFixtures.COPENHAGEN
             }
         }

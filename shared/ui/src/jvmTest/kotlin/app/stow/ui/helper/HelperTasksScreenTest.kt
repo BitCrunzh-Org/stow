@@ -58,7 +58,7 @@ import kotlin.test.assertTrue
 
 /**
  * Slice 005 T-13, first part: the lists of the Tasks area, at 09:00 on Monday 14 December. What is in them is in
- * `HelperTasksViewTest`; adding, editing and deleting are the next part.
+ * `HelperTasksViewTest`; adding, editing and deleting are in [HelperTaskFormScreenTest].
  *
  * API: `enum HelperTaskList { ALL, WAITING, EXPIRED }` in `app.stow.client.helper`. [HelperTags] gains
  * `taskList(list)`, `filterType(type)`, `filterPriority(priority)`, `FILTER_CLEAR`, `TASKS_NONE` (the line of an
@@ -279,7 +279,7 @@ class HelperTasksScreenTest {
             assertFalse(isShown(HelperTags.DETAILS))
         }
 
-    /** The helper may do everything here, so a button for the second part would show. */
+    /** The helper may do everything here, so a button for an action that is not built yet would show. */
     @Test
     fun `AC-44 every control has words fits the page and is one that is built`() =
         onTasks {
@@ -291,7 +291,7 @@ class HelperTasksScreenTest {
                     TaskType.entries.map { HelperTags.filterType(it) } +
                     Priority.entries.map { HelperTags.filterPriority(it) } +
                     listOf("laundry", "dentist", "photos", "yearly").map { HelperTags.listed(it) } +
-                    listOf(HelperTags.SIGN_OUT, HelperTags.FILTER_CLEAR)
+                    listOf(HelperTags.SIGN_OUT, HelperTags.FILTER_CLEAR, HelperTags.TASK_ADD)
             val controls = onAllNodes(hasClickAction()).fetchSemanticsNodes()
             assertEquals(known.toSet(), controls.map { it.config.getOrNull(SemanticsProperties.TestTag) }.toSet())
             assertEquals(emptyList(), controls.filter { it.says().isBlank() }.map { it.boundsInRoot })

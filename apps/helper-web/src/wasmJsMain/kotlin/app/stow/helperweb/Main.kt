@@ -5,6 +5,7 @@ package app.stow.helperweb
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
+import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperApi
 import app.stow.client.helper.HelperConnection
 import app.stow.client.helper.HelperInvitation
@@ -33,6 +34,7 @@ fun main() {
     val plan = HelperPlanHolder(api, session, Clock.System)
     val invitation = HelperInvitation(api, session, plan)
     val connection = HelperConnection(api, session, plan)
+    val sender = HelperActionSender(api, session, plan)
     watchAddress(links, invitation::open)
     watchVisibility(plan::onShown, plan::onHidden)
     ComposeViewport(
@@ -41,7 +43,7 @@ fun main() {
     ) {
         CompositionLocalProvider(LocalResourceReader provides PageResources) {
             EmojiFonts()
-            FocusVoice { HelperApp(session, links, plan, invitation, connection, Clock.System) }
+            FocusVoice { HelperApp(session, links, plan, invitation, connection, sender, Clock.System) }
         }
     }
 }

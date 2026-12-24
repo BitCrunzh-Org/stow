@@ -3,10 +3,11 @@
 
 package app.stow.client.helper
 
+import app.stow.api.helper.HelperConnectionResponse
+import app.stow.api.helper.HelperTaskDto
 import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.HelperAction
 import app.stow.domain.helper.HelperRules
-import app.stow.domain.helper.Permission
 import app.stow.domain.helper.TaskFacts
 import kotlin.time.Instant
 
@@ -28,20 +29,22 @@ enum class HelperArea {
 
 /** Which buttons the helper gets; the server checks every action again. */
 object HelperActions {
-    /**
-     * Whether a helper with [permissions] may do [action], on a task that is [anchored] or not. The plan does not
-     * say who added a task, so it counts as not added by the helper (until T-11).
-     */
+    /** Whether the helper may do [action] by their [connection], to [task] when it is on one. */
     fun allows(
         action: HelperAction,
-        permissions: Collection<Permission>,
-        anchored: Boolean = false,
+        connection: HelperConnectionResponse,
+        task: HelperTaskDto? = null,
     ): Boolean =
         HelperRules.allows(
             action,
-            // The server has already counted a pause and setup rights in, so no moment matters here.
-            HelperAccess(permissions.toSet(), setupRightsUntil = null, pausedUntil = null),
-            TaskFacts(addedByHelper = false, private = false, anchored = anchored, movesDayOrTime = false),
+            HelperAccess(connection.permissions.toSet(), connection.setupUntil, pausedUntil = null),
+            TaskFacts(
+                addedByHelper = task?.addedByHelper == true,
+                private = false,
+                anchored = task?.anchored == true,
+                movesDayOrTime = false,
+            ),
+            // The server names the setup rights only while they hold, so the browser's clock is not asked.
             now = Instant.DISTANT_PAST,
         )
 }
