@@ -7,6 +7,7 @@ import app.stow.api.EntityKind
 import app.stow.api.RejectReason
 import app.stow.api.TaskDto
 import app.stow.domain.helper.HelperAccess
+import app.stow.domain.helper.Permission
 import app.stow.server.actions.Acting
 import app.stow.server.actions.ActionService
 import app.stow.server.actions.Checked
@@ -75,7 +76,9 @@ private class ActingHelper(
         at: Instant,
     ): Checked {
         val stored = PlanSettingsRows.get(userId)
-        val settings = action.settings.sentByHelper(stored) ?: return Checked.Refused(RejectReason.NOT_ALLOWED)
+        val mayChangeBusy = access != null && Permission.CHANGE_CAPACITY in access.effective(at)
+        val settings =
+            action.settings.sentByHelper(stored, mayChangeBusy) ?: return Checked.Refused(RejectReason.NOT_ALLOWED)
         val checked = check(action.copy(settings = settings), access, at)
         // The time zone comes only from the user's phone, so a helper's settings cannot be the first ones.
         // With the private blocks put back, busy time may also have become too long to store.

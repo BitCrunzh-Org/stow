@@ -12,15 +12,40 @@ import app.stow.server.store.ViewSettingsRows
 
 /**
  * What the settings a helper sent mean for the [stored] ones (spec 005 AC-33):
- * the time zone and the private busy blocks stay as they are. Null when a sent
- * block is marked private, which no helper can do.
+ * the time zone and the private busy blocks stay as they are. Null when they
+ * are not allowed: a sent block is marked private, which no helper can do, or
+ * the busy time is not as told to a helper who may not change it
+ * ([mayChangeBusy]). Then nothing says which block was wrong, or why.
  */
-internal fun PlanSettingsDto.sentByHelper(stored: PlanSettingsDto?): PlanSettingsDto? =
+internal fun PlanSettingsDto.sentByHelper(
+    stored: PlanSettingsDto?,
+    mayChangeBusy: Boolean,
+): PlanSettingsDto? =
     when {
         busy.any { it.private } -> null
         stored == null -> this
-        else -> copy(timeZone = stored.timeZone, busy = withPrivate(busy, stored.busy))
+        mayChangeBusy -> copy(timeZone = stored.timeZone, busy = withPrivate(busy, stored.busy))
+        busy.isSameAs(stored.busyWithoutMarks()) -> copy(timeZone = stored.timeZone, busy = stored.busy)
+        else -> null
     }
+
+/**
+ * These settings as a helper is told them. One who may change busy time gets
+ * the shared blocks only. Any other gets them all as the plan shows them, so
+ * that no missing block tells which one is private.
+ */
+internal fun PlanSettingsDto.toldToHelper(mayChangeBusy: Boolean): PlanSettingsDto =
+    copy(busy = if (mayChangeBusy) busy.filterNot { it.private } else busyWithoutMarks())
+
+/** Every busy block, a private one like a shared one without a title. */
+private fun PlanSettingsDto.busyWithoutMarks(): List<BusyBlockDto> =
+    busy.map { block ->
+        if (block.private) block.untitled() else block.daysInOrder()
+    }
+
+/** Whether these are the same blocks as [others], equal ones counted, in any order of blocks and of days. */
+private fun List<BusyBlockDto>.isSameAs(others: List<BusyBlockDto>): Boolean =
+    groupingBy { it.daysInOrder() }.eachCount() == others.groupingBy { it.daysInOrder() }.eachCount()
 
 /**
  * The busy time [sent] by a helper with the private blocks of [stored] put

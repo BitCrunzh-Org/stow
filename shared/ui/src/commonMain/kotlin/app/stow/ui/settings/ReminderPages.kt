@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.stow.api.ReminderSettingsDto
 import app.stow.domain.FollowUpLevel
 import app.stow.domain.ReminderSettings
 import app.stow.domain.ReminderSound
@@ -48,7 +49,6 @@ internal fun RemindersPage(
     state: ReminderSettingsState,
     actions: ReminderSettingsActions,
 ) = ReminderPage {
-    val settings = state.settings
     if (!state.exactAlarms) {
         Text(
             stringResource(Res.string.settings_inexact_alarms),
@@ -56,6 +56,16 @@ internal fun RemindersPage(
             style = MaterialTheme.typography.bodyLarge,
         )
     }
+    ReminderRows(state.settings, actions)
+}
+
+/** The reminder settings without the note about this phone; [openTaskWords] name the reminders without a time. */
+@Composable
+internal fun ReminderRows(
+    settings: ReminderSettingsDto,
+    actions: ReminderSettingsActions,
+    openTaskWords: String = stringResource(Res.string.settings_open_task_reminders),
+) {
     val time = settings.bundleTime
     Stepper(
         value = stringResource(Res.string.settings_bundle_time, time.format(hourMinute)),
@@ -87,7 +97,7 @@ internal fun RemindersPage(
         actions.anchoredThroughFocus(it)
     }
     val open = settings.openTaskReminders
-    SwitchRow(stringResource(Res.string.settings_open_task_reminders), SettingsTags.OPEN_TASK_REMINDERS, open) {
+    SwitchRow(openTaskWords, SettingsTags.OPEN_TASK_REMINDERS, open) {
         actions.openTaskReminders(it)
     }
 }
@@ -98,10 +108,19 @@ internal fun FollowUpPage(
     state: ReminderSettingsState,
     actions: ReminderSettingsActions,
 ) = ReminderPage {
-    Column(Modifier.padding(top = 16.dp).selectableGroup()) {
+    FollowUpRows(state.settings.followUp, actions, Modifier.padding(top = 16.dp))
+}
+
+/** The follow-up levels with the [chosen] one. */
+@Composable
+internal fun FollowUpRows(
+    chosen: FollowUpLevel,
+    actions: ReminderSettingsActions,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.selectableGroup()) {
         FollowUpLevel.entries.forEach { level ->
-            val chosen = state.settings.followUp == level
-            ChoiceRow(stringResource(level.words()), SettingsTags.followUp(level), chosen, true) {
+            ChoiceRow(stringResource(level.words()), SettingsTags.followUp(level), chosen == level, true) {
                 actions.followUp(level)
             }
         }

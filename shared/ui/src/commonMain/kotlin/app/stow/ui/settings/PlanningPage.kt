@@ -52,6 +52,24 @@ internal fun PlanningPage(
     problem: PlanSettingsProblem?,
     actions: PlanSettingsActions,
 ) = PlanPage(problem) {
+    PlanningRows(settings, actions)
+    Text(
+        stringResource(Res.string.settings_time_zone, settings.timeZone),
+        Modifier.padding(vertical = 16.dp).testTag(SettingsTags.TIME_ZONE),
+    )
+}
+
+/**
+ * The planner settings without the time zone. [askAfter] says after how many moves the user is asked, and
+ * [belowTime] is below the hours of each time of day.
+ */
+@Composable
+internal fun PlanningRows(
+    settings: PlanSettingsDto,
+    actions: PlanningActions,
+    askAfter: @Composable (moves: Int) -> String = { pluralStringResource(Res.plurals.settings_ask_after, it, it) },
+    belowTime: @Composable (PreferredTime) -> Unit = {},
+) {
     val grace = settings.gracePeriodMinutes
     Stepper(
         value = stringResource(Res.string.settings_grace, grace),
@@ -69,11 +87,12 @@ internal fun PlanningPage(
         actions.autoMove(it)
     }
     CancelNear(settings.cancelNearNextRepeatDays, actions)
-    CountStepper(
-        askAfterWords,
-        settings.askAfterMoves,
-        SettingsTags.ASK_AFTER,
-        actions::askAfterMoves,
+    val moves = settings.askAfterMoves
+    Stepper(
+        value = askAfter(moves),
+        tag = SettingsTags.ASK_AFTER,
+        less = Step(stringResource(Res.string.settings_ask_after_less)) { actions.askAfterMoves(moves - 1) },
+        more = Step(stringResource(Res.string.settings_ask_after_more)) { actions.askAfterMoves(moves + 1) },
     )
     CountStepper(
         lateMarkingWords,
@@ -81,11 +100,7 @@ internal fun PlanningPage(
         SettingsTags.LATE_MARKING,
         actions::lateMarkingDays,
     )
-    TimesOfDay(settings, actions)
-    Text(
-        stringResource(Res.string.settings_time_zone, settings.timeZone),
-        Modifier.padding(vertical = 16.dp).testTag(SettingsTags.TIME_ZONE),
-    )
+    TimesOfDay(settings, actions, belowTime)
 }
 
 /** The words of a counted setting: the value with its count, and the two button labels. */
@@ -100,13 +115,6 @@ private val lookAheadWords =
         Res.plurals.settings_look_ahead,
         Res.string.settings_look_ahead_less,
         Res.string.settings_look_ahead_more,
-    )
-
-private val askAfterWords =
-    Count(
-        Res.plurals.settings_ask_after,
-        Res.string.settings_ask_after_less,
-        Res.string.settings_ask_after_more,
     )
 
 private val lateMarkingWords =
@@ -142,7 +150,7 @@ private fun CountStepper(
 @Composable
 private fun CancelNear(
     days: Int?,
-    actions: PlanSettingsActions,
+    actions: PlanningActions,
 ) {
     SwitchRow(stringResource(Res.string.settings_cancel_near_on), SettingsTags.CANCEL_NEAR_ON, days != null) { on ->
         actions.cancelNearNextRepeat(if (on) UserSettings.DEFAULT.cancelNearNextRepeatDays ?: 1 else null)
@@ -159,7 +167,8 @@ private fun CancelNear(
 @Composable
 private fun TimesOfDay(
     settings: PlanSettingsDto,
-    actions: PlanSettingsActions,
+    actions: PlanningActions,
+    belowTime: @Composable (PreferredTime) -> Unit,
 ) {
     Heading(Res.string.settings_times_of_day)
     val times = settings.timesOfDay
@@ -167,14 +176,17 @@ private fun TimesOfDay(
         PreferredTime.MORNING to times.morning,
         PreferredTime.AFTERNOON to times.afternoon,
         PreferredTime.EVENING to times.evening,
-    ).forEach { (part, range) -> TimeOfDay(part, range, actions) }
+    ).forEach { (part, range) ->
+        TimeOfDay(part, range, actions)
+        belowTime(part)
+    }
 }
 
 @Composable
 private fun TimeOfDay(
     part: PreferredTime,
     range: TimeRangeDto,
-    actions: PlanSettingsActions,
+    actions: PlanningActions,
 ) {
     val name = stringResource(part.words())
     Text(name, Modifier.padding(top = 8.dp))

@@ -6,6 +6,7 @@ import app.stow.api.MoveTargetDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PauseDto
 import app.stow.api.PlanSettingsDto
+import app.stow.api.ReminderSettingsDto
 import app.stow.api.TaskDto
 import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.DayLevelDto
@@ -54,6 +55,7 @@ internal class StoredSettings(
     /** Null before the user has any; the busy time has the private blocks too. */
     val plan: PlanSettingsDto?,
     val views: ViewSettingsDto,
+    val reminders: ReminderSettingsDto,
 )
 
 /**
@@ -79,6 +81,7 @@ internal object HelperSerializer {
                 .partition { it.status == OccurrenceStatus.WAITING }
         val seesHistory = Permission.SEE_HISTORY in permissions
         val changesBusy = Permission.CHANGE_CAPACITY in permissions
+        val changesOthers = Permission.CHANGE_SETTINGS in permissions
         return HelperPlan(
             today = stored.today,
             permissions = permissions.sorted(),
@@ -102,8 +105,9 @@ internal object HelperSerializer {
             viewSettings = stored.settings.views,
             planSettings =
                 stored.settings.plan
-                    ?.takeIf { changesBusy }
-                    ?.withoutPrivate(),
+                    ?.takeIf { changesBusy || changesOthers }
+                    ?.toldToHelper(mayChangeBusy = changesBusy),
+            reminderSettings = stored.settings.reminders.takeIf { changesOthers },
         )
     }
 
@@ -232,9 +236,6 @@ private fun OccurrenceDto.toHelperWaiting(): HelperWaitingDto =
 /** Null when the task is not in [sharedTitles]. */
 private fun OccurrenceDto.toHelperPush(sharedTitles: Map<String, String>): HelperPushTaskDto? =
     sharedTitles[taskId]?.let { HelperPushTaskDto(taskId, repeatDate, overrides?.title ?: it, time) }
-
-/** The settings with the shared busy time only. */
-private fun PlanSettingsDto.withoutPrivate(): PlanSettingsDto = copy(busy = busy.filterNot { it.private })
 
 private fun BusyBlock.toHelper(mayChange: Boolean): HelperBusyDto =
     HelperBusyDto(

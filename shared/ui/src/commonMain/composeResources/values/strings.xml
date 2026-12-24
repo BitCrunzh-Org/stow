@@ -657,6 +657,12 @@
     <string name="helper_settings_gone">Du kan ikke ændre indstillingerne længere.</string>
     <string name="helper_settings_changed_meanwhile">Den optagede tid er ændret i mellemtiden. Se på den, og prøv igen.</string>
     <string name="helper_busy_only_user">Kun %1$s kan ændre den.</string>
+    <!-- As settings_ask_after and settings_open_task_reminders: %2$s and %1$s are the user's nickname -->
+    <plurals name="helper_settings_ask_after">
+        <item quantity="one">Spørg %2$s, når en opgave er flyttet %1$d gang</item>
+        <item quantity="other">Spørg %2$s, når en opgave er flyttet %1$d gange</item>
+    </plurals>
+    <string name="helper_settings_open_task_reminders">Påmind %1$s om opgaver uden tidspunkt</string>
 
     <!-- What a helper may do (slice 005 AC-8, AC-10): each after "Det må du" -->
     <string name="helper_may_bullet">•</string>

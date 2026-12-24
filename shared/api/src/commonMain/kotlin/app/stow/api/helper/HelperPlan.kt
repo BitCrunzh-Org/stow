@@ -6,6 +6,7 @@ import app.stow.api.MoveTargetDto
 import app.stow.api.OccurrenceOverridesDto
 import app.stow.api.PauseDto
 import app.stow.api.PlanSettingsDto
+import app.stow.api.ReminderSettingsDto
 import app.stow.api.RepeatRuleDto
 import app.stow.api.ViewSettingsDto
 import app.stow.domain.IfNotDone
@@ -53,10 +54,14 @@ data class HelperPlan(
     val expired: List<HelperExpiredDto>,
     val viewSettings: ViewSettingsDto,
     /**
-     * The settings the helper may change, as `UpdatePlanSettings` takes them (AC-33). Null without
-     * [Permission.CHANGE_CAPACITY] now, and before the user has any. Their busy time is the shared blocks only.
+     * The settings the helper may change, as `UpdatePlanSettings` takes them (AC-33). Null before the user has any,
+     * and without both [Permission.CHANGE_CAPACITY] and [Permission.CHANGE_SETTINGS] now. With the first, their busy
+     * time is the shared blocks only. With the second alone it is all blocks as in [busy], where nothing tells a
+     * private one from one without a title, and it must be sent back as it is.
      */
     val planSettings: PlanSettingsDto? = null,
+    /** The reminder settings and follow-up level (AC-33); null without [Permission.CHANGE_SETTINGS] now. */
+    val reminderSettings: ReminderSettingsDto? = null,
 )
 
 /** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */

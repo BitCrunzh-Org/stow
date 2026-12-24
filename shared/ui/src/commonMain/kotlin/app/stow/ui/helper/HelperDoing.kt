@@ -130,8 +130,8 @@ internal fun rememberDoing(
             HelperDoing(page, scope, onDone)
         }
     LaunchedEffect(shown == null) { if (shown == null) doing.close() }
-    val mayChangeSettings = shown?.settingsToChange() != null
-    LaunchedEffect(mayChangeSettings) { if (!mayChangeSettings) doing.settings.forget() }
+    val settingsPages = shown?.settingsPages().orEmpty()
+    LaunchedEffect(settingsPages) { doing.settings.keepOnly(settingsPages) }
     // What a push would do today says nothing of tomorrow.
     LaunchedEffect(now.date) { doing.pushing.close() }
     LaunchedEffect(hidden) { hidden.collect { doing.marks.sendNow() } }

@@ -4,9 +4,9 @@ import app.stow.api.AccountDto
 import app.stow.api.Action
 import app.stow.api.ActionResult
 import app.stow.api.ActionsResponse
-import app.stow.api.PlanSettingsDto
 import app.stow.api.RejectReason
 import app.stow.api.ResultResponse
+import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperPushPreview
 import app.stow.api.helper.PausedResponse
 import app.stow.client.net.ApiResult
@@ -101,22 +101,54 @@ class HelperActionSender(
         changingSettings.withLock {
             val account = (session.state.value as? HelperState.SignedIn)?.account
             val answer = account?.let { session.whileSignedInAs(it) { api.plan(etag = null) } }
-            val settings = ((answer as? ApiResult.Ok)?.value as? HelperPlanAnswer.New)?.plan?.planSettings
-            val changed = settings?.let(change::onto)
-            val unsent =
-                when {
-                    answer.hasNoAccess() -> HelperSendResult.NoAccess
-                    answer !is ApiResult.Ok -> HelperSendResult.NoAnswer
-                    settings == null -> HelperSendResult.NoAccess
-                    changed == null -> HelperSendResult.Outdated
-                    changed == settings -> HelperSendResult.Done
-                    else -> return@withLock send(listOf(Action.UpdatePlanSettings("", changed)))
-                }
-            // An earlier try did arrive, so its id must not be used for the same settings another time.
-            if (unsent == HelperSendResult.Done) unanswered = null
-            plan.reload()
-            unsent
+            val now = ((answer as? ApiResult.Ok)?.value as? HelperPlanAnswer.New)?.plan
+            if (now != null) {
+                sendOnto(now, change)
+            } else {
+                plan.reload()
+                // The server answers without a plan when there is none for this helper now.
+                val isWithoutPlan = answer.hasNoAccess() || answer is ApiResult.Ok
+                if (isWithoutPlan) HelperSendResult.NoAccess else HelperSendResult.NoAnswer
+            }
         }
+
+    /** Sends the settings of the plan [now] with [change], each kind as the phone's own action. */
+    private suspend fun sendOnto(
+        now: HelperPlan,
+        change: HelperSettingsChange,
+    ): HelperSendResult =
+        when (change) {
+            is HelperSettingsChange.OfPlan -> {
+                sendChanged(now.planSettings, change::onto) { Action.UpdatePlanSettings("", it) }
+            }
+
+            is HelperSettingsChange.Views -> {
+                sendChanged(now.viewSettings, change::onto) { Action.UpdateViewSettings("", it) }
+            }
+
+            is HelperSettingsChange.Reminders -> {
+                sendChanged(now.reminderSettings, change::onto) { Action.UpdateReminderSettings("", it) }
+            }
+        }
+
+    private suspend fun <T : Any> sendChanged(
+        settings: T?,
+        change: (T) -> T?,
+        action: (T) -> Action,
+    ): HelperSendResult {
+        val changed = settings?.let(change)
+        val unsent =
+            when {
+                settings == null -> HelperSendResult.NoAccess
+                changed == null -> HelperSendResult.Outdated
+                changed == settings -> HelperSendResult.Done
+                else -> return send(listOf(action(changed)))
+            }
+        // An earlier try did arrive, so its id must not be used for the same settings another time.
+        if (unsent == HelperSendResult.Done) unanswered = null
+        plan.reload()
+        return unsent
+    }
 
     private fun ApiResult<*>?.hasNoAccess(): Boolean =
         this == null || this == ApiResult.Unauthorized || (this is ApiResult.Rejected && code in NO_ACCESS)

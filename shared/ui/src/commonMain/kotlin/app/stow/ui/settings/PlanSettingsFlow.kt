@@ -16,11 +16,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 
-/** The server's limits (the server refuses settings outside them). */
-private const val MAX_LOOK_AHEAD_DAYS = 366
-private const val MAX_GRACE_MINUTES = 1440
-private const val MAX_SETTING_DAYS = 366
-
 /** Why a plan-settings change was not sent; each has its own plain Danish sentence. */
 enum class PlanSettingsProblem { NO_DAYS, END_NOT_AFTER_START, TITLE_TOO_LONG, PAUSE_ENDS_BEFORE_START }
 
@@ -84,25 +79,24 @@ class PlanSettingsFlow private constructor(
     }
 
     suspend fun setGracePeriod(minutes: Int) {
-        store.change { it.copy(gracePeriodMinutes = minutes.coerceIn(0, MAX_GRACE_MINUTES)) }
+        store.change { it.withGracePeriod(minutes) }
     }
 
     suspend fun setLookAheadDays(days: Int) {
-        store.change { it.copy(lookAheadDays = days.coerceIn(0, MAX_LOOK_AHEAD_DAYS)) }
+        store.change { it.withLookAheadDays(days) }
     }
 
     suspend fun setAutoMove(on: Boolean) = store.change { it.copy(autoMove = on) }
 
     /** [days] null turns cancelling near the next repeat off. */
-    suspend fun setCancelNearNextRepeat(days: Int?) =
-        store.change { it.copy(cancelNearNextRepeatDays = days?.coerceIn(0, MAX_SETTING_DAYS)) }
+    suspend fun setCancelNearNextRepeat(days: Int?) = store.change { it.withCancelNearNextRepeat(days) }
 
     suspend fun setAskAfterMoves(moves: Int) {
-        store.change { it.copy(askAfterMoves = moves.coerceIn(0, MAX_SETTING_DAYS)) }
+        store.change { it.withAskAfterMoves(moves) }
     }
 
     suspend fun setLateMarkingDays(days: Int) {
-        store.change { it.copy(lateMarkingDays = days.coerceIn(0, MAX_SETTING_DAYS)) }
+        store.change { it.withLateMarkingDays(days) }
     }
 
     /** Sets the hours of [part]; Any has no hours, so it sends nothing. */
@@ -112,16 +106,7 @@ class PlanSettingsFlow private constructor(
         end: LocalTime,
     ) {
         if (part == PreferredTime.ANY) return
-        store.changeRange(start, end) { settings, range ->
-            val times = settings.timesOfDay
-            val changed =
-                when (part) {
-                    PreferredTime.MORNING -> times.copy(morning = range)
-                    PreferredTime.AFTERNOON -> times.copy(afternoon = range)
-                    PreferredTime.EVENING, PreferredTime.ANY -> times.copy(evening = range)
-                }
-            settings.copy(timesOfDay = changed)
-        }
+        store.changeRange(start, end) { settings, range -> settings.withTimeOfDay(part, range) }
     }
 }
 
