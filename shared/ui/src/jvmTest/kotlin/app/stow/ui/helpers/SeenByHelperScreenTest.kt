@@ -246,7 +246,7 @@ class SeenByHelperScreenTest : HelperListsPage() {
         seen {
             ui.choose(HelperTags.area(HelperArea.PLAN))
             ui.choose(HelperTags.day(TUESDAY))
-            ui.choose(HelperTags.task(dentist.id, TUESDAY))
+            ui.choose(HelperTags.task(dentist.id, TODAY))
             assertTrue(dentist.title in ui.says(HelperTags.DETAILS))
             ui.choose(HelperTags.DETAILS_CLOSE)
             assertFalse(ui.isShown(HelperTags.DETAILS))
