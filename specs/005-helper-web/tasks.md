@@ -74,7 +74,7 @@ connect two accounts on his own server.
 
 - [ ] **T-17 User's view** — Next, Today and Week read only with the server's
       load. *(AC-25)* — runs in: sandbox
-- [ ] **T-18 Completion statistics** — `CompletionStats` and the Statistics
+- [x] **T-18 Completion statistics** — `CompletionStats` and the Statistics
       area. *(AC-26)* — runs in: sandbox
 - [ ] **T-19 Phone: transparency** — See what <helper> sees, Activity, Alerts
       sent, last active, helper marks. *(AC-12, AC-40, AC-41)* — runs in:
@@ -85,7 +85,7 @@ connect two accounts on his own server.
 - [x] **T-20 Alert rules and storing** — `AlertRules`, tables, the five
       kinds, closing, Late job. *(AC-35, AC-36)* — runs in: sandbox (with a
       DB), CI
-- [ ] **T-21 Attention** — alerts, waiting, sliding, Handled. *(AC-23)* —
+- [x] **T-21 Attention** — alerts, waiting, sliding, Handled. *(AC-23)* —
       runs in: sandbox
 - [ ] **T-22 Alert emails and settings** — text, at once or daily, quiet
       hours, retry. *(AC-37, AC-38, AC-45)* — runs in: sandbox (with a DB), CI

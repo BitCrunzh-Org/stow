@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import app.stow.api.Action
+import app.stow.api.helper.HandledRequest
 import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperPreviewResult
 import app.stow.client.helper.HelperSendResult
@@ -71,11 +72,13 @@ internal class HelperDoing(
                 marks.finish()
                 page.sendSettings(it)
             },
+            sendHandled = page.sendHandled,
         )
     val changes = HelperTaskChanges(afterMarks, scope, onDone)
     val moving = HelperMoving(afterMarks, scope, problems)
     val pushing = HelperPushing(afterMarks, scope, problems)
     val settings = HelperSettings(afterMarks, scope, problems)
+    val handling = HelperHandling(page, scope)
 
     /** The button to give the focus, once. */
     fun takeReturnsTo(): TaskButton? {
@@ -97,6 +100,7 @@ internal class HelperDoing(
         moving.close()
         pushing.close()
         settings.close()
+        handling.close()
     }
 }
 
@@ -108,6 +112,7 @@ internal fun rememberDoing(
     sendActions: suspend (List<Action>) -> HelperSendResult,
     loadPushPreview: suspend () -> HelperPreviewResult,
     sendSettings: suspend (HelperSettingsChange) -> HelperSendResult,
+    sendHandled: suspend (HandledRequest) -> HelperSendResult,
     hidden: Flow<Unit>,
     onDone: () -> Unit,
 ): HelperDoing {
@@ -116,6 +121,7 @@ internal fun rememberDoing(
     val latestSend by rememberUpdatedState(sendActions)
     val latestPreview by rememberUpdatedState(loadPushPreview)
     val latestSendSettings by rememberUpdatedState(sendSettings)
+    val latestSendHandled by rememberUpdatedState(sendHandled)
     val scope = rememberCoroutineScope()
     val doing =
         remember {
@@ -126,6 +132,7 @@ internal fun rememberDoing(
                     send = { latestSend(it) },
                     pushPreview = { latestPreview() },
                     sendSettings = { latestSendSettings(it) },
+                    sendHandled = { latestSendHandled(it) },
                 )
             HelperDoing(page, scope, onDone)
         }

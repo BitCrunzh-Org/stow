@@ -104,7 +104,7 @@ class PrivacyScanTest {
     @Test
     fun `AC-45 the log scan reads the main sources of shared client shared ui and the Android shell`() {
         val root = repoRoot()
-        val sources = phoneSources().map { it.relativeTo(root).path }
+        val sources = phoneSources().map { it.relativeTo(root).invariantSeparatorsPath }
 
         listOf("shared/client/src/commonMain/", "shared/ui/src/commonMain/", "apps/android/src/main/").forEach { dir ->
             assertTrue(sources.any { it.startsWith(dir) }, "the log scan found no sources under $dir")
@@ -115,7 +115,7 @@ class PrivacyScanTest {
     fun `AC-45 the log scan reads the main sources of the helper web app`() {
         // Slice 005 T-1a: the web app says control names aloud, and a name can hold a task title.
         val root = repoRoot()
-        val sources = phoneSources().map { it.relativeTo(root).path }
+        val sources = phoneSources().map { it.relativeTo(root).invariantSeparatorsPath }
 
         assertTrue(sources.any { it.startsWith("apps/helper-web/src/wasmJsMain/") }, "no helper web sources read")
     }
@@ -283,7 +283,7 @@ class PrivacyScanTest {
     fun `AC-45 no build script declares an analytics crash-reporting or advertising SDK`() {
         val root = repoRoot()
         val files = dependencyFiles()
-        val names = files.map { it.relativeTo(root).path }
+        val names = files.map { it.relativeTo(root).invariantSeparatorsPath }
         listOf("shared/client/build.gradle.kts", "shared/ui/build.gradle.kts", "apps/android/build.gradle.kts")
             .forEach { assertTrue(it in names, "the dependency scan should read $it; read $names") }
 
@@ -418,8 +418,8 @@ class PrivacyScanTest {
     @Test
     fun `AC-24 the log tracking and address scans read the Android reminders package`() {
         val root = repoRoot()
-        val sources = phoneSources().map { it.relativeTo(root).path }
-        val reminders = reminderSources().map { it.relativeTo(root).path }
+        val sources = phoneSources().map { it.relativeTo(root).invariantSeparatorsPath }
+        val reminders = reminderSources().map { it.relativeTo(root).invariantSeparatorsPath }
 
         assertTrue(reminders.all { it in sources }, "the phone scans miss: ${reminders.filterNot { it in sources }}")
     }

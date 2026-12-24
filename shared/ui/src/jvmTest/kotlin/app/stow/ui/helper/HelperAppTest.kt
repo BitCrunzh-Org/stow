@@ -16,6 +16,8 @@ import app.stow.api.ActionsRequest
 import app.stow.api.ActionsResponse
 import app.stow.api.Routes
 import app.stow.api.StowJson
+import app.stow.api.helper.HandledRequest
+import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperPushPreview
 import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperApi
@@ -25,6 +27,7 @@ import app.stow.client.helper.HelperInvitation
 import app.stow.client.helper.HelperLink
 import app.stow.client.helper.HelperPlanHolder
 import app.stow.client.helper.HelperSession
+import app.stow.domain.helper.AlertKind
 import app.stow.domain.helper.Permission
 import app.stow.ui.OpenedLinks
 import app.stow.ui.resources.Res
@@ -94,6 +97,7 @@ class HelperAppTest {
             if (path == Routes.AUTH_SESSION) redeemed += body
             if (path == Routes.ME) meAnswer.await()
             if (path == Routes.HELPER_ACTIONS) act(StowJson.decodeFromString<ActionsRequest>(body).actions)
+            if (path == Routes.HELPER_HANDLED) handle(StowJson.decodeFromString(body))
             val asksName = path == Routes.AUTH_SESSION && "nickname\":\"" !in body && newHelper
             val nicknameRequired = HttpStatusCode.BadRequest to """{"result":"nickname_required"}"""
             val unavailable = HttpStatusCode.ServiceUnavailable to ""
@@ -120,6 +124,16 @@ class HelperAppTest {
         val results = ActionsResponse(actions.map { ActionResult.Applied(it.clientActionId) })
         answers[Routes.HELPER_ACTIONS] = HttpStatusCode.OK to StowJson.encodeToString(results)
         actionGate.await()
+    }
+
+    private val handled = CopyOnWriteArrayList<HandledRequest>()
+
+    /** The next plan has no alerts. */
+    private fun handle(request: HandledRequest) {
+        handled += request
+        val after = HelperScreenFixtures.plan.copy(alerts = emptyList())
+        answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(after)
+        answers[Routes.HELPER_HANDLED] = HttpStatusCode.NoContent to ""
     }
 
     /** `GET /api/me` is answered once this is complete. */
@@ -321,6 +335,26 @@ class HelperAppTest {
             await(HelperTags.listed(added.task.id))
             assertFalse(isShown(TaskFormTags.SAVE))
             assertEquals(1, batches.size)
+        }
+
+    /** The clock stands still, so only the asking after the answer can take the row away. */
+    @Test
+    fun `AC-23 AC-21 the web app opens on Attention and a row marked Handled is sent and gone at once`() =
+        runComposeUiTest {
+            answerPlan()
+            val tidy = HelperScreenFixtures.tidy
+            val today = HelperScreenFixtures.TODAY
+            val alert = HelperAlertDto(7, AlertKind.WAITING, tidy.id, today, title = tidy.title, madeAt = time)
+            val plan = HelperScreenFixtures.plan.copy(alerts = listOf(alert))
+            answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(plan)
+            open()
+            await(HelperTags.alert(7))
+
+            choose(HelperTags.handled(HelperTags.alert(7)))
+
+            await(HelperTags.ATTENTION_NONE)
+            assertFalse(isShown(HelperTags.alert(7)))
+            assertEquals(listOf(HandledRequest(alerts = listOf(7))), handled.toList())
         }
 
     @Test

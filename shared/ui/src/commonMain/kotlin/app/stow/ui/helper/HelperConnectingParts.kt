@@ -41,17 +41,13 @@ internal fun FocusedHeading(text: String) {
     val focus = remember { FocusFromCode() }
     PageHeading(
         text,
-        Modifier
-            .focusRequester(focus.requester)
-            .onFocusChanged { if (!it.isFocused) focus.isAllowed = false }
-            .focusProperties { canFocus = focus.isAllowed }
-            .focusable(),
+        Modifier.focusFromCode(focus),
     )
     LaunchedEffect(focus) { focus.request() }
 }
 
 /** Focus for what is not a control: only [request] gives it, and Tab goes past. */
-private class FocusFromCode {
+internal class FocusFromCode {
     val requester = FocusRequester()
     var isAllowed = false
 
@@ -60,6 +56,12 @@ private class FocusFromCode {
         requester.requestFocus()
     }
 }
+
+internal fun Modifier.focusFromCode(focus: FocusFromCode): Modifier =
+    focusRequester(focus.requester)
+        .onFocusChanged { if (!it.isFocused) focus.isAllowed = false }
+        .focusProperties { canFocus = focus.isAllowed }
+        .focusable()
 
 /** The [permissions] in plain [words], always in the same order. */
 @Composable

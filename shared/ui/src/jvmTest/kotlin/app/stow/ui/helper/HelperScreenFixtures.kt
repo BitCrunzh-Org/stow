@@ -31,6 +31,7 @@ import app.stow.api.RepeatRuleDto
 import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.ConnectionState
 import app.stow.api.helper.DayLevelDto
+import app.stow.api.helper.HandledRequest
 import app.stow.api.helper.HelperBusyDto
 import app.stow.api.helper.HelperConnectionResponse
 import app.stow.api.helper.HelperDayDto
@@ -233,6 +234,10 @@ internal class HelperPage(
     val settingsSent = mutableListOf<HelperSettingsChange>()
     var settingsAnswer: suspend () -> HelperSendResult = { HelperSendResult.Done }
 
+    /** What was marked Handled, and what comes of it. The plan changes only when the test changes [state]. */
+    val handledSent = mutableListOf<HandledRequest>()
+    var handledAnswer: suspend () -> HelperSendResult = { HelperSendResult.Done }
+
     fun open(area: HelperArea? = null): HelperPage {
         ui.setContent {
             StowTheme {
@@ -252,6 +257,10 @@ internal class HelperPage(
                         sendSettings = {
                             settingsSent += it
                             settingsAnswer()
+                        },
+                        sendHandled = {
+                            handledSent += it
+                            handledAnswer()
                         },
                         connectionArea = { PageHeading(words(Res.string.helper_area_connection)) },
                     )
