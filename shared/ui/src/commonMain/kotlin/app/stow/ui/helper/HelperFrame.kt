@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.api.Action
+import app.stow.api.helper.HandledRequest
 import app.stow.client.helper.HelperActions
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperPlanState
@@ -98,7 +99,7 @@ private class PlanChoices {
  * comes from [state], so it is gone when the plan is (AC-5). So is what the helper has typed in a task's form, which
  * is sent with [sendActions]; only a push has an id yet. [loadPushPreview] asks what a push would do. Done and Skip
  * are held a while before they are sent, but not when the page is [hidden]. What is changed in the user's settings
- * goes to [sendSettings].
+ * goes to [sendSettings], and what is marked Handled in Attention to [sendHandled].
  *
  * [now] is the user's local date and time, and [zone] that of the time older data is from.
  *
@@ -117,6 +118,7 @@ fun HelperFrame(
     sendActions: suspend (List<Action>) -> HelperSendResult,
     loadPushPreview: suspend () -> HelperPreviewResult,
     sendSettings: suspend (HelperSettingsChange) -> HelperSendResult,
+    sendHandled: suspend (HandledRequest) -> HelperSendResult,
     hidden: Flow<Unit> = emptyFlow(),
     invitationPage: (@Composable () -> Unit)? = null,
     overlay: (@Composable (isWide: Boolean) -> Unit)? = null,
@@ -133,7 +135,9 @@ fun HelperFrame(
     // Forgotten when it leaves the plan, so it does not open by itself if it comes back.
     LaunchedEffect(choices.openTask, details == null) { if (details == null) choices.openTask = null }
     val doing =
-        rememberDoing(shown, now, sendActions, loadPushPreview, sendSettings, hidden) { choices.openTask = null }
+        rememberDoing(shown, now, sendActions, loadPushPreview, sendSettings, sendHandled, hidden) {
+            choices.openTask = null
+        }
     val onArea = { chosen: HelperArea ->
         area = chosen
         doing.marks.sendNow()
@@ -159,7 +163,7 @@ fun HelperFrame(
                     notes()
                     when {
                         area == HelperArea.CONNECTION -> connectionArea()
-                        shown != null -> PlanArea(area, shown, now, isWide, choices, doing)
+                        shown != null -> PlanArea(area, shown, now, zone, isWide, choices, doing)
                     }
                 }
             }
@@ -176,12 +180,25 @@ private fun PlanArea(
     area: HelperArea,
     shown: HelperPlanState.Shown,
     now: Now,
+    zone: TimeZone,
     isWide: Boolean,
     choices: PlanChoices,
     doing: HelperDoing,
 ) {
     val may = { action: HelperAction -> HelperActions.allows(action, shown.connection) }
     when (area) {
+        HelperArea.ATTENTION -> {
+            AttentionPage(
+                plan = shown.plan,
+                now = now,
+                zone = zone,
+                isWide = isWide,
+                handling = doing.handling,
+                openTask = choices.openTask,
+                onOpenTask = { choices.openTask = it },
+            )
+        }
+
         HelperArea.PLAN -> {
             if (doing.settings.isOpen) {
                 SettingsOfUser(doing.settings, shown)

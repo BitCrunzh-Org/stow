@@ -50,7 +50,8 @@ import kotlin.test.assertTrue
  * - `@Composable fun HelperFrame(state: HelperPlanState, now: Now, zone: TimeZone, helperNickname: String,
  *   signOutFailed: Boolean, onSignOut: () -> Unit)`: stateless but for the chosen area, day and open task. `zone`
  *   is that of the time in the "cannot be reached" line. [HelperTags.PROBLEM] shows when `signOutFailed`.
- *   T-9 adds `connectionArea`, what the Connection area holds ([HelperConnectionScreenTest]).
+ *   T-9 adds `connectionArea`, what the Connection area holds ([HelperConnectionScreenTest]), and T-21 `sendHandled`
+ *   ([HelperAttentionScreenTest]).
  * - [HelperTags] gains `PAGE` (the whole frame), `TITLE`, `USER` (the user's nickname), `HEADING` (the page's
  *   heading), `COMING`, `STATE`, and `area(area: HelperArea)`; `NICKNAME` is who is signed in.
  * - Danish strings, texts for the owner to read: `helper_app_title` ("Stow for hjælpere"), `helper_area_*`,
@@ -146,7 +147,7 @@ class HelperFrameScreenTest {
             HelperArea.entries.forEach { area ->
                 choose(HelperTags.area(area))
                 val lines = onAllNodesWithTag(HelperTags.COMING).fetchSemanticsNodes().map { it.says().trim() }
-                val isBuilt = area !in setOf(HelperArea.ATTENTION, HelperArea.USER_VIEW)
+                val isBuilt = area != HelperArea.USER_VIEW
                 val expected = if (isBuilt) emptyList() else listOf(words(Res.string.helper_coming))
                 assertEquals(expected, lines, "$area")
             }
