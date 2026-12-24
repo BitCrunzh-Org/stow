@@ -8,6 +8,7 @@ import app.stow.api.RejectReason
 import app.stow.api.ResultResponse
 import app.stow.api.Routes
 import app.stow.api.StowJson
+import app.stow.api.helper.AlertSettingsDto
 import app.stow.api.helper.AnswerOfferRequest
 import app.stow.api.helper.ConnectionState
 import app.stow.api.helper.EndedConnectionDto
@@ -69,6 +70,9 @@ class ConnectingServer(
     /** Answers a request to mark something Handled with this instead, when set. */
     var refuseHandled: Pair<HttpStatusCode, String>? = null
 
+    /** Answers a request to change the alert settings with this instead, when set. */
+    var refuseAlertSettings: Pair<HttpStatusCode, String>? = null
+
     /** The next request is carried out, but its answer never arrives. */
     var loseAnswer = false
 
@@ -111,7 +115,8 @@ class ConnectingServer(
             Routes.HELPER_REQUESTS -> ask(body())
             Routes.HELPER_ACTIONS -> act(body())
             Routes.HELPER_PUSH_PREVIEW -> preview()
-            Routes.HELPER_HANDLED -> refuseHandled ?: NO_CONTENT.also { handle(body()) }
+            Routes.HELPER_HANDLED -> handle(body())
+            Routes.HELPER_ALERT_SETTINGS -> setAlerts(body())
             Routes.HELPER_CONNECTION_SEEN -> NO_CONTENT.also { seen(body()) }
             else -> null
         }
@@ -154,7 +159,8 @@ class ConnectingServer(
         return HttpStatusCode.OK to StowJson.encodeToString(ActionsResponse(results))
     }
 
-    private fun handle(request: HandledRequest) {
+    private fun handle(request: HandledRequest): Pair<HttpStatusCode, String> {
+        refuseHandled?.let { return it }
         val now = base.plan
         base.plan =
             now.copy(
@@ -166,6 +172,13 @@ class ConnectingServer(
                     },
                 sliding = now.sliding?.filter { HandledTaskDto(it.taskId, it.repeatDate) !in request.sliding },
             )
+        return NO_CONTENT
+    }
+
+    private fun setAlerts(settings: AlertSettingsDto): Pair<HttpStatusCode, String> {
+        refuseAlertSettings?.let { return it }
+        base.plan = base.plan.copy(alertSettings = settings)
+        return NO_CONTENT
     }
 
     private fun preview() =

@@ -16,6 +16,7 @@ import app.stow.api.ActionsRequest
 import app.stow.api.ActionsResponse
 import app.stow.api.Routes
 import app.stow.api.StowJson
+import app.stow.api.helper.AlertSettingsDto
 import app.stow.api.helper.HandledRequest
 import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperPushPreview
@@ -31,6 +32,7 @@ import app.stow.domain.helper.AlertKind
 import app.stow.domain.helper.Permission
 import app.stow.ui.OpenedLinks
 import app.stow.ui.resources.Res
+import app.stow.ui.resources.helper_alerts_quiet_end
 import app.stow.ui.resources.helper_status_not_marked
 import app.stow.ui.resources.helper_status_planned
 import app.stow.ui.resources.settings_sign_out
@@ -47,10 +49,12 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalTime
 import org.jetbrains.compose.resources.getString
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
@@ -98,6 +102,7 @@ class HelperAppTest {
             if (path == Routes.ME) meAnswer.await()
             if (path == Routes.HELPER_ACTIONS) act(StowJson.decodeFromString<ActionsRequest>(body).actions)
             if (path == Routes.HELPER_HANDLED) handle(StowJson.decodeFromString(body))
+            if (path == Routes.HELPER_ALERT_SETTINGS) setAlerts(request.method, StowJson.decodeFromString(body))
             val asksName = path == Routes.AUTH_SESSION && "nickname\":\"" !in body && newHelper
             val nicknameRequired = HttpStatusCode.BadRequest to """{"result":"nickname_required"}"""
             val unavailable = HttpStatusCode.ServiceUnavailable to ""
@@ -134,6 +139,23 @@ class HelperAppTest {
         val after = HelperScreenFixtures.plan.copy(alerts = emptyList())
         answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(after)
         answers[Routes.HELPER_HANDLED] = HttpStatusCode.NoContent to ""
+    }
+
+    private val alertsSet = CopyOnWriteArrayList<Pair<HttpMethod, AlertSettingsDto>>()
+
+    /** The next plan has the new settings, with quiet hours until 09:00, set on another page meanwhile. */
+    private fun setAlerts(
+        method: HttpMethod,
+        settings: AlertSettingsDto,
+    ) {
+        alertsSet += method to settings
+        answerAlertSettings(settings.copy(quietEnd = LocalTime(9, 0)))
+        answers[Routes.HELPER_ALERT_SETTINGS] = HttpStatusCode.NoContent to ""
+    }
+
+    private fun answerAlertSettings(settings: AlertSettingsDto) {
+        val plan = HelperScreenFixtures.plan.copy(alertSettings = settings)
+        answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(plan)
     }
 
     /** `GET /api/me` is answered once this is complete. */
@@ -355,6 +377,40 @@ class HelperAppTest {
             await(HelperTags.ATTENTION_NONE)
             assertFalse(isShown(HelperTags.alert(7)))
             assertEquals(listOf(HandledRequest(alerts = listOf(7))), handled.toList())
+        }
+
+    /** The clock stands still, so only the asking after the answer can bring what the server has now. */
+    @Test
+    fun `AC-28 AC-37 AC-21 the helper sets their alerts in Connection above Leave and sees what is stored`() =
+        runComposeUiTest {
+            answerPlan()
+            val stored =
+                AlertSettingsDto(
+                    email = true,
+                    browser = false,
+                    daily = false,
+                    quietStart = LocalTime(22, 0),
+                    quietEnd = LocalTime(7, 0),
+                )
+            answerAlertSettings(stored)
+            open()
+            await(HelperTags.USER)
+            choose(HelperTags.area(HelperArea.CONNECTION))
+            await(HelperTags.ALERT_DAILY)
+            val (settings, leave) =
+                listOf(HelperTags.ALERT_SETTINGS, HelperTags.LEAVE).map {
+                    onNodeWithTag(it).fetchSemanticsNode().positionInRoot.y
+                }
+            assertTrue(settings < leave, "Leave is last")
+
+            choose(HelperTags.ALERT_DAILY)
+
+            await(HelperTags.SETTINGS_SAVED)
+            val until = words(Res.string.helper_alerts_quiet_end, "09:00")
+            waitUntil("the settings in the new plan show", TIMEOUT) {
+                says(HelperTags.ALERT_QUIET_END).trim() == until
+            }
+            assertEquals(listOf(HttpMethod.Patch to stored.copy(daily = true)), alertsSet.toList())
         }
 
     @Test
