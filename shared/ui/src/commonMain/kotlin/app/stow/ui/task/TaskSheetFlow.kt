@@ -23,13 +23,15 @@ import kotlinx.datetime.LocalTime
 
 /**
  * The task the sheet is open for (AC-37): [anchored] and [private] are the task's when the sheet opened;
- * [subtasks] the occurrence's subtasks with their ticks (spec 006 AC-9), read again after each tick.
+ * [subtasks] the occurrence's subtasks with their ticks (spec 006 AC-9), read again after each tick;
+ * [addedBy] the nickname of the helper who added the task, null for the user's own (spec 005 AC-41).
  */
 data class TaskSheet(
     val row: TodayRow,
     val anchored: Boolean,
     val private: Boolean,
     val subtasks: List<SubtaskTick> = emptyList(),
+    val addedBy: String? = null,
 )
 
 /**
@@ -108,7 +110,7 @@ class TaskSheetFlow private constructor(
                     ?.let { occurrence -> current.tasks.firstOrNull { it.id == occurrence.taskId } }
             } ?: return
         val subtasks = SubtaskTicking.ticksOf(core.plan.value, row)
-        val sheet = TaskSheet(row, task.anchored, task.private, subtasks)
+        val sheet = TaskSheet(row, task.anchored, task.private, subtasks, task.addedBy)
         core.shown.update { it.copy(sheet = sheet, postpone = null, problem = null, askDone = false) }
     }
 
