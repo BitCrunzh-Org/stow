@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import app.stow.client.views.BusyItem
 import app.stow.client.views.TodayCalendar
 import app.stow.client.views.TodayRow
+import app.stow.ui.LocalShownToHelper
+import app.stow.ui.clickableForUser
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.today_add_at
 import app.stow.ui.resources.today_busy
@@ -96,7 +98,9 @@ private fun Timeline(
     val scale = TimelineScale(calendar)
     Box(Modifier.fillMaxWidth().height(scale.height)) {
         for (minute in scale.start until scale.end step MINUTES_PER_HOUR) HourLabel(minute, scale)
-        emptySlots(calendar, scale).forEach { EmptySlot(day, it, scale, actions) }
+        if (!LocalShownToHelper.current) {
+            emptySlots(calendar, scale).forEach { EmptySlot(day, it, scale, actions) }
+        }
         calendar.busy.forEach { BusyBlock(it, scale) }
         calendar.fixed.forEach { CalendarTask(it, scale, actions) }
     }
@@ -195,7 +199,7 @@ private fun CalendarTask(
             .testTag(TodayTags.calendarTask(row.occurrenceId))
             .semantics(mergeDescendants = true) {}
             .clip(RoundedCornerShape(8.dp))
-            .clickable { actions.openTask(row) }
+            .clickableForUser { actions.openTask(row) }
             .background(MaterialTheme.colorScheme.primaryContainer)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

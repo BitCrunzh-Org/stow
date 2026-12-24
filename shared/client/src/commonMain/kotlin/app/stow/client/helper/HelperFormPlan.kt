@@ -57,7 +57,7 @@ private fun HelperTaskDto.forForm() =
         subtasks = subtasks,
     )
 
-private fun HelperOccurrenceDto.forForm() =
+internal fun HelperOccurrenceDto.forForm() =
     OccurrenceDto(
         id = formOccurrenceId(taskId, repeatDate),
         taskId = taskId,

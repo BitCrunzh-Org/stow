@@ -56,10 +56,10 @@ object HelperPlanView {
         val row = plan.occurrences.firstOrNull { it.taskId == taskId && it.repeatDate == repeatDate }?.let(rows::of)
         return if (task == null || row == null) null else HelperTaskDetails(row, task, rows.history(taskId))
     }
-
-    /** The phone's type for the same block. The helper cannot tell a private one, so neither can this. */
-    private fun HelperBusyDto.asBlock() = BusyBlockDto(days, start, end, energy, restAfterMinutes, pauses, title)
 }
+
+/** The phone's type for the same block. The helper cannot tell a private one, so neither can this. */
+internal fun HelperBusyDto.asBlock() = BusyBlockDto(days, start, end, energy, restAfterMinutes, pauses, title)
 
 /** Those of the subtasks [ids] that are still in the list of the task. */
 internal fun HelperTaskDto.ownAmong(ids: List<String>): Set<String> = subtasks.map { it.id }.intersect(ids.toSet())

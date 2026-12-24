@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.stow.api.Action
+import app.stow.api.AppViewDto
 import app.stow.api.helper.HandledRequest
 import app.stow.client.helper.BrowserNotifications
 import app.stow.client.helper.HelperActions
@@ -48,7 +49,6 @@ import app.stow.planner.StatsPeriod
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_app_title
 import app.stow.ui.resources.helper_checking
-import app.stow.ui.resources.helper_coming
 import app.stow.ui.resources.helper_sign_out_problem
 import app.stow.ui.resources.helper_signed_in_as
 import app.stow.ui.resources.helper_state_not_allowed
@@ -84,6 +84,16 @@ internal data class TaskChoices(
     val filter: HelperTaskFilter = HelperTaskFilter(),
 )
 
+/** What the helper has chosen to see in "Brugerens visning"; without a [view] it is the user's start view. */
+internal data class UserViewChoices(
+    val view: AppViewDto? = null,
+    /** The day opened in Week. */
+    val openDay: LocalDate? = null,
+    val isCalendar: Boolean = false,
+    val isDoneOpen: Boolean = false,
+    val isEarlierOpen: Boolean = false,
+)
+
 /** What the helper has chosen in the areas that show the plan; it holds nothing of the plan itself. */
 @Stable
 private class PlanChoices {
@@ -91,16 +101,18 @@ private class PlanChoices {
     var tasks by mutableStateOf(TaskChoices())
     var openTask by mutableStateOf<OpenTask?>(null)
     var period by mutableStateOf<StatsPeriod>(StatsPeriod.Last7Days)
+    var userView by mutableStateOf(UserViewChoices())
 }
 
 /**
  * The helper view (slice 005 AC-21, AC-22): who is signed in, the six areas and the chosen one, or in its place why
  * there is no plan to show. An opened task lies over it all. Holds only the chosen area, the chosen day, the chosen
- * list of tasks with its filter, the period of the statistics, and which task is open; everything shown of the plan
- * comes from [state], so it is gone when the plan is (AC-5). So is what the helper has typed in a task's form, which
- * is sent with [sendActions]; only a push has an id yet. [loadPushPreview] asks what a push would do. Done and Skip
- * are held a while before they are sent, but not when the page is [hidden]. What is changed in the user's settings, or
- * in the helper's own for alerts, goes to [sendSettings], and what is marked Handled in Attention to [sendHandled].
+ * list of tasks with its filter, the period of the statistics, what is chosen in the user's view, and which task is
+ * open; everything shown of the plan comes from [state], so it is gone when the plan is (AC-5). So is what the helper
+ * has typed in a task's form, which is sent with [sendActions]; only a push has an id yet. [loadPushPreview] asks what
+ * a push would do. Done and Skip are held a while before they are sent, but not when the page is [hidden]. What is
+ * changed in the user's settings, or in the helper's own for alerts, goes to [sendSettings], and what is marked Handled
+ * in Attention to [sendHandled].
  *
  * [notifications] are those of this browser, for the alert settings. Each time [opensAttention] says so, as when one of
  * them is pressed, Attention is chosen just as in the menu.
@@ -171,7 +183,8 @@ fun HelperFrame(
                     if (area == HelperArea.CONNECTION) SavedBar(doing.alerts.changes, isWide)
                 }
                 val nickname = shown?.connection?.nickname
-                val pageKey = doing.settings.pageKey
+                // A day opened far down in the user's Week starts at its top.
+                val pageKey = doing.settings.pageKey to choices.userView.openDay
                 invitationPage?.invoke() ?: AreaLayout(isWide, area, onArea, nickname, pageKey, settingsBar) {
                     stateWords(state, now, zone)?.let { StateLine(it) }
                     notes()
@@ -255,9 +268,12 @@ private fun PlanArea(
             StatisticsPage(shown.plan, now, choices.period) { choices.period = it }
         }
 
-        else -> {
-            ComingPage(area)
+        HelperArea.USER_VIEW -> {
+            UserViewPage(shown.plan, now, choices.userView) { choices.userView = it }
         }
+
+        // Shown also without a plan, so not here.
+        HelperArea.CONNECTION -> {}
     }
 }
 
@@ -325,17 +341,6 @@ internal fun PageHeading(
         text,
         modifier.testTag(HelperTags.HEADING).semantics { heading() },
         style = MaterialTheme.typography.headlineMedium,
-    )
-}
-
-/** An area that a later task builds. */
-@Composable
-private fun ComingPage(area: HelperArea) {
-    PageHeading(stringResource(area.label()))
-    Text(
-        stringResource(Res.string.helper_coming),
-        Modifier.testTag(HelperTags.COMING),
-        style = MaterialTheme.typography.bodyLarge,
     )
 }
 

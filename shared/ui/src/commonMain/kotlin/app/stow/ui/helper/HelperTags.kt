@@ -1,5 +1,6 @@
 package app.stow.ui.helper
 
+import app.stow.api.AppViewDto
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperTaskList
 import app.stow.domain.CheckInAnswer
@@ -20,8 +21,9 @@ object HelperTags {
     const val TITLE = "helper-title"
     const val USER = "helper-user"
     const val HEADING = "helper-heading"
-    const val COMING = "helper-coming"
     const val STATE = "helper-state"
+
+    const val VIEW_ABOUT = "helper-view-about"
 
     const val DAY = "helper-chosen-day"
     const val BUSY = "helper-busy"
@@ -120,6 +122,8 @@ object HelperTags {
     const val CHANGED_OK = "helper-changed-ok"
 
     fun area(area: HelperArea) = "helper-area-$area"
+
+    fun view(view: AppViewDto) = "helper-view-$view"
 
     fun day(date: LocalDate) = "helper-day-$date"
 

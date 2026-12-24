@@ -1,6 +1,5 @@
 package app.stow.ui.week
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -23,6 +22,7 @@ import app.stow.client.views.ExpiredReason
 import app.stow.client.views.ExpiredReasonKind
 import app.stow.domain.Priority
 import app.stow.domain.TaskType
+import app.stow.ui.clickableForUser
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.expired_close
 import app.stow.ui.resources.expired_date
@@ -56,7 +56,7 @@ internal fun ExpiredLine(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag(WeekTags.EXPIRED_LINE)
-            .clickable(onClick = actions::openExpired)
+            .clickableForUser(actions::openExpired)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         style = MaterialTheme.typography.titleMedium,
     )

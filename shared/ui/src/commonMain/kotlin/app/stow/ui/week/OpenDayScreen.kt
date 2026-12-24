@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.week_back
+import app.stow.ui.restOfScreen
 import app.stow.ui.text.dayName
 import app.stow.ui.today.PushScreenState
 import app.stow.ui.today.TodayActions
@@ -53,6 +54,6 @@ fun OpenDayScreen(
                 )
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) { TodayScreen(state, push, actions) }
+        Box(restOfScreen().fillMaxWidth()) { TodayScreen(state, push, actions) }
     }
 }
