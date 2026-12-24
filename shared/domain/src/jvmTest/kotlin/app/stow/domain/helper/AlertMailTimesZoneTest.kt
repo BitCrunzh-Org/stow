@@ -3,12 +3,15 @@ package app.stow.domain.helper
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
  * Spec 005 T-22, AC-37 and OQ-5 no. 4: quiet hours and the summary follow the clock on the user's wall, also when it
  * changes to and from summer time. On the JVM only, as Wasm has no named time zones; the contract is on
- * `AlertMailTimesTest`.
+ * `AlertMailTimesTest`, and that of what the browser may tell (T-23) on `BrowserAlertTimesTest`.
  */
 class AlertMailTimesZoneTest {
     private val copenhagen = TimeZone.of("Europe/Copenhagen")
@@ -46,5 +49,21 @@ class AlertMailTimesZoneTest {
         assertEquals(Instant.parse(moment), next(atOnce, moment))
         assertEquals(Instant.parse("2026-12-15T12:00:00Z"), next(atOnce, moment, newYork))
         assertEquals(Instant.parse("2026-12-15T13:00:00Z"), next(daily, moment, newYork))
+    }
+
+    @Test
+    fun `AC-37 the browser tells from the same time on the wall as the email also when summer time begins or ends`() {
+        mapOf(
+            "2027-03-27T11:00:00Z" to listOf("2027-03-28T05:00:00Z", "2027-03-28T06:00:00Z"),
+            "2026-10-24T10:00:00Z" to listOf("2026-10-25T06:00:00Z", "2026-10-25T07:00:00Z"),
+        ).forEach { (madeAt, from) ->
+            listOf(atOnce, daily).zip(from.map(Instant::parse)).forEach { (settings, first) ->
+                val mayTell = { now: Instant ->
+                    BrowserAlertTimes.mayTell(settings, copenhagen, Instant.parse(madeAt), now)
+                }
+                assertFalse(mayTell(first - 1.minutes), "$settings before $first")
+                assertTrue(mayTell(first), "$settings at $first")
+            }
+        }
     }
 }

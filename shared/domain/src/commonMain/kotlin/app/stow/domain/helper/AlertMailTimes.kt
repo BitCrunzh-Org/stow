@@ -47,12 +47,35 @@ object AlertMailTimes {
         zone: TimeZone,
         waitingSince: Instant,
         now: Instant,
-    ): Instant? =
-        when {
-            !settings.email -> null
-            settings.daily -> settings.afterQuietHours(maxOf(now, summaryAfter(waitingSince, zone)), zone)
-            else -> settings.afterQuietHours(now, zone)
-        }
+    ): Instant? = if (settings.email) AlertTimes.next(settings, zone, waitingSince, now) else null
+}
+
+/** When a browser notification may tell of a helper's alert (spec 005 AC-37). */
+object BrowserAlertTimes {
+    /**
+     * Whether the browser may tell [now] of an alert made at [madeAt], where [zone] is the user's: just when an email
+     * about that alert alone could go, but by the switch for the browser and not by the one for email.
+     */
+    fun mayTell(
+        settings: AlertSettings,
+        zone: TimeZone,
+        madeAt: Instant,
+        now: Instant,
+    ): Boolean = settings.browser && AlertTimes.next(settings, zone, madeAt, now) == now
+}
+
+/** What the settings mean for email and browser alike, whether each is on or off. */
+private object AlertTimes {
+    /** The first moment, [now] or later, for the alerts that have waited since [waitingSince]. */
+    fun next(
+        settings: AlertSettings,
+        zone: TimeZone,
+        waitingSince: Instant,
+        now: Instant,
+    ): Instant {
+        val from = if (settings.daily) maxOf(now, summaryAfter(waitingSince, zone)) else now
+        return settings.afterQuietHours(from, zone)
+    }
 
     private fun summaryAfter(
         moment: Instant,
