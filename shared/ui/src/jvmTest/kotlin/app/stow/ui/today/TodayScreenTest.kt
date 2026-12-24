@@ -1,5 +1,6 @@
 package app.stow.ui.today
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -318,13 +319,15 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `AC-25 a folded group heading can be tapped and stays a heading`() =
+    fun `AC-25 AC-44 a folded group heading is said as a button and stays a heading`() =
         runComposeUiTest {
             show()
 
             listOf(TodayTags.GROUP_EARLIER, TodayTags.GROUP_DONE).forEach { tag ->
                 onNodeWithTag(tag).assertHasClickAction()
-                assertTrue(isHeading.matches(onNodeWithTag(tag).fetchSemanticsNode()), "$tag is a heading")
+                val node = onNodeWithTag(tag).fetchSemanticsNode()
+                assertTrue(isHeading.matches(node), "$tag is a heading")
+                assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role), "the role of $tag")
             }
         }
 

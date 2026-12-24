@@ -15,3 +15,17 @@ International License: https://creativecommons.org/licenses/by-sa/4.0/
 Changes: each SVG was converted to an Android/Compose vector drawable without
 changing the drawing (see tools/pictograms/README.md). The converted files are
 shared under the same licence. Stow's own code is not covered by this licence.
+
+Emoji
+-----
+
+Noto Color Emoji, Copyright 2021 Google Inc. All Rights Reserved.
+
+The emoji font of the helper web app, in
+apps/helper-web/src/wasmJsMain/resources/emoji/*.woff2, is Noto Color Emoji,
+version 39 on Google Fonts, in the ten parts Google Fonts serves it in
+(https://fonts.gstatic.com/s/notocoloremoji/v39/). The files are unmodified.
+
+It is licensed under the SIL Open Font License, Version 1.1. The licence text is
+in apps/helper-web/src/wasmJsMain/resources/emoji/OFL.txt and at
+https://openfontlicense.org.

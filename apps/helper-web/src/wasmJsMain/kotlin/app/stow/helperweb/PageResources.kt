@@ -69,7 +69,7 @@ private fun fetchFile(address: String): Promise<FetchedFile> =
         const nothing = { isRead: false, isMissing: false, size: 0, byteAt: () => 0 };
         try {
             const answer = await fetch(address, { cache: 'no-store' });
-            if (!answer.ok) return { ...nothing, isMissing: answer.status < 500 };
+            if (!answer.ok) return { ...nothing, isMissing: [404, 410].includes(answer.status) };
             const bytes = new Int8Array(await answer.arrayBuffer());
             return { ...nothing, isRead: true, size: bytes.length, byteAt: (index) => bytes[index] };
         } catch (e) {
