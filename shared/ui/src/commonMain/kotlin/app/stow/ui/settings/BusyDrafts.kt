@@ -52,16 +52,7 @@ internal class BusyDrafts(
 ) : BusyEditing {
     override fun addBusy() {
         if (store.screen.value.settings == null) return
-        val block =
-            BusyBlockDto(
-                days = emptyList(),
-                start = LocalTime(NEW_BUSY_START_HOUR, 0),
-                end = LocalTime(NEW_BUSY_END_HOUR, 0),
-                energy = SCHOOL_OR_WORK_DEFAULTS.energy,
-                restAfterMinutes = SCHOOL_OR_WORK_DEFAULTS.restAfter.inWholeMinutes.toInt(),
-                pauses = emptyList(),
-            )
-        store.screen.update { it.copy(busyDraft = BusyDraft(null, block), problem = null) }
+        store.screen.update { it.copy(busyDraft = newBusyDraft(), problem = null) }
     }
 
     override fun editBusy(index: Int) {
@@ -116,6 +107,21 @@ internal class BusyDrafts(
     }
 }
 
+/** A draft for new busy time with setup's school-or-work defaults. */
+internal fun newBusyDraft(): BusyDraft =
+    BusyDraft(
+        index = null,
+        block =
+            BusyBlockDto(
+                days = emptyList(),
+                start = LocalTime(NEW_BUSY_START_HOUR, 0),
+                end = LocalTime(NEW_BUSY_END_HOUR, 0),
+                energy = SCHOOL_OR_WORK_DEFAULTS.energy,
+                restAfterMinutes = SCHOOL_OR_WORK_DEFAULTS.restAfter.inWholeMinutes.toInt(),
+                pauses = emptyList(),
+            ),
+    )
+
 /** Where [block] is now: at [shownAt] when it is still there, else its first place by value; null when gone. */
 private fun List<BusyBlockDto>.placeOf(
     block: BusyBlockDto,
@@ -123,14 +129,15 @@ private fun List<BusyBlockDto>.placeOf(
 ): Int? = if (shownAt != null && getOrNull(shownAt) == block) shownAt else indexOf(block).takeIf { it >= 0 }
 
 /** The block as it is sent: the title trimmed (empty is no title), energy and rest not below zero. */
-private fun BusyBlockDto.cleaned(): BusyBlockDto =
+internal fun BusyBlockDto.cleaned(): BusyBlockDto =
     copy(
         title = title?.trim()?.ifEmpty { null },
         energy = energy.coerceAtLeast(0),
         restAfterMinutes = restAfterMinutes.coerceAtLeast(0),
     )
 
-private fun problemOf(block: BusyBlockDto): PlanSettingsProblem? =
+/** Why [block] cannot be saved; null when it can. */
+internal fun problemOf(block: BusyBlockDto): PlanSettingsProblem? =
     when {
         block.days.isEmpty() -> PlanSettingsProblem.NO_DAYS
         block.end <= block.start -> PlanSettingsProblem.END_NOT_AFTER_START

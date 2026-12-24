@@ -5,6 +5,7 @@ import app.stow.api.MoveReasonDto
 import app.stow.api.MoveTargetDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PauseDto
+import app.stow.api.PlanSettingsDto
 import app.stow.api.TaskDto
 import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.DayLevelDto
@@ -44,9 +45,15 @@ internal class StoredForHelper(
     /** Null before the user has plan settings. */
     val plan: LoadedPlan?,
     val moves: List<MoveDto>,
-    val viewSettings: ViewSettingsDto,
+    val settings: StoredSettings,
     /** The ids of the tasks added by the helper who gets the plan. */
     val addedByHelper: Set<String>,
+)
+
+internal class StoredSettings(
+    /** Null before the user has any; the busy time has the private blocks too. */
+    val plan: PlanSettingsDto?,
+    val views: ViewSettingsDto,
 )
 
 /**
@@ -71,6 +78,7 @@ internal object HelperSerializer {
                 .filter { it.taskId in sharedIds }
                 .partition { it.status == OccurrenceStatus.WAITING }
         val seesHistory = Permission.SEE_HISTORY in permissions
+        val changesBusy = Permission.CHANGE_CAPACITY in permissions
         return HelperPlan(
             today = stored.today,
             permissions = permissions.sorted(),
@@ -82,7 +90,7 @@ internal object HelperSerializer {
                     ?.input
                     ?.busy
                     .orEmpty()
-                    .map { forHelper(it).toHelper() },
+                    .map { forHelper(it).toHelper(mayChange = changesBusy && !it.private) },
             waiting = if (seesHistory) waiting.map { it.toHelperWaiting() } else null,
             moves =
                 if (seesHistory) {
@@ -91,7 +99,11 @@ internal object HelperSerializer {
                     null
                 },
             expired = expiredOf(others, stored),
-            viewSettings = stored.viewSettings,
+            viewSettings = stored.settings.views,
+            planSettings =
+                stored.settings.plan
+                    ?.takeIf { changesBusy }
+                    ?.withoutPrivate(),
         )
     }
 
@@ -221,7 +233,10 @@ private fun OccurrenceDto.toHelperWaiting(): HelperWaitingDto =
 private fun OccurrenceDto.toHelperPush(sharedTitles: Map<String, String>): HelperPushTaskDto? =
     sharedTitles[taskId]?.let { HelperPushTaskDto(taskId, repeatDate, overrides?.title ?: it, time) }
 
-private fun BusyBlock.toHelper(): HelperBusyDto =
+/** The settings with the shared busy time only. */
+private fun PlanSettingsDto.withoutPrivate(): PlanSettingsDto = copy(busy = busy.filterNot { it.private })
+
+private fun BusyBlock.toHelper(mayChange: Boolean): HelperBusyDto =
     HelperBusyDto(
         days = days.sorted(),
         start = start,
@@ -230,6 +245,7 @@ private fun BusyBlock.toHelper(): HelperBusyDto =
         restAfterMinutes = restAfter.inWholeMinutes.toInt(),
         pauses = pauses.map { PauseDto(it.start, it.endInclusive) },
         title = title,
+        mayChange = mayChange,
     )
 
 private fun MoveDto.toHelper(sharedIds: Set<String>): HelperMoveDto =

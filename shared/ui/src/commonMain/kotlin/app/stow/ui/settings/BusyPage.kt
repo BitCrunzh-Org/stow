@@ -22,26 +22,34 @@ import app.stow.ui.resources.today_busy
 import app.stow.ui.text.dayName
 import app.stow.ui.today.hourMinute
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.format
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Busy time (AC-41, AC-50): the list of busy blocks, each with its title ("Optaget" without one), days, hours
  * and a Private mark, opened by a tap, and a button to add one; while a block is being edited, its editor.
+ * [belowBlock] is after each of them, and [belowBlocks] between the list and the button.
  */
 @Composable
 internal fun BusyPage(
     settings: PlanSettingsDto,
     draft: BusyDraft?,
     problem: PlanSettingsProblem?,
-    actions: PlanSettingsActions,
+    actions: BusyTimeActions,
+    belowBlock: @Composable () -> Unit = {},
+    belowBlocks: @Composable () -> Unit = {},
 ) {
     if (draft != null) {
         PlanPage(problem = null) { BusyEditor(draft, problem, actions) }
         return
     }
     PlanPage(problem) {
-        settings.busy.forEachIndexed { index, block -> BusyRow(index, block) { actions.editBusy(index) } }
+        settings.busy.forEachIndexed { index, block ->
+            BusyRow(index, block) { actions.editBusy(index) }
+            belowBlock()
+        }
+        belowBlocks()
         Button(
             onClick = actions::addBusy,
             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).testTag(SettingsTags.BUSY_ADD),
@@ -66,14 +74,25 @@ private fun BusyRow(
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
     ) {
-        Text(block.title ?: stringResource(Res.string.today_busy), style = MaterialTheme.typography.titleMedium)
-        Text(
-            DayOfWeek.entries
-                .filter { it in block.days }
-                .map { stringResource(it.dayName()) }
-                .joinToString(", "),
-        )
-        Text(stringResource(Res.string.settings_hours, block.start.format(hourMinute), block.end.format(hourMinute)))
+        BusyWords(block.title, block.days, block.start, block.end)
         if (block.private) Text(stringResource(Res.string.settings_busy_private))
     }
+}
+
+/** What busy time is called, its days and its hours. */
+@Composable
+internal fun BusyWords(
+    title: String?,
+    days: List<DayOfWeek>,
+    start: LocalTime,
+    end: LocalTime,
+) {
+    Text(title ?: stringResource(Res.string.today_busy), style = MaterialTheme.typography.titleMedium)
+    Text(
+        DayOfWeek.entries
+            .filter { it in days }
+            .map { stringResource(it.dayName()) }
+            .joinToString(", "),
+    )
+    Text(stringResource(Res.string.settings_hours, start.format(hourMinute), end.format(hourMinute)))
 }

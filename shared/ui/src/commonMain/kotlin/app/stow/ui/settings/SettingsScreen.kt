@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +18,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -106,18 +109,23 @@ private fun Page(
         Text(stringResource(Res.string.root_waiting), Modifier.padding(16.dp))
         return
     }
-    when (page) {
-        SettingsPage.VIEWS,
-        SettingsPage.REMINDERS,
-        SettingsPage.FOLLOW_UP,
-        SettingsPage.HELPERS,
-        SettingsPage.ACCOUNT,
-        -> Unit
+    // Each page starts at its top, and so does the busy editor.
+    key(page, plan.busyDraft != null) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            when (page) {
+                SettingsPage.VIEWS,
+                SettingsPage.REMINDERS,
+                SettingsPage.FOLLOW_UP,
+                SettingsPage.HELPERS,
+                SettingsPage.ACCOUNT,
+                -> Unit
 
-        SettingsPage.DAYS -> DaysPage(settings, plan.problem, planActions)
+                SettingsPage.DAYS -> DaysPage(settings, plan.problem, planActions)
 
-        SettingsPage.BUSY -> BusyPage(settings, plan.busyDraft, plan.problem, planActions)
+                SettingsPage.BUSY -> BusyPage(settings, plan.busyDraft, plan.problem, planActions)
 
-        SettingsPage.PLANNING -> PlanningPage(settings, plan.problem, planActions)
+                SettingsPage.PLANNING -> PlanningPage(settings, plan.problem, planActions)
+            }
+        }
     }
 }

@@ -649,6 +649,15 @@
     <string name="helper_push_none">Der er ingen opgaver at flytte i dag.</string>
     <string name="helper_pushed">Resten af dagen er skubbet.</string>
 
+    <!-- The user's settings, which the helper changes (slice 005 AC-33): %1$s is the user's nickname -->
+    <string name="helper_settings_of">%1$ss indstillinger</string>
+    <!-- For a nickname that ends in s, x or z -->
+    <string name="helper_settings_of_s">%1$s' indstillinger</string>
+    <string name="helper_settings_saved">Gemt.</string>
+    <string name="helper_settings_gone">Du kan ikke ændre indstillingerne længere.</string>
+    <string name="helper_settings_changed_meanwhile">Den optagede tid er ændret i mellemtiden. Se på den, og prøv igen.</string>
+    <string name="helper_busy_only_user">Kun %1$s kan ændre den.</string>
+
     <!-- What a helper may do (slice 005 AC-8, AC-10): each after "Det må du" -->
     <string name="helper_may_bullet">•</string>
     <string name="helper_may_see_plan">Se planen og brugerens visning</string>

@@ -50,6 +50,7 @@ import app.stow.ui.today.BusyAmongRows
 import app.stow.ui.today.hourMinute
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -58,7 +59,8 @@ private const val S_SOUNDS = "sxz"
 
 /**
  * The Plan area (slice 005 AC-24): the load of every day up to the look-ahead limit, then the tasks and busy time
- * of the chosen one. While [chosenDay] is not in the plan, it is the first. [belowToday] is below today's tasks.
+ * of the chosen one. While [chosenDay] is not in the plan, it is the first. [besideHeading] is at the end of the
+ * heading, and [belowToday] below today's tasks.
  */
 @Composable
 internal fun PlanPage(
@@ -68,19 +70,22 @@ internal fun PlanPage(
     onChooseDay: (LocalDate) -> Unit,
     openTask: OpenTask?,
     onOpenTask: (OpenTask) -> Unit,
+    besideHeading: @Composable () -> Unit,
     belowToday: @Composable () -> Unit,
 ) {
     val nickname = shown.connection.nickname.orEmpty()
     val days = remember(shown.plan, now) { HelperPlanView.days(shown.plan, now) }
     val chosen = days.firstOrNull { it.date == chosenDay } ?: days.firstOrNull()
-    Column {
-        val endsInS = nickname.lastOrNull()?.lowercaseChar()?.let { it in S_SOUNDS } == true
-        PageHeading(stringResource(if (endsInS) Res.string.helper_plan_of_s else Res.string.helper_plan_of, nickname))
-        Text(
-            dateWords(now.date),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            PageHeading(ownedBy(nickname, Res.string.helper_plan_of, Res.string.helper_plan_of_s))
+            Text(
+                dateWords(now.date),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        besideHeading()
     }
     if (chosen == null) {
         Text(stringResource(Res.string.helper_no_plan_yet), style = MaterialTheme.typography.bodyLarge)
@@ -88,6 +93,17 @@ internal fun PlanPage(
         DaysPanel(days, chosen.date, nickname, onChooseDay)
         DayPanel(chosen, openTask, onOpenTask, belowToday)
     }
+}
+
+/** That something is [nickname]'s, in [words] or, when the name ends in an s sound, in [afterS]. */
+@Composable
+internal fun ownedBy(
+    nickname: String,
+    words: StringResource,
+    afterS: StringResource,
+): String {
+    val endsInS = nickname.lastOrNull()?.lowercaseChar()?.let { it in S_SOUNDS } == true
+    return stringResource(if (endsInS) afterS else words, nickname)
 }
 
 /** A white box on the page with a heading and, if any, a line below it. */

@@ -9,12 +9,14 @@ import app.stow.api.RejectReason
 import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperPreviewResult
 import app.stow.client.helper.HelperSendResult
+import app.stow.client.helper.HelperSettingsChange
 import app.stow.domain.Now
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_send_gone
 import app.stow.ui.resources.helper_send_no_answer
 import app.stow.ui.resources.helper_send_not_allowed
 import app.stow.ui.resources.helper_send_refused
+import app.stow.ui.resources.helper_settings_changed_meanwhile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -25,6 +27,7 @@ internal class PageNow(
     val now: () -> Now,
     val send: suspend (List<Action>) -> HelperSendResult,
     val pushPreview: suspend () -> HelperPreviewResult,
+    val sendSettings: suspend (HelperSettingsChange) -> HelperSendResult,
 )
 
 /** Sends what the helper does in a sheet, once at a time, and holds the [problem] to say there. */
@@ -55,19 +58,27 @@ internal class SheetSender(
         actions: List<Action>,
         onLate: (StringResource) -> Unit = {},
         onDone: () -> Unit,
+    ): Boolean = send({ page.send(actions) }, { it.words(actions) }, onLate, onDone)
+
+    /** As [send] with actions, for any [request], with the [words] for why it was not done. */
+    fun send(
+        request: suspend () -> HelperSendResult,
+        words: (HelperSendResult) -> StringResource,
+        onLate: (StringResource) -> Unit,
+        onDone: () -> Unit,
     ): Boolean {
         val mine = opening
         if (sendingIn == mine) return false
         sendingIn = mine
         problem = null
         scope.launch {
-            val result = page.send(actions)
+            val result = request()
             if (sendingIn == mine) sendingIn = null
             val isDone = result == HelperSendResult.Done
             when {
-                opening != mine -> if (!isDone) onLate(result.words(actions))
+                opening != mine -> if (!isDone) onLate(words(result))
                 isDone -> onDone()
-                else -> problem = result.words(actions)
+                else -> problem = words(result)
             }
         }
         return true
@@ -75,7 +86,10 @@ internal class SheetSender(
 }
 
 /** Why [actions] were not done. */
-internal fun HelperSendResult.words(actions: List<Action>): StringResource =
+internal fun HelperSendResult.words(actions: List<Action>): StringResource = words(isAlone = actions.size == 1)
+
+/** Why it was not done; [isAlone] when nothing else was sent with it. */
+internal fun HelperSendResult.words(isAlone: Boolean): StringResource =
     when (this) {
         HelperSendResult.Done, HelperSendResult.NoAnswer -> {
             Res.string.helper_send_no_answer
@@ -83,6 +97,10 @@ internal fun HelperSendResult.words(actions: List<Action>): StringResource =
 
         HelperSendResult.NoAccess -> {
             Res.string.helper_send_not_allowed
+        }
+
+        HelperSendResult.Outdated -> {
+            Res.string.helper_settings_changed_meanwhile
         }
 
         is HelperSendResult.Refused -> {
@@ -93,7 +111,7 @@ internal fun HelperSendResult.words(actions: List<Action>): StringResource =
 
                 // It says that nothing is changed, which is not known of the others sent with it.
                 RejectReason.NOT_ALLOWED -> {
-                    if (actions.size == 1) Res.string.helper_send_not_allowed else Res.string.helper_send_refused
+                    if (isAlone) Res.string.helper_send_not_allowed else Res.string.helper_send_refused
                 }
 
                 RejectReason.ANCHORED, RejectReason.TOO_LATE, RejectReason.NOT_APPLICABLE -> {

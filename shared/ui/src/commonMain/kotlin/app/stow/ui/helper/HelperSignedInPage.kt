@@ -82,6 +82,7 @@ internal fun SignedInPage(
         signOut::start,
         sender::send,
         sender::pushPreview,
+        sender::sendSettings,
         hidden = plan.hidden,
         invitationPage = invitationPages.takeIf { isInvited },
         overlay = leaveQuestion.takeIf { isLeaving && canLeave && !isInvited },

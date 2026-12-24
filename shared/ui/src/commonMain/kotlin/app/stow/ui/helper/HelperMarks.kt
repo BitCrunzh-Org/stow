@@ -30,7 +30,6 @@ import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_note_ok
 import app.stow.ui.resources.helper_will_be_done
 import app.stow.ui.resources.helper_will_be_skipped
-import app.stow.ui.resources.today_push
 import app.stow.ui.resources.undo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -57,7 +56,8 @@ internal class HeldMark(
 
 /**
  * Done and Skip (slice 005 AC-34), which the server cannot take back: each is [held] for [UNDO_HOLD], as on the phone,
- * and then sent. One is held at a time, so the next one sends it at once; so does [sendNow].
+ * and then sent. One is held at a time: a mark on another task sends the held one at once, as [sendNow] does, and one
+ * on the same task replaces it, as the helper has thought again.
  */
 @Stable
 internal class HelperMarks(
@@ -74,7 +74,6 @@ internal class HelperMarks(
         isDone: Boolean,
     ) {
         val repeatDate = task.repeatDate ?: return
-        // The helper has thought again about the same task.
         if (held?.let { it.taskId == task.task.id && it.repeatDate == repeatDate } != true) sendNow()
         val mark = HeldMark(task.task.id, repeatDate, task.title, isDone)
         held = mark
@@ -151,7 +150,7 @@ private fun ProblemsNote(
             problems.groupBy { it.words }.forEach { (words, same) ->
                 Column {
                     same.forEach {
-                        val title = it.title ?: stringResource(Res.string.today_push)
+                        val title = it.title ?: stringResource(it.about)
                         Text(title, style = MaterialTheme.typography.titleSmall)
                     }
                     SendProblem(words)

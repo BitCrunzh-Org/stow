@@ -4,6 +4,7 @@ import app.stow.api.AccountDto
 import app.stow.api.Action
 import app.stow.api.ActionResult
 import app.stow.api.ActionsResponse
+import app.stow.api.PlanSettingsDto
 import app.stow.api.RejectReason
 import app.stow.api.ResultResponse
 import app.stow.api.helper.HelperPushPreview
@@ -11,6 +12,8 @@ import app.stow.api.helper.PausedResponse
 import app.stow.client.net.ApiResult
 import app.stow.client.sync.withClientActionId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -29,6 +32,9 @@ sealed interface HelperSendResult {
 
     /** Paused, not connected or not signed in; nothing is done. */
     data object NoAccess : HelperSendResult
+
+    /** What was to be changed in the settings is no longer there; nothing is sent. */
+    data object Outdated : HelperSendResult
 }
 
 /** What came of asking what a push would do. */
@@ -60,6 +66,9 @@ class HelperActionSender(
     /** The last batch sent and its actions with their ids, until the server has answered it. */
     private var unanswered: Pair<Batch, List<Action>>? = null
 
+    /** Settings are sent whole, so the next change waits until the one before is in the plan it is put onto. */
+    private val changingSettings = Mutex()
+
     /**
      * Sends [actions], at least one, in one request; those with a blank `clientActionId` get one. The same ones sent
      * again while they are on their way, as by a double tap, are sent once and both get the answer.
@@ -75,9 +84,7 @@ class HelperActionSender(
     suspend fun pushPreview(): HelperPreviewResult {
         val account = (session.state.value as? HelperState.SignedIn)?.account ?: return HelperPreviewResult.NoAccess
         val answer = session.whileSignedInAs(account) { api.pushPreview() }
-        val hasNoAccess =
-            answer == null || answer == ApiResult.Unauthorized ||
-                (answer is ApiResult.Rejected && answer.code in NO_ACCESS)
+        val hasNoAccess = answer.hasNoAccess()
         if (hasNoAccess) plan.reload()
         return when {
             hasNoAccess -> HelperPreviewResult.NoAccess
@@ -85,6 +92,34 @@ class HelperActionSender(
             else -> HelperPreviewResult.NoAnswer
         }
     }
+
+    /**
+     * Puts [change] onto the user's settings as they are now and sends them (AC-33). The plan is asked for first, as
+     * settings have no version and an older one would undo what the user has changed since.
+     */
+    suspend fun sendSettings(change: HelperSettingsChange): HelperSendResult =
+        changingSettings.withLock {
+            val account = (session.state.value as? HelperState.SignedIn)?.account
+            val answer = account?.let { session.whileSignedInAs(it) { api.plan(etag = null) } }
+            val settings = ((answer as? ApiResult.Ok)?.value as? HelperPlanAnswer.New)?.plan?.planSettings
+            val changed = settings?.let(change::onto)
+            val unsent =
+                when {
+                    answer.hasNoAccess() -> HelperSendResult.NoAccess
+                    answer !is ApiResult.Ok -> HelperSendResult.NoAnswer
+                    settings == null -> HelperSendResult.NoAccess
+                    changed == null -> HelperSendResult.Outdated
+                    changed == settings -> HelperSendResult.Done
+                    else -> return@withLock send(listOf(Action.UpdatePlanSettings("", changed)))
+                }
+            // An earlier try did arrive, so its id must not be used for the same settings another time.
+            if (unsent == HelperSendResult.Done) unanswered = null
+            plan.reload()
+            unsent
+        }
+
+    private fun ApiResult<*>?.hasNoAccess(): Boolean =
+        this == null || this == ApiResult.Unauthorized || (this is ApiResult.Rejected && code in NO_ACCESS)
 
     private suspend fun sendNow(batch: Batch): HelperSendResult {
         val answer = CompletableDeferred<HelperSendResult>()
