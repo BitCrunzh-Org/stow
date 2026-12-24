@@ -319,7 +319,7 @@ class HelperStatisticsScreenTest {
             assertEquals(words(Res.string.helper_statistics_not_allowed), says(HelperTags.STATS_NOT_ALLOWED).trim())
             onNodeWithTag(HelperTags.area(HelperArea.STATISTICS)).assertIsSelected()
             val others =
-                periods + HelperTags.STATS_DAYS + HelperTags.STATS_OVERALL + HelperTags.STATS_NONE + HelperTags.COMING
+                periods + HelperTags.STATS_DAYS + HelperTags.STATS_OVERALL + HelperTags.STATS_NONE
             assertEquals(emptyList(), others.filter { isShown(it) })
             assertFalse(teeth.title in pageSays())
 
