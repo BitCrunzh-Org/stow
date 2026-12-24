@@ -1,5 +1,6 @@
 package app.stow.ui.helpers
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,7 +39,7 @@ private const val HALF_CODE = 3
  * [made]. They are only shown, never kept (AC-45). The link can be sent when [canSend], and always without the code.
  */
 @Composable
-internal fun OpenInvitationPage(
+internal fun ColumnScope.OpenInvitation(
     until: Instant,
     made: InvitationResponse?,
     zone: TimeZone,
@@ -46,7 +47,7 @@ internal fun OpenInvitationPage(
     sharer: TextSharer?,
     onNew: () -> Unit,
     onCancel: () -> Unit,
-) = ScrollingPage {
+) {
     val end = until.toLocalDateTime(zone)
     Heading(Res.string.helpers_open_title)
     BodyText(

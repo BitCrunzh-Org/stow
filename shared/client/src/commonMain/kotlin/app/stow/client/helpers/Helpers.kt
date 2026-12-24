@@ -1,6 +1,7 @@
 package app.stow.client.helpers
 
 import app.stow.api.helper.ConnectedHelperDto
+import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.PermissionRequestDto
 import app.stow.api.helper.PermissionsChanged
 import app.stow.client.auth.SessionManager
@@ -17,24 +18,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 
 /**
- * The user's helper and invitation, for the phone's Helpers page (slice 005 AC-6, AC-8, AC-11). One for the whole
- * app, used from one thread.
+ * The user's helper and invitation, for the phone's Helpers page (slice 005 AC-6, AC-8, AC-11, AC-14 to AC-16).
+ * One for the whole app, used from one thread.
  *
  * Everything here needs the server: nothing is stored or sent later. Each action is true only when the server has
  * done it; otherwise [HelpersState.problem] says why, unless the session ended meanwhile.
  *
  * Requests take turns. A change of permissions sends the whole set, so it must build on the answer to the one before
  * it. An action that has begun is finished also when its caller is cancelled, as when the page is left: the link and
- * the code of an invitation are sent only once.
+ * the code of an invitation are sent only once. It goes out in the name of the account it began with, or not at all.
  */
+@Suppress("TooManyFunctions") // one function per thing the user can do
 class Helpers(
     api: StowApi,
     session: SessionManager,
 ) {
     private val memory = HelpersMemory(session.sessionNumber)
-    private val requests = HelpersRequests(api, memory)
+    private val requests = HelpersRequests(api, session, memory)
     private val turn = Mutex()
     private var latest: Sending? = null
 
@@ -69,6 +72,20 @@ class Helpers(
 
     /** Declines the [request] the user saw. A waiting helper then gets what the user offered (AC-8). */
     suspend fun decline(request: PermissionRequestDto): Boolean = once(HelpersAction.Settle(request.id, null))
+
+    /** Gives the helper setup rights for 24 hours, or ends them, beside the chosen permissions (AC-14). */
+    suspend fun setupRights(on: Boolean): Boolean = once(HelpersAction.Setup(on))
+
+    /** Pauses the helper until the day [until] begins; it must be later than today (AC-15). */
+    suspend fun pause(until: LocalDate): Boolean = once(HelpersAction.Pause(until))
+
+    suspend fun resume(): Boolean = once(HelpersAction.Pause(until = null))
+
+    /** Ends the helper's access at once, or turns a waiting helper away (AC-16). */
+    suspend fun remove(): Boolean = once(HelpersAction.Remove)
+
+    /** The user has seen that the connection in [note] has ended; it is not told again (AC-16). */
+    suspend fun confirmEnded(note: EndedConnectionDto): Boolean = once(HelpersAction.ConfirmEnded(note.id))
 
     /**
      * Sends [action] when its turn comes. A double tap is sent once and both taps get its answer. Only the latest

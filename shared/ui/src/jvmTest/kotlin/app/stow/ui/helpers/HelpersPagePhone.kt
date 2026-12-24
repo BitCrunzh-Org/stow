@@ -22,9 +22,11 @@ import app.stow.api.helper.HelpersResponse
 import app.stow.api.helper.InvitationResponse
 import app.stow.api.helper.InviteHelperRequest
 import app.stow.api.helper.OpenInvitationDto
+import app.stow.api.helper.PauseRequest
 import app.stow.api.helper.PermissionRequestDto
 import app.stow.api.helper.PermissionsRequest
 import app.stow.api.helper.SettleRequest
+import app.stow.api.helper.SetupRequest
 import app.stow.client.auth.TokenStore
 import app.stow.client.store.DriverFactory
 import app.stow.client.sync.SyncEngine
@@ -84,6 +86,7 @@ internal class HelpersPageServer {
                 when {
                     !path.startsWith(Routes.HELPERS) -> HttpStatusCode.OK to ME
                     failing -> HttpStatusCode.ServiceUnavailable to ""
+                    request.url.parameters.contains("ended") -> confirm(request.url.parameters["ended"])
                     else -> answer(request.method, path, request.body.toByteArray().decodeToString())
                 }
             respond(json, status, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -99,6 +102,9 @@ internal class HelpersPageServer {
             HttpMethod.Post to Routes.HELPERS_INVITATION -> invite(StowJson.decodeFromString(body))
             HttpMethod.Delete to Routes.HELPERS_INVITATION -> cancel()
             HttpMethod.Patch to Routes.HELPERS_CONNECTION -> change(StowJson.decodeFromString(body))
+            HttpMethod.Delete to Routes.HELPERS_CONNECTION -> remove()
+            HttpMethod.Post to Routes.HELPERS_SETUP -> setup(StowJson.decodeFromString(body))
+            HttpMethod.Post to Routes.HELPERS_PAUSE -> pause(StowJson.decodeFromString(body))
             else -> settle(path, StowJson.decodeFromString(body))
         }
 
@@ -119,6 +125,26 @@ internal class HelpersPageServer {
     private fun change(request: PermissionsRequest): Pair<HttpStatusCode, String> {
         overview = overview.copy(helper = overview.helper?.copy(permissions = request.permissions.sorted()))
         return now()
+    }
+
+    private fun setup(request: SetupRequest): Pair<HttpStatusCode, String> {
+        overview = overview.copy(helper = overview.helper?.copy(setupUntil = END.takeIf { request.active }))
+        return now()
+    }
+
+    private fun pause(request: PauseRequest): Pair<HttpStatusCode, String> {
+        overview = overview.copy(helper = overview.helper?.copy(pausedUntil = request.until))
+        return now()
+    }
+
+    private fun remove(): Pair<HttpStatusCode, String> {
+        overview = overview.copy(helper = null)
+        return HttpStatusCode.NoContent to ""
+    }
+
+    private fun confirm(noteId: String?): Pair<HttpStatusCode, String> {
+        overview = overview.copy(ended = overview.ended.filter { "${it.id}" != noteId })
+        return HttpStatusCode.NoContent to ""
     }
 
     private fun settle(
@@ -168,7 +194,7 @@ internal class HelpersPagePhone(
             single { DriverFactory() }
             single<TokenStore> { tokens }
             single<HttpClientEngine> { server.engine }
-            single<Clock> { Clock.System }
+            single<Clock> { AFTER_MIDNIGHT }
             single<TextSharer> { TextSharer { shared += it } }
         }
     private val koin = koinApplication { modules(stowModules("https://stow.example.org", platform)) }
@@ -236,5 +262,11 @@ internal class HelpersPagePhone(
 
     private companion object {
         const val TIMEOUT = 10_000L
+
+        /** Monday 14 December, 00:30 in Copenhagen; still the 13th in UTC. */
+        val AFTER_MIDNIGHT =
+            object : Clock {
+                override fun now() = Instant.parse("2026-12-13T23:30:00Z")
+            }
     }
 }

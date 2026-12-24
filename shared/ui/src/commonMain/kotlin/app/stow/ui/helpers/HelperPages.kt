@@ -3,6 +3,7 @@ package app.stow.ui.helpers
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,11 +17,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.api.helper.ConnectedHelperDto
+import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.PermissionRequestDto
 import app.stow.client.helpers.asked
 import app.stow.domain.helper.Permission
 import app.stow.domain.helper.with
 import app.stow.ui.helper.PermissionLines
+import app.stow.ui.helper.isReadOut
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helpers_adjust
 import app.stow.ui.resources.helpers_adjust_about
@@ -36,11 +39,14 @@ import app.stow.ui.resources.helpers_connected
 import app.stow.ui.resources.helpers_decline_later
 import app.stow.ui.resources.helpers_decline_waiting
 import app.stow.ui.resources.helpers_paused
+import app.stow.ui.resources.helpers_resume
 import app.stow.ui.resources.helpers_setup
+import app.stow.ui.resources.helpers_setup_done
 import app.stow.ui.resources.helpers_waiting
 import app.stow.ui.resources.helpers_waiting_about
 import app.stow.ui.text.dayMonth
 import app.stow.ui.today.hourMinute
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
 import kotlinx.datetime.toLocalDateTime
@@ -48,22 +54,29 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The [helper], connected or waiting for an answer (slice 005 AC-8, AC-11), or the page for adjusting what they ask
- * for. That page closes when their request is no longer the same: the user answers only what they have seen.
+ * The [helper], connected or waiting for an answer (slice 005 AC-8, AC-11, AC-14 to AC-16), or the page for adjusting
+ * what they ask for. That page closes when their request is no longer the same: the user answers only what they have
+ * seen.
+ *
+ * What holds for now is at the top with the button that ends it. The rest that is seldom wanted is at the bottom.
  */
 @Composable
 internal fun HelperPages(
     helper: ConnectedHelperDto,
+    ended: List<EndedConnectionDto>,
     zone: TimeZone,
+    today: () -> LocalDate,
     actions: HelpersActions,
 ) {
+    val scroll = rememberScrollState()
     val request = helper.request
     var isAdjusting by remember(request) { mutableStateOf(false) }
     if (request != null && isAdjusting) {
         AdjustingPage(request, helper.nickname, { actions.approve(request, it) }) { isAdjusting = false }
         return
     }
-    ScrollingPage {
+    ScrollingPage(scroll) {
+        EndedNotes(ended, actions::confirmEnded)
         val title = if (helper.waiting) Res.string.helpers_waiting else Res.string.helpers_connected
         Text(
             stringResource(title, helper.nickname),
@@ -71,22 +84,31 @@ internal fun HelperPages(
             style = MaterialTheme.typography.titleLarge,
         )
         if (helper.waiting) BodyText(stringResource(Res.string.helpers_waiting_about, helper.nickname))
-        StateLines(helper, zone)
+        StatePart(helper, zone, actions)
         if (request != null) RequestPart(helper, request, actions) { isAdjusting = true }
         // Someone who waits has no access to change yet.
         if (!helper.waiting) {
             NamedHeading(Res.string.helpers_can, helper.nickname)
             BodyText(stringResource(Res.string.helpers_can_about))
             UserSwitches(helper.permissions.toSet(), actions::change)
+            // What has begun is said at the top.
+            if (helper.setupUntil == null) {
+                SetupPart(helper.nickname) { actions.setupRights(on = true) { scroll.animateScrollTo(0) } }
+            }
+            if (helper.pausedUntil == null) {
+                PausePart(helper.nickname, today) { day -> actions.pause(day) { scroll.animateScrollTo(0) } }
+            }
         }
+        RemovePart(helper, actions::remove)
     }
 }
 
-/** A pause and setup rights (AC-15); nothing when there are none. */
+/** A pause and setup rights, and ending them early (AC-14, AC-15); nothing when there are none. */
 @Composable
-private fun StateLines(
+private fun StatePart(
     helper: ConnectedHelperDto,
     zone: TimeZone,
+    actions: HelpersActions,
 ) {
     val pause = helper.pausedUntil?.let { stringResource(Res.string.helpers_paused, it.format(dayMonth)) }
     val setup =
@@ -96,7 +118,13 @@ private fun StateLines(
         }
     val lines = listOfNotNull(pause, setup)
     if (lines.isEmpty()) return
-    Column(Modifier.testTag(HelpersTags.STATE)) { lines.forEach { BodyText(it) } }
+    Column(Modifier.testTag(HelpersTags.STATE).isReadOut(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        lines.forEach { BodyText(it) }
+    }
+    if (pause != null) OtherButton(Res.string.helpers_resume, HelpersTags.RESUME, onClick = actions::resume)
+    if (setup != null) {
+        OtherButton(Res.string.helpers_setup_done, HelpersTags.SETUP_DONE) { actions.setupRights(on = false) }
+    }
 }
 
 /** What the open [request] would change, and the three answers to it. */
@@ -151,7 +179,7 @@ private fun AdjustingPage(
 }
 
 @Composable
-private fun NamedHeading(
+internal fun NamedHeading(
     words: StringResource,
     nickname: String,
 ) {

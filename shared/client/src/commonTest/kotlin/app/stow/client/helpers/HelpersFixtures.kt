@@ -1,19 +1,25 @@
 package app.stow.client.helpers
 
+import app.stow.api.AccountDto
 import app.stow.api.ResultResponse
 import app.stow.api.Routes
 import app.stow.api.StowJson
 import app.stow.api.helper.ConnectedHelperDto
+import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.HelpersResponse
 import app.stow.api.helper.InvitationResponse
 import app.stow.api.helper.InviteHelperRequest
 import app.stow.api.helper.OpenInvitationDto
+import app.stow.api.helper.PauseRequest
 import app.stow.api.helper.PermissionRequestDto
 import app.stow.api.helper.PermissionsRequest
 import app.stow.api.helper.SettleRequest
+import app.stow.api.helper.SetupRequest
 import app.stow.client.auth.FakeTokenStore
 import app.stow.client.auth.KIM
+import app.stow.client.auth.LINK_TOKEN
 import app.stow.client.auth.SessionManager
+import app.stow.client.auth.TokenStore
 import app.stow.client.auth.resultBody
 import app.stow.client.auth.sessionBody
 import app.stow.client.net.BASE_URL
@@ -39,6 +45,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.datetime.LocalDate
 import kotlinx.io.IOException
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -65,6 +72,13 @@ fun bo(
         ),
 )
 
+/** The day it is for Kim, and when setup rights given now end. */
+val HELPERS_TODAY = LocalDate(2026, 12, 14)
+val SETUP_END: Instant = SYNC_START + 24.hours
+
+/** Another helper, Eva, has left. */
+val EVA_LEFT = EndedConnectionDto(31, "Eva")
+
 /** The answer to invitation [number]; the time it ends has nanoseconds, as the server's clock gives them. */
 fun linkOf(number: Int) = "$BASE_URL/helper#invitation=ToKeN-$number"
 
@@ -82,6 +96,9 @@ class FakeHelpersServer(
     var overview = NOBODY
     var account = KIM
     var offline = false
+
+    /** `GET` gets no answer while other requests do. */
+    var readsFail = false
     var unauthorized = false
 
     /** The next request is carried out, but its answer never arrives. */
@@ -90,8 +107,9 @@ class FakeHelpersServer(
     /** A request under `/api/helpers` is carried out at once and answered when the gate opens. */
     var gate: CompletableDeferred<Unit>? = null
 
-    /** Every request but `GET`, as `POST /api/helpers/invitation`. */
+    /** Every request but `GET`, as `POST /api/helpers/invitation`, and the session token each came with. */
     val sent = mutableListOf<String>()
+    val sentWith = mutableListOf<String?>()
     private var invitations = 0
 
     val engine =
@@ -99,7 +117,7 @@ class FakeHelpersServer(
             MockEngineConfig().apply {
                 dispatcher = StandardTestDispatcher(scheduler)
                 addHandler { request ->
-                    if (offline) throw IOException("no network")
+                    if (offline || (readsFail && request.method == HttpMethod.Get)) throw IOException("no network")
                     val (status, body) = answer(request)
                     respondJson(status, body)
                 }
@@ -110,7 +128,7 @@ class FakeHelpersServer(
         val path = request.url.encodedPath
         return when {
             path == Routes.AUTH_SESSION -> {
-                HttpStatusCode.OK to sessionBody(account)
+                HttpStatusCode.OK to sessionBody(account, tokenOf(account))
             }
 
             path == Routes.AUTH_SIGN_OUT -> {
@@ -132,7 +150,10 @@ class FakeHelpersServer(
         request: HttpRequestData,
         path: String,
     ): Pair<HttpStatusCode, String> {
-        if (request.method != HttpMethod.Get) sent += "${request.method.value} $path"
+        if (request.method != HttpMethod.Get) {
+            sent += "${request.method.value} ${request.url.encodedPathAndQuery}"
+            sentWith += request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
+        }
         val body = request.body.toByteArray().decodeToString()
         val answer =
             when (request.method to path) {
@@ -140,6 +161,9 @@ class FakeHelpersServer(
                 HttpMethod.Post to Routes.HELPERS_INVITATION -> invite(StowJson.decodeFromString(body))
                 HttpMethod.Delete to Routes.HELPERS_INVITATION -> cancel()
                 HttpMethod.Patch to Routes.HELPERS_CONNECTION -> change(StowJson.decodeFromString(body))
+                HttpMethod.Delete to Routes.HELPERS_CONNECTION -> end(request.url.parameters["ended"])
+                HttpMethod.Post to Routes.HELPERS_SETUP -> setup(StowJson.decodeFromString(body))
+                HttpMethod.Post to Routes.HELPERS_PAUSE -> pause(StowJson.decodeFromString(body))
                 else -> settle(path, StowJson.decodeFromString(body))
             }
         gate?.await()
@@ -177,6 +201,31 @@ class FakeHelpersServer(
         return now()
     }
 
+    private fun setup(request: SetupRequest): Pair<HttpStatusCode, String> {
+        val helper = overview.helper?.takeIf { !it.waiting } ?: return refused(ResultResponse.NOT_CONNECTED)
+        overview = overview.copy(helper = helper.copy(setupUntil = SETUP_END.takeIf { request.active }))
+        return now()
+    }
+
+    private fun pause(request: PauseRequest): Pair<HttpStatusCode, String> {
+        val helper = overview.helper?.takeIf { !it.waiting } ?: return refused(ResultResponse.NOT_CONNECTED)
+        val until = request.until
+        val isPossible = until == null || until > HELPERS_TODAY
+        if (isPossible) overview = overview.copy(helper = helper.copy(pausedUntil = until))
+        return if (isPossible) now() else HttpStatusCode.BadRequest to resultBody(ResultResponse.INVALID_REQUEST)
+    }
+
+    /** With the id of a note it only confirms that one; without, it ends the connection, also a waiting one. */
+    private fun end(noteId: String?): Pair<HttpStatusCode, String> {
+        overview =
+            if (noteId == null) {
+                overview.copy(helper = null)
+            } else {
+                overview.copy(ended = overview.ended.filter { it.id != noteId.toLong() })
+            }
+        return HttpStatusCode.NoContent to ""
+    }
+
     /** Declined, a waiting helper gets what the user offered and any other keeps what they have. */
     private fun settle(
         path: String,
@@ -191,13 +240,28 @@ class FakeHelpersServer(
     }
 }
 
+/** The token a sign-in as [account] gives; the phone starts with [SESSION_TOKEN]. */
+fun tokenOf(account: AccountDto) = "session of ${account.email}"
+
+/** Runs [beforeGet] once, after the next caller has asked for the token and before it is read. */
+class InterruptedTokenStore(
+    private val tokens: TokenStore,
+) : TokenStore by tokens {
+    var beforeGet: (() -> Unit)? = null
+
+    override suspend fun get(): String? {
+        beforeGet?.also { beforeGet = null }?.invoke()
+        return tokens.get()
+    }
+}
+
 /** Kim's phone, signed in, in front of [server]. */
 class HelpersPhone(
     val test: TestScope,
     store: LocalStore,
 ) {
     val server = FakeHelpersServer(test.testScheduler)
-    private val tokens = FakeTokenStore(SESSION_TOKEN)
+    private val tokens = InterruptedTokenStore(FakeTokenStore(SESSION_TOKEN))
     private val api = StowApi(BASE_URL, tokens, server.engine)
     val session = SessionManager(api, tokens, store)
     val helpers = startHelpers()
@@ -210,6 +274,18 @@ class HelpersPhone(
     suspend fun open(overview: HelpersResponse = server.overview) {
         server.overview = overview
         helpers.load()
+    }
+
+    /**
+     * [account] signs in while the next request is about to read the token. The sign-in may have to wait until the
+     * token is read, so it is not waited for.
+     */
+    fun signInBeforeTokenIsRead(account: AccountDto) {
+        server.account = account
+        tokens.beforeGet = {
+            test.launch { session.redeem(LINK_TOKEN) }
+            test.runCurrent()
+        }
     }
 
     /** Runs [taps] one after another while the server is slow to answer the first. */
