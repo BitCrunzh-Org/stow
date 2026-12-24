@@ -81,13 +81,7 @@ internal fun MoreFields(
     NumberField(form.durationMinutes, Res.string.task_form_duration, TaskFormTags.DURATION, 1..MAX_MINUTES) {
         change(form.copy(durationMinutes = it))
     }
-    Choices(
-        label = Res.string.task_form_energy,
-        tag = TaskFormTags.ENERGY,
-        options = ENERGY_WORDS.withIndex().associate { (index, words) -> index + 1 to words },
-        chosen = form.energy,
-        optionTag = TaskFormTags::energy,
-    ) { change(form.copy(energy = it)) }
+    EnergyChoices(form.energy) { change(form.copy(energy = it)) }
     ReminderFields(form, change)
     if (form.scope != FormScope.ONCE) SeriesFields(form, change, look)
     OutlinedTextField(
@@ -96,6 +90,23 @@ internal fun MoreFields(
         modifier = Modifier.fillMaxWidth().testTag(TaskFormTags.NOTE),
         label = { Text(stringResource(Res.string.task_form_note)) },
         minLines = 2,
+    )
+}
+
+/** The energy of a task, of which no more than [most] can be chosen. */
+@Composable
+internal fun EnergyChoices(
+    chosen: Int,
+    most: Int = ENERGY_WORDS.size,
+    onChoose: (Int) -> Unit,
+) {
+    Choices(
+        label = Res.string.task_form_energy,
+        tag = TaskFormTags.ENERGY,
+        options = ENERGY_WORDS.take(most).withIndex().associate { (index, words) -> index + 1 to words },
+        chosen = chosen,
+        optionTag = TaskFormTags::energy,
+        onChoose = onChoose,
     )
 }
 

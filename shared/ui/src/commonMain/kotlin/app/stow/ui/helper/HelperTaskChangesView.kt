@@ -78,7 +78,14 @@ internal fun TaskChangesView(
 ) {
     val deletion = changes.deletion
     if (deletion != null) {
-        DeleteQuestion(deletion, changes, isWide)
+        DeleteQuestion(
+            title = deletion.title,
+            repeats = deletion.repeats,
+            problem = changes.problem,
+            isWide = isWide,
+            onDelete = { changes.send(listOf(Action.DeleteTask("", deletion.taskId))) },
+            onCancel = changes::close,
+        )
     } else {
         FormOverPage(isWide) {
             TaskFormScreen(form, changes, changes.look.copy(inTheMiddle = isWide)) {
@@ -126,29 +133,30 @@ private fun FormOverPage(
     }
 }
 
+/** Asks before the task called [title] is deleted; [problem] is why that did not happen. */
 @Composable
-private fun DeleteQuestion(
-    deletion: Deletion,
-    changes: HelperTaskChanges,
+internal fun DeleteQuestion(
+    title: String,
+    repeats: Boolean,
+    problem: StringResource?,
     isWide: Boolean,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit,
 ) {
-    OverPage(isWide, HelperTags.DELETE_DIALOG, changes::close) {
+    OverPage(isWide, HelperTags.DELETE_DIALOG, onCancel) {
         Text(
-            stringResource(Res.string.checkin_let_go_question, deletion.title),
+            stringResource(Res.string.checkin_let_go_question, title),
             Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleLarge,
         )
-        if (deletion.repeats) {
+        if (repeats) {
             Text(stringResource(Res.string.helper_delete_all_times), style = MaterialTheme.typography.bodyLarge)
         }
-        SendProblem(changes.problem)
-        Button(
-            onClick = { changes.send(listOf(Action.DeleteTask("", deletion.taskId))) },
-            modifier = Modifier.fillMaxWidth().testTag(HelperTags.DELETE_CONFIRM),
-        ) {
+        SendProblem(problem)
+        Button(onClick = onDelete, modifier = Modifier.fillMaxWidth().testTag(HelperTags.DELETE_CONFIRM)) {
             Text(stringResource(Res.string.checkin_let_go_yes))
         }
-        OutlinedButton(onClick = changes::close, modifier = Modifier.fillMaxWidth().testTag(HelperTags.DELETE_CANCEL)) {
+        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().testTag(HelperTags.DELETE_CANCEL)) {
             Text(stringResource(Res.string.checkin_let_go_no))
         }
     }

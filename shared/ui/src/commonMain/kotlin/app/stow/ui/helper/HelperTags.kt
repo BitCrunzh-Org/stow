@@ -2,6 +2,7 @@ package app.stow.ui.helper
 
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperTaskList
+import app.stow.domain.CheckInAnswer
 import app.stow.domain.Priority
 import app.stow.domain.TaskType
 import app.stow.domain.helper.Permission
@@ -34,6 +35,10 @@ object HelperTags {
 
     const val ATTENTION_NONE = "helper-attention-none"
     const val ATTENTION_NOT_ALLOWED = "helper-attention-not-allowed"
+
+    const val SMALLER = "helper-smaller"
+    const val SMALLER_SAVE = "helper-smaller-save"
+    const val SMALLER_CANCEL = "helper-smaller-cancel"
 
     const val STATS_LAST_7 = "helper-stats-last-7"
     const val STATS_LAST_30 = "helper-stats-last-30"
@@ -156,6 +161,12 @@ object HelperTags {
 
     /** The button that marks the [row] with that tag as Handled. */
     fun handled(row: String) = "$row-handled"
+
+    /** The button that gives [answer] to the question in the [row] with that tag. */
+    fun answer(
+        row: String,
+        answer: CheckInAnswer,
+    ) = "$row-answer-$answer"
 
     fun statsWeek(monday: LocalDate) = "helper-stats-week-$monday"
 

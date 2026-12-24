@@ -9,12 +9,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
 import app.stow.api.Action
 import app.stow.api.ActionResult
 import app.stow.api.ActionsRequest
 import app.stow.api.ActionsResponse
 import app.stow.api.Routes
+import app.stow.api.SmallerTaskDto
 import app.stow.api.StowJson
 import app.stow.api.TaskDto
 import app.stow.api.helper.AlertSettingsDto
@@ -23,6 +25,7 @@ import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperProposalDto
 import app.stow.api.helper.HelperPushPreview
+import app.stow.api.helper.HelperSlidingQuestionDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.client.helper.HelperActionSender
 import app.stow.client.helper.HelperApi
@@ -34,6 +37,8 @@ import app.stow.client.helper.HelperNews
 import app.stow.client.helper.HelperPlanHolder
 import app.stow.client.helper.HelperSession
 import app.stow.client.helper.NotificationPermission
+import app.stow.domain.CheckInAnswer
+import app.stow.domain.CheckInKind
 import app.stow.domain.helper.AlertKind
 import app.stow.domain.helper.Permission
 import app.stow.ui.OpenedLinks
@@ -438,6 +443,42 @@ class HelperAppTest {
             await(HelperTags.ATTENTION_NONE)
             assertFalse(isShown(HelperTags.alert(7)))
             assertEquals(listOf(HandledRequest(alerts = listOf(7))), handled.toList())
+        }
+
+    /** The plan the server has after an action has no question any more. */
+    @Test
+    fun `AC-39 AC-29 AC-21 a sliding task is made smaller from Attention and its row is gone at once`() =
+        runComposeUiTest {
+            answerPlan()
+            actionGate.complete(Unit)
+            val today = HelperScreenFixtures.TODAY
+            val question = HelperSlidingQuestionDto(HelperScreenFixtures.tidy.id, today, today)
+            val plan = HelperScreenFixtures.plan.copy(slidingQuestions = listOf(question))
+            answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(plan)
+            open()
+            val row = HelperTags.attentionSliding(question.taskId, today)
+            await(row)
+
+            choose(HelperTags.answer(row, CheckInAnswer.SMALLER))
+            await(HelperTags.SMALLER)
+            onNodeWithTag(TaskFormTags.TITLE).performTextReplacement("Ryd bordet")
+            choose(HelperTags.SMALLER_SAVE)
+
+            await(HelperTags.ATTENTION_NONE)
+            assertFalse(isShown(HelperTags.SMALLER))
+            val sent = assertIs<Action.AnswerCheckIn>(batches.single().single())
+            assertTrue(sent.clientActionId.isNotBlank())
+            val smaller = SmallerTaskDto("Ryd bordet", 1)
+            val expected =
+                Action.AnswerCheckIn(
+                    sent.clientActionId,
+                    CheckInKind.KEEPS_SLIDING,
+                    question.taskId,
+                    today,
+                    CheckInAnswer.SMALLER,
+                    smaller,
+                )
+            assertEquals(expected, sent)
         }
 
     /** The clock stands still, so only the asking after the answer can bring what the server has now. */

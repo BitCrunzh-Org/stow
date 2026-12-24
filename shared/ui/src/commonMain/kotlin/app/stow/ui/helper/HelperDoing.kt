@@ -78,7 +78,7 @@ internal class HelperDoing(
     val moving = HelperMoving(afterMarks, scope, problems)
     val pushing = HelperPushing(afterMarks, scope, problems)
     val settings = HelperSettings(afterMarks, scope, problems)
-    val handling = HelperHandling(page, scope)
+    val handling = HelperHandling(afterMarks, scope)
     val alerts = HelperAlertSettings(page, scope, problems)
 
     /** The button to give the focus, once. */

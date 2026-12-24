@@ -4,7 +4,7 @@ import app.stow.api.helper.HandledRequest
 import app.stow.api.helper.HandledTaskDto
 import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperPlan
-import app.stow.api.helper.HelperSlidingDto
+import app.stow.api.helper.HelperSlidingQuestionDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.api.helper.HelperWaitingDto
 import app.stow.domain.helper.AlertEnd
@@ -22,10 +22,14 @@ sealed interface HelperAttentionRow {
     /** What to send to take the whole row off the list; see [HelperActionSender.markHandled]. */
     val handled: HandledRequest
 
+    /** The question "This one keeps sliding" about it that is the helper's to answer (AC-39), if any. */
+    val question: HelperSlidingQuestionDto?
+
     /** An open alert, with the title it was made with. */
     data class Open(
         val alert: HelperAlertDto,
         override val handled: HandledRequest,
+        override val question: HelperSlidingQuestionDto? = null,
     ) : HelperAttentionRow {
         override val taskId get() = alert.taskId
         override val repeatDate get() = alert.repeatDate
@@ -39,17 +43,23 @@ sealed interface HelperAttentionRow {
         override val title: String,
         val waitingSince: LocalDateTime?,
         override val handled: HandledRequest,
-    ) : HelperAttentionRow
+    ) : HelperAttentionRow {
+        override val question get() = null
+    }
 
-    /** A task that has moved [moves] times and is now planned for [date]. */
+    /**
+     * A task that has moved [moves] times and is now planned for [date]. [moves] is null when only its question is
+     * known, as without the move history (AC-20).
+     */
     data class Sliding(
         override val taskId: String,
         override val repeatDate: LocalDate,
         override val title: String,
         val date: LocalDate,
         val time: LocalTime?,
-        val moves: Int,
+        val moves: Int?,
         override val handled: HandledRequest,
+        override val question: HelperSlidingQuestionDto? = null,
     ) : HelperAttentionRow
 
     /** An alert that closed because the task was marked done, at its `closedAt`. */
@@ -60,6 +70,7 @@ sealed interface HelperAttentionRow {
         override val taskId get() = alert.taskId
         override val repeatDate get() = alert.repeatDate
         override val title get() = alert.title
+        override val question get() = null
     }
 }
 
@@ -69,7 +80,8 @@ object HelperAttentionView {
      * What needs the helper: open alerts, newest first; waiting tasks, longest first; sliding tasks, the next to come
      * first; and what was marked done after an alert, the latest first. Empty when there is nothing.
      *
-     * A waiting or sliding task with an open alert that says the same is one row, the alert's.
+     * A waiting or sliding task with an open alert that says the same is one row, the alert's. A sliding task the
+     * helper is asked about is there also when they do not see that it slides.
      */
     fun rows(plan: HelperPlan): List<HelperAttentionRow> = Attention(plan).rows()
 }
@@ -94,10 +106,12 @@ private class Attention(
                 compareBy<HelperAttentionRow.Waiting, LocalDateTime?>(nullsLast()) { it.waitingSince }.thenByName(),
             )
 
+    private val moves = plan.sliding.orEmpty().associate { HandledTaskDto(it.taskId, it.repeatDate) to it.moves }
+    private val questions = plan.slidingQuestions.associateBy { HandledTaskDto(it.taskId, it.repeatDate) }
+
     private val sliding =
-        plan.sliding
-            .orEmpty()
-            .mapNotNull { slides -> tasks[slides.taskId]?.let { slidingRow(it, slides) } }
+        (moves.keys + questions.keys)
+            .mapNotNull { time -> tasks[time.taskId]?.let { slidingRow(it, time) } }
             .sortedWith(
                 compareBy<HelperAttentionRow.Sliding> { it.date }.thenBy(nullsLast()) { it.time }.thenByName(),
             )
@@ -120,7 +134,7 @@ private class Attention(
                 AlertKind.LATE, AlertKind.NOT_DONE, AlertKind.DONE_BY_AT_RISK -> emptyList()
             }.firstOrNull { it.time() == alert.time() }
         val handled = same?.handled ?: HandledRequest()
-        return HelperAttentionRow.Open(alert, handled.copy(alerts = listOf(alert.id)))
+        return HelperAttentionRow.Open(alert, handled.copy(alerts = listOf(alert.id)), same?.question)
     }
 
     private fun List<HelperAttentionRow>.withoutAlert(kind: AlertKind): List<HelperAttentionRow> {
@@ -142,19 +156,20 @@ private class Attention(
     /** Null when that time is not in the plan, as there is then nothing to say of it. */
     private fun slidingRow(
         task: HelperTaskDto,
-        slides: HelperSlidingDto,
+        time: HandledTaskDto,
     ): HelperAttentionRow.Sliding? =
         plan.occurrences
-            .firstOrNull { it.taskId == slides.taskId && it.repeatDate == slides.repeatDate }
+            .firstOrNull { it.taskId == time.taskId && it.repeatDate == time.repeatDate }
             ?.let {
                 HelperAttentionRow.Sliding(
                     taskId = task.id,
-                    repeatDate = slides.repeatDate,
+                    repeatDate = time.repeatDate,
                     title = it.overrides?.title ?: task.title,
                     date = it.date,
                     time = it.time,
-                    moves = slides.moves,
-                    handled = HandledRequest(sliding = listOf(HandledTaskDto(task.id, slides.repeatDate))),
+                    moves = moves[time],
+                    handled = HandledRequest(sliding = listOf(time)),
+                    question = questions[time],
                 )
             }
 }

@@ -656,6 +656,12 @@
     <string name="helper_attention_none">Der er ikke noget, der har brug for dig lige nu.</string>
     <string name="helper_attention_not_allowed">Du har ikke adgang til beskeder eller ventelisten lige nu.</string>
 
+    <!-- The helper answers "This one keeps sliding" in Attention (slice 005 AC-39). The first is what a screen reader
+         says of an answer: %1$s is the answer and %2$s the title of the task, as in Gør mindre: Ryd op. The other is
+         in the form that makes a repeating task smaller -->
+    <string name="helper_sliding_answer_name">%1$s: %2$s</string>
+    <string name="helper_smaller_once">Det gælder kun denne gang.</string>
+
     <!-- The helper adds, edits and deletes (slice 005 AC-30): the form's words that differ from the phone's, and why
          something was not done -->
     <string name="helper_form_title">Hvad skal gøres?</string>

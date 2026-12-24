@@ -175,7 +175,7 @@ private fun FormSheet(
 
 /** Why the form cannot be saved, read out when it shows. */
 @Composable
-private fun Problems(problems: Set<FormProblem>) {
+internal fun Problems(problems: Set<FormProblem>) {
     Column(
         Modifier
             .testTag(TaskFormTags.PROBLEM)

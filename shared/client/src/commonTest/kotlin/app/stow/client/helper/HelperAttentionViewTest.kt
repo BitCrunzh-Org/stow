@@ -6,6 +6,7 @@ import app.stow.api.helper.HandledTaskDto
 import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperSlidingDto
+import app.stow.api.helper.HelperSlidingQuestionDto
 import app.stow.api.helper.HelperWaitingDto
 import app.stow.client.helper.HelperPlanFixtures.TODAY
 import app.stow.client.helper.HelperPlanFixtures.TOMORROW
@@ -36,8 +37,14 @@ import kotlin.time.Instant
  *   - `Waiting(taskId, repeatDate, title, waitingSince: LocalDateTime?, handled)`
  *   - `Sliding(taskId, repeatDate, title, date: LocalDate, time: LocalTime?, moves: Int, handled)`
  *   - `Done(alert: HelperAlertDto, handled)`: a closed alert that reads "Udført kl. 10.35", by its `closedAt`
+ * - T-24 (AC-39): every row has `question: HelperSlidingQuestionDto?`, the question on it that is the helper's to
+ *   answer. It is the last field of `Open` and `Sliding`, null by default, and always null on the other two.
+ *   `Sliding.moves` becomes `Int?`
  *
  * Readings:
+ * - A question belongs to the open Keeps sliding alert or else the sliding task of the same time. When the helper sees
+ *   neither, as without the move history, it makes a `Sliding` row by itself, without the number of moves. Handled on
+ *   any of them names the sliding task too, so that the question goes with the row.
  * - The order is open alerts, newest first; waiting tasks, longest first, as in the Tasks area; sliding tasks, the
  *   next to come first; and last the closed alerts, the latest closed first. Ids settle what is equal.
  * - Of the closed alerts only those whose task was marked done are listed. The spec has words for these alone, and the
@@ -190,6 +197,45 @@ class HelperAttentionViewTest {
 
         val both = HandledRequest(alerts = listOf(7), sliding = named("a"))
         assertEquals<HelperAttentionRow>(HelperAttentionRow.Open(alert, both), row)
+    }
+
+    private fun asked(
+        taskId: String,
+        repeatDate: LocalDate = TODAY,
+    ) = HelperSlidingQuestionDto(taskId, repeatDate, date = yesterday)
+
+    @Test
+    fun `AC-39 the question is on the row of its own time and on no other`() {
+        val alerts = listOf(alert(7, AlertKind.KEEPS_SLIDING, "b"), alert(6, AlertKind.LATE, "b"))
+        val sliding = listOf("a", "b", "c").map { HelperSlidingDto(it, TODAY, 3) }
+        val plan = planWith(alerts, waiting = listOf(waiting("d")), sliding = sliding)
+        val questions = listOf(asked("a"), asked("b"), asked("c", yesterday))
+
+        val rows = rows(plan.copy(slidingQuestions = questions))
+
+        assertEquals(rows(plan).map { it.handled }, rows.map { it.handled })
+        val withQuestion = rows.filter { it.question != null }
+        assertEquals(listOf(alerts.first().id), withQuestion.mapNotNull { (it as? HelperAttentionRow.Open)?.alert?.id })
+        assertEquals(listOf(asked("b"), asked("a")), withQuestion.map { it.question })
+    }
+
+    @Test
+    fun `AC-39 AC-20 a question has a row also when the helper sees neither moves nor alerts`() {
+        val plan = planWith(alerts = null, waiting = null, sliding = null).copy(slidingQuestions = listOf(asked("a")))
+
+        val row = assertIs<HelperAttentionRow.Sliding>(rows(plan).single())
+
+        assertEquals("Title a", row.title)
+        assertEquals(null, row.moves)
+        assertEquals(asked("a"), row.question)
+        assertEquals(HandledRequest(sliding = named("a")), row.handled)
+
+        val alert = alert(7, AlertKind.KEEPS_SLIDING)
+        val both = HandledRequest(alerts = listOf(7), sliding = named("a"))
+        assertEquals(
+            listOf<HelperAttentionRow>(HelperAttentionRow.Open(alert, both, asked("a"))),
+            rows(plan.copy(alerts = listOf(alert))),
+        )
     }
 
     @Test

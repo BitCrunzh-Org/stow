@@ -100,7 +100,7 @@ import kotlin.time.Instant
  * - A waiting task has the words of its alert and since when, in the phone's "Venter siden 12/12"; one that has no such
  *   day leaves that out. A sliding task has the words of its alert and "Flyttet 4 gange". An alert says only its
  *   sentence, also when it stands for the task on the list.
- * - Keeps sliding asks nothing here; answering it is T-24.
+ * - Nobody has asked the helper about the sliding tasks here; answering is in [HelperSlidingAnswerScreenTest].
  * - The row stays until a plan without it comes, which is asked for at once after the answer. A failure is said until
  *   the same row is tried again, and the focus stays on the button.
  * - When a row marked Handled with the keyboard goes, the focus goes to Handled of the row that took its place, else of
@@ -474,7 +474,7 @@ class HelperAttentionScreenTest {
             onNodeWithTag(laundryRow).assertIsFocused()
         }
 
-    /** The helper may do everything here, so a button that answers Keeps sliding would show (T-24). */
+    /** The helper may do everything here, but only a question in the plan gives buttons that answer it (AC-39). */
     @Test
     fun `AC-44 each Handled button says which task it is for and there are no other controls`() =
         onAttention {
