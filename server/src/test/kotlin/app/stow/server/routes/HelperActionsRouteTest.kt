@@ -7,8 +7,6 @@ import app.stow.api.RejectReason
 import app.stow.api.RejectReason.NOT_ALLOWED
 import app.stow.api.RejectReason.NOT_APPLICABLE
 import app.stow.api.RejectReason.TASK_NOT_FOUND
-import app.stow.api.ReminderSettingsDto
-import app.stow.api.ViewSettingsDto
 import app.stow.domain.CheckInAnswer
 import app.stow.domain.CheckInKind
 import app.stow.domain.helper.Permission
@@ -53,7 +51,8 @@ import kotlin.test.Test
  * Spec 005 T-11, first part: what a helper may do through
  * `POST /api/helper/actions` (AC-10, AC-17, AC-29 to AC-31), and that nothing
  * is given away about private tasks. The marks and Anchored tasks are in
- * `HelperActionMarksTest`.
+ * `HelperActionMarksTest`, settings in `HelperSettingsRouteTest` and push in
+ * `HelperPushRouteTest`.
  *
  * Contract assumed here (for the implementer):
  * - The route is behind `helperGate` and takes and gives what `/api/actions`
@@ -130,9 +129,6 @@ class HelperActionsRouteTest : HelperServerTest() {
 
     /** Grows with every change to a user's tasks, plan, settings and answers. */
     private fun changes(): Int = count("change_log")
-
-    private fun allow(permissions: Set<Permission>) =
-        execute("UPDATE helper_connections SET permissions = '${permissions.joinToString(",") { it.name }}'")
 
     private fun reasonOf(result: ActionResult): RejectReason? = (result as? ActionResult.Rejected)?.reason
 
@@ -323,26 +319,5 @@ class HelperActionsRouteTest : HelperServerTest() {
             withClue("the next re-plan is the user's") {
                 query("SELECT task_instance FROM scheduled_tasks") { it.getString(1) } shouldBe listOf("${user.id}")
             }
-        }
-
-    /** Until T-12, which replaces this test with the rules of AC-33 and AC-34. */
-    @Test
-    fun `AC-33 AC-34 settings and push by a helper change nothing yet`() =
-        withServer {
-            val user = signedIn(plan, planTask("s"))
-            val helper = helperOf(user, ALL)
-            val before = changes()
-
-            val answers =
-                postAsHelper(
-                    helper,
-                    Action.UpdatePlanSettings("a", ROOMY),
-                    Action.UpdateViewSettings("b", ViewSettingsDto()),
-                    Action.UpdateReminderSettings("c", ReminderSettingsDto()),
-                    Action.PushRestOfToday("d", D),
-                ).results()
-
-            answers shouldContainExactly listOf("a", "b", "c", "d").map { rejected(it, NOT_ALLOWED) }
-            changes() shouldBe before
         }
 }

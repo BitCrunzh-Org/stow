@@ -65,6 +65,7 @@ import kotlin.test.Test
  *         val nickname: String,        // the helper's, when the change was made
  *         val day: LocalDate? = null,
  *         val subtask: String? = null, // the title of the ticked subtask
+ *         val count: Int? = null,      // how many times of tasks a push moved or its undo put back (T-12)
  *     )
  *     // HelperActivityKind, and what its `day` is:
  *     //   ADDED (the task's day), EDITED (the new day, only when the edit changes it), DELETED (null),
@@ -72,6 +73,9 @@ import kotlin.test.Test
  *     //   MOVED (where it went, also with PostponeToAnotherDay; null for the waiting list),
  *     //   REPLANNED (null, as the planner finds the day afterwards), MOVE_UNDONE (where it is back),
  *     //   SLIDING_KEEP, SLIDING_SMALLER, SLIDING_LET_GO, SLIDING_DISMISSED (null),
+ *     //   DAY_PUSHED, PUSH_UNDONE (the day that was pushed; see `HelperPushRouteTest`),
+ *     //   CAPACITY_CHANGED, WAKING_HOURS_CHANGED, BUSY_TIME_CHANGED, PLAN_SETTINGS_CHANGED,
+ *     //   VIEW_SETTINGS_CHANGED, REMINDER_SETTINGS_CHANGED (null; see `HelperSettingsRouteTest`),
  *     //   UNKNOWN: a kind from a newer server, never sent (see `HelperActivityTest` in shared/api)
  *
  * - `GET /api/helpers/activity` gives the caller's own list as the user, newest
@@ -82,7 +86,8 @@ import kotlin.test.Test
  *   written in the transaction of its action. Rows go with the user's account,
  *   and stay when the helper's is deleted.
  * - An action has one entry, but undoing moves has one for each time of a task
- *   that is put back. An answer or tick that changes nothing has none.
+ *   that is put back, and plan settings one for each kind that changed. A push
+ *   and the undo of a whole push have one each. An answer or tick that changes nothing has none.
  */
 class HelperActivityRouteTest : HelperServerTest() {
     private companion object {

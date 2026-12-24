@@ -2,6 +2,8 @@ package app.stow.server.testing
 
 import app.stow.api.Action
 import app.stow.api.StowJson
+import app.stow.api.helper.HelperActivityDto
+import app.stow.api.helper.HelperActivityResponse
 import app.stow.api.helper.HelperPlan
 import app.stow.domain.helper.Permission
 import app.stow.domain.helper.PermissionPreset
@@ -89,6 +91,7 @@ abstract class HelperServerTest : PlanServerTest() {
     companion object {
         const val PLAN = "/api/helper/plan"
         const val HELPER_ACTIONS = "/api/helper/actions"
+        const val HELPER_PUSH_PREVIEW = "/api/helper/push-preview"
         const val HELPER_EMAIL = "helper@example.test"
         val SEE_ONLY = PermissionPreset.SEE_ONLY.permissions
         val WITHOUT_HISTORY = setOf(Permission.SEE_PLAN)
@@ -158,6 +161,16 @@ abstract class HelperServerTest : PlanServerTest() {
         bearer: String,
         vararg actions: Action,
     ): HttpResponse = send(HttpMethod.Post, HELPER_ACTIONS, batchOf(actions.toList()), bearer = bearer)
+
+    /** The user's own list of what their helper did, newest first. */
+    protected suspend fun ApplicationTestBuilder.activityOf(user: User): List<HelperActivityDto> {
+        val answer = send(HttpMethod.Get, "/api/helpers/activity", bearer = user.token)
+        return StowJson.decodeFromString(HelperActivityResponse.serializer(), answer.bodyAsText()).entries
+    }
+
+    /** Sets what the helper may do, as a change by the user does. */
+    protected fun allow(permissions: Set<Permission>) =
+        execute("UPDATE helper_connections SET permissions = '${permissions.joinToString(",") { it.name }}'")
 
     protected suspend fun ApplicationTestBuilder.getPlan(
         bearer: String?,
