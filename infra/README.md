@@ -127,14 +127,22 @@ and loads nothing from other sites. The server does not log the token.
 
 ## The helper web app
 
-The server can serve the built helper web app under
-`https://<your domain>/helper`. The page loads nothing from other sites. The
-image does not hold the web app yet. To try it, build the files with
-`./gradlew :apps:helper-web:wasmJsBrowserDistribution` and point
-`STOW_HELPER_WEB_DIR` at
-`apps/helper-web/build/dist/wasmJs/productionExecutable`. Without the setting
-`/helper` does not exist, and the server does not start if the folder is
-missing.
+The image holds the helper web app. When the server runs, the web app is at
+`https://<your domain>/helper`. The page loads nothing from other sites.
+
+To turn it off, add this line to `.env`, with nothing after the `=`, and run
+`docker compose up -d stow`:
+
+```sh
+STOW_HELPER_WEB_DIR=
+```
+
+Then `/helper` does not exist. To turn it on again, remove the line and run the
+same command.
+
+The trial gate still holds: do not give the address to anyone else until the
+owner has used the app himself and recorded the result in
+`specs/trial-readiness.md` (see "Before anyone else uses it" below).
 
 `STOW_PUBLIC_BASE_URL` must be the exact address people open: the server refuses
 changes from the web app when the browser names another address.
