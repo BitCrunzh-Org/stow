@@ -118,6 +118,8 @@ val apiRoutes: List<RouteCall> =
         RouteCall("POST /api/helpers/invitation") { it.inviteHelper(PermissionPreset.SUPPORT.permissions) },
         RouteCall("PATCH /api/helpers/connection") { it.changeHelper(PermissionPreset.SUPPORT.permissions) },
         RouteCall("POST /api/helpers/requests/5") { it.settleRequest(5, permissions = null) },
+        RouteCall("POST /api/helpers/setup") { it.setupHelper(active = true) },
+        RouteCall("POST /api/helpers/pause") { it.pauseHelper(until = null) },
     )
 
 /** The sign-in routes, which need no session. */
@@ -129,7 +131,12 @@ val signInRoutes: List<RouteCall> =
 
 val signOutRoute = RouteCall("POST /auth/sign-out") { it.signOut() }
 
-/** Beside [apiRoutes], as its answer has no body to read. */
-val cancelInvitationRoute = RouteCall("DELETE /api/helpers/invitation") { it.cancelInvitation() }
+/** Beside [apiRoutes], as their answers have no body to read. */
+val deleteRoutes: List<RouteCall> =
+    listOf(
+        RouteCall("DELETE /api/helpers/invitation") { it.cancelInvitation() },
+        RouteCall("DELETE /api/helpers/connection") { it.removeHelper() },
+        RouteCall("DELETE /api/helpers/connection?ended=31") { it.confirmEnded(noteId = 31) },
+    )
 
-val allRoutes: List<RouteCall> = signInRoutes + signOutRoute + apiRoutes + cancelInvitationRoute
+val allRoutes: List<RouteCall> = signInRoutes + signOutRoute + apiRoutes + deleteRoutes
