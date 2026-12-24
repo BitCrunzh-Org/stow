@@ -108,6 +108,14 @@ class HelperWebSourceTest {
 
         listOf("watchVisibility(", "::onShown", "::onHidden").forEach { assertTrue(it in main, "Main.kt has no $it") }
     }
+
+    @Test
+    fun `AC-7 an invitation in the address is given to the app's invitation`() {
+        val main = codeOnly(File(HelperWebFolder.sources, "kotlin/app/stow/helperweb/Main.kt").readText())
+
+        listOf("HelperInvitation(", "HelperConnection(", "invitation::open")
+            .forEach { assertTrue(it in main, "Main.kt has no $it") }
+    }
 }
 
 /** Where the web app's own files are. */
