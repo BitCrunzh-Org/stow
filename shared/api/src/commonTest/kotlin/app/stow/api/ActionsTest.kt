@@ -282,6 +282,12 @@ class ActionsTest {
         )
     }
 
+    @Test
+    fun `AC-29 of spec 005 a helper without permission has a reason of its own and a helper is an actor`() {
+        assertTrue("NOT_ALLOWED" in RejectReason.entries.map { it.name })
+        assertEquals(listOf("PLANNER", "USER", "HELPER"), ActorDto.entries.map { it.name })
+    }
+
     /** Exhaustive, so a new action fails to compile here until its wire name is pinned. */
     @Suppress("CyclomaticComplexMethod") // one branch per action kind, by design
     private fun wireName(action: Action): String =

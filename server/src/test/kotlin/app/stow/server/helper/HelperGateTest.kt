@@ -183,6 +183,7 @@ class HelperGateTest : HelperServerTest() {
             val stranger = signIn(HELPER_EMAIL, clock)
 
             routes shouldContain ServedRoute("GET", PLAN)
+            routes shouldContain ServedRoute("POST", HELPER_ACTIONS)
             val (outside, gated) = routes.partition { it.toString() in OUTSIDE_GATE }
             outside.map { it.toString() } shouldContainExactlyInAnyOrder OUTSIDE_GATE.keys
             outside.forEach { route ->

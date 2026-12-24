@@ -7,6 +7,7 @@ import app.stow.domain.CheckInAnswer
 import app.stow.domain.CheckInKind
 import app.stow.domain.TaskType
 import app.stow.domain.helper.Permission
+import app.stow.server.testing.ActionTestSupport.batchOf
 import app.stow.server.testing.ChangeFeedTestSupport.getChanges
 import app.stow.server.testing.FakeMailer
 import app.stow.server.testing.HelperServerTest
@@ -83,6 +84,20 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         /** Ends the connection, so it is called after every other route. */
         const val LEAVE = "DELETE /api/helper/connection"
 
+        /**
+         * What a helper sends about a task. `{call}` becomes new for every call, as a client action id
+         * used before gives the stored answer.
+         */
+        val ACTIONS =
+            listOf(
+                Action.EditTask("{call}-1", planTask("{id}", title = SHARED)),
+                Action.EditOccurrence("{call}-2", "{id}", D, title = SHARED),
+                mark("{call}-3", "{id}", D, "subtask-id-Tr22"),
+                Action.AnswerCheckIn("{call}-4", CheckInKind.KEEPS_SLIDING, "{id}", D, CheckInAnswer.KEEP),
+                Action.MoveByHand("{call}-5", "{id}", D, day(2), null),
+                Action.MarkDone("{call}-6", "{id}", D),
+            )
+
         /** A valid body for each helper route that takes one, with `{id}` where a task id goes. */
         val bodies: Map<String, String> =
             mapOf(
@@ -90,6 +105,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 "POST /api/helper/answer" to """{"invitationId":999999}""",
                 "POST /api/helper/requests" to """{"permissions":["SEE_PLAN"]}""",
                 "POST /api/helper/connection/seen" to """{"permissions":["SEE_PLAN"]}""",
+                "POST $HELPER_ACTIONS" to batchOf(ACTIONS),
                 LEAVE to "{}",
             )
 
@@ -106,6 +122,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
     }
 
     private val mailer = FakeMailer()
+    private var calls = 0
 
     /** A shared task, and private content in everything the server stores about a task, a day or busy time. */
     private suspend fun ApplicationTestBuilder.markedPlan(): User {
@@ -154,9 +171,14 @@ class HelperPrivateMarkerTest : HelperServerTest() {
             if (route.method != "GET") {
                 withClue("a body for the new helper route") { bodies shouldContainKey route.toString() }
                 contentType(ContentType.Application.Json)
-                setBody(bodies.getValue(route.toString()).replace("{id}", taskId))
+                calls++
+                val body = bodies.getValue(route.toString())
+                setBody(body.replace("{id}", taskId).replace("{call}", "call-$calls"))
             }
         }
+
+    /** An answer without the number of the call in the action ids it gives back. */
+    private fun String.withoutCall() = replace(Regex("call-\\d+"), "call")
 
     private fun String.shouldHoldNone(
         markers: List<String>,
@@ -179,6 +201,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 // The helper's session also reaches the phone's reads, which must stay on the helper's own account.
                 val callable = routes.filter { it.isForHelpers || (it.path.startsWith("/api/") && it.method == "GET") }
                 callable shouldContain ServedRoute("GET", PLAN)
+                callable shouldContain ServedRoute("POST", HELPER_ACTIONS)
                 withClue("the plan does hold the shared task") { getPlan(helper).bodyAsText() shouldContain SHARED }
                 callable.sortedBy { it.toString() == LEAVE }.forEach { route ->
                     val shared = call(route, helper, "shared-id")
@@ -192,7 +215,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                     }
                     withClue("$route answers a private id as an unknown one") {
                         private.status shouldBe unknown.status
-                        private.bodyAsText() shouldBe unknown.bodyAsText()
+                        private.bodyAsText().withoutCall() shouldBe unknown.bodyAsText().withoutCall()
                     }
                     listOf(shared, private).forEach { answer ->
                         (answer.bodyAsText() + answer.headers).shouldHoldNone(PRIVATE + PRIVATE_FACTS, "$route")
@@ -201,7 +224,9 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 logs.text().shouldHoldNone(listOf(user.token, helper), "the log")
             }
             withClue("the helper's request was logged") {
-                logs.requestLines().map(::withoutDuration) shouldContain "GET $PLAN 200"
+                val lines = logs.requestLines().map(::withoutDuration)
+                lines shouldContain "GET $PLAN 200"
+                lines shouldContain "POST $HELPER_ACTIONS 200"
             }
             logs.text().shouldHoldNone(PRIVATE + PEOPLE, "the log")
         }
