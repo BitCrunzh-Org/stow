@@ -39,6 +39,26 @@ object HelperTags {
     const val DELETE_CONFIRM = "helper-delete-confirm"
     const val DELETE_CANCEL = "helper-delete-cancel"
     const val SEND_PROBLEM = "helper-send-problem"
+    const val SEND_PROBLEM_OK = "helper-send-problem-ok"
+
+    const val TASK_MOVE = "helper-task-move"
+    const val TASK_DONE = "helper-task-done"
+    const val TASK_SKIP = "helper-task-skip"
+    const val MOVE_DIALOG = "helper-move-dialog"
+    const val MOVE_OTHER_DAY = "helper-move-other-day"
+    const val MOVE_TIME = "helper-move-time"
+    const val MOVE_FULL = "helper-move-full"
+    const val MOVE_SUGGESTED = "helper-move-suggested"
+    const val MOVE_CONFIRM = "helper-move-confirm"
+    const val MOVE_CANCEL = "helper-move-cancel"
+    const val MARK_NOTE = "helper-mark-note"
+    const val MARK_UNDO = "helper-mark-undo"
+    const val PUSH = "helper-push"
+    const val PUSH_DIALOG = "helper-push-dialog"
+    const val PUSH_CONFIRM = "helper-push-confirm"
+    const val PUSH_CANCEL = "helper-push-cancel"
+    const val PUSH_NOTE = "helper-push-note"
+    const val PUSH_UNDO = "helper-push-undo"
 
     const val INVITE_SIGN_IN = "helper-invite-sign-in"
     const val INVITE_CODE = "helper-invite-code"
@@ -87,6 +107,10 @@ object HelperTags {
         taskId: String,
         repeatDate: LocalDate,
     ) = "helper-expired-$taskId-$repeatDate"
+
+    fun undoMove(id: Long) = "helper-undo-move-$id"
+
+    fun moveDay(date: LocalDate) = "helper-move-day-$date"
 
     fun move(id: Long) = "helper-move-$id"
 

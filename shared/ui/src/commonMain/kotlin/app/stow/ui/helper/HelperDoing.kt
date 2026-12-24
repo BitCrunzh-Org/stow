@@ -1,0 +1,117 @@
+package app.stow.ui.helper
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import app.stow.api.Action
+import app.stow.client.helper.HelperPlanState
+import app.stow.client.helper.HelperPreviewResult
+import app.stow.client.helper.HelperSendResult
+import app.stow.domain.Now
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+
+/** Something that was not done, to say on the page as its sheet is closed; without a [title] it was a push. */
+internal data class PageProblem(
+    val title: String?,
+    val words: StringResource,
+)
+
+/** The [PageProblem]s until the helper has said OK. */
+@Stable
+internal class PageProblems {
+    var all by mutableStateOf(emptyList<PageProblem>())
+        private set
+
+    fun add(problem: PageProblem) {
+        all = all - problem + problem
+    }
+
+    fun clear() {
+        all = emptyList()
+    }
+}
+
+/** Everything the helper does in the plan (slice 005 AC-22), with the actions of [page]; [onDone] is for [changes]. */
+@Stable
+internal class HelperDoing(
+    page: PageNow,
+    private val scope: CoroutineScope,
+    onDone: () -> Unit,
+) {
+    val problems = PageProblems()
+    val marks = HelperMarks(page.send, scope, problems)
+
+    /** A held mark goes before what is done after it. */
+    private val afterMarks =
+        PageNow(
+            shown = page.shown,
+            now = page.now,
+            send = {
+                marks.finish()
+                page.send(it)
+            },
+            pushPreview = {
+                marks.finish()
+                page.pushPreview()
+            },
+        )
+    val changes = HelperTaskChanges(afterMarks, scope, onDone)
+    val moving = HelperMoving(afterMarks, scope, problems)
+    val pushing = HelperPushing(afterMarks, scope, problems)
+
+    /** The button to give the focus, once. */
+    fun takeReturnsTo(): TaskButton? {
+        val button = if (moving.returnsFocus) TaskButton.MOVE else changes.returnsTo
+        moving.returnsFocus = false
+        changes.returnsTo = null
+        return button
+    }
+
+    /** Calls [signOut] when the server has the marks. When it has not taken one, the page says so instead. */
+    fun beforeSignOut(signOut: () -> Unit) {
+        if (marks.areSent()) signOut() else scope.launch { if (marks.finish()) signOut() }
+    }
+
+    /** There is no plan any more (AC-5). */
+    fun close() {
+        marks.sendNow()
+        changes.close()
+        moving.close()
+        pushing.close()
+    }
+}
+
+/** What the helper does; closed when there is no plan any more. A held mark is sent when the page is [hidden]. */
+@Composable
+internal fun rememberDoing(
+    shown: HelperPlanState.Shown?,
+    now: Now,
+    sendActions: suspend (List<Action>) -> HelperSendResult,
+    loadPushPreview: suspend () -> HelperPreviewResult,
+    hidden: Flow<Unit>,
+    onDone: () -> Unit,
+): HelperDoing {
+    val latestShown by rememberUpdatedState(shown)
+    val latestNow by rememberUpdatedState(now)
+    val latestSend by rememberUpdatedState(sendActions)
+    val latestPreview by rememberUpdatedState(loadPushPreview)
+    val scope = rememberCoroutineScope()
+    val doing =
+        remember {
+            HelperDoing(PageNow({ latestShown }, { latestNow }, { latestSend(it) }, { latestPreview() }), scope, onDone)
+        }
+    LaunchedEffect(shown == null) { if (shown == null) doing.close() }
+    // What a push would do today says nothing of tomorrow.
+    LaunchedEffect(now.date) { doing.pushing.close() }
+    LaunchedEffect(hidden) { hidden.collect { doing.marks.sendNow() } }
+    return doing
+}

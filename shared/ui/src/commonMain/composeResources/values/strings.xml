@@ -627,6 +627,28 @@
     <string name="helper_send_refused">Det kunne ikke lade sig gøre. Se på planen, og prøv igen.</string>
     <string name="helper_send_no_answer">Vi ved ikke, om det nåede frem. Prøv igen om lidt.</string>
 
+    <string name="helper_delete_all_times">Alle gange bliver slettet.</string>
+
+    <!-- The helper moves, marks and pushes (slice 005 AC-31, AC-34): %1$s is a day such as Onsdag 16/12, or the title
+         of the task, and %1$d a number of private tasks -->
+    <string name="helper_move">Flyt</string>
+    <string name="helper_move_anyway">Flyt alligevel</string>
+    <string name="helper_move_full">Dagen er fuld.</string>
+    <string name="helper_move_full_private">Dagen er fuld, delvist på grund af private opgaver.</string>
+    <string name="helper_move_suggested">%1$s har plads</string>
+    <string name="helper_will_be_done">%1$s bliver markeret som udført.</string>
+    <string name="helper_will_be_skipped">%1$s bliver sprunget over.</string>
+    <plurals name="helper_push_private">
+        <item quantity="one">%1$d privat opgave flyttes også.</item>
+        <item quantity="other">%1$d private opgaver flyttes også.</item>
+    </plurals>
+    <plurals name="helper_push_only_private">
+        <item quantity="one">%1$d privat opgave flyttes til senere dage.</item>
+        <item quantity="other">%1$d private opgaver flyttes til senere dage.</item>
+    </plurals>
+    <string name="helper_push_none">Der er ingen opgaver at flytte i dag.</string>
+    <string name="helper_pushed">Resten af dagen er skubbet.</string>
+
     <!-- What a helper may do (slice 005 AC-8, AC-10): each after "Det må du" -->
     <string name="helper_may_bullet">•</string>
     <string name="helper_may_see_plan">Se planen og brugerens visning</string>

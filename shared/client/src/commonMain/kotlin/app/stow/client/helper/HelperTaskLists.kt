@@ -64,9 +64,13 @@ data class HelperExpiredTask(
     val reason: ExpiredReason,
 )
 
-/** An opened task with the values it has at its [place]; [history] is as in [HelperTaskDetails]. */
+/**
+ * An opened task with the values it has at its [place]; [history] is as in [HelperTaskDetails]. [repeatDate] is that of
+ * the time it is opened at, null for [HelperTaskPlace.Later].
+ */
 data class HelperOpenedTask(
     val task: HelperTaskDto,
+    val repeatDate: LocalDate?,
     val place: HelperTaskPlace,
     val title: String,
     val energy: Int,

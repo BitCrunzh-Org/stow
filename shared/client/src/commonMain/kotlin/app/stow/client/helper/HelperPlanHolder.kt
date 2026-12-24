@@ -5,10 +5,12 @@ import app.stow.api.helper.HelperConnectionResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -44,6 +46,10 @@ class HelperPlanHolder(
     val connection: StateFlow<HelperConnectionResponse?> = memory.connection
 
     private val pageShown = MutableStateFlow(true)
+
+    /** Each time the page goes into the background; the plan's own signal, see [onHidden]. */
+    val hidden: Flow<Unit> = pageShown.filter { !it }.map { }
+
     private val triggers = Channel<Unit>(Channel.CONFLATED)
 
     /** Follows the session until the returned job is cancelled. */

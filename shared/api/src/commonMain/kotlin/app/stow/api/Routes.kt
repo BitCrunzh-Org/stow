@@ -31,6 +31,9 @@ object Routes {
     /** The helper's changes to that plan; the body and the answer are those of [ACTIONS]. */
     const val HELPER_ACTIONS = "/api/helper/actions"
 
+    /** What a push of the rest of that user's day would do now. */
+    const val HELPER_PUSH_PREVIEW = "/api/helper/push-preview"
+
     /** The user's own side of the connection: their invitation, their helper and what the helper asks for. */
     const val HELPERS = "/api/helpers"
     const val HELPERS_INVITATION = "/api/helpers/invitation"

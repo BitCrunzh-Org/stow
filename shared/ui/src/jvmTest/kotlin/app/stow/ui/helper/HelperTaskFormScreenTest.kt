@@ -35,6 +35,7 @@ import app.stow.ui.helper.HelperScreenFixtures.shown
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.add_task
 import app.stow.ui.resources.checkin_let_go_question
+import app.stow.ui.resources.helper_delete_all_times
 import app.stow.ui.resources.helper_send_gone
 import app.stow.ui.resources.helper_send_no_answer
 import app.stow.ui.resources.helper_send_not_allowed
@@ -62,7 +63,7 @@ import kotlin.time.Duration.Companion.hours
  * for the question. New Danish ones for the owner to read: `helper_send_not_allowed` ("Det må du ikke længere. Intet
  * er ændret."), `helper_send_gone` ("Opgaven er her ikke længere."), `helper_send_refused` ("Det kunne ikke lade sig
  * gøre. Se på planen, og prøv igen.") and `helper_send_no_answer` ("Vi ved ikke, om det nåede frem. Prøv igen om
- * lidt.").
+ * lidt."). T-14 adds `helper_delete_all_times` ("Alle gange bliver slettet.") to the question for a repeating task.
  *
  * Readings:
  * - The helper gets every field of a task but Private and the subtasks, so the form hides those two and has the
@@ -283,8 +284,16 @@ class HelperTaskFormScreenTest {
     @Test
     fun `AC-30 AC-44 deleting asks once and is done only when the server says so`() =
         onTasks { page ->
+            val allTimes = words(Res.string.helper_delete_all_times)
+            choose(HelperTags.listed(laundry.id))
+            choose(HelperTags.TASK_DELETE)
+            assertTrue(allTimes in says(HelperTags.DELETE_DIALOG), "it repeats")
+            choose(HelperTags.DELETE_CANCEL)
+            choose(HelperTags.DETAILS_CLOSE)
+
             choose(HelperTags.listed(tidy.id))
             choose(HelperTags.TASK_DELETE)
+            assertFalse(allTimes in says(HelperTags.DELETE_DIALOG), "there is only one time")
             assertTrue(words(Res.string.checkin_let_go_question, tidy.title) in says(HelperTags.DELETE_DIALOG))
             choose(HelperTags.DELETE_CANCEL)
             choose(HelperTags.TASK_DELETE)

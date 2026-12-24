@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,10 +29,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -83,25 +87,38 @@ internal fun DaysPanel(
     nickname: String,
     onChoose: (LocalDate) -> Unit,
 ) {
-    val mostPoints = days.maxOf { maxOf(it.load.energy, it.load.energyLimit, 1) }
     Panel(stringResource(Res.string.helper_days), stringResource(Res.string.helper_days_about, nickname)) {
-        BoxWithConstraints {
-            val width = dayWidth(maxWidth, days.size)
-            if (width == null) {
-                Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(DAY_GAP)) {
-                    days.forEach { day ->
-                        DayChoice(day, day.date == chosen, mostPoints, Modifier.weight(1f)) { onChoose(day.date) }
-                    }
-                }
-            } else {
-                ScrollingDays(days.indexOfFirst { it.date == chosen }, width, maxWidth) {
-                    days.forEach { day ->
-                        DayChoice(day, day.date == chosen, mostPoints, Modifier.width(width)) { onChoose(day.date) }
-                    }
-                }
+        DaysRow(days, chosen, Role.Tab, HelperTags::day, onChoose)
+        Legend()
+    }
+}
+
+/** The load of each of [days], at least one, to choose one of them; [role] and [tag] are those of a day. */
+@Composable
+internal fun DaysRow(
+    days: List<HelperPlanDay>,
+    chosen: LocalDate?,
+    role: Role,
+    tag: (LocalDate) -> String,
+    onChoose: (LocalDate) -> Unit,
+) {
+    val mostPoints = days.maxOf { maxOf(it.load.energy, it.load.energyLimit, 1) }
+    val choice: @Composable (HelperPlanDay, Modifier) -> Unit = { day, size ->
+        val isChosen = day.date == chosen
+        val choosing = Modifier.testTag(tag(day.date)).selectable(isChosen, role = role) { onChoose(day.date) }
+        DayChoice(day, isChosen, mostPoints, size, choosing)
+    }
+    BoxWithConstraints {
+        val width = dayWidth(maxWidth, days.size)
+        if (width == null) {
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(DAY_GAP)) {
+                days.forEach { choice(it, Modifier.weight(1f)) }
+            }
+        } else {
+            ScrollingDays(days.indexOfFirst { it.date == chosen }, width, maxWidth) {
+                days.forEach { choice(it, Modifier.width(width)) }
             }
         }
-        Legend()
     }
 }
 
@@ -135,43 +152,57 @@ private fun ScrollingDays(
     val scroll = rememberScrollState(middle)
     // Only this row scrolls: the page itself stays where it is when a day is chosen.
     LaunchedEffect(middle) { scroll.animateScrollTo(middle) }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides InTheMiddle) {
+    val inTheMiddle = remember { InTheMiddle() }
+    val notesPress =
+        Modifier.pointerInput(inTheMiddle) {
+            awaitEachGesture {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    inTheMiddle.isPressed = event.changes.any { it.pressed }
+                } while (inTheMiddle.isPressed)
+            }
+        }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides inTheMiddle) {
         Row(
-            Modifier.horizontalScroll(scroll).selectableGroup(),
+            notesPress.horizontalScroll(scroll).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(DAY_GAP),
             content = content,
         )
     }
 }
 
-/** Brings a day with keyboard focus to the middle, so that the days on both sides of it show. */
+/**
+ * Brings a day with keyboard focus to the middle, so that the days on both sides of it show. A day that is pressed gets
+ * the focus too, but the row stays under the pointer: the press would not count if the day moved away from it.
+ */
 @OptIn(ExperimentalFoundationApi::class)
-private object InTheMiddle : BringIntoViewSpec {
+private class InTheMiddle : BringIntoViewSpec {
+    var isPressed = false
+
     override fun calculateScrollDistance(
         offset: Float,
         size: Float,
         containerSize: Float,
-    ): Float = offset + (size - containerSize) / 2
+    ): Float = if (isPressed) 0f else offset + (size - containerSize) / 2
 }
 
-/** A day's bar with its short words; a screen reader gets the full ones. */
+/** A day's bar with its short words; a screen reader gets the full ones. [choosing] is what pressing it does. */
 @Composable
 private fun DayChoice(
     day: HelperPlanDay,
     isChosen: Boolean,
     mostPoints: Int,
-    modifier: Modifier,
-    onChoose: () -> Unit,
+    size: Modifier,
+    choosing: Modifier,
 ) {
     val load = day.load
     val said = listOfNotNull(dateWords(day.date), energyWords(load), levelWords(load)).joinToString(", ")
     val colors = MaterialTheme.colorScheme
     Box(
-        modifier
+        size
             .clip(RoundedCornerShape(8.dp))
             .background(if (isChosen) colors.secondaryContainer else Color.Transparent)
-            .testTag(HelperTags.day(day.date))
-            .selectable(selected = isChosen, role = Role.Tab, onClick = onChoose)
+            .then(choosing)
             .semantics { contentDescription = said },
     ) {
         Column(

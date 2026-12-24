@@ -11,6 +11,7 @@ import app.stow.api.WebSessionResponse
 import app.stow.api.helper.AnswerOfferRequest
 import app.stow.api.helper.HelperConnectionResponse
 import app.stow.api.helper.HelperPlan
+import app.stow.api.helper.HelperPushPreview
 import app.stow.api.helper.OfferResponse
 import app.stow.api.helper.OpenInvitationRequest
 import app.stow.api.helper.PausedResponse
@@ -138,6 +139,10 @@ class HelperApi(
         call(HttpMethod.Post, Routes.HELPER_ACTIONS, parse(ActionsResponse.serializer())) {
             jsonBody(ActionsRequest(actions))
         }
+
+    /** `GET /api/helper/push-preview`: what pushing the rest of the user's day would do now. */
+    internal suspend fun pushPreview(): ApiResult<HelperPushPreview> =
+        call(HttpMethod.Get, Routes.HELPER_PUSH_PREVIEW, parse(HelperPushPreview.serializer()))
 
     private suspend fun <T> call(
         method: HttpMethod,

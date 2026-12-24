@@ -15,8 +15,12 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 
-/** Where a task is, and what is changed for that one time. */
-private typealias Placed = Pair<HelperTaskPlace, OccurrenceOverridesDto?>
+/** Where a task is, which time of it that is, and what is changed for that one time. */
+private class Placed(
+    val place: HelperTaskPlace,
+    val repeatDate: LocalDate?,
+    val changed: OccurrenceOverridesDto?,
+)
 
 /**
  * The Tasks area's logic (slice 005 AC-27): pure, from the helper's plan alone. `now` is the user's local date and
@@ -63,12 +67,14 @@ object HelperTasksView {
             inPlan(plan, rows, taskId, listed?.next?.repeatDate ?: repeatDate)
                 ?: waiting(plan, taskId, repeatDate)
                 // The series itself, not one time of it that is over.
-                ?: listed?.let { HelperTaskPlace.Later(it.day) to null }
+                ?: listed?.let { Placed(HelperTaskPlace.Later(it.day), repeatDate = null, changed = null) }
                 ?: expired(plan, taskId, repeatDate)
-        return placed?.let { (place, changed) ->
+        return placed?.let {
+            val changed = it.changed
             HelperOpenedTask(
                 task = task,
-                place = place,
+                repeatDate = it.repeatDate,
+                place = it.place,
                 title = changed?.title ?: task.title,
                 energy = changed?.energy ?: task.energy,
                 durationMinutes = changed?.durationMinutes ?: task.durationMinutes,
@@ -85,7 +91,8 @@ object HelperTasksView {
         repeatDate: LocalDate?,
     ): Placed? {
         val occurrence = plan.occurrences.firstOrNull { it.taskId == taskId && it.repeatDate == repeatDate }
-        return occurrence?.let(rows::of)?.let { HelperTaskPlace.InPlan(it) to occurrence.overrides }
+        val row = occurrence?.let(rows::of) ?: return null
+        return Placed(HelperTaskPlace.InPlan(row), row.repeatDate, occurrence.overrides)
     }
 
     /** Any that waits when [repeatDate] is null; so too in [expired]. */
@@ -96,7 +103,7 @@ object HelperTasksView {
     ): Placed? =
         plan.waiting
             ?.firstOrNull { it.taskId == taskId && (repeatDate == null || it.repeatDate == repeatDate) }
-            ?.let { HelperTaskPlace.Waiting(it.waitingSince) to it.overrides }
+            ?.let { Placed(HelperTaskPlace.Waiting(it.waitingSince), it.repeatDate, it.overrides) }
 
     private fun expired(
         plan: HelperPlan,
@@ -105,7 +112,7 @@ object HelperTasksView {
     ): Placed? =
         plan.expired
             .firstOrNull { it.taskId == taskId && (repeatDate == null || it.repeatDate == repeatDate) }
-            ?.let { HelperTaskPlace.Expired(it.date, reasonOf(it.reason)) to it.overrides }
+            ?.let { Placed(HelperTaskPlace.Expired(it.date, reasonOf(it.reason)), it.repeatDate, it.overrides) }
 
     private fun waitingTask(
         task: HelperTaskDto,
@@ -140,7 +147,7 @@ object HelperTasksView {
 fun HelperListedTask.timeOfDay(): LocalTime? =
     if (next != null) next.time else task.time.takeIf { day != null && task.timeMode == TimeMode.FIXED_TIME }
 
-private val TO_BE_DONE = setOf(HelperTaskStatus.PLANNED, HelperTaskStatus.NOT_MARKED)
+internal val TO_BE_DONE = setOf(HelperTaskStatus.PLANNED, HelperTaskStatus.NOT_MARKED)
 
 /** Finds the next time of each task of [plan] at [now]. */
 private class Listing(
