@@ -85,7 +85,7 @@ connect two accounts on his own server.
 - [x] **T-20 Alert rules and storing** — `AlertRules`, tables, the five
       kinds, closing, Late job. *(AC-35, AC-36)* — runs in: sandbox (with a
       DB), CI
-- [ ] **T-21 Attention** — alerts, waiting, sliding, Handled. *(AC-23)* —
+- [x] **T-21 Attention** — alerts, waiting, sliding, Handled. *(AC-23)* —
       runs in: sandbox
 - [ ] **T-22 Alert emails and settings** — text, at once or daily, quiet
       hours, retry. *(AC-37, AC-38, AC-45)* — runs in: sandbox (with a DB), CI

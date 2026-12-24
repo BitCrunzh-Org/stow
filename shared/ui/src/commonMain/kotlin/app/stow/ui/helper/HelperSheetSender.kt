@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.stow.api.Action
 import app.stow.api.RejectReason
+import app.stow.api.helper.HandledRequest
 import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperPreviewResult
 import app.stow.client.helper.HelperSendResult
@@ -28,6 +29,7 @@ internal class PageNow(
     val send: suspend (List<Action>) -> HelperSendResult,
     val pushPreview: suspend () -> HelperPreviewResult,
     val sendSettings: suspend (HelperSettingsChange) -> HelperSendResult,
+    val sendHandled: suspend (HandledRequest) -> HelperSendResult,
 )
 
 /** Sends what the helper does in a sheet, once at a time, and holds the [problem] to say there. */

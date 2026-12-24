@@ -636,6 +636,22 @@
     <string name="helper_statistics_none">Der er ingen opgaver at tælle med i de her dage.</string>
     <string name="helper_statistics_not_allowed">Du har ikke adgang til statistik lige nu.</string>
 
+    <!-- The helper's Attention area (slice 005 AC-23, AC-35, AC-36): %1$s is the title of the task, the others days
+         such as tirsdag 8/12 and times such as 08:00. In helper_alert_done and helper_alert_done_day, which stand
+         below the title, they are only the day and the time -->
+    <string name="helper_alert_late">%1$s kl. %2$s er ikke markeret som udført endnu.</string>
+    <string name="helper_alert_late_day">%1$s %2$s kl. %3$s er ikke markeret som udført endnu.</string>
+    <string name="helper_alert_not_done">%1$s blev ikke til noget %2$s. Der skal måske findes en ny tid.</string>
+    <string name="helper_alert_waiting">%1$s venter på plads i planen.</string>
+    <string name="helper_alert_done_by_at_risk">%1$s (senest %2$s) ligger %3$s, som nu er over kapacitet.</string>
+    <string name="helper_alert_sliding">%1$s bliver ved med at glide.</string>
+    <string name="helper_alert_done">Udført kl. %1$s</string>
+    <string name="helper_alert_done_day">Udført %1$s kl. %2$s</string>
+    <string name="helper_attention_handled">Håndteret</string>
+    <string name="helper_attention_handled_name">Markér %1$s som håndteret</string>
+    <string name="helper_attention_none">Der er ikke noget, der har brug for dig lige nu.</string>
+    <string name="helper_attention_not_allowed">Du har ikke adgang til beskeder eller ventelisten lige nu.</string>
+
     <!-- The helper adds, edits and deletes (slice 005 AC-30): the form's words that differ from the phone's, and why
          something was not done -->
     <string name="helper_form_title">Hvad skal gøres?</string>
