@@ -1,8 +1,12 @@
 package app.stow.ui.helper
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
@@ -135,6 +139,24 @@ class HelperConnectionScreenTest {
 
             ui.choose(HelperTags.ASK_MORE)
             ui.onNodeWithTag(HelperTags.permission(Permission.MOVE_TASKS)).assertIsOn()
+        }
+
+    @Test
+    fun `AC-11 the page for asking follows an answer from the user that comes while it is open`() =
+        connected(SUPPORT.copy(asked = SUPPORT.permissions + Permission.MOVE_TASKS)) {
+            openArea()
+            ui.choose(HelperTags.ASK_MORE)
+            ui.onNodeWithTag(HelperTags.permission(Permission.MOVE_TASKS)).assertIsOn()
+
+            server.connection = SUPPORT.copy(permissions = (SUPPORT.permissions + Permission.MARK).sorted())
+            plan.onShown()
+
+            awaitThat("the permissions now") {
+                val marks = ui.onNodeWithTag(HelperTags.permission(Permission.MARK)).fetchSemanticsNode()
+                marks.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On
+            }
+            ui.onNodeWithTag(HelperTags.permission(Permission.MOVE_TASKS)).assertIsOff()
+            ui.onNodeWithTag(HelperTags.ASK_SEND).assertIsNotEnabled()
         }
 
     @Test

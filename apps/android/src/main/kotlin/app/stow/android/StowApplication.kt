@@ -5,6 +5,7 @@ import android.content.Context
 import app.stow.android.auth.KeystoreTokenCipher
 import app.stow.android.auth.KeystoreTokenStore
 import app.stow.android.auth.PrivateTokenPrefs
+import app.stow.android.helpers.ShareSheet
 import app.stow.android.reminders.reminderModule
 import app.stow.android.sync.hasSession
 import app.stow.android.sync.syncModule
@@ -14,6 +15,7 @@ import app.stow.client.reminders.ReminderSync
 import app.stow.client.store.DriverFactory
 import app.stow.client.sync.BackgroundSyncSwitch
 import app.stow.ui.di.stowModules
+import app.stow.ui.helpers.TextSharer
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.android.Android
 import kotlinx.coroutines.CoroutineScope
@@ -49,4 +51,5 @@ private fun androidModule(context: Context): Module =
         single<TokenStore> { KeystoreTokenStore(KeystoreTokenCipher(), PrivateTokenPrefs(context)) }
         single<HttpClientEngine> { Android.create() }
         single<Clock> { Clock.System }
+        single<TextSharer> { ShareSheet(context) }
     }

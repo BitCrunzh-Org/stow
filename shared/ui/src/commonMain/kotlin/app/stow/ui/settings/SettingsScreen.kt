@@ -38,6 +38,7 @@ import org.jetbrains.compose.resources.stringResource
  * per [SettingsPage]; it opens on the view settings ([ViewSettingsSection]) and keeps the chosen page itself.
  * Otherwise stateless; shows [views], [planSettings], [account] and [reminders], reports their changes to
  * [viewActions], [planActions], [accountActions] and [reminderActions] and the close button to [onClose].
+ * [helpers] is the Helpers page, which needs the server and is wired by the app (slice 005 AC-6).
  */
 @Composable
 fun SettingsScreen(
@@ -50,6 +51,7 @@ fun SettingsScreen(
     accountActions: AccountActions,
     reminders: ReminderSettingsState,
     reminderActions: ReminderSettingsActions,
+    helpers: @Composable () -> Unit = {},
 ) {
     var page by rememberSaveable(stateSaver = pageSaver) { mutableStateOf(SettingsPage.VIEWS) }
     Surface(Modifier.fillMaxSize()) {
@@ -79,6 +81,7 @@ fun SettingsScreen(
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (page) {
+                    SettingsPage.HELPERS -> helpers()
                     SettingsPage.ACCOUNT -> AccountPage(account, accountActions)
                     SettingsPage.REMINDERS -> RemindersPage(reminders, reminderActions)
                     SettingsPage.FOLLOW_UP -> FollowUpPage(reminders, reminderActions)
@@ -104,9 +107,17 @@ private fun Page(
         return
     }
     when (page) {
-        SettingsPage.VIEWS, SettingsPage.ACCOUNT, SettingsPage.REMINDERS, SettingsPage.FOLLOW_UP -> Unit
+        SettingsPage.VIEWS,
+        SettingsPage.REMINDERS,
+        SettingsPage.FOLLOW_UP,
+        SettingsPage.HELPERS,
+        SettingsPage.ACCOUNT,
+        -> Unit
+
         SettingsPage.DAYS -> DaysPage(settings, plan.problem, planActions)
+
         SettingsPage.BUSY -> BusyPage(settings, plan.busyDraft, plan.problem, planActions)
+
         SettingsPage.PLANNING -> PlanningPage(settings, plan.problem, planActions)
     }
 }
