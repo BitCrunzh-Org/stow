@@ -3,13 +3,16 @@ package app.stow.server.helper
 import app.stow.api.Action
 import app.stow.api.BusyBlockDto
 import app.stow.api.ReminderSettingsDto
+import app.stow.api.StowJson
 import app.stow.api.SubtaskDto
 import app.stow.api.ViewSettingsDto
+import app.stow.api.helper.HelperProposalsResponse
 import app.stow.domain.CheckInAnswer
 import app.stow.domain.CheckInKind
 import app.stow.domain.IfNotDone
 import app.stow.domain.TaskType
 import app.stow.domain.helper.Permission
+import app.stow.server.testing.ActionTestSupport.add
 import app.stow.server.testing.ActionTestSupport.batchOf
 import app.stow.server.testing.ActionTestSupport.edit
 import app.stow.server.testing.ChangeFeedTestSupport.getChanges
@@ -72,6 +75,9 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         const val PRIVATE_ID = "private-id-Qm11"
         const val SHARED = "Delt vasketøj Ok55"
 
+        /** In the title and note of the tasks the helper wants to add (T-16). */
+        const val PROPOSED = "ProposalMarker Lx84"
+
         /** What the plan must hold, so that the test looks at all of it. */
         val TOLD =
             listOf(
@@ -83,6 +89,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 """"sliding":[{""",
                 """"alertSettings":{""",
                 """"toTell":[""",
+                """"proposals":[{""",
             )
 
         /** Private content of the plan. The type and the time belong to the private task only. */
@@ -109,7 +116,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         val PRIVATE_FACTS = listOf(TaskType.APPOINTMENT.name, "13:37", "KEEPS_SLIDING", "HEAVIER")
 
         /** What must not be in a log besides: who the two are, and shared task text (AC-45). */
-        val PEOPLE = listOf("NickMarker", "alice@example.test", HELPER_EMAIL, SHARED, "shared-id")
+        val PEOPLE = listOf("NickMarker", "alice@example.test", HELPER_EMAIL, SHARED, "shared-id", PROPOSED)
 
         /** Ends the connection, so it is called after every other route. */
         const val LEAVE = "DELETE /api/helper/connection"
@@ -214,7 +221,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
 
     /**
      * A helper who may do everything, with alerts about a shared task, one that is private by now and, if the server
-     * were wrong, one that always was.
+     * were wrong, one that always was. They have also proposed tasks.
      */
     private suspend fun ApplicationTestBuilder.helperWithAlerts(user: User): String {
         val helper = helperOf(user, Permission.entries.toSet())
@@ -231,7 +238,27 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         }
         shouldApply(user.token, edit("hide", alerted))
         execute("UPDATE occurrences SET move_count = 3")
+        proposeTasks(user, helper)
         return helper
+    }
+
+    /** The user is asked first about three tasks: one is approved, one declined and one still waits (AC-13). */
+    private suspend fun ApplicationTestBuilder.proposeTasks(
+        user: User,
+        helper: String,
+    ) {
+        val post = HttpMethod.Post
+        step(post, "/api/helpers/ask-first", user.token, """{"active":true}""")
+        val wanted = (1..3).map { planTask("proposed-$it", day(5), title = PROPOSED, note = PROPOSED) }
+        postAsHelper(helper, *wanted.map { add("add-${it.id}", it) }.toTypedArray())
+        val waiting = step(HttpMethod.Get, "/api/helpers/proposals", user.token)
+        withClue("the user sees the text") { waiting shouldContain PROPOSED }
+        val ids = StowJson.decodeFromString(HelperProposalsResponse.serializer(), waiting).proposals.map { it.id }
+        step(post, "/api/helpers/proposals/${ids[0]}", user.token, """{"approve":true}""")
+        step(post, "/api/helpers/proposals/${ids[1]}", user.token, """{"approve":false}""")
+        val refused = send(post, "/api/helpers/proposals/${ids[2]}", """{"approve":"$PROPOSED"}""", bearer = user.token)
+        refused.status shouldBe HttpStatusCode.BadRequest
+        refused.bodyAsText() shouldNotContain PROPOSED
     }
 
     /** Calls [route] as the helper, with [taskId] wherever the path or the body names a task. */
@@ -320,7 +347,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
             logs.text().shouldHoldNone(PRIVATE + PEOPLE, "the log")
         }
         mailer.sent.shouldNotBeEmpty()
-        mailer.sent.forEach { "${it.subject} ${it.body}".shouldHoldNone(PRIVATE + SHARED, "an email") }
+        mailer.sent.forEach { "${it.subject} ${it.body}".shouldHoldNone(PRIVATE + SHARED + PROPOSED, "an email") }
     }
 
     /** One step of connecting: who sends what where. */

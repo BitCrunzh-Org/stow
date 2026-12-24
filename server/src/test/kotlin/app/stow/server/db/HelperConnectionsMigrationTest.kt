@@ -28,8 +28,8 @@ import kotlin.test.Test
 /**
  * Spec 005 T-7: what the migrations V13 (AC-11, permissions last shown to the
  * helper), V14 (AC-14 to AC-16, setup rights, pause and end notes), V18 (T-20,
- * AC-35, the last look for alerts) and V20 (T-22, AC-37, alert settings) do to a
- * connection made before them.
+ * AC-35, the last look for alerts), V20 (T-22, AC-37, alert settings) and V21
+ * (T-16, AC-13, "Ask me first") do to a connection made before them.
  */
 class HelperConnectionsMigrationTest {
     private val clock = MutableClock(Instant.parse("2026-12-15T08:00:00Z"))
@@ -129,6 +129,21 @@ class HelperConnectionsMigrationTest {
                     """{"email": true, "browser": true, "daily": false, "quietStart": "22:00", "quietEnd": "07:00"}""",
                 )
         }
+    }
+
+    @Test
+    fun `AC-13 an existing connection has Ask me first off after migration V21`() {
+        storeConnectionAtV12()
+        migrateTo("20")
+
+        withServer(clock) {
+            val answer = send(HttpMethod.Get, "/api/helper/plan", bearer = signIn("bo@example.test", clock, null))
+
+            answer.json()["askFirst"] shouldBe StowJson.parseToJsonElement("false")
+        }
+        SessionTestSupport
+            .query("SELECT script FROM flyway_schema_history WHERE version = '21'") { it.getString(1) }
+            .single() shouldStartWith "V21__helper"
     }
 
     /** The database's own clock, which a migration has. */

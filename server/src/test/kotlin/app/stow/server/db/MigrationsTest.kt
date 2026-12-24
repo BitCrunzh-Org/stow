@@ -76,6 +76,8 @@ class MigrationsTest {
                 "helper_alerts",
                 // Slice 005 T-21 (spec 005 AC-23): waiting and sliding tasks the helper marked Handled.
                 "helper_handled",
+                // Slice 005 T-16 (spec 005 AC-13): tasks the helper wants to add, until the user has answered.
+                "helper_proposals",
             )
 
         const val FLYWAY_HISTORY_TABLE = "flyway_schema_history"

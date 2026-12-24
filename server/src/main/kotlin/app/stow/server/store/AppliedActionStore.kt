@@ -26,10 +26,10 @@ class AppliedActionStore {
             .singleOrNull()
             ?.let { row ->
                 val reason = row[AppliedActions.rejectReason]
-                if (row[AppliedActions.outcome] == APPLIED) {
-                    ActionResult.Applied(clientActionId)
-                } else {
-                    ActionResult.Rejected(clientActionId, RejectReason.valueOf(checkNotNull(reason)))
+                when (row[AppliedActions.outcome]) {
+                    APPLIED -> ActionResult.Applied(clientActionId)
+                    PROPOSED -> ActionResult.Proposed(clientActionId)
+                    else -> ActionResult.Rejected(clientActionId, RejectReason.valueOf(checkNotNull(reason)))
                 }
             }
 
@@ -42,7 +42,12 @@ class AppliedActionStore {
         AppliedActions.insert {
             it[AppliedActions.accountId] = accountId
             it[clientActionId] = result.clientActionId
-            it[outcome] = if (result is ActionResult.Applied) APPLIED else REJECTED
+            it[outcome] =
+                when (result) {
+                    is ActionResult.Applied -> APPLIED
+                    is ActionResult.Proposed -> PROPOSED
+                    is ActionResult.Rejected -> REJECTED
+                }
             it[rejectReason] = (result as? ActionResult.Rejected)?.reason?.name
             it[appliedAt] = now
         }
@@ -51,5 +56,6 @@ class AppliedActionStore {
     private companion object {
         const val APPLIED = "APPLIED"
         const val REJECTED = "REJECTED"
+        const val PROPOSED = "PROPOSED"
     }
 }

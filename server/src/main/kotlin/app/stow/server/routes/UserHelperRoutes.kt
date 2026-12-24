@@ -163,7 +163,7 @@ fun Route.userAccessTimeRoutes(
     }
 }
 
-private suspend fun ApplicationCall.respondOverview(overview: HelperOverview) =
+internal suspend fun ApplicationCall.respondOverview(overview: HelperOverview) =
     respond(withContext(Dispatchers.IO) { overview.forUser(accountId) })
 
 /**

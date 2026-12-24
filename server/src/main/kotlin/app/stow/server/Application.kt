@@ -27,6 +27,7 @@ import app.stow.server.helper.HelperInvitations
 import app.stow.server.helper.HelperOverview
 import app.stow.server.helper.HelperPermissions
 import app.stow.server.helper.HelperPlans
+import app.stow.server.helper.HelperProposals
 import app.stow.server.helper.helperGate
 import app.stow.server.helper.helperPauseGate
 import app.stow.server.jobs.AlertJobs
@@ -52,6 +53,7 @@ import app.stow.server.routes.helperConnectingRoutes
 import app.stow.server.routes.helperHandledRoute
 import app.stow.server.routes.helperPermissionRoutes
 import app.stow.server.routes.helperPlanRoute
+import app.stow.server.routes.helperProposalRoutes
 import app.stow.server.routes.helperPushRoute
 import app.stow.server.routes.helperWebRoutes
 import app.stow.server.routes.meRoutes
@@ -164,7 +166,7 @@ fun Application.module(
                 changesRoute(feed)
                 planReadRoutes(reads)
                 val plans = HelperPlans(db.database, tasks, clock)
-                val stores = ConnectionStores(db.database, tasks, clock, alerts, mailJobs)
+                val stores = ConnectionStores(db.database, tasks, actions, clock, alerts, mailJobs)
                 helperRoutes(config.publicBaseUrl, stores, plans, HelperActions(actions, tasks), clock)
             }
         }
@@ -175,6 +177,7 @@ fun Application.module(
 private class ConnectionStores(
     database: Database,
     tasks: TaskStore,
+    actions: ActionService,
     clock: Clock,
     alerts: PlanWatch,
     mailJobs: AlertMailJobs,
@@ -186,6 +189,7 @@ private class ConnectionStores(
     val notes = HelperEndNotes(database)
     val activity = HelperActivity(database)
     val handled = HelperHandled(database, tasks, clock)
+    val proposals = HelperProposals(database, tasks, actions)
     val alertSettings = HelperAlertSettings(database, clock, mailJobs::schedule)
     val overview = HelperOverview(AccountStore(database), invitations, connections, notes, clock)
 }
@@ -208,6 +212,7 @@ private fun Route.helperRoutes(
         userAccessTimeRoutes(stores.accessTimes, overview)
         endConnectionRoute(ConnectionSide.USER, connections, notes)
         helperActivityRoute(stores.activity)
+        helperProposalRoutes(stores.proposals, overview)
     }
     route("/helper") {
         // Outside both gates: a helper can leave at any time, also during a pause (AC-16).

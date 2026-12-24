@@ -93,6 +93,7 @@ class HelperOverview(
             request = if (id == null || asked == null) null else PermissionRequestDto(id, asked.sorted()),
             setupUntil = setupUntil(connection),
             pausedUntil = pausedUntil(connection),
+            askFirst = connection.askFirst,
         )
     }
 }

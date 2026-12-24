@@ -45,7 +45,10 @@ class HelperPlans(
         permissions: Set<Permission>,
     ): HelperPlan {
         val now = clock.now()
+        val ofThisHelper =
+            (HelperConnectionsTable.accountId eq userId) and (HelperConnectionsTable.helperId eq helperId)
         return read {
+            val connection = findConnection(ofThisHelper)
             val zone = storedZone(userId)
             val time = TimeOfAnswer(now, zone)
             // Closed alerts are shown on the day they closed and the next one, so one look a day shows how it went.
@@ -67,11 +70,9 @@ class HelperPlans(
                             addedTasks = TaskHelperRows.addedBy(userId, helperId),
                             alerts = HelperAlertRows.between(userId, helperId, closedSince = yesterday),
                             handled = HelperHandledRows.between(userId, helperId),
-                            alertSettings =
-                                storedAlertSettings(
-                                    (HelperConnectionsTable.accountId eq userId) and
-                                        (HelperConnectionsTable.helperId eq helperId),
-                                ),
+                            alertSettings = storedAlertSettings(ofThisHelper),
+                            askFirst = connection?.askFirst == true,
+                            proposals = connection?.let { HelperProposalRows.of(it.id) }.orEmpty(),
                         ),
                 ),
                 permissions,

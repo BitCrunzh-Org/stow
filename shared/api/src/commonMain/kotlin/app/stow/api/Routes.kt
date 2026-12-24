@@ -52,6 +52,13 @@ object Routes {
     /** What the helper changed, newest first; with `?before=<id>` the entries older than that one. */
     const val HELPERS_ACTIVITY = "/api/helpers/activity"
 
+    /** Whether the user is asked before a task the helper adds is in the plan. */
+    const val HELPERS_ASK_FIRST = "/api/helpers/ask-first"
+
+    /** The tasks that wait for the user, and the user's answer to one; `{id}` is the proposal id. */
+    const val HELPERS_PROPOSALS = "/api/helpers/proposals"
+    const val HELPERS_PROPOSAL = "/api/helpers/proposals/{id}"
+
     /** The user's answer to a request for permissions; `{id}` is the request id. */
     const val HELPERS_REQUEST = "/api/helpers/requests/{id}"
 

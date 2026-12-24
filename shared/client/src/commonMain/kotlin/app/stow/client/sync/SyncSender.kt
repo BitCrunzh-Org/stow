@@ -155,7 +155,8 @@ internal class SyncSender(
                     unanswered += action
                 }
 
-                is ActionResult.Applied -> {
+                // The server has taken a proposed action too. Only a helper gets that, never this app.
+                is ActionResult.Applied, is ActionResult.Proposed -> {
                     store.markApplied(action.clientActionId)
                 }
 

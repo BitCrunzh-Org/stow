@@ -243,6 +243,13 @@ sealed class ActionResult {
         override val clientActionId: String,
         val reason: RejectReason,
     ) : ActionResult()
+
+    /** The task waits for the user to approve or decline it (spec 005 AC-13); only a helper's `AddTask` gets it. */
+    @Serializable
+    @SerialName("proposed")
+    data class Proposed(
+        override val clientActionId: String,
+    ) : ActionResult()
 }
 
 /** Why an action was rejected; the app turns the code into plain words (AC-16). */

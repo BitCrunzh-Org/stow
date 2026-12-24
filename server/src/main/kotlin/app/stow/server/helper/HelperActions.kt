@@ -41,7 +41,7 @@ class HelperActions(
  * accounts (by id), then the connection. The helper's account must be among
  * them, as storing a result or a task with the helper's id locks its row too.
  */
-private class ActingHelper(
+internal class ActingHelper(
     private val connection: HelperConnection,
     private val tasks: TaskStore,
 ) : Acting {
@@ -65,8 +65,17 @@ private class ActingHelper(
         action: Action,
         at: Instant,
     ): Checked {
-        val access = lock(HelperConnectionsTable.id eq connection.id)?.access
-        return if (action is Action.UpdatePlanSettings) checkSettings(action, access, at) else check(action, access, at)
+        val current = lock(HelperConnectionsTable.id eq connection.id)
+        val access = current?.access
+        val checked =
+            if (action is Action.UpdatePlanSettings) checkSettings(action, access, at) else check(action, access, at)
+        // Only what may be added now is worth asking the user about (AC-13).
+        val asksFirst = action is Action.AddTask && checked is Checked.Allowed && current?.askFirst == true
+        return if (asksFirst) {
+            Checked.AskFirst { HelperProposalRows.insert(connection.id, action.task, at) }
+        } else {
+            checked
+        }
     }
 
     /** Plan settings are judged, and stored, as [sentByHelper] reads them (AC-33). */
@@ -95,7 +104,7 @@ private class ActingHelper(
         return when {
             access == null || !request.isAllowed(access, at) -> Checked.Refused(RejectReason.NOT_ALLOWED)
             request.tasks.any { it == null } -> Checked.Refused(RejectReason.TASK_NOT_FOUND)
-            action is Action.AddTask && wasUsed(action.task.id) -> Checked.Refused(RejectReason.NOT_APPLICABLE)
+            action is Action.AddTask && isTaken(action.task.id) -> Checked.Refused(RejectReason.NOT_APPLICABLE)
             action is Action.EditTask -> Checked.Allowed(withUnseenOf(request.tasks.single(), action))
             else -> Checked.Allowed(action)
         }
@@ -113,8 +122,7 @@ private class ActingHelper(
         return result
     }
 
-    /** Whether the user has or had a task [taskId]: shared, private and deleted ones give the helper one answer. */
-    private fun wasUsed(taskId: String): Boolean = ChangeLogRows.has(userId, EntityKind.TASK, taskId)
+    private fun isTaken(id: String): Boolean = wasUsed(userId, id) || HelperProposalRows.has(connection.id, id)
 
     /** [edit] with what the helper cannot see as [stored]: the subtasks, until T-29. */
     private fun withUnseenOf(
@@ -122,3 +130,9 @@ private class ActingHelper(
         edit: Action.EditTask,
     ): Action.EditTask = edit.copy(task = edit.task.copy(subtasks = stored?.subtasks.orEmpty()))
 }
+
+/** Whether [userId] has or had a task [taskId]: shared, private and deleted ones give the helper one answer. */
+internal fun wasUsed(
+    userId: Long,
+    taskId: String,
+): Boolean = ChangeLogRows.has(userId, EntityKind.TASK, taskId)
