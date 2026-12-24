@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.api.Action
 import app.stow.api.helper.HandledRequest
+import app.stow.client.helper.BrowserNotifications
 import app.stow.client.helper.HelperActions
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperPlanState
@@ -101,6 +102,9 @@ private class PlanChoices {
  * are held a while before they are sent, but not when the page is [hidden]. What is changed in the user's settings, or
  * in the helper's own for alerts, goes to [sendSettings], and what is marked Handled in Attention to [sendHandled].
  *
+ * [notifications] are those of this browser, for the alert settings. Each time [opensAttention] says so, as when one of
+ * them is pressed, Attention is chosen just as in the menu.
+ *
  * [now] is the user's local date and time, and [zone] that of the time older data is from.
  *
  * An [invitationPage] lies in place of the areas. [overlay] lies over it all, as an opened task does, and is told
@@ -120,7 +124,9 @@ fun HelperFrame(
     loadPushPreview: suspend () -> HelperPreviewResult,
     sendSettings: suspend (HelperSettingsChange) -> HelperSendResult,
     sendHandled: suspend (HandledRequest) -> HelperSendResult,
+    notifications: BrowserNotifications,
     hidden: Flow<Unit> = emptyFlow(),
+    opensAttention: Flow<Unit> = emptyFlow(),
     invitationPage: (@Composable () -> Unit)? = null,
     overlay: (@Composable (isWide: Boolean) -> Unit)? = null,
     notes: @Composable () -> Unit = {},
@@ -143,6 +149,7 @@ fun HelperFrame(
         area = chosen
         doing.marks.sendNow()
     }
+    LaunchedEffect(opensAttention) { opensAttention.collect { onArea(HelperArea.ATTENTION) } }
     LaunchedEffect(choices.openTask) { doing.moving.leaveTask() }
     // An invitation lies in place of them until it is answered.
     val sheet = openSheet(doing, details).takeIf { shown != null && invitationPage == null }
@@ -164,8 +171,13 @@ fun HelperFrame(
                     stateWords(state, now, zone)?.let { StateLine(it) }
                     notes()
                     when {
-                        area == HelperArea.CONNECTION -> connectionArea { AlertSettingsPanel(doing.alerts, shown) }
-                        shown != null -> PlanArea(area, shown, now, zone, isWide, choices, doing)
+                        area == HelperArea.CONNECTION -> {
+                            connectionArea { AlertSettingsPanel(doing.alerts, notifications, shown) }
+                        }
+
+                        shown != null -> {
+                            PlanArea(area, shown, now, zone, isWide, choices, doing)
+                        }
                     }
                 }
             }

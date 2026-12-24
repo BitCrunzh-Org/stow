@@ -158,10 +158,11 @@ internal fun SwitchRow(
     tag: String,
     on: Boolean,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     onChange: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag(tag)

@@ -758,6 +758,15 @@
     <!-- %1$s is the user's nickname -->
     <string name="helper_alerts_user_clock">Tiderne følger uret hos %1$s.</string>
     <string name="helper_alerts_email">Send beskeder på mail</string>
+    <string name="helper_alerts_browser">Vis beskeder i browseren</string>
+    <string name="helper_alerts_browser_about">De kommer kun, mens Stow er åben i browseren.</string>
+    <string name="helper_alerts_browser_allow">Tillad i denne browser</string>
+    <string name="helper_alerts_browser_blocked">Denne browser blokerer beskeder fra Stow. Du kan ændre det i browserens indstillinger.</string>
+    <string name="helper_alerts_browser_unsupported">Denne browser kan ikke vise beskeder fra Stow.</string>
+    <!-- The whole browser notification (slice 005 AC-38); %1$s is the user's nickname -->
+    <string name="helper_alert_notification">Noget i %1$ss plan har måske brug for dig</string>
+    <!-- For a nickname that ends in s, x or z -->
+    <string name="helper_alert_notification_s">Noget i %1$s' plan har måske brug for dig</string>
     <string name="helper_alerts_at_once">Hver besked med det samme</string>
     <string name="helper_alerts_daily">Samlet én gang om dagen kl. 08:00</string>
     <!-- Named by a screen reader on the buttons, before "start en halv time før" -->

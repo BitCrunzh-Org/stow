@@ -92,6 +92,8 @@ object HelperTags {
     const val PERMISSIONS = "helper-permissions"
     const val ALERT_SETTINGS = "helper-alert-settings"
     const val ALERT_EMAIL = "helper-alert-email"
+    const val ALERT_BROWSER = "helper-alert-browser"
+    const val ALERT_ALLOW = "helper-alert-allow"
     const val ALERT_AT_ONCE = "helper-alert-at-once"
     const val ALERT_DAILY = "helper-alert-daily"
     const val ALERT_QUIET_START = "helper-alert-quiet-start"

@@ -50,12 +50,8 @@ import app.stow.ui.today.BusyAmongRows
 import app.stow.ui.today.hourMinute
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-
-/** The endings after which Danish writes the genitive with an apostrophe alone. */
-private const val S_SOUNDS = "sxz"
 
 /**
  * The Plan area (slice 005 AC-24): the load of every day up to the look-ahead limit, then the tasks and busy time
@@ -93,17 +89,6 @@ internal fun PlanPage(
         DaysPanel(days, chosen.date, nickname, onChooseDay)
         DayPanel(chosen, openTask, onOpenTask, belowToday)
     }
-}
-
-/** That something is [nickname]'s, in [words] or, when the name ends in an s sound, in [afterS]. */
-@Composable
-internal fun ownedBy(
-    nickname: String,
-    words: StringResource,
-    afterS: StringResource,
-): String {
-    val endsInS = nickname.lastOrNull()?.lowercaseChar()?.let { it in S_SOUNDS } == true
-    return stringResource(if (endsInS) afterS else words, nickname)
 }
 
 /** A white box on the page with a heading and, if any, a line below it. */
