@@ -113,9 +113,10 @@ class HelperPlanRouteTest : HelperServerTest() {
 
             fun fieldsOf(list: String) = ((json.getValue(list) as JsonArray).first() as JsonObject).keys
             json.keys shouldBe
-                "today permissions tasks occurrences days busy waiting moves expired viewSettings planSettings"
-                    .split(" ")
-                    .toSet() + "reminderSettings" + "statistics" + "alerts" + "sliding" + "alertSettings" + "toTell"
+                (
+                    "today permissions tasks occurrences days busy waiting moves expired viewSettings planSettings " +
+                        "reminderSettings statistics alerts sliding alertSettings toTell askFirst proposals"
+                ).split(" ").toSet()
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
                     (0 until type.elementsCount).map(type::getElementName).toSet() - setOf("private", "subtasks")
