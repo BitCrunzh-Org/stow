@@ -101,11 +101,11 @@ internal fun PlanPage(
     }
 }
 
-/** A white box on the page with a heading and a line below it. */
+/** A white box on the page with a heading and, if any, a line below it. */
 @Composable
 internal fun Panel(
     title: String,
-    below: String,
+    below: String?,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -116,12 +116,7 @@ internal fun Panel(
     ) {
         Column(Modifier.padding(20.dp)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            Text(
-                below,
-                Modifier.padding(bottom = 12.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            below?.let { QuietText(it, Modifier.padding(bottom = 12.dp)) }
             content()
         }
     }

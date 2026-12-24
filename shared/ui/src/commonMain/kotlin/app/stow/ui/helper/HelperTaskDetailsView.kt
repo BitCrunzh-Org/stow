@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,7 +54,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-private val DETAILS_WIDTH = 560.dp
+private val SHEET_WIDTH = 560.dp
 
 /**
  * An opened task over the page (slice 005 AC-24), read only: its details and, when the helper may see it, its move
@@ -65,6 +66,24 @@ internal fun TaskDetails(
     userNickname: String,
     isWide: Boolean,
     onClose: () -> Unit,
+) {
+    OverPage(isWide, HelperTags.DETAILS, onClose) {
+        TitleRow(details, onClose)
+        Facts(details)
+        details.history?.let { History(it, userNickname) }
+    }
+}
+
+/**
+ * A sheet tagged [tag] over the dimmed page, with the keyboard in it. Escape and a press on the dimmed page close
+ * it, and [content] has a button that does too.
+ */
+@Composable
+internal fun OverPage(
+    isWide: Boolean,
+    tag: String,
+    onClose: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     KeyboardStaysIn(onEscape = onClose) {
         Box(
@@ -78,19 +97,16 @@ internal fun TaskDetails(
             Surface(
                 Modifier
                     .padding(top = 24.dp)
-                    .widthIn(max = DETAILS_WIDTH)
+                    .widthIn(max = SHEET_WIDTH)
                     .fillMaxWidth()
-                    .testTag(HelperTags.DETAILS),
+                    .testTag(tag),
                 shape = MaterialTheme.shapes.large,
             ) {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    TitleRow(details, onClose)
-                    Facts(details)
-                    details.history?.let { History(it, userNickname) }
-                }
+                    content = content,
+                )
             }
         }
     }

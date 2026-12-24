@@ -6,6 +6,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import app.stow.client.helper.HelperApi
+import app.stow.client.helper.HelperConnection
+import app.stow.client.helper.HelperInvitation
 import app.stow.client.helper.HelperLink
 import app.stow.client.helper.HelperPlanHolder
 import app.stow.client.helper.HelperSession
@@ -26,10 +28,12 @@ import kotlin.time.Clock
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalResourceApi::class)
 fun main() {
     val links = OpenedLinks(HelperLink::token)
-    watchAddress(links)
     val api = HelperApi(pageOrigin(), Js.create())
     val session = HelperSession(api)
     val plan = HelperPlanHolder(api, session, Clock.System)
+    val invitation = HelperInvitation(api, session, plan)
+    val connection = HelperConnection(api, session, plan)
+    watchAddress(links, invitation::open)
     watchVisibility(plan::onShown, plan::onHidden)
     ComposeViewport(
         viewportContainerId = "stow",
@@ -37,7 +41,7 @@ fun main() {
     ) {
         CompositionLocalProvider(LocalResourceReader provides PageResources) {
             EmojiFonts()
-            FocusVoice { HelperApp(session, links, plan, Clock.System) }
+            FocusVoice { HelperApp(session, links, plan, invitation, connection, Clock.System) }
         }
     }
 }

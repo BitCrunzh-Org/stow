@@ -49,6 +49,8 @@ import app.stow.domain.RemindBefore
 import app.stow.domain.TaskType
 import app.stow.domain.TimeMode
 import app.stow.domain.helper.PermissionPreset
+import app.stow.ui.resources.Res
+import app.stow.ui.resources.helper_area_connection
 import app.stow.ui.theme.StowTheme
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
@@ -226,6 +228,7 @@ internal class HelperPage(
                         helperNickname = "Mette",
                         signOutFailed = false,
                         onSignOut = { signOuts++ },
+                        connectionArea = { PageHeading(words(Res.string.helper_area_connection)) },
                     )
                 }
             }

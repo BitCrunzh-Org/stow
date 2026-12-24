@@ -70,6 +70,10 @@ internal data class OpenTask(
  * task is open; everything shown of the plan comes from [state], so it is gone when the plan is (AC-5).
  *
  * [now] is the user's local date and time, and [zone] that of the time older data is from.
+ *
+ * An [invitationPage] lies in place of the areas. [overlay] lies over it all, as an opened task does, and is told
+ * whether the page is wide. [notes] are above whichever area is open, and [connectionArea] is the Connection area
+ * with its heading, shown also without a plan (AC-28).
  */
 @Composable
 fun HelperFrame(
@@ -79,33 +83,50 @@ fun HelperFrame(
     helperNickname: String,
     signOutFailed: Boolean,
     onSignOut: () -> Unit,
+    invitationPage: (@Composable () -> Unit)? = null,
+    overlay: (@Composable (isWide: Boolean) -> Unit)? = null,
+    notes: @Composable () -> Unit = {},
+    connectionArea: @Composable () -> Unit,
 ) {
     var area by remember { mutableStateOf(HelperArea.START) }
     var chosenDay by remember { mutableStateOf<LocalDate?>(null) }
     var openTask by remember { mutableStateOf<OpenTask?>(null) }
     val shown = state as? HelperPlanState.Shown
     val details =
-        openTask?.let { open -> shown?.let { HelperPlanView.details(it.plan, open.taskId, open.repeatDate, now) } }
+        openTask
+            ?.takeIf { invitationPage == null }
+            ?.let { open -> shown?.let { HelperPlanView.details(it.plan, open.taskId, open.repeatDate, now) } }
     // Forgotten when it leaves the plan, so it does not open by itself if it comes back.
     LaunchedEffect(openTask, details == null) { if (details == null) openTask = null }
 
     BoxWithConstraints(Modifier.fillMaxSize().testTag(HelperTags.PAGE)) {
         val isWide = maxWidth >= WIDE_FROM
+        val isCovered = details != null || overlay != null
         // Under an open task the page is not there for screen readers, as it is not for the keyboard.
-        Column(if (details == null) Modifier else Modifier.clearAndSetSemantics {}) {
+        Column(if (isCovered) Modifier.clearAndSetSemantics {} else Modifier) {
             Header(helperNickname.takeIf { isWide }, signOutFailed, onSignOut)
-            AreaLayout(isWide, area, { area = it }, shown?.connection?.nickname) {
+            invitationPage?.invoke() ?: AreaLayout(isWide, area, { area = it }, shown?.connection?.nickname) {
                 stateWords(state, now, zone)?.let { StateLine(it) }
-                if (shown != null && area == HelperArea.PLAN) {
-                    PlanPage(shown, now, chosenDay, { chosenDay = it }, openTask) { openTask = it }
-                } else if (shown != null) {
-                    ComingPage(area)
+                notes()
+                when {
+                    area == HelperArea.CONNECTION -> {
+                        connectionArea()
+                    }
+
+                    shown != null && area == HelperArea.PLAN -> {
+                        PlanPage(shown, now, chosenDay, { chosenDay = it }, openTask) { openTask = it }
+                    }
+
+                    shown != null -> {
+                        ComingPage(area)
+                    }
                 }
             }
         }
         if (details != null) {
             TaskDetails(details, shown?.connection?.nickname.orEmpty(), isWide) { openTask = null }
         }
+        overlay?.invoke(isWide)
     }
 }
 
@@ -152,10 +173,13 @@ private fun Header(
 }
 
 @Composable
-internal fun PageHeading(text: String) {
+internal fun PageHeading(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text,
-        Modifier.testTag(HelperTags.HEADING).semantics { heading() },
+        modifier.testTag(HelperTags.HEADING).semantics { heading() },
         style = MaterialTheme.typography.headlineMedium,
     )
 }
@@ -173,7 +197,7 @@ private fun ComingPage(area: HelperArea) {
 
 /** Why there is no plan, or how old it is; read out by screen readers when it appears. */
 @Composable
-private fun StateLine(words: String) {
+internal fun StateLine(words: String) {
     Text(
         words,
         Modifier.testTag(HelperTags.STATE).semantics { liveRegion = LiveRegionMode.Polite },

@@ -54,11 +54,14 @@ class HelperPlanHolder(
                 .distinctUntilChanged()
                 .collectLatest { account ->
                     memory.clear()
-                    if (account != null) keepAsking(account)
+                    if (account != null) keepAsking(account) else keepLookingForSignIn()
                 }
         }
 
-    /** The page can be seen again: asks at once. */
+    /**
+     * The page can be seen again: asks at once. While signed out it asks who is signed in, as the link in the mail
+     * may have signed in from another tab (AC-7).
+     */
     fun onShown() {
         pageShown.value = true
         triggers.trySend(Unit)
@@ -72,6 +75,13 @@ class HelperPlanHolder(
     /** Asks at once, after the helper's own action. */
     fun reload() {
         triggers.trySend(Unit)
+    }
+
+    private suspend fun keepLookingForSignIn() {
+        while (true) {
+            triggers.receive()
+            if (session.state.value == HelperState.SignedOut) session.restore()
+        }
     }
 
     private suspend fun keepAsking(account: AccountDto) {

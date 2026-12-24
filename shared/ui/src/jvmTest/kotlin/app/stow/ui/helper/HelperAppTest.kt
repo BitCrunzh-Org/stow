@@ -14,6 +14,8 @@ import app.stow.api.Routes
 import app.stow.api.StowJson
 import app.stow.client.helper.HelperApi
 import app.stow.client.helper.HelperArea
+import app.stow.client.helper.HelperConnection
+import app.stow.client.helper.HelperInvitation
 import app.stow.client.helper.HelperLink
 import app.stow.client.helper.HelperPlanHolder
 import app.stow.client.helper.HelperSession
@@ -56,7 +58,8 @@ import kotlin.time.Instant
  *   cannot be reached at start, that and a way to try again
  * - T-6: `HelperApp(session, links, plan: HelperPlanHolder, clock: Clock, zone: () -> TimeZone = the browser's)`
  *   starts [HelperPlanHolder] itself and shows `HelperFrame` ([HelperFrameScreenTest]) when signed in. "Now" is the
- *   clock's time in `zone`, read again at least once a minute.
+ *   clock's time in `zone`, read again at least once a minute. T-9 adds `invitation` and `connection` after `plan`
+ *   ([HelperInvitationScreenTest]).
  * - `object HelperTags { NICKNAME, SIGN_OUT, PROBLEM, RETRY }`
  * - `class OpenedLinks(readToken: (String) -> String? = SignInLink::token)`; `SignInFlow` takes the same as its
  *   last parameter for the paste field, so the web can use `HelperLink::token` in both
@@ -112,7 +115,11 @@ class HelperAppTest {
         val api = HelperApi("https://stow.example.org", engine)
         val session = HelperSession(api)
         val plan = HelperPlanHolder(api, session, clock)
-        setContent { HelperApp(session, links, plan, clock) { HelperScreenFixtures.COPENHAGEN } }
+        val invitation = HelperInvitation(api, session, plan)
+        val connection = HelperConnection(api, session, plan)
+        setContent {
+            HelperApp(session, links, plan, invitation, connection, clock) { HelperScreenFixtures.COPENHAGEN }
+        }
     }
 
     private fun ComposeUiTest.await(tag: String) = waitUntil("$tag shows", TIMEOUT) { isShown(tag) }
