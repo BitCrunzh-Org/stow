@@ -58,7 +58,7 @@ private const val S_SOUNDS = "sxz"
 
 /**
  * The Plan area (slice 005 AC-24): the load of every day up to the look-ahead limit, then the tasks and busy time
- * of the chosen one. While [chosenDay] is not in the plan, it is the first.
+ * of the chosen one. While [chosenDay] is not in the plan, it is the first. [belowToday] is below today's tasks.
  */
 @Composable
 internal fun PlanPage(
@@ -68,6 +68,7 @@ internal fun PlanPage(
     onChooseDay: (LocalDate) -> Unit,
     openTask: OpenTask?,
     onOpenTask: (OpenTask) -> Unit,
+    belowToday: @Composable () -> Unit,
 ) {
     val nickname = shown.connection.nickname.orEmpty()
     val days = remember(shown.plan, now) { HelperPlanView.days(shown.plan, now) }
@@ -85,7 +86,7 @@ internal fun PlanPage(
         Text(stringResource(Res.string.helper_no_plan_yet), style = MaterialTheme.typography.bodyLarge)
     } else {
         DaysPanel(days, chosen.date, nickname, onChooseDay)
-        DayPanel(chosen, openTask, onOpenTask)
+        DayPanel(chosen, openTask, onOpenTask, belowToday)
     }
 }
 
@@ -122,6 +123,7 @@ private fun DayPanel(
     day: HelperPlanDay,
     openTask: OpenTask?,
     onOpenTask: (OpenTask) -> Unit,
+    belowToday: @Composable () -> Unit,
 ) {
     val catalogue = rememberPictograms(wanted = true)
     val title = if (day.isToday) stringResource(Res.string.next_due_today) else dateWords(day.date)
@@ -135,6 +137,7 @@ private fun DayPanel(
             TaskLine(row, catalogue, isOpen = task == openTask) { onOpenTask(task) }
             HorizontalDivider()
         }
+        if (day.isToday) belowToday()
     }
 }
 

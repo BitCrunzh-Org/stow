@@ -6,6 +6,7 @@ import app.stow.api.ActionResult
 import app.stow.api.ActionsResponse
 import app.stow.api.RejectReason
 import app.stow.api.ResultResponse
+import app.stow.api.helper.HelperPushPreview
 import app.stow.api.helper.PausedResponse
 import app.stow.client.net.ApiResult
 import app.stow.client.sync.withClientActionId
@@ -30,11 +31,24 @@ sealed interface HelperSendResult {
     data object NoAccess : HelperSendResult
 }
 
+/** What came of asking what a push would do. */
+sealed interface HelperPreviewResult {
+    data class Preview(
+        val preview: HelperPushPreview,
+    ) : HelperPreviewResult
+
+    data object NoAnswer : HelperPreviewResult
+
+    /** The helper may not push now, is paused, not connected or not signed in. */
+    data object NoAccess : HelperPreviewResult
+}
+
 /**
  * Sends what the helper does to the user's plan (slice 005 AC-29), and has [plan] ask again after every try (AC-21).
  *
  * The server keeps the result of each action under its id, refusals too. So the ids are used again only for the very
- * same actions sent right after [HelperSendResult.NoAnswer], which are then done once; all others get new ones.
+ * same actions sent right after [HelperSendResult.NoAnswer], which are then done once; all others get new ones. An
+ * action that comes with an id keeps it, so that a push can be undone by it (AC-34).
  */
 class HelperActionSender(
     private val api: HelperApi,
@@ -47,14 +61,29 @@ class HelperActionSender(
     private var unanswered: Pair<Batch, List<Action>>? = null
 
     /**
-     * Sends [actions], at least one, in one request; their `clientActionId` is not used. The same ones sent again
-     * while they are on their way, as by a double tap, are sent once and both get the answer.
+     * Sends [actions], at least one, in one request; those with a blank `clientActionId` get one. The same ones sent
+     * again while they are on their way, as by a double tap, are sent once and both get the answer.
      */
     suspend fun send(actions: List<Action>): HelperSendResult {
         require(actions.isNotEmpty()) { "Nothing to send is not the same as done" }
         val account = (session.state.value as? HelperState.SignedIn)?.account ?: return HelperSendResult.NoAccess
         val batch = Batch(account, actions)
         return sending[batch]?.await() ?: sendNow(batch)
+    }
+
+    /** What pushing the rest of the user's day would do now (AC-34). Without access [plan] asks again at once. */
+    suspend fun pushPreview(): HelperPreviewResult {
+        val account = (session.state.value as? HelperState.SignedIn)?.account ?: return HelperPreviewResult.NoAccess
+        val answer = session.whileSignedInAs(account) { api.pushPreview() }
+        val hasNoAccess =
+            answer == null || answer == ApiResult.Unauthorized ||
+                (answer is ApiResult.Rejected && answer.code in NO_ACCESS)
+        if (hasNoAccess) plan.reload()
+        return when {
+            hasNoAccess -> HelperPreviewResult.NoAccess
+            answer is ApiResult.Ok -> HelperPreviewResult.Preview(answer.value)
+            else -> HelperPreviewResult.NoAnswer
+        }
     }
 
     private suspend fun sendNow(batch: Batch): HelperSendResult {
@@ -73,7 +102,7 @@ class HelperActionSender(
 
     /** Only one of these runs at a time, by [HelperSession.whileSignedInAs]. */
     private suspend fun ask(batch: Batch): HelperSendResult {
-        val withIds = unanswered?.takeIf { it.first == batch }?.second ?: batch.actions.map(::withNewId)
+        val withIds = unanswered?.takeIf { it.first == batch }?.second ?: batch.actions.map(::withId)
         unanswered = batch to withIds
         val result = resultOf(api.act(withIds))
         if (result != HelperSendResult.NoAnswer) unanswered = null
@@ -112,7 +141,8 @@ class HelperActionSender(
         }
 
     @OptIn(ExperimentalUuidApi::class)
-    private fun withNewId(action: Action) = action.withClientActionId(Uuid.random().toString())
+    private fun withId(action: Action) =
+        if (action.clientActionId.isBlank()) action.withClientActionId(Uuid.random().toString()) else action
 
     private data class Batch(
         val account: AccountDto,

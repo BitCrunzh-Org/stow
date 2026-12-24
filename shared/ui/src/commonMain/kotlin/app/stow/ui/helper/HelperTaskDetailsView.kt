@@ -61,7 +61,7 @@ internal val SHEET_WIDTH = 560.dp
 
 /**
  * An opened task over the page (slice 005 AC-24, AC-27): its details, the [buttons] for it and, when the helper may see
- * it, its move history. The close button, Escape and a press on the dimmed page close it.
+ * it, its move history with the [undo] of each move. The close button, Escape and a press on the dimmed page close it.
  */
 @Composable
 internal fun TaskDetails(
@@ -69,13 +69,14 @@ internal fun TaskDetails(
     userNickname: String,
     isWide: Boolean,
     onClose: () -> Unit,
+    undo: @Composable (HelperMove) -> Unit,
     buttons: @Composable () -> Unit,
 ) {
     OverPage(isWide, HelperTags.DETAILS, onClose) {
         TitleRow(details, onClose)
         Facts(details)
         buttons()
-        details.history?.let { History(it, userNickname) }
+        details.history?.let { History(it, userNickname, undo) }
     }
 }
 
@@ -210,6 +211,7 @@ private fun Fact(
 private fun History(
     moves: List<HelperMove>,
     userNickname: String,
+    undo: @Composable (HelperMove) -> Unit,
 ) {
     Column(Modifier.testTag(HelperTags.HISTORY), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -221,10 +223,13 @@ private fun History(
             Text(stringResource(Res.string.history_empty), style = MaterialTheme.typography.bodyMedium)
         }
         moves.forEach { move ->
-            Column(Modifier.testTag(HelperTags.move(move.id)).semantics(mergeDescendants = true) {}) {
-                Text(moveWhereWords(move.fromDate, move.to), style = MaterialTheme.typography.bodyLarge)
-                Text(whyWords(move), style = MaterialTheme.typography.bodyMedium)
-                QuietText(whoWords(move.actor, userNickname))
+            Column {
+                Column(Modifier.testTag(HelperTags.move(move.id)).semantics(mergeDescendants = true) {}) {
+                    Text(moveWhereWords(move.fromDate, move.to), style = MaterialTheme.typography.bodyLarge)
+                    Text(whyWords(move), style = MaterialTheme.typography.bodyMedium)
+                    QuietText(whoWords(move.actor, userNickname))
+                }
+                undo(move)
             }
         }
     }

@@ -5,12 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.stow.api.Action
-import app.stow.api.RejectReason
 import app.stow.api.RepeatRuleDto
 import app.stow.api.helper.HelperTaskDto
 import app.stow.client.helper.HelperActions
-import app.stow.client.helper.HelperPlanState
-import app.stow.client.helper.HelperSendResult
 import app.stow.client.helper.forTaskForm
 import app.stow.client.helper.formOccurrenceId
 import app.stow.client.sync.ShownPlan
@@ -18,16 +15,13 @@ import app.stow.client.views.FormSave
 import app.stow.client.views.FormScope
 import app.stow.client.views.TaskForm
 import app.stow.client.views.TaskForms
-import app.stow.domain.Now
 import app.stow.domain.helper.HelperAction
 import app.stow.ui.newTaskId
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_form_cancel_near_follow
 import app.stow.ui.resources.helper_form_title
 import app.stow.ui.resources.helper_send_gone
-import app.stow.ui.resources.helper_send_no_answer
 import app.stow.ui.resources.helper_send_not_allowed
-import app.stow.ui.resources.helper_send_refused
 import app.stow.ui.task.FieldEdits
 import app.stow.ui.task.FormCore
 import app.stow.ui.task.TaskFormActions
@@ -37,24 +31,17 @@ import app.stow.ui.task.TaskFormState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
 
 /** The buttons of an opened task that open something in its place. */
-internal enum class TaskButton { EDIT, DELETE }
+internal enum class TaskButton { MOVE, EDIT, DELETE }
 
 /** The task the helper is asked about before it is deleted. */
 internal data class Deletion(
     val taskId: String,
     val title: String,
-)
-
-/** What the page has now, for [HelperTaskChanges] to read each time it needs it. */
-internal class PageNow(
-    val shown: () -> HelperPlanState.Shown?,
-    val now: () -> Now,
-    val send: () -> suspend (List<Action>) -> HelperSendResult,
+    val repeats: Boolean,
 )
 
 /**
@@ -66,7 +53,7 @@ internal class PageNow(
 internal class HelperTaskChanges private constructor(
     private val core: FormCore,
     private val page: PageNow,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val onDone: () -> Unit,
 ) : TaskFormActions,
     TaskFormFields by FieldEdits(core) {
@@ -78,7 +65,8 @@ internal class HelperTaskChanges private constructor(
         private set
     var deletion by mutableStateOf<Deletion?>(null)
         private set
-    var problem by mutableStateOf<StringResource?>(null)
+    private val sender = SheetSender(page, scope)
+    var problem: StringResource? by sender::problem
         private set
 
     /** The button that opened what was closed without being done, until the focus is back on it (AC-44). */
@@ -89,12 +77,6 @@ internal class HelperTaskChanges private constructor(
 
     /** The form as it was when it opened. */
     private var opened: TaskForm? = null
-
-    /** Goes up when something opens or closes, so that an answer to an earlier one changes nothing. */
-    private var opening = 0
-
-    /** The [opening] whose actions are on their way. */
-    private var sendingIn: Int? = null
 
     fun openAdd() {
         close()
@@ -145,10 +127,11 @@ internal class HelperTaskChanges private constructor(
     fun askToDelete(
         taskId: String,
         title: String,
+        repeats: Boolean,
     ) {
         close()
         returnsTo = TaskButton.DELETE
-        deletion = Deletion(taskId, title)
+        deletion = Deletion(taskId, title, repeats)
     }
 
     override fun save() {
@@ -182,11 +165,10 @@ internal class HelperTaskChanges private constructor(
 
     /** Closes what is open; nothing more is sent. */
     override fun close() {
-        opening++
+        sender.startOver()
         asked = null
         opened = null
         deletion = null
-        problem = null
         core.close()
     }
 
@@ -198,16 +180,7 @@ internal class HelperTaskChanges private constructor(
 
     /** Sends [actions] for what is open, unless some are on their way, and closes it when they are done. */
     fun send(actions: List<Action>) {
-        val mine = opening
-        if (sendingIn == mine) return
-        sendingIn = mine
-        problem = null
-        scope.launch {
-            val result = page.send()(actions)
-            if (sendingIn == mine) sendingIn = null
-            if (opening != mine) return@launch
-            if (result == HelperSendResult.Done) closeAsDone() else problem = result.words(actions)
-        }
+        sender.send(actions) { closeAsDone() }
     }
 
     private companion object {
@@ -227,35 +200,6 @@ private fun TaskForm.isGoneFrom(plan: ShownPlan): Boolean =
         FormScope.ADD -> false
         FormScope.SERIES -> plan.tasks.none { it.id == taskId }
         FormScope.ONCE -> plan.occurrences.none { it.taskId == taskId && it.repeatDate == repeatDate }
-    }
-
-/** Why [actions] were not done. */
-private fun HelperSendResult.words(actions: List<Action>): StringResource =
-    when (this) {
-        HelperSendResult.Done, HelperSendResult.NoAnswer -> {
-            Res.string.helper_send_no_answer
-        }
-
-        HelperSendResult.NoAccess -> {
-            Res.string.helper_send_not_allowed
-        }
-
-        is HelperSendResult.Refused -> {
-            when (reason) {
-                RejectReason.TASK_NOT_FOUND -> {
-                    Res.string.helper_send_gone
-                }
-
-                // It says that nothing is changed, which is not known of the others sent with it.
-                RejectReason.NOT_ALLOWED -> {
-                    if (actions.size == 1) Res.string.helper_send_not_allowed else Res.string.helper_send_refused
-                }
-
-                RejectReason.ANCHORED, RejectReason.TOO_LATE, RejectReason.NOT_APPLICABLE -> {
-                    Res.string.helper_send_refused
-                }
-            }
-        }
     }
 
 /** Whether the helper may move [taskId] by hand now. */

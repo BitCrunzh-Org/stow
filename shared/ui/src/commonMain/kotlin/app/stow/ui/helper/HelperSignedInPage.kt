@@ -81,6 +81,8 @@ internal fun SignedInPage(
         signOut.hasFailed,
         signOut::start,
         sender::send,
+        sender::pushPreview,
+        hidden = plan.hidden,
         invitationPage = invitationPages.takeIf { isInvited },
         overlay = leaveQuestion.takeIf { isLeaving && canLeave && !isInvited },
         notes = { ConnectionNotes(connectionNow, requests) },
