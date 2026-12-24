@@ -41,4 +41,17 @@ class HelperLinkTest {
         assertNull(SignInLink.token("https://stow.example.org/helper#token=$LINK_TOKEN"))
         assertNull(SignInLink.token("https://stow.example.org/helper/#token=$LINK_TOKEN"))
     }
+
+    /** `HelperLink.invitation(text: String): String?` is new for T-9; the link is `InvitationResponse.link`. */
+    @Test
+    fun `AC-7 an invitation link and a sign-in link are never taken for each other`() {
+        listOf("https://stow.example.org/helper", " https://stow.example.org/helper/").forEach { page ->
+            assertEquals(LINK_TOKEN, HelperLink.invitation("$page#invitation=$LINK_TOKEN\n"), page)
+            assertNull(HelperLink.token("$page#invitation=$LINK_TOKEN"), page)
+            assertNull(HelperLink.invitation("$page#token=$LINK_TOKEN"), page)
+            assertNull(HelperLink.invitation("$page#invitation="), page)
+        }
+        assertNull(HelperLink.invitation(LINK_TOKEN), "a bare token is one for sign-in")
+        assertNull(HelperLink.invitation("https://stow.example.org/settings#invitation=$LINK_TOKEN"))
+    }
 }
