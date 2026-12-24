@@ -77,7 +77,7 @@ internal fun ConnectionArea(
             isAsking = false
             comesBack = true
         }
-        val start = remember { (connected.asked ?: connected.permissions).toSet() + Permission.SEE_PLAN }
+        val start = remember(connected) { (connected.asked ?: connected.permissions).toSet() + Permission.SEE_PLAN }
         val problem = if (requests.failed == Request.Ask) Res.string.helper_request_failed else null
         ChoosePermissions(
             start,

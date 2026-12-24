@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import app.stow.domain.helper.Permission
+import app.stow.domain.helper.with
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_ask_about
 import app.stow.ui.resources.helper_ask_always
@@ -60,9 +61,12 @@ private class FocusFromCode {
     }
 }
 
-/** The [permissions] in plain words, always in the same order. */
+/** The [permissions] in plain [words], always in the same order. */
 @Composable
-internal fun PermissionLines(permissions: Collection<Permission>) {
+internal fun PermissionLines(
+    permissions: Collection<Permission>,
+    words: (Permission) -> StringResource = Permission::words,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Permission.entries.filter { it in permissions }.forEach { permission ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -71,15 +75,38 @@ internal fun PermissionLines(permissions: Collection<Permission>) {
                     Modifier.clearAndSetSemantics {},
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                Text(stringResource(permission.words()), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(words(permission)), style = MaterialTheme.typography.bodyLarge)
             }
         }
     }
 }
 
+/** A switch for each permission, on for those in [chosen]. See the plan is always on. */
+@Composable
+internal fun PermissionSwitches(
+    chosen: Set<Permission>,
+    words: (Permission) -> StringResource,
+    tag: (Permission) -> String,
+    onChange: (Permission, Boolean) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Permission.entries.forEach { permission ->
+            val said = stringResource(words(permission))
+            val isFixed = permission == Permission.SEE_PLAN
+            SwitchRow(
+                text = if (isFixed) stringResource(Res.string.helper_ask_always, said) else said,
+                tag = tag(permission),
+                on = permission in chosen,
+                enabled = !isFixed,
+            ) { on -> onChange(permission, on) }
+        }
+    }
+}
+
 /**
- * The page for choosing what to ask [userNickname] for, which starts with [start] (slice 005 AC-8, AC-11). See the
- * plan is always part of it. [canSend] says whether a choice is worth sending, and [problem] what went wrong.
+ * The page for choosing what to ask [userNickname] for, which starts with [start], and starts again when
+ * that changes (slice 005 AC-8, AC-11). See the plan is always part of it. [canSend] says whether a choice is worth
+ * sending, and [problem] what went wrong.
  */
 @Composable
 internal fun ChoosePermissions(
@@ -90,20 +117,11 @@ internal fun ChoosePermissions(
     onSend: (Set<Permission>) -> Unit,
     onBack: () -> Unit,
 ) {
-    var chosen by remember { mutableStateOf(start + Permission.SEE_PLAN) }
+    var chosen by remember(start) { mutableStateOf(start + Permission.SEE_PLAN) }
     FocusedHeading(stringResource(Res.string.helper_ask_title))
     Text(stringResource(Res.string.helper_ask_about, userNickname), style = MaterialTheme.typography.bodyLarge)
-    Column {
-        Permission.entries.forEach { permission ->
-            val words = stringResource(permission.words())
-            val isFixed = permission == Permission.SEE_PLAN
-            SwitchRow(
-                text = if (isFixed) stringResource(Res.string.helper_ask_always, words) else words,
-                tag = HelperTags.permission(permission),
-                on = permission in chosen,
-                enabled = !isFixed,
-            ) { on -> chosen = if (on) chosen + permission else chosen - permission }
-        }
+    PermissionSwitches(chosen, Permission::words, HelperTags::permission) { permission, on ->
+        chosen = chosen.with(permission, on)
     }
     problem?.let { Problem(it) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

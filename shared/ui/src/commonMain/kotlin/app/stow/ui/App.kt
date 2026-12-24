@@ -23,6 +23,7 @@ import app.stow.api.AppViewDto
 import app.stow.api.ViewSettingsDto
 import app.stow.client.auth.SessionManager
 import app.stow.client.auth.SessionState
+import app.stow.client.helpers.Helpers
 import app.stow.client.setup.FirstStart
 import app.stow.client.setup.SetupNeed
 import app.stow.client.store.LocalStore
@@ -87,6 +88,7 @@ fun StowApp() {
     val engine = koinInject<SyncEngine>()
     val store = koinInject<LocalStore>()
     val links = koinInject<OpenedLinks>()
+    val helpers = koinInject<Helpers>()
     val sessionState by session.state.collectAsState()
     val plan by engine.plan.collectAsState()
     val openedToken by links.token.collectAsState()
@@ -95,6 +97,10 @@ fun StowApp() {
     LaunchedEffect(session) {
         session.restore()
         restored = true
+    }
+    LaunchedEffect(helpers) {
+        // An invitation's link and code go when the session ends, whichever page is open (slice 005 AC-45).
+        val _ = helpers.start(this)
     }
     // A fresh flow after every sign-out, so the sign-in screen starts at the email step again.
     val signIn =

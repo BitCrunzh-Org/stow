@@ -419,6 +419,7 @@
     <string name="settings_follow_up_daily">Daglig</string>
     <string name="settings_inexact_alarms">Påmindelser kan komme lidt senere end planlagt, fordi telefonen ikke tillader præcise alarmer. Du kan tillade dem i telefonens indstillinger.</string>
     <!-- Account (T-28; AC-9, AC-10, AC-41) -->
+    <string name="settings_page_helpers">Hjælpere</string>
     <string name="settings_page_account">Konto</string>
     <string name="settings_account_nickname">Kaldenavn</string>
     <string name="settings_account_save">Gem kaldenavn</string>
@@ -669,4 +670,54 @@
     <string name="helper_changed_removed">Det må du ikke længere</string>
     <string name="helper_ended">Din forbindelse med %1$s er afsluttet.</string>
     <string name="helper_note_ok">OK</string>
+
+    <!-- The phone's Helpers page (slice 005 AC-6, AC-8, AC-11, AC-15): %1$s is the helper's nickname -->
+    <string name="helpers_about">En hjælper er en, du stoler på, og som kan følge med i din plan på nettet. Du bestemmer, hvad hjælperen kan, og du kan ændre det når som helst. Hjælperen får aldrig at vide, hvad dine private opgaver er.</string>
+    <string name="helpers_invite">Invitér en hjælper</string>
+    <string name="helpers_no_contact">Stow kan ikke nås lige nu. Prøv igen om lidt.</string>
+    <string name="helpers_out_of_date">Noget har ændret sig i mellemtiden. Her er det, som det er nu.</string>
+    <string name="helpers_choose_about">Vælg et forslag, og slå til eller fra, som det passer dig. Du kan altid ændre det.</string>
+    <string name="helpers_choose_replaces">Den nye invitation kommer i stedet for den, der er åben nu.</string>
+    <string name="helpers_preset_see_only">Kun se</string>
+    <string name="helpers_preset_support">Støtte</string>
+    <string name="helpers_preset_co_planner">Medplanlægger</string>
+    <string name="helpers_preset_full_support">Fuld støtte</string>
+    <string name="helpers_can_any">Hjælperen kan</string>
+    <string name="helpers_make">Lav invitation</string>
+    <string name="helpers_back">Tilbage</string>
+    <!-- The open invitation: %1$s is a day such as 18/12, %2$s a time such as 14:05 -->
+    <string name="helpers_open_title">Din invitation er åben</string>
+    <string name="helpers_open_until">Den kan bruges til den %1$s kl. %2$s.</string>
+    <string name="helpers_open_about">Send linket til din hjælper. Fortæl koden for sig, for eksempel når I taler sammen.</string>
+    <string name="helpers_open_hidden">Linket og koden bliver kun vist, når invitationen lige er lavet. Lav en ny, hvis du får brug for dem igen.</string>
+    <string name="helpers_link">Link</string>
+    <string name="helpers_share">Del linket</string>
+    <string name="helpers_copy">Kopiér linket</string>
+    <string name="helpers_code">Kode</string>
+    <string name="helpers_new_invitation">Lav en ny invitation</string>
+    <string name="helpers_cancel_invitation">Annullér invitationen</string>
+    <!-- The helper, and what they ask for -->
+    <string name="helpers_connected">%1$s er din hjælper</string>
+    <string name="helpers_waiting">%1$s vil gerne hjælpe dig</string>
+    <string name="helpers_waiting_about">%1$s kan ikke se noget endnu. I bliver forbundet, når du svarer.</string>
+    <string name="helpers_paused">Adgangen er på pause indtil %1$s.</string>
+    <!-- %2$s is a day such as 15/12, %3$s a time such as 14:05 -->
+    <string name="helpers_setup">%1$s kan også hjælpe med opsætning til den %2$s kl. %3$s.</string>
+    <string name="helpers_can">%1$s kan</string>
+    <string name="helpers_can_about">Det gælder med det samme, når du slår noget til eller fra.</string>
+    <string name="helpers_asks">%1$s beder om en ændring</string>
+    <string name="helpers_asked_more">Vil også gerne kunne</string>
+    <string name="helpers_asked_less">Har ikke brug for at kunne</string>
+    <string name="helpers_approve">Sig ja</string>
+    <string name="helpers_adjust">Tilpas det</string>
+    <string name="helpers_decline_waiting">Nej, forbind med det, jeg har tilbudt</string>
+    <string name="helpers_decline_later">Nej, behold det, som det er</string>
+    <string name="helpers_adjust_about">Det her beder %1$s om. Slå til eller fra, som det passer dig.</string>
+    <string name="helpers_adjust_send">Godkend det valgte</string>
+    <!-- What a helper can do, said to the user; the words without "you" are those of helper_may_* -->
+    <string name="helpers_may_see_plan">Se din plan og din visning</string>
+    <string name="helpers_may_edit_added">Redigere og slette opgaver, hjælperen selv har tilføjet</string>
+    <string name="helpers_may_change_capacity">Ændre, hvor meget du har plads til på en dag, dine vågne timer og din optagede tid</string>
+    <string name="helpers_may_change_settings">Ændre dine andre indstillinger, for eksempel opfølgning</string>
+    <string name="helpers_may_push_day">Skubbe resten af din dag</string>
 </resources>

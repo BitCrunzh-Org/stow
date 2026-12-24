@@ -1,6 +1,7 @@
 package app.stow.ui.di
 
 import app.stow.client.auth.SessionManager
+import app.stow.client.helpers.Helpers
 import app.stow.client.net.StowApi
 import app.stow.client.store.DriverFactory
 import app.stow.client.store.LocalStore
@@ -32,6 +33,7 @@ private fun clientModule(baseUrl: String): Module =
         single { ActionQueue(get(), get()) }
         single { SyncEngine(get(), get(), get(), get()) }
         single { SessionManager(get(), get(), get()) }
+        single { Helpers(get(), get()) }
         single { OpenedLinks() }
         single { OpenRequests() }
         // A task's move history (AC-38): the server's moves online, the local copy's offline. Opened by T-26.

@@ -159,7 +159,7 @@ internal fun SwitchRow(
             .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, Modifier.weight(1f))
+        Text(text, Modifier.weight(1f).padding(end = 12.dp))
         Switch(checked = on, onCheckedChange = null, enabled = enabled)
     }
 }
