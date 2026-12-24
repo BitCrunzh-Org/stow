@@ -15,6 +15,7 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.jdbc.andWhere
@@ -31,12 +32,15 @@ internal object HelperAlertRows {
         HelperAlertsTable
             .selectAll()
             .where { HelperAlertsTable.connectionId eq connectionId }
-            .map { HelperAlert(it[HelperAlertsTable.id], it.toFacts(), open = it[HelperAlertsTable.closedAt] == null) }
+            .map {
+                val open = it[HelperAlertsTable.closedAt] == null && it[HelperAlertsTable.handledAt] == null
+                HelperAlert(it[HelperAlertsTable.id], it.toFacts(), open)
+            }
 
     /**
      * The alerts made for the connection of [userId] and [helperId] there is
-     * now that are open or closed since [closedSince], newest first; those of
-     * private tasks too. Only [HelperSerializer] may give them to the helper.
+     * now that are not Handled, and open or closed since [closedSince], newest
+     * first; those of private tasks too. Only [HelperSerializer] may give them to the helper.
      */
     fun between(
         userId: Long,
@@ -52,6 +56,7 @@ internal object HelperAlertRows {
             ).select(HelperAlertsTable.columns)
             .where { (HelperConnectionsTable.accountId eq userId) and (HelperConnectionsTable.helperId eq helperId) }
             .andWhere { HelperAlertsTable.closedAt.isNull() or (HelperAlertsTable.closedAt greaterEq closedSince) }
+            .andWhere { HelperAlertsTable.handledAt.isNull() }
             .orderBy(HelperAlertsTable.id, SortOrder.DESC)
             .map { it.toDto() }
 
@@ -80,6 +85,23 @@ internal object HelperAlertRows {
             it[closedAt] = closing.at
             it[endReason] = closing.end.name
         }
+    }
+
+    /** Marks those of [ids] Handled that were made for [connectionId] about one of [taskIds], once each. */
+    fun markHandled(
+        connectionId: Long,
+        ids: List<Long>,
+        taskIds: Set<String>,
+        at: Instant,
+    ) {
+        val found =
+            HelperAlertsTable
+                .select(HelperAlertsTable.id, HelperAlertsTable.taskId)
+                .where { (HelperAlertsTable.connectionId eq connectionId) and (HelperAlertsTable.id inList ids) }
+                .andWhere { HelperAlertsTable.handledAt.isNull() }
+                .filter { it[HelperAlertsTable.taskId] in taskIds }
+                .map { it[HelperAlertsTable.id] }
+        HelperAlertsTable.update({ HelperAlertsTable.id inList found }) { it[handledAt] = at }
     }
 
     private fun ResultRow.toFacts() =
