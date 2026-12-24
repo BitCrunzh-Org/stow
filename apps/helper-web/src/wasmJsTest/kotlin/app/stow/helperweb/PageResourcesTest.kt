@@ -1,18 +1,15 @@
 // detekt leaves its size and naming rules out of commonTest and jvmTest, but does not know wasmJsTest; nor
 // does it see that a parameter is used inside js("…").
-@file:Suppress("FunctionNaming", "UnusedParameter")
+@file:Suppress("FunctionNaming", "MagicNumber", "UnusedParameter")
 @file:OptIn(ExperimentalWasmJsInterop::class, ExperimentalResourceApi::class)
 
 package app.stow.helperweb
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.await
-import kotlinx.coroutines.promise
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.MissingResourceException
 import kotlin.js.ExperimentalWasmJsInterop
-import kotlin.js.JsAny
 import kotlin.js.JsString
 import kotlin.js.Promise
 import kotlin.test.AfterTest
@@ -20,6 +17,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * T-6 the pictures shown leave no trace in the browser (spec 005 AC-5), in a real browser with a stand-in for the
@@ -61,18 +60,24 @@ class PageResourcesTest {
     @Test
     fun `AC-5 a file the server does not have is a missing resource`() =
         inPage {
-            assertFailsWith<MissingResourceException> { PageResources.read("composeResources/none.xml") }
+            listOf(404, 410).forEach { status ->
+                assertFailsWith<MissingResourceException>("$status") { PageResources.read("status-$status") }
+            }
+        }
+
+    /** That the file is then read is not waited for here: the next question comes after seconds. */
+    @Test
+    fun `AC-5 any other answer than a missing file is not taken for one`() =
+        inPage {
+            listOf(400, 403, 408, 429, 500, 503).forEach { status ->
+                val read = withTimeoutOrNull(100.milliseconds) { runCatching { PageResources.read("status-$status") } }
+
+                assertNull(read, "status $status did not make the reader wait and ask again")
+            }
         }
 }
 
-/** Runs [test] in the page; the browser's test runner waits for the promise. */
-private fun inPage(test: suspend CoroutineScope.() -> Unit): Promise<JsAny?> =
-    MainScope().promise {
-        test()
-        null
-    }
-
-/** Answers every fetch with ten digits, but 404 for `none.xml`, and notes what was asked for and how. */
+/** Answers every fetch with ten digits, or with `<n>` for `status-<n>`, and notes what was asked for and how. */
 private fun answerFetch(): Unit =
     js(
         """{
@@ -80,7 +85,7 @@ private fun answerFetch(): Unit =
         globalThis.stowFetched = [];
         window.fetch = async (url, options) => {
             globalThis.stowFetched.push(url + ' ' + (options && options.cache));
-            return new Response('0123456789', { status: String(url).endsWith('none.xml') ? 404 : 200 });
+            return new Response('0123456789', { status: Number(String(url).split('status-')[1] || 200) });
         };
     }""",
     )
