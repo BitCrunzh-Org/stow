@@ -346,4 +346,109 @@ class HardCodedTextTest {
 
         assertTrue(found.isEmpty(), "words that blame the user, say it plainly instead:\n" + found.joinToString("\n"))
     }
+
+    // ---- Slice 005 (spec 005 AC-43) -------------------------------------------
+    //
+    // T-26: the scans above already read the helper pages in shared/ui. New here: the web app's own sources, any
+    // words in the helper code wherever they stand, all words of shared/ui and the web app for blame, and that no
+    // helper text is left over.
+
+    private val helperCode =
+        listOf(
+            "shared/ui/src/commonMain/kotlin/app/stow/ui/helper",
+            "shared/ui/src/commonMain/kotlin/app/stow/ui/helpers",
+            "shared/client/src/commonMain/kotlin/app/stow/client/helper",
+            "shared/client/src/commonMain/kotlin/app/stow/client/helpers",
+            "apps/helper-web/src/wasmJsMain/kotlin",
+        )
+
+    /** What the helper code holds that is never shown: JavaScript, names of lint rules and messages of `require`. */
+    private val neverShown =
+        listOf(
+            Regex("""\bjs\(\s*(\"\"\"[\s\S]*?\"\"\"|"[^"\n]*")"""),
+            Regex("""@(file:)?Suppress\([^)]*\)"""),
+            Regex("""\b(require|check|requireNotNull|checkNotNull)\s*\([^\n]*\)\s*\{\s*"[^"\n]*""""),
+        )
+
+    /** Literals that read as words: two in a row, one with a capital letter first, or a Danish letter. */
+    private fun wordsInCode(source: String): List<String> {
+        val code = neverShown.fold(withoutComments(source)) { rest, rule -> rule.replace(rest, "") }
+        val isWords = Regex("""\p{L}{2,} +\p{L}{2,}|^\p{Lu}\p{Ll}+\b|[æøåÆØÅ]""")
+        val variable = Regex("""\$\{[^}]*\}|\$\w+""")
+        return Regex(""""([^"\n]*)"""")
+            .findAll(code)
+            .map { it.groupValues[1] }
+            .filter { isWords.containsMatchIn(variable.replace(it, "")) }
+            .toList()
+    }
+
+    @Test
+    fun `slice 005 AC-43 the scan for words in code finds them in samples`() {
+        listOf(
+            """val problem = "Prøv igen"""",
+            """Label("Gem")""",
+            """say("${'$'}title er ikke markeret")""",
+        ).forEach { assertEquals(1, wordsInCode(it).size, "should find one in: $it") }
+        listOf(
+            """const val PAGE = "helper-page"""",
+            """val key = "${'$'}{row.taskId} ${'$'}{row.repeatDate}"""",
+            """private fun name(): String = js("Notification.permission")""",
+            """require(actions.isNotEmpty()) { "Nothing to send" }""",
+        ).forEach { assertEquals(emptyList(), wordsInCode(it), "should find nothing in: $it") }
+    }
+
+    @Test
+    fun `slice 005 AC-43 the helper code and the web app hold no words of their own`() {
+        val found =
+            helperCode.flatMap { folder ->
+                val files = File(repoRoot(), folder).walkTopDown().filter { it.extension == "kt" }.toList()
+                assertTrue(files.isNotEmpty(), "no sources in $folder")
+                files.flatMap { file ->
+                    val code = file.readText()
+                    (findings(code) + wordsInCode(code)).map { "${file.name}: $it" }
+                }
+            }
+
+        assertEquals(emptyList(), found, "user-facing text in code, move it to strings.xml")
+    }
+
+    /** Every text in the strings file [path], also each form of a plural, by name. */
+    private fun allTextsIn(path: String): Map<String, String> {
+        val text = Regex("""<(string|plurals)\s+name="([^"]+)"[^>]*>([\s\S]*?)</\1>""")
+        return text.findAll(File(repoRoot(), path).readText()).associate { it.groupValues[2] to it.groupValues[3] }
+    }
+
+    private val sharedTexts by lazy { allTextsIn("shared/ui/src/commonMain/composeResources/values/strings.xml") }
+
+    @Test
+    fun `slice 005 AC-43 no text of the app the web app or an email blames anyone`() {
+        val page = File(repoRoot(), "apps/helper-web/src/wasmJsMain/resources/index.html").readText()
+        val mails = File(repoRoot(), "server/src/main/resources/mail").listFiles().orEmpty()
+        val texts =
+            sharedTexts + allTextsIn("apps/helper-web/src/wasmJsMain/composeResources/values/strings.xml") +
+                mails.associate { it.name to it.readText() } +
+                ("index.html" to page.substringAfter("<body>").replace(Regex("""<!--[\s\S]*?-->|<[^>]*>"""), " "))
+        listOf("helper_alert_not_done", "helpers_ask_first", "role_button", "helper-alert-body.txt").forEach {
+            assertTrue(it in texts, "$it is not read")
+        }
+
+        // Says what the helper may see, and not what someone has left undone.
+        val access = "du har ikke adgang"
+        val found =
+            texts.flatMap { (key, text) ->
+                blameFindings(text.lowercase().replace(access, "")).map { "$key: $it" }
+            }
+
+        assertEquals(emptyList(), found, "words that blame someone, say what happened instead")
+    }
+
+    @Test
+    fun `slice 005 AC-43 every text of the helper pages and the task form is used`() {
+        val code = mainSources().flatMap { it.readLines() }.filterNot { "import " in it }.joinToString("\n")
+        val used = Regex("""\b(?:string|plurals)\.(\w+)""").findAll(code).map { it.groupValues[1] }.toSet()
+        val keys = sharedTexts.keys.filter { Regex("^(helpers?|task_form)_").containsMatchIn(it) }
+        assertTrue(keys.size > 100, "only $keys")
+
+        assertEquals(emptyList(), keys - used, "texts that no page shows")
+    }
 }

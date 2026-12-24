@@ -62,7 +62,7 @@ class PrivacyScanTest {
             Regex("""\bjava\.util\.logging\b"""),
             Regex("""\bKotlinLogging\b|\bmu\.KLogger\b|\bio\.github\.oshai\b"""),
             Regex("""(?<![\w.])(Logger|logger|log)\s*\.\s*(trace|debug|info|warn|warning|error|log)\s*\("""),
-            Regex("""\bconsole\s*\.\s*(log|info|warn|error|debug)\s*\("""),
+            Regex("""\bconsole\s*(\?\.|[.\[])"""),
             Regex("""\bNSLog\s*\(|\bos_log\s*\(|\bos\.Logger\b|\bimport\s+os\b"""),
             Regex("""\bio\.ktor\.client\.plugins\.logging\b|\binstall\s*\(\s*Logging\b"""),
         )
@@ -72,7 +72,8 @@ class PrivacyScanTest {
         return logCalls.flatMap { rule -> rule.findAll(code).map { it.value.trim() }.toList() }
     }
 
-    private val sourceExtensions = setOf("kt", "java", "swift", "m")
+    /** The web app also has a page and a script of its own (slice 005 T-26). */
+    private val sourceExtensions = setOf("kt", "java", "swift", "m", "js", "mjs", "html")
 
     /** Main source sets: every `src/<set>` that is not a test set (`commonMain`, `jvmMain`, `main`, `release` …). */
     private fun mainSources(module: File): List<File> =
@@ -117,7 +118,9 @@ class PrivacyScanTest {
         val root = repoRoot()
         val sources = phoneSources().map { it.relativeTo(root).invariantSeparatorsPath }
 
-        assertTrue(sources.any { it.startsWith("apps/helper-web/src/wasmJsMain/") }, "no helper web sources read")
+        listOf("kotlin/app/stow/helperweb/Main.kt", "resources/start.js", "resources/index.html").forEach {
+            assertTrue("apps/helper-web/src/wasmJsMain/$it" in sources, "the scans do not read the web app's $it")
+        }
     }
 
     @Test
@@ -156,6 +159,9 @@ class PrivacyScanTest {
             "logger.info(\"sent ${'$'}title\")",
             "log.debug(token)",
             "console.log(title)",
+            "js(\"console.table(plan)\")",
+            "globalThis.console?.error(title)",
+            "console['log'](title)",
             "NSLog(\"%@\", title)",
             "os_log(\"%@\", title)",
             "import io.ktor.client.plugins.logging.LogLevel",
@@ -364,10 +370,12 @@ class PrivacyScanTest {
         assertTrue(baseUrl.trim().startsWith("https://"), "stow.baseUrl should be an https address, was $baseUrl")
     }
 
+    /** In any quotes, as the web app's JavaScript has them; one in backquotes in the midst of words is a comment. */
+    private val address = Regex("""(["']|[(=:,+]\s*`)[^"'`\n]*\b(https?|wss?)://[^"'`\n]*""")
+
     @Test
     fun `AC-45 the phone code names no server address of its own`() {
         val root = repoRoot()
-        val address = Regex(""""[^"\n]*\bhttps?://[^"\n]*"""")
         val found =
             phoneSources().flatMap { file ->
                 val withoutNamespaces = codeOnly(file.readText()).replace("http://schemas.android.com/", "")
@@ -383,9 +391,10 @@ class PrivacyScanTest {
 
     @Test
     fun `AC-45 the address scanner finds a written address but not one in a comment`() {
-        val address = Regex(""""[^"\n]*\bhttps?://[^"\n]*"""")
         assertTrue(address.containsMatchIn(codeOnly("val url = \"https://api.example.com/track\"")))
         assertTrue(address.containsMatchIn(codeOnly("HttpClient().get(\"http://10.0.2.2:8080/v1/me\")")))
+        assertTrue(address.containsMatchIn(codeOnly("new WebSocket('wss://example.com')")))
+        assertTrue(address.containsMatchIn(codeOnly("fetch(`https://example.com/${'$'}{id}`)")))
         assertFalse(address.containsMatchIn(codeOnly("// such as `https://stow.example.org`")))
         assertFalse(address.containsMatchIn(codeOnly(" * @param baseUrl such as `https://stow.example.org`.")))
     }

@@ -3,7 +3,9 @@ package app.stow.server.helper
 import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
 import app.stow.server.auth.SESSION_AUTH
+import app.stow.server.testing.ActionTestSupport.add
 import app.stow.server.testing.HelperServerTest
+import app.stow.server.testing.HelperWebTestSupport.send
 import app.stow.server.testing.PlanTestSupport.D
 import app.stow.server.testing.PlanTestSupport.at
 import app.stow.server.testing.PlanTestSupport.day
@@ -70,6 +72,25 @@ class HelperGateTest : HelperServerTest() {
                 "POST /api/helper/answer" to (HttpStatusCode.BadRequest to INVALID),
                 "GET /api/helper/connection" to (HttpStatusCode.OK to NO_CONNECTION),
                 "DELETE /api/helper/connection" to (HttpStatusCode.NoContent to ""),
+            )
+
+        /** What would change something about the user, on each of their routes, with `{id}` in the path as theirs. */
+        val USER_ROUTES =
+            mapOf(
+                "GET /api/helpers" to "",
+                "GET /api/helpers/preview" to "",
+                "GET /api/helpers/activity" to "",
+                "GET /api/helpers/alerts" to "",
+                "GET /api/helpers/proposals" to "",
+                "POST /api/helpers/invitation" to """{"permissions":["SEE_PLAN"]}""",
+                "DELETE /api/helpers/invitation" to "{}",
+                "PATCH /api/helpers/connection" to """{"permissions":["SEE_PLAN"]}""",
+                "DELETE /api/helpers/connection" to "{}",
+                "POST /api/helpers/requests/{id}" to """{"approve":true,"permissions":["SEE_PLAN","PUSH_DAY"]}""",
+                "POST /api/helpers/setup" to """{"active":true}""",
+                "POST /api/helpers/pause" to """{"until":null}""",
+                "POST /api/helpers/ask-first" to """{"active":false}""",
+                "POST /api/helpers/proposals/{id}" to """{"approve":true}""",
             )
     }
 
@@ -199,6 +220,53 @@ class HelperGateTest : HelperServerTest() {
                 withClue(route) {
                     call(route.path.replace("{id}", "s"), stranger, route.method).shouldRefuseWith(NOT_CONNECTED)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `AC-10 AC-45 every route of a user and their helper refuses someone who is not signed in`() {
+        var routes = emptyList<ServedRoute>()
+        withServer(clock, testRoutes = { routes = servedRoutes().filter { it.path.startsWith("/api/helper") } }) {
+            startApplication()
+            routes.count { !it.isForHelpers } shouldBe USER_ROUTES.size
+            routes.forEach { route ->
+                withClue(route) {
+                    val answer = send(HttpMethod.parse(route.method), route.path.replace("{id}", "1"))
+                    answer.status shouldBe HttpStatusCode.Unauthorized
+                }
+            }
+        }
+    }
+
+    /** A new route of the user's has to be put in [USER_ROUTES]. */
+    @Test
+    fun `AC-10 AC-13 a helper with every permission sees and changes nothing on the user's own routes`() {
+        var routes = emptyList<ServedRoute>()
+        withServer(clock, testRoutes = { routes = servedRoutes().filter { it.path.startsWith("/api/helpers") } }) {
+            val user = signedIn(plan, planTask("s", title = "Delt opgave"))
+            routes.map { it.toString() } shouldContainExactlyInAnyOrder USER_ROUTES.keys
+            val helper = helperOf(user, Permission.entries.toSet() - Permission.PUSH_DAY)
+            send(HttpMethod.Post, "/api/helpers/ask-first", """{"active":true}""", bearer = user.token)
+            postAsHelper(helper, add("add", planTask("wanted", title = "Foreslået opgave")))
+            val asked = """{"permissions":["SEE_PLAN","PUSH_DAY"]}"""
+            send(HttpMethod.Post, "/api/helper/requests", asked, bearer = helper).status shouldBe HttpStatusCode.OK
+
+            suspend fun userSees() =
+                listOf("", "/proposals").map { call("/api/helpers$it", user.token).bodyAsText() } +
+                    call(PLAN, helper).bodyAsText()
+            val before = userSees()
+            val ids = before.map { Regex(""""id":(\d+)""").find(it)?.groupValues?.get(1) }
+
+            routes.forEach { route ->
+                val id = if ("/requests/" in route.path) ids[0] else ids[1]
+                val path = route.path.replace("{id}", checkNotNull(id))
+                val body = USER_ROUTES.getValue(route.toString())
+                val answer = send(HttpMethod.parse(route.method), path, body, bearer = helper).bodyAsText()
+                withClue("$route shows $answer") {
+                    listOf("Delt opgave", "Foreslået opgave").none { it in answer } shouldBe true
+                }
+                withClue("$route changes something") { userSees() shouldBe before }
             }
         }
     }

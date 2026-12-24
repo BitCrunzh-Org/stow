@@ -22,8 +22,8 @@ class HelperWebSourceTest {
             .replace(Regex("""/\*[\s\S]*?\*/|<!--[\s\S]*?-->"""), " ")
             .replace(Regex("""(?<!:)//[^\n]*"""), " ")
 
-    @Test
-    fun `AC-5 no code of the web app uses browser storage or cookies`() {
+    /** Each main source of what the page is built from, without comments, by its file name. */
+    private fun webSources(): List<Pair<String, String>> {
         val root = HelperWebFolder.repoRoot
         val folders = listOf("apps/helper-web/src/wasmJsMain", "shared/ui/src", "shared/client/src")
         val sources =
@@ -35,10 +35,43 @@ class HelperWebSourceTest {
                     .toList()
             }
         folders.forEach { folder -> assertTrue(sources.any { it.startsWith(File(root, folder)) }, "none in $folder") }
+        return sources.map { it.name to codeOnly(it.readText()) }
+    }
 
-        val found = sources.flatMap { f -> storage.findAll(codeOnly(f.readText())).map { "${f.name}: ${it.value}" } }
+    private fun Regex.inWeb() = webSources().flatMap { (file, code) -> findAll(code).map { "$file: ${it.value}" } }
 
-        assertEquals(emptyList(), found)
+    @Test
+    fun `AC-5 no code of the web app uses browser storage or cookies`() {
+        assertEquals(emptyList(), storage.inWeb())
+    }
+
+    /** Ways to leave something in the tab or its history, or to send it on past [HelperApi] and `PageResources`. */
+    private val leaks =
+        Regex(
+            """\bhistory\s*\.\s*(pushState|replaceState)\s*\((?!null, '', location\.pathname \+ location\.search\))""" +
+                """|\bwindow\s*\.\s*(name\s*=|open\b)|\bdocument\s*\.\s*title\s*=|\blocation\s*(\.\s*\w+\s*)?=(?!=)""" +
+                """|\b(sendBeacon|XMLHttpRequest|WebSocket|EventSource|BroadcastChannel|SharedWorker|postMessage)\b""",
+        )
+
+    @Test
+    fun `AC-5 AC-45 no code of the web app puts anything in the history or the title or sends it on its own`() {
+        assertEquals(emptyList(), leaks.inWeb())
+        val fetches = Regex("""\bfetch\([^)]+\)""").inWeb()
+        assertEquals(listOf("PageResources.kt: fetch(address, { cache: 'no-store' })"), fetches)
+    }
+
+    @Test
+    fun `AC-5 AC-45 the scan for leaks finds them in samples`() {
+        listOf(
+            "history.pushState(null, '', '#' + title)",
+            "history.replaceState({ title }, '', location.pathname + location.search)",
+            "window.name = title",
+            "document.title = title",
+            "location.hash = taskId",
+            "navigator.sendBeacon('/x', title)",
+        ).forEach { assertTrue(leaks.containsMatchIn(it), it) }
+        listOf("history.replaceState(null, '', location.pathname + location.search)", "location.href === address")
+            .forEach { assertTrue(!leaks.containsMatchIn(it), it) }
     }
 
     @Test
