@@ -71,6 +71,21 @@ class HelperWebSourceTest {
         assertTrue("HelperApp(" in main, "Main.kt does not open HelperApp")
         assertTrue("SpikeScreen" !in main, "Main.kt opens the sample screen")
     }
+
+    @Test
+    fun `AC-5 the whole page reads its pictures with the reader that keeps nothing`() {
+        val main = codeOnly(File(HelperWebFolder.sources, "kotlin/app/stow/helperweb/Main.kt").readText())
+
+        val reader = main.indexOf("LocalResourceReader provides PageResources")
+        assertTrue(reader in 0..<main.indexOf("HelperApp("), "HelperApp is not inside the reader PageResources")
+    }
+
+    @Test
+    fun `AC-21 the plan's holder follows whether the page is seen`() {
+        val main = codeOnly(File(HelperWebFolder.sources, "kotlin/app/stow/helperweb/Main.kt").readText())
+
+        listOf("watchVisibility(", "::onShown", "::onHidden").forEach { assertTrue(it in main, "Main.kt has no $it") }
+    }
 }
 
 /** Where the web app's own files are. */

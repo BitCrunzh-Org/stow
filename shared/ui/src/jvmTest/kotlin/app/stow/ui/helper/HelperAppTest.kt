@@ -5,18 +5,22 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import app.stow.api.Routes
+import app.stow.api.StowJson
 import app.stow.client.helper.HelperApi
+import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperLink
+import app.stow.client.helper.HelperPlanHolder
 import app.stow.client.helper.HelperSession
 import app.stow.ui.OpenedLinks
 import app.stow.ui.resources.Res
+import app.stow.ui.resources.helper_status_not_marked
+import app.stow.ui.resources.helper_status_planned
 import app.stow.ui.resources.settings_sign_out
 import app.stow.ui.resources.sign_in_check_mail_web
 import app.stow.ui.shownText
@@ -39,6 +43,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /**
  * Slice 005 T-5 (AC-4): what the web app opens with, over a fake server.
@@ -47,6 +54,9 @@ import kotlin.test.assertTrue
  * - `@Composable fun HelperApp(session: HelperSession, links: OpenedLinks)` in `app.stow.ui.helper`: restores the
  *   session, redeems an opened link after that, and shows the sign-in screens, the start page or, when the server
  *   cannot be reached at start, that and a way to try again
+ * - T-6: `HelperApp(session, links, plan: HelperPlanHolder, clock: Clock, zone: () -> TimeZone = the browser's)`
+ *   starts [HelperPlanHolder] itself and shows `HelperFrame` ([HelperFrameScreenTest]) when signed in. "Now" is the
+ *   clock's time in `zone`, read again at least once a minute.
  * - `object HelperTags { NICKNAME, SIGN_OUT, PROBLEM, RETRY }`
  * - `class OpenedLinks(readToken: (String) -> String? = SignInLink::token)`; `SignInFlow` takes the same as its
  *   last parameter for the paste field, so the web can use `HelperLink::token` in both
@@ -83,12 +93,27 @@ class HelperAppTest {
     private var meAnswer = CompletableDeferred(Unit)
     private val links = OpenedLinks(HelperLink::token)
 
-    private fun ComposeUiTest.open() {
-        val session = HelperSession(HelperApi("https://stow.example.org", engine))
-        setContent { HelperApp(session, links) }
+    /** 10:59 in Copenhagen; Sara's shopping is at 11:00. */
+    @Volatile
+    private var time = Instant.parse("2026-12-14T09:59:00Z")
+    private val clock =
+        object : Clock {
+            override fun now(): Instant = time
+        }
+
+    private fun answerPlan() {
+        answers[Routes.ME] = HttpStatusCode.OK to account
+        answers[Routes.HELPER_CONNECTION] =
+            HttpStatusCode.OK to StowJson.encodeToString(HelperScreenFixtures.connection)
+        answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(HelperScreenFixtures.plan)
     }
 
-    private fun ComposeUiTest.isShown(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.open() {
+        val api = HelperApi("https://stow.example.org", engine)
+        val session = HelperSession(api)
+        val plan = HelperPlanHolder(api, session, clock)
+        setContent { HelperApp(session, links, plan, clock) { HelperScreenFixtures.COPENHAGEN } }
+    }
 
     private fun ComposeUiTest.await(tag: String) = waitUntil("$tag shows", TIMEOUT) { isShown(tag) }
 
@@ -216,6 +241,40 @@ class HelperAppTest {
             meAnswer.complete(Unit)
 
             assertStartPage()
+        }
+
+    @Test
+    fun `AC-21 the plan is fetched after sign-in and the time shown moves on without a new one`() =
+        runComposeUiTest {
+            answerPlan()
+            open()
+            await(HelperTags.USER)
+            choose(HelperTags.area(HelperArea.PLAN))
+            val shopping = HelperTags.task(HelperScreenFixtures.shopping.id, HelperScreenFixtures.TODAY)
+            assertTrue(words(Res.string.helper_status_planned) in says(shopping), says(shopping))
+
+            answers.remove(Routes.HELPER_CONNECTION)
+            time += 2.minutes
+            mainClock.advanceTimeBy(2.minutes.inWholeMilliseconds)
+
+            val notMarked = words(Res.string.helper_status_not_marked)
+            waitUntil("shopping is not marked", TIMEOUT) { notMarked in says(shopping) }
+        }
+
+    @Test
+    fun `AC-5 after sign-out nothing of the plan is shown`() =
+        runComposeUiTest {
+            answerPlan()
+            answers[Routes.AUTH_SIGN_OUT] = HttpStatusCode.NoContent to ""
+            open()
+            await(HelperTags.USER)
+            choose(HelperTags.area(HelperArea.PLAN))
+
+            choose(HelperTags.SIGN_OUT)
+            await(SignInTags.EMAIL_FIELD)
+
+            assertFalse("Sara" in pageSays())
+            assertFalse(HelperScreenFixtures.shopping.title in pageSays())
         }
 
     @Test
