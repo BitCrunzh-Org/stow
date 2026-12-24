@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -23,11 +24,12 @@ import app.stow.api.helper.HelperConnectionResponse
 import app.stow.api.helper.PermissionsChanged
 import app.stow.api.helper.PermissionsRequest
 import app.stow.client.helper.HelperArea
-import app.stow.client.helper.HelperPlanState
+import app.stow.client.helper.HelperPlanHolder
 import app.stow.domain.helper.Permission
 import app.stow.ui.helper.ConnectingServer.Companion.NOBODY
 import app.stow.ui.helper.ConnectingServer.Companion.SUPPORT
 import app.stow.ui.resources.Res
+import app.stow.ui.resources.helper_checking
 import app.stow.ui.resources.helper_request_failed
 import app.stow.ui.resources.helper_state_not_connected
 import app.stow.ui.resources.helper_state_paused
@@ -69,9 +71,21 @@ class HelperConnectionScreenTest {
         ConnectingPage(this).apply {
             server.connection = connection
             open()
-            // The menu moves down when the plan arrives, which a press just then would miss.
-            awaitThat("the server has answered") { plan.state.value != HelperPlanState.Loading }
+            awaitAnswerShown()
             test()
+        }
+    }
+
+    /**
+     * The menu moves down when the plan is shown, which a press just then would miss. So this waits for the page and
+     * not for [HelperPlanHolder.state], which has the answer before the page is drawn again.
+     */
+    private fun ConnectingPage.awaitAnswerShown() {
+        val checking = words(Res.string.helper_checking)
+        await(HelperTags.area(HelperArea.CONNECTION))
+        awaitThat("the page shows the server's answer") {
+            // Read once, as the line may go at any time.
+            ui.onAllNodesWithTag(HelperTags.STATE).fetchSemanticsNodes().none { checking in it.says() }
         }
     }
 
