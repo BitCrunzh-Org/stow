@@ -58,4 +58,17 @@ class HelperAlertTest {
         val withAlert = StowJson.decodeFromString(HelperPlan.serializer(), """$plan, "alerts": [$open]}""")
         assertEquals(listOf(alert), withAlert.alerts)
     }
+
+    /** T-23. An older server names none, and then the browser tells of nothing. */
+    @Test
+    fun `AC-37 a plan names the alerts the browser may tell of now and one that does not reads as none`() {
+        val plan =
+            """{"today": "2026-12-15", "permissions": [], "tasks": [], "occurrences": [], "days": [], "busy": [],
+                "waiting": null, "moves": null, "expired": [], "viewSettings": {}"""
+
+        assertEquals(emptyList(), StowJson.decodeFromString(HelperPlan.serializer(), "$plan}").toTell)
+        val telling = StowJson.decodeFromString(HelperPlan.serializer(), """$plan, "toTell": [9, 7]}""")
+        assertEquals(listOf(9L, 7L), telling.toTell)
+        assertEquals(telling, StowJson.decodeFromString(StowJson.encodeToString(HelperPlan.serializer(), telling)))
+    }
 }
