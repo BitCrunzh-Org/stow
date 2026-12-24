@@ -3,6 +3,8 @@ package app.stow.server.helper
 import app.stow.domain.helper.Permission
 import app.stow.server.db.Accounts
 import app.stow.server.db.HelperConnectionsTable
+import app.stow.server.db.PlanSettings
+import kotlinx.datetime.TimeZone
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
@@ -17,8 +19,8 @@ import kotlin.time.Instant
 /*
  * What the invitation and connection stores share. Both change rows in the
  * same order, accounts before invitations and connections, so they cannot
- * lock each other out. HelperPermissions changes a connection that is already
- * there and locks only its row.
+ * lock each other out. HelperPermissions and HelperAccessTimes change a
+ * connection that is already there and lock only its row.
  */
 
 /**
@@ -47,6 +49,15 @@ internal fun lockAccounts(vararg accountIds: Long): Boolean {
             .toList()
     return locked.size == ids.size
 }
+
+/** The time zone of [userId], a plan setting; UTC before the phone has sent it. Inside the caller's transaction. */
+internal fun storedZone(userId: Long): TimeZone =
+    PlanSettings
+        .select(PlanSettings.timeZone)
+        .where { PlanSettings.accountId eq userId }
+        .singleOrNull()
+        ?.let { TimeZone.of(it[PlanSettings.timeZone]) }
+        ?: TimeZone.UTC
 
 /** What stops [helperId] from helping [userId] now, or null. The caller has locked both accounts. */
 internal fun refusal(

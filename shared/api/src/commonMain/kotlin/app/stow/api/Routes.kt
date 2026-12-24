@@ -33,6 +33,10 @@ object Routes {
     const val HELPERS_INVITATION = "/api/helpers/invitation"
     const val HELPERS_CONNECTION = "/api/helpers/connection"
 
+    /** Temporary setup rights for the helper, and pausing them. */
+    const val HELPERS_SETUP = "/api/helpers/setup"
+    const val HELPERS_PAUSE = "/api/helpers/pause"
+
     /** The user's answer to a request for permissions; `{id}` is the request id. */
     const val HELPERS_REQUEST = "/api/helpers/requests/{id}"
 

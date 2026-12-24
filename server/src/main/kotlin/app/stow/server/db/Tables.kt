@@ -39,6 +39,7 @@ object Tables {
             HelperInvitationsTable,
             HelperConnectionsTable,
             HelperRequestsTable,
+            HelperEndNotesTable,
         )
 }
 
@@ -321,6 +322,12 @@ object HelperConnectionsTable : Table("helper_connections") {
     /** The permissions last shown to the helper; the difference is what they are told has changed (V13, AC-11). */
     val shownPermissions = code("shown_permissions", PERMISSIONS_LENGTH)
     val waiting = bool("waiting")
+
+    /** When the temporary setup rights end (V14, AC-14). */
+    val setupUntil = utcInstant("setup_until").nullable()
+
+    /** The day a pause ends, when it starts in the user's time zone at that time (V14, AC-15). */
+    val pausedUntil = date("paused_until").nullable()
     val createdAt = utcInstant("created_at")
     override val primaryKey = PrimaryKey(id)
 }
@@ -331,5 +338,18 @@ object HelperRequestsTable : Table("helper_requests") {
     val connectionId = long("connection_id")
     val permissions = code("permissions", PERMISSIONS_LENGTH)
     val createdAt = utcInstant("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** "Your connection with ... has ended", until [accountId] has been shown it (V14, spec 005 AC-16). */
+object HelperEndNotesTable : Table("helper_end_notes") {
+    val id = long("id").autoIncrement()
+    val accountId = long("account_id")
+
+    /** Whether [accountId] was the helper of that connection, not the user. */
+    val forHelper = bool("for_helper")
+
+    /** The other side's nickname when it ended. */
+    val nickname = varchar("nickname", NICKNAME_LENGTH)
     override val primaryKey = PrimaryKey(id)
 }

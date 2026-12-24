@@ -37,7 +37,7 @@ connect two accounts on his own server.
 
 ### Connecting
 
-- [ ] **T-7 Connection routes** — accept, ask for changes, change
+- [x] **T-7 Connection routes** — accept, ask for changes, change
       permissions, setup rights, pause, remove, leave, end notes. *(AC-8,
       AC-11, AC-14 … AC-16)* — runs in: sandbox (with a DB), CI
 - [ ] **T-8 Helpers in the phone app: invite and answer** — Helpers page,

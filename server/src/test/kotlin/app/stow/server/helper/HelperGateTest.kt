@@ -50,8 +50,8 @@ import kotlin.test.Test
  * waits for the user; `403 {"result":"paused","until":"<day>"}` during a
  * pause, with the day it ends in the user's time zone.
  *
- * A pause cannot be stored before T-7, so the gate is tested with a given
- * connection on a route of the test's own.
+ * The gate is tested here with a given connection on a route of the test's
+ * own; `HelperPauseRouteTest` has a stored pause on the real routes.
  */
 class HelperGateTest : HelperServerTest() {
     private companion object {
@@ -59,15 +59,18 @@ class HelperGateTest : HelperServerTest() {
         const val NOT_CONNECTED = """{"result":"not_connected"}"""
         const val PAUSED = """{"result":"paused","until":"2026-12-22"}"""
 
-        /** The routes a helper uses before there is a connection, with what a stranger gets there (T-7). */
-        val OUTSIDE_GATE =
-            mapOf(
-                "POST /api/helper/invitation" to HttpStatusCode.BadRequest,
-                "POST /api/helper/answer" to HttpStatusCode.BadRequest,
-                "GET /api/helper/connection" to HttpStatusCode.OK,
-            )
         const val NO_CONNECTION =
             """{"state":"NONE","nickname":null,"permissions":[],"asked":null,"changed":null}"""
+        const val INVALID = """{"result":"invalid_request"}"""
+
+        /** The routes a helper uses before or to end a connection, with what a stranger gets there (T-7). */
+        val OUTSIDE_GATE =
+            mapOf(
+                "POST /api/helper/invitation" to (HttpStatusCode.BadRequest to INVALID),
+                "POST /api/helper/answer" to (HttpStatusCode.BadRequest to INVALID),
+                "GET /api/helper/connection" to (HttpStatusCode.OK to NO_CONNECTION),
+                "DELETE /api/helper/connection" to (HttpStatusCode.NoContent to ""),
+            )
     }
 
     private suspend fun ApplicationTestBuilder.call(
@@ -185,9 +188,7 @@ class HelperGateTest : HelperServerTest() {
             outside.forEach { route ->
                 withClue("$route tells a stranger nothing") {
                     val answer = call(route.path, stranger, route.method)
-                    answer.status shouldBe OUTSIDE_GATE[route.toString()]
-                    answer.bodyAsText() shouldBe
-                        if (route.method == "GET") NO_CONNECTION else """{"result":"invalid_request"}"""
+                    (answer.status to answer.bodyAsText()) shouldBe OUTSIDE_GATE[route.toString()]
                 }
             }
             gated.forEach { route ->

@@ -30,7 +30,8 @@ private val notConnected = ResultResponse(ResultResponse.NOT_CONNECTED)
 
 /**
  * What a helper needs before there is a connection (spec 005 AC-7 to AC-9),
- * under `/api/helper` and outside `helperGate`. None of it touches the plan.
+ * under `/api/helper`, outside `helperGate` but inside `helperPauseGate`. None
+ * of it touches the plan.
  *
  * - `POST /invitation` with the link's token and the code: `200` with who
  *   invites and what they offer. `400 wrong_code` says nothing about the user;

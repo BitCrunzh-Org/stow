@@ -13,12 +13,16 @@ import app.stow.server.auth.stowSession
 import app.stow.server.config.ServerConfig
 import app.stow.server.db.Db
 import app.stow.server.db.Migrations
+import app.stow.server.helper.ConnectionSide
+import app.stow.server.helper.HelperAccessTimes
 import app.stow.server.helper.HelperConnections
+import app.stow.server.helper.HelperEndNotes
 import app.stow.server.helper.HelperInvitations
 import app.stow.server.helper.HelperOverview
 import app.stow.server.helper.HelperPermissions
 import app.stow.server.helper.HelperPlans
 import app.stow.server.helper.helperGate
+import app.stow.server.helper.helperPauseGate
 import app.stow.server.jobs.ReplanJobs
 import app.stow.server.logging.RequestLog
 import app.stow.server.mail.Mailer
@@ -29,6 +33,7 @@ import app.stow.server.routes.actionsRoute
 import app.stow.server.routes.authLinkRoute
 import app.stow.server.routes.authSessionRoutes
 import app.stow.server.routes.changesRoute
+import app.stow.server.routes.endConnectionRoute
 import app.stow.server.routes.healthRoute
 import app.stow.server.routes.helperConnectingRoutes
 import app.stow.server.routes.helperPermissionRoutes
@@ -37,6 +42,7 @@ import app.stow.server.routes.helperWebRoutes
 import app.stow.server.routes.meRoutes
 import app.stow.server.routes.planReadRoutes
 import app.stow.server.routes.signInLinkFilesRoutes
+import app.stow.server.routes.userAccessTimeRoutes
 import app.stow.server.routes.userConnectionRoutes
 import app.stow.server.routes.userInvitationRoutes
 import app.stow.server.store.AccountStore
@@ -151,14 +157,21 @@ private fun Route.helperRoutes(
     val invitations = HelperInvitations(db.database, clock)
     val connections = HelperConnections(db.database, clock)
     val permissions = HelperPermissions(db.database, clock)
-    val overview = HelperOverview(accounts, invitations, connections)
+    val notes = HelperEndNotes(db.database)
+    val overview = HelperOverview(accounts, invitations, connections, notes, clock)
     route("/helpers") {
         userInvitationRoutes(publicBaseUrl, invitations, overview)
         userConnectionRoutes(permissions, overview)
+        userAccessTimeRoutes(HelperAccessTimes(db.database, clock), overview)
+        endConnectionRoute(ConnectionSide.USER, connections, notes)
     }
     route("/helper") {
-        // Outside the gate: only what a helper needs before there is a connection (AC-7, AC-8).
-        helperConnectingRoutes(invitations, connections, overview)
+        // Outside both gates: a helper can leave at any time, also during a pause (AC-16).
+        endConnectionRoute(ConnectionSide.HELPER, connections, notes)
+        // Only what a helper needs before there is a connection (AC-7, AC-8).
+        helperPauseGate(connections::ofHelper, plans::timeZoneOf, clock) {
+            helperConnectingRoutes(invitations, connections, overview)
+        }
         // Every route to a user's plan for their helper goes behind this gate (spec 005 AC-10).
         helperGate(connections::ofHelper, plans::timeZoneOf, clock) {
             helperPlanRoute(plans)

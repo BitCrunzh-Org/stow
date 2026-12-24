@@ -68,6 +68,8 @@ class MigrationsTest {
                 "helper_connections",
                 "helper_invitations",
                 "helper_requests",
+                // Slice 005 T-7 (spec 005 AC-16): "Your connection with ... has ended", until it is shown.
+                "helper_end_notes",
             )
 
         const val FLYWAY_HISTORY_TABLE = "flyway_schema_history"
