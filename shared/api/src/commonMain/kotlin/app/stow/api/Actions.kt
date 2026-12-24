@@ -99,14 +99,21 @@ sealed class Action {
         val date: LocalDate,
     ) : Action()
 
+    /**
+     * Undoes either the moves [moveIds], or everything moved by the push that
+     * the same account sent with the client action id [pushActionId] (spec 005
+     * AC-34). The second way needs no move ids, so a helper is not told about
+     * the private tasks among them; it works only on the day that was pushed.
+     */
     @Serializable
     @SerialName("undo_moves")
     data class UndoMoves(
         override val clientActionId: String,
-        val moveIds: List<Long>,
+        val moveIds: List<Long> = emptyList(),
+        val pushActionId: String? = null,
     ) : Action() {
         init {
-            require(moveIds.isNotEmpty()) { "Undo needs at least one move" }
+            require(moveIds.isEmpty() != (pushActionId == null)) { "Undo needs either moves or a push" }
         }
     }
 

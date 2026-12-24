@@ -54,7 +54,7 @@ connect two accounts on his own server.
       `ActionService`, `NOT_ALLOWED`, helper marks on tasks and moves,
       activity log. *(AC-29 … AC-31, AC-40)* — runs in: sandbox (with a DB),
       CI
-- [ ] **T-12 Settings and push by a helper** — private busy blocks kept,
+- [x] **T-12 Settings and push by a helper** — private busy blocks kept,
       split of plan settings, push preview, undo of the whole push. *(AC-33,
       AC-34)* — runs in: sandbox (with a DB), CI
 - [ ] **T-13 Tasks area** — list, filters, waiting and expired lists, add,

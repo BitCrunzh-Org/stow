@@ -42,6 +42,7 @@ import app.stow.server.routes.helperActivityRoute
 import app.stow.server.routes.helperConnectingRoutes
 import app.stow.server.routes.helperPermissionRoutes
 import app.stow.server.routes.helperPlanRoute
+import app.stow.server.routes.helperPushRoute
 import app.stow.server.routes.helperWebRoutes
 import app.stow.server.routes.meRoutes
 import app.stow.server.routes.planReadRoutes
@@ -181,6 +182,7 @@ private fun Route.helperRoutes(
         // Every route to a user's plan for their helper goes behind this gate (spec 005 AC-10).
         helperGate(connections::ofHelper, plans::timeZoneOf, clock) {
             helperPlanRoute(plans)
+            helperPushRoute(plans)
             helperActionsRoute(actions)
             helperPermissionRoutes(permissions, overview)
         }

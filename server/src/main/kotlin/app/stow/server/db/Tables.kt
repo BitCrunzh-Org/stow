@@ -206,6 +206,10 @@ object Moves : Table("moves") {
     val reasonTaskId = binId("reason_task_id").nullable()
     val actor = code("actor", LENGTH_16)
     val madeAt = utcInstant("made_at")
+
+    /** The account and client action id of the push that made the move (V17, spec 005 AC-34). */
+    val pushedBy = long("pushed_by").nullable()
+    val pushActionId = binId("push_action_id").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -368,6 +372,9 @@ object HelperActivityTable : Table("helper_activity") {
     val title = text("title").nullable()
     val subtask = varchar("subtask", SUBTASK_TITLE_LENGTH).nullable()
     val day = date("day").nullable()
+
+    /** How many tasks a push moved or its undo put back (V17, spec 005 AC-34). */
+    val taskCount = integer("task_count").nullable()
     val nickname = varchar("nickname", NICKNAME_LENGTH)
     val madeAt = utcInstant("made_at")
     override val primaryKey = PrimaryKey(id)

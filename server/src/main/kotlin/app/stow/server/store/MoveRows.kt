@@ -15,6 +15,12 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
+/** The push an account sent, by the client action id it chose. */
+internal class PushId(
+    val sentBy: Long,
+    val clientActionId: String,
+)
+
 /**
  * The move history of one account (AC-17, AC-21). Every function must run
  * inside the caller's transaction and is scoped by account id. Every write is
@@ -40,10 +46,24 @@ internal object MoveRows {
             .orderBy(Moves.id, SortOrder.ASC)
             .map { it.toMoveDto() }
 
-    /** Stores [moves] in order; their ids are ignored, the database gives new ones. */
+    /** Every move of [accountId] made by [push], oldest first; none when that is no push of its sender. */
+    fun ofPush(
+        accountId: Long,
+        push: PushId,
+    ): List<MoveDto> =
+        Moves
+            .selectAll()
+            .where {
+                (Moves.accountId eq accountId) and (Moves.pushedBy eq push.sentBy) and
+                    (Moves.pushActionId eq push.clientActionId)
+            }.orderBy(Moves.id, SortOrder.ASC)
+            .map { it.toMoveDto() }
+
+    /** Stores [moves], made by [push] if any, in order; their ids are ignored, the database gives new ones. */
     fun insert(
         accountId: Long,
         moves: List<MoveDto>,
+        push: PushId? = null,
     ) {
         val ids =
             moves.map { move ->
@@ -60,6 +80,8 @@ internal object MoveRows {
                     it[reasonTaskId] = (move.reason as? MoveReasonDto.MadeRoomFor)?.taskId
                     it[actor] = move.actor.name
                     it[madeAt] = move.madeAt
+                    it[pushedBy] = push?.sentBy
+                    it[pushActionId] = push?.clientActionId
                 }[Moves.id]
             }
         val at = moves.firstOrNull()?.madeAt ?: return

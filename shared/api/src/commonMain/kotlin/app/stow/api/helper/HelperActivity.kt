@@ -35,6 +35,8 @@ data class HelperActivityDto(
     val day: LocalDate? = null,
     /** The title of the ticked or unticked subtask. */
     val subtask: String? = null,
+    /** How many times of tasks a push moved or its undo put back, private ones too. */
+    val count: Int? = null,
 )
 
 /** What a helper did, and which day comes with it. A kind this version does not know is read as [UNKNOWN]. */
@@ -66,6 +68,18 @@ enum class HelperActivityKind {
     SLIDING_SMALLER,
     SLIDING_LET_GO,
     SLIDING_DISMISSED,
+
+    /** The rest of a day was pushed; with that day and the count, as for its undo. */
+    DAY_PUSHED,
+    PUSH_UNDONE,
+
+    /** The settings, by the part that changed. */
+    CAPACITY_CHANGED,
+    WAKING_HOURS_CHANGED,
+    BUSY_TIME_CHANGED,
+    PLAN_SETTINGS_CHANGED,
+    VIEW_SETTINGS_CHANGED,
+    REMINDER_SETTINGS_CHANGED,
 
     /** A kind from a newer server; never sent. */
     UNKNOWN,

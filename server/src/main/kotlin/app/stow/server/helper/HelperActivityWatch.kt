@@ -6,7 +6,6 @@ import app.stow.api.helper.HelperActivityKind
 import app.stow.domain.CheckInAnswer
 import app.stow.domain.OccurrenceStatus
 import app.stow.server.store.CheckInRows
-import app.stow.server.store.MoveRows
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.SubtaskDoneRows
 import app.stow.server.store.TaskStore
@@ -16,13 +15,17 @@ import kotlinx.datetime.LocalDate
 internal typealias Outcome = () -> List<HelperDid>
 
 /**
- * Works out what a helper's action does to the plan of [userId], for the
+ * Works out what an action by [helperId] does to the plan of [userId], for the
  * user's Activity list (spec 005 AC-40). Inside the caller's transaction.
  */
 internal class HelperActivityWatch(
     private val userId: Long,
+    private val helperId: Long,
     private val tasks: TaskStore,
 ) {
+    private val moves = HelperMovesWatch(userId, helperId, tasks)
+    private val settings = HelperSettingsWatch(userId)
+
     /**
      * Reads what [action] is about to change and gives how to tell what it did.
      * The titles are those from before the change. The action has been allowed,
@@ -50,20 +53,23 @@ internal class HelperActivityWatch(
 
             is Action.ReplanExpired -> replanned(action)
 
-            is Action.UndoMoves -> undone(action)
+            is Action.UndoMoves -> moves.undone(action)
 
             is Action.MarkSubtask -> ticked(action)
 
             is Action.AnswerCheckIn -> answered(action)
 
-            // Refused for every helper so far; T-12 decides how settings and push are listed.
+            is Action.PushRestOfToday -> moves.pushed(action)
+
+            is Action.UpdatePlanSettings -> settings.plan(action.settings)
+
+            is Action.UpdateViewSettings -> settings.view(action.settings)
+
+            is Action.UpdateReminderSettings -> settings.reminders(action.settings)
+
             is Action.Unanchor,
             is Action.PostponeReminder,
-            is Action.UpdatePlanSettings,
-            is Action.UpdateViewSettings,
-            is Action.UpdateReminderSettings,
-            is Action.PushRestOfToday,
-            -> error("A helper's change must be listed")
+            -> error("Only the user does this")
         }
 
     private fun edited(task: TaskDto): Outcome {
@@ -94,20 +100,6 @@ internal class HelperActivityWatch(
             } else {
                 val day = after?.takeIf { it.status == OccurrenceStatus.PLANNED }?.date
                 listOf(HelperDid(HelperActivityKind.MOVED, before.title, day))
-            }
-        }
-    }
-
-    /** One entry for each time of a task that is put back, however many of its moves are undone. */
-    private fun undone(action: Action.UndoMoves): Outcome {
-        val taskIds = MoveRows.byIds(userId, action.moveIds).map { it.taskId }.toSet()
-        val titles = taskIds.associateWith { task(it).title }
-        val before = OccurrenceRows.all(userId).filter { it.taskId in taskIds }
-        return {
-            val after = OccurrenceRows.byIds(userId, before.map { it.id }).associateBy { it.id }
-            before.filter { after[it.id] != it }.map {
-                val title = it.overrides?.title ?: titles.getValue(it.taskId)
-                HelperDid(HelperActivityKind.MOVE_UNDONE, title, after[it.id]?.date)
             }
         }
     }

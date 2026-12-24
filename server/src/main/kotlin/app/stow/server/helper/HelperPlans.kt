@@ -1,6 +1,7 @@
 package app.stow.server.helper
 
 import app.stow.api.helper.HelperPlan
+import app.stow.api.helper.HelperPushPreview
 import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
 import app.stow.server.actions.PlanRuns
@@ -49,6 +50,15 @@ class HelperPlans(
                 ),
                 permissions,
             )
+        }
+    }
+
+    /** What the helper is told of a push of the rest of today by [userId] now; empty before plan settings. */
+    fun pushPreview(userId: Long): HelperPushPreview {
+        val now = clock.now()
+        return read {
+            val preview = runs.previewPush(userId, now)
+            HelperSerializer.pushPreview(tasks.allInTransaction(userId), preview)
         }
     }
 
