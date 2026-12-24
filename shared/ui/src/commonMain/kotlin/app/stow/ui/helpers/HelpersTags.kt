@@ -21,6 +21,7 @@ object HelpersTags {
     const val CANCEL = "helpers-cancel"
 
     const val HELPER = "helpers-helper"
+    const val LAST_ACTIVE = "helpers-last-active"
     const val STATE = "helpers-state"
     const val ASKED_MORE = "helpers-asked-more"
     const val ASKED_LESS = "helpers-asked-less"
@@ -43,6 +44,15 @@ object HelpersTags {
     const val REMOVE_CONFIRM = "helpers-remove-confirm"
     const val REMOVE_CANCEL = "helpers-remove-cancel"
 
+    const val ACTIVITY = "helpers-activity"
+    const val SENT_ALERTS = "helpers-sent-alerts"
+
+    /** The same on the pages of both lists. */
+    const val LIST_NONE = "helpers-list-none"
+    const val LIST_PROBLEM = "helpers-list-problem"
+    const val LIST_RETRY = "helpers-list-retry"
+    const val LIST_MORE = "helpers-list-more"
+
     fun ended(id: Long) = "helpers-ended-$id"
 
     fun endedOk(id: Long) = "helpers-ended-ok-$id"
@@ -54,6 +64,10 @@ object HelpersTags {
     fun proposalDecline(id: Long) = "helpers-proposal-decline-$id"
 
     fun proposalProblem(id: Long) = "helpers-proposal-problem-$id"
+
+    fun activityEntry(id: Long) = "helpers-activity-$id"
+
+    fun sentAlert(id: Long) = "helpers-sent-alert-$id"
 
     fun preset(preset: PermissionPreset) = "helpers-preset-$preset"
 

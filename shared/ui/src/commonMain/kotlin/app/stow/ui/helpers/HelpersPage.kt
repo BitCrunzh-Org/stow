@@ -49,7 +49,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The user's helper, or inviting one (slice 005 AC-6, AC-8, AC-11, AC-13 to AC-16): shows [state] and reports to
- * [actions]. What went wrong stays above the part that scrolls, so it is seen from every switch and button.
+ * [actions]. [lists] are the rows that open what helpers did and were told (AC-40). What went wrong stays above the
+ * part that scrolls, so it is seen from every switch and button.
  */
 @Composable
 internal fun HelpersPage(
@@ -57,6 +58,7 @@ internal fun HelpersPage(
     zone: TimeZone,
     today: () -> LocalDate,
     actions: HelpersActions,
+    lists: HelperListRows,
     sharer: TextSharer?,
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -66,8 +68,8 @@ internal fun HelpersPage(
         val helper = state.now?.helper
         when {
             state.now == null -> NothingKnown(state.problem, actions::retry)
-            helper != null -> HelperPages(helper, state, zone, today, actions)
-            else -> InvitingPages(state, zone, actions, sharer)
+            helper != null -> HelperPages(helper, state, zone, today, actions, lists)
+            else -> InvitingPages(state, zone, actions, lists, sharer)
         }
     }
 }
@@ -140,6 +142,7 @@ private fun InvitingPages(
     state: HelpersState,
     zone: TimeZone,
     actions: HelpersActions,
+    lists: HelperListRows,
     sharer: TextSharer?,
 ) {
     var isChoosing by remember { mutableStateOf(false) }
@@ -167,6 +170,7 @@ private fun InvitingPages(
                     onNew = { isChoosing = true },
                     onCancel = actions::cancelInvitation,
                 )
+                ListRows(lists)
             }
         }
 
@@ -175,6 +179,7 @@ private fun InvitingPages(
                 EndedNotes(state.now?.ended.orEmpty(), actions::confirmEnded)
                 BodyText(stringResource(Res.string.helpers_about))
                 MainButton(Res.string.helpers_invite, HelpersTags.INVITE) { isChoosing = true }
+                ListRows(lists)
             }
         }
     }

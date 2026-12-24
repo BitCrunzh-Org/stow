@@ -70,6 +70,7 @@ internal fun HelperPages(
     zone: TimeZone,
     today: () -> LocalDate,
     actions: HelpersActions,
+    lists: HelperListRows,
 ) {
     val scroll = rememberScrollState()
     val request = helper.request
@@ -86,10 +87,15 @@ internal fun HelperPages(
             Modifier.testTag(HelpersTags.HELPER).semantics { heading() },
             style = MaterialTheme.typography.titleLarge,
         )
-        if (helper.waiting) BodyText(stringResource(Res.string.helpers_waiting_about, helper.nickname))
+        if (helper.waiting) {
+            BodyText(stringResource(Res.string.helpers_waiting_about, helper.nickname))
+        } else {
+            LastActive(helper, today())
+        }
         StatePart(helper, zone, actions)
         if (request != null) RequestPart(helper, request, actions) { isAdjusting = true }
         ProposalsPart(state.proposals, state.proposalProblem, actions::answer)
+        ListRows(lists)
         // Someone who waits has no access to change yet.
         if (!helper.waiting) {
             NamedHeading(Res.string.helpers_can, helper.nickname)
