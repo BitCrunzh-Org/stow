@@ -185,6 +185,7 @@ class HelperGateTest : HelperServerTest() {
             routes shouldContain ServedRoute("GET", PLAN)
             routes shouldContain ServedRoute("POST", HELPER_ACTIONS)
             routes shouldContain ServedRoute("GET", HELPER_PUSH_PREVIEW)
+            routes shouldContain ServedRoute("POST", "/api/helper/handled")
             val (outside, gated) = routes.partition { it.toString() in OUTSIDE_GATE }
             outside.map { it.toString() } shouldContainExactlyInAnyOrder OUTSIDE_GATE.keys
             outside.forEach { route ->

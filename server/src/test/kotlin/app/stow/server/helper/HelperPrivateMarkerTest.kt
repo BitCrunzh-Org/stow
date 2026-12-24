@@ -77,6 +77,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 """"reminderSettings":{""",
                 """"statistics":[{"taskId":"shared-id-done"""",
                 """"alerts":[{""",
+                """"sliding":[{""",
             )
 
         /** Private content of the plan. The type and the time belong to the private task only. */
@@ -127,6 +128,8 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 Action.UndoMoves("{call}-11", pushActionId = "{call}-10"),
             )
 
+        const val NAMED = """{"taskId":"{id}","repeatDate":"2026-12-15"}"""
+
         /** A valid body for each helper route that takes one, with `{id}` where a task id goes. */
         val bodies: Map<String, String> =
             mapOf(
@@ -135,6 +138,8 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 "POST /api/helper/requests" to """{"permissions":["SEE_PLAN"]}""",
                 "POST /api/helper/connection/seen" to """{"permissions":["SEE_PLAN"]}""",
                 "POST $HELPER_ACTIONS" to batchOf(ACTIONS),
+                "POST /api/helper/handled" to
+                    """{"alerts":[999999],"waiting":[$NAMED],"sliding":[$NAMED]}""",
                 LEAVE to "{}",
             )
 
@@ -218,6 +223,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
             helperPlan(helper).alerts.orEmpty().map { it.title } shouldContain "AlertMarker"
         }
         shouldApply(user.token, edit("hide", alerted))
+        execute("UPDATE occurrences SET move_count = 3")
         return helper
     }
 
