@@ -42,7 +42,7 @@ object TodayModel {
         val onDay = plan.occurrences.filter { it.date == day }
         val planned = onDay.filter { it.status == OccurrenceStatus.PLANNED }.mapNotNull { rowOf(it, tasksById) }
         val fixed = planned.filter { it.time != null }.sortedWith(TodayOrder.withTime)
-        val open = planned.filter { it.time == null }.sortedWith(TodayOrder.anyTime(tasksById))
+        val open = planned.filter { it.time == null }.sortedWith(TodayOrder.anyTime { tasksById[it]?.doneBy })
         val viewSettings = plan.viewSettings
         val details = ViewPrefs.of(viewSettings).today
         return Today(

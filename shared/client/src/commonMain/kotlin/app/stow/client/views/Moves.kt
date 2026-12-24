@@ -11,6 +11,7 @@ import app.stow.client.sync.ShownPlan
 import app.stow.domain.OccurrenceStatus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlin.time.Instant
 
 /** A string key per `MoveReasonDto`; the app turns it into plain words (AC-38). */
 enum class MoveReasonKey {
@@ -57,7 +58,13 @@ data class HistoryRow(
 
 /** The order of moves: when made, then id, so it is deterministic. */
 internal object MoveOrder {
-    val oldestFirst: Comparator<MoveDto> = compareBy<MoveDto>({ it.madeAt }, { it.id })
+    val oldestFirst: Comparator<MoveDto> = oldestFirst({ it.madeAt }, { it.id })
+
+    /** The same order for another type of move, such as the helper's. */
+    fun <T> oldestFirst(
+        madeAt: (T) -> Instant,
+        id: (T) -> Long,
+    ): Comparator<T> = compareBy<T> { madeAt(it) }.thenBy { id(it) }
 }
 
 /**

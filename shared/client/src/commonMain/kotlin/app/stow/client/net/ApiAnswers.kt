@@ -45,7 +45,7 @@ internal fun <T> parse(deserializer: DeserializationStrategy<T>): BodyReader<T> 
     { response -> readBody(response, deserializer)?.let { ApiResult.Ok(it) } ?: ApiResult.ServerError }
 
 /** The body as [deserializer] reads it with [StowJson], or null when it cannot be read. */
-private suspend fun <T> readBody(
+internal suspend fun <T> readBody(
     response: HttpResponse,
     deserializer: DeserializationStrategy<T>,
 ): T? =
