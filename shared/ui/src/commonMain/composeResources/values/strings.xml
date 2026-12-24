@@ -618,6 +618,24 @@
     <string name="helper_tasks_none_waiting">Ingen opgaver venter på plads lige nu.</string>
     <string name="helper_tasks_none_expired">Ingen opgaver er udløbet de sidste 30 dage.</string>
 
+    <!-- The helper's Statistics (slice 005 AC-26): plain counts, and the days as day/month -->
+    <string name="helper_statistics_about">Private opgaver er ikke talt med.</string>
+    <string name="helper_statistics_last_7_days">Sidste 7 dage</string>
+    <string name="helper_statistics_last_30_days">Sidste 30 dage</string>
+    <string name="helper_statistics_dates">Vælg datoer</string>
+    <string name="helper_statistics_days">Fra %1$s til %2$s</string>
+    <string name="helper_statistics_count">%1$d af %2$d udført</string>
+    <string name="helper_statistics_overall">I alt</string>
+    <string name="helper_statistics_weeks">Pr. uge</string>
+    <string name="helper_statistics_week">Ugen fra %1$s</string>
+    <string name="helper_statistics_types">Pr. type</string>
+    <plurals name="helper_statistics_moved">
+        <item quantity="one">Flyttet %1$d gang</item>
+        <item quantity="other">Flyttet %1$d gange</item>
+    </plurals>
+    <string name="helper_statistics_none">Der er ingen opgaver at tælle med i de her dage.</string>
+    <string name="helper_statistics_not_allowed">Du har ikke adgang til statistik lige nu.</string>
+
     <!-- The helper adds, edits and deletes (slice 005 AC-30): the form's words that differ from the phone's, and why
          something was not done -->
     <string name="helper_form_title">Hvad skal gøres?</string>

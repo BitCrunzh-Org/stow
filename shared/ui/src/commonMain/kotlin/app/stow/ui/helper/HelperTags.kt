@@ -32,6 +32,15 @@ object HelperTags {
     const val FILTER_CLEAR = "helper-filter-clear"
     const val TASKS_NONE = "helper-tasks-none"
 
+    const val STATS_LAST_7 = "helper-stats-last-7"
+    const val STATS_LAST_30 = "helper-stats-last-30"
+    const val STATS_DATES = "helper-stats-dates"
+    const val STATS_DAYS = "helper-stats-days"
+    const val STATS_ABOUT = "helper-stats-about"
+    const val STATS_OVERALL = "helper-stats-overall"
+    const val STATS_NONE = "helper-stats-none"
+    const val STATS_NOT_ALLOWED = "helper-stats-not-allowed"
+
     const val TASK_ADD = "helper-task-add"
     const val TASK_EDIT = "helper-task-edit"
     const val TASK_DELETE = "helper-task-delete"
@@ -115,6 +124,12 @@ object HelperTags {
         taskId: String,
         repeatDate: LocalDate,
     ) = "helper-expired-$taskId-$repeatDate"
+
+    fun statsWeek(monday: LocalDate) = "helper-stats-week-$monday"
+
+    fun statsType(type: TaskType) = "helper-stats-type-$type"
+
+    fun statsTask(taskId: String) = "helper-stats-task-$taskId"
 
     fun undoMove(id: Long) = "helper-undo-move-$id"
 
