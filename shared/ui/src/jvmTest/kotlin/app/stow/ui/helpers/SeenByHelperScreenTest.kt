@@ -18,6 +18,7 @@ import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelpersResponse
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperPlanState
+import app.stow.domain.CheckInKind
 import app.stow.domain.TaskType
 import app.stow.domain.helper.Permission
 import app.stow.ui.helper.HelperPage
@@ -98,7 +99,9 @@ class SeenByHelperScreenTest : HelperListsPage() {
     /** What changes something, by where it is; all of it is there with [ALL_PERMISSIONS]. */
     private val changing =
         mapOf(
-            HelperArea.ATTENTION to listOf(alertRow, slidingRow).map(HelperTags::handled),
+            HelperArea.ATTENTION to
+                listOf(alertRow, slidingRow).map(HelperTags::handled) +
+                CheckInKind.KEEPS_SLIDING.answers.map { HelperTags.answer(slidingRow, it) },
             HelperArea.PLAN to listOf(HelperTags.SETTINGS_OPEN, HelperTags.PUSH),
             HelperArea.TASKS to listOf(HelperTags.TASK_ADD),
         )

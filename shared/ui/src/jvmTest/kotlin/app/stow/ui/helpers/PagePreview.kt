@@ -8,6 +8,7 @@ import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperEndedDto
 import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelperSlidingDto
+import app.stow.api.helper.HelperSlidingQuestionDto
 import app.stow.api.helper.PausedResponse
 import app.stow.domain.helper.AlertKind
 import app.stow.domain.helper.Permission
@@ -29,6 +30,7 @@ internal val SEEN_PLAN: HelperPlan =
                 listOf(HelperAlertDto(4, AlertKind.WAITING, id, MONDAY, title = title, madeAt = JUST_NOW))
             },
         sliding = listOf(HelperSlidingDto(HelperScreenFixtures.tidy.id, MONDAY, 3)),
+        slidingQuestions = listOf(HelperSlidingQuestionDto(HelperScreenFixtures.tidy.id, MONDAY, MONDAY)),
         statistics = listOf(HelperEndedDto(HelperScreenFixtures.walk.id, MONDAY, true, 1)),
         alertSettings = AlertSettingsDto(true, false, false, LocalTime(22, 0), LocalTime(7, 0)),
     )
