@@ -2,7 +2,6 @@ package app.stow.ui.helper
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -97,5 +96,5 @@ private fun TaskAction(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    OutlinedButton(onClick = onClick, modifier = modifier.testTag(tag)) { Text(stringResource(words)) }
+    ChangeOutlinedButton(onClick = onClick, modifier = modifier.testTag(tag)) { Text(stringResource(words)) }
 }

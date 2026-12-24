@@ -57,12 +57,16 @@ class Helpers(
     val sentAlerts: PagedList<SentAlertDto> =
         PagedList(api, session) { before -> sentAlerts(before).map { Page(it.alerts, it.next) } }
 
+    /** What the helper sees of the plan now (AC-12). */
+    val seen: SeenByHelper = SeenByHelper(api, session)
+
     /** Drops everything when the session ends or another account signs in, until the returned job is cancelled. */
     fun start(scope: CoroutineScope): Job =
         scope.launch {
             launch { memory.followSession() }
             launch { activity.followSession() }
             launch { sentAlerts.followSession() }
+            launch { seen.followSession() }
         }
 
     /** Asks the server how it is now: when the page is opened, and when the app comes back to it. */

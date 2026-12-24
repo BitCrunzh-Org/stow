@@ -1,6 +1,7 @@
 package app.stow.ui.helpers
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -11,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.stow.api.helper.ConnectedHelperDto
 import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.PermissionRequestDto
 import app.stow.api.helper.ProposalDto
@@ -18,13 +20,17 @@ import app.stow.client.helpers.Helpers
 import app.stow.client.helpers.HelpersState
 import app.stow.client.helpers.PagedList
 import app.stow.client.helpers.PagedListState
+import app.stow.client.helpers.SeenByHelperState
 import app.stow.client.sync.SyncEngine
+import app.stow.client.sync.planNow
 import app.stow.domain.helper.Permission
+import app.stow.ui.settings.AccountFlow
 import app.stow.ui.viewZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
@@ -32,10 +38,14 @@ import kotlin.time.Clock
 
 /**
  * The Helpers page (slice 005 AC-6, AC-8, AC-11 to AC-16) over the app's one [Helpers], and the pages of what helpers
- * did and were told (AC-40). Times are in the plan's zone.
+ * did and were told (AC-40) and of what the helper sees (AC-12), where [account] has the user's nickname. Times are in
+ * the plan's zone.
  */
 @Composable
-internal fun HelpersRoot(engine: SyncEngine) {
+internal fun HelpersRoot(
+    engine: SyncEngine,
+    account: AccountFlow,
+) {
     val helpers = koinInject<Helpers>()
     val clock = koinInject<Clock>()
     val koin = getKoin()
@@ -55,6 +65,18 @@ internal fun HelpersRoot(engine: SyncEngine) {
             // So that the page is where it was when the user comes back from a list.
             pages.SaveableStateProvider("helpers") {
                 HelpersPage(state, zone, today, actions, listRows(helpers, state) { opened = it }, sharer)
+            }
+        }
+
+        HelperList.SEEN -> {
+            val helper = state.now?.helper?.takeUnless { it.waiting }
+            // Without a helper the user is back on the Helpers page.
+            LaunchedEffect(helper == null) { if (helper == null) opened = null }
+            if (helper != null) {
+                OpenedSeen(helpers, helper, account, clock, zone) { isGone ->
+                    opened = null
+                    if (isGone) actions.retry()
+                }
             }
         }
 
@@ -140,6 +162,51 @@ private fun <T> OpenedList(
             override fun back() = onBack()
         }
     page(state, actions)
+}
+
+/**
+ * What [helper] sees, asked for each time the page comes into view (AC-12) and dropped when it closes. Without the
+ * user's nickname from [account] the words would not be the helper's, so that is asked for too when it is missing.
+ * [onBack] is told whether there is no helper any more.
+ */
+@Composable
+private fun OpenedSeen(
+    helpers: Helpers,
+    helper: ConnectedHelperDto,
+    account: AccountFlow,
+    clock: Clock,
+    zone: TimeZone,
+    onBack: (isGone: Boolean) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val seen by helpers.seen.state.collectAsState()
+    val user by account.state.collectAsState()
+    var answeredAt by remember { mutableStateOf(clock.now()) }
+    val ask: suspend () -> Unit = {
+        if (account.state.value.account == null) account.load()
+        helpers.seen.open()
+        // Also when the answer is the same as before: the time shows which tasks stand unmarked.
+        answeredAt = clock.now()
+    }
+    WhenShown(helpers) { ask() }
+    DisposableEffect(helpers) { onDispose { helpers.seen.close() } }
+    LaunchedEffect(seen) { if (seen == SeenByHelperState.NotConnected) onBack(true) }
+    val nickname = user.account?.nickname
+    val shown =
+        when {
+            nickname != null || seen !is SeenByHelperState.Shown -> seen
+            user.problem != null -> SeenByHelperState.NoContact
+            else -> SeenByHelperState.Asking
+        }
+    val actions =
+        object : SeenByHelperActions {
+            override fun retry() {
+                scope.launch { ask() }
+            }
+
+            override fun back() = onBack(false)
+        }
+    SeenByHelperPage(shown, helper, nickname.orEmpty(), planNow(answeredAt, settings = null, zone), zone, actions)
 }
 
 /** Whether the server has added the task of [proposal] to the plan, or dropped it (AC-13). */

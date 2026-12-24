@@ -77,7 +77,7 @@ internal fun SettingsRoot(
         accountActions,
         reminders,
         reminderActions,
-        helpers = { HelpersRoot(engine) },
+        helpers = { HelpersRoot(engine, accountFlow) },
     )
 }
 

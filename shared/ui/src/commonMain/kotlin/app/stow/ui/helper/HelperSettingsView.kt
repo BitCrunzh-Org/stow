@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,7 +72,7 @@ private val DAY_GAP = 16.dp
 internal fun SettingsButton(settings: HelperSettings) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (settings.takesFocus()) focus.requestFocus() }
-    OutlinedButton(
+    ChangeOutlinedButton(
         onClick = settings::open,
         modifier = Modifier.focusRequester(focus).testTag(HelperTags.SETTINGS_OPEN),
     ) {

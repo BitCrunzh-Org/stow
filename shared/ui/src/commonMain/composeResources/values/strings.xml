@@ -878,6 +878,11 @@
     <string name="helpers_last_active_yesterday">Sidst aktiv i går</string>
     <string name="helpers_last_active_day">Sidst aktiv %1$s</string>
     <string name="helpers_not_active_yet">%1$s har ikke været aktiv endnu.</string>
+    <!-- What the helper sees, read only (AC-12): %1$s is the helper's nickname, %2$s a day such as 21/12 -->
+    <string name="helpers_seen">Se hvad %1$s ser</string>
+    <string name="helpers_seen_about">Sådan ser Stow ud for %1$s. Du kan ikke ændre noget her.</string>
+    <string name="helpers_seen_paused">%1$s ser ikke noget af din plan indtil %2$s, fordi adgangen er på pause.</string>
+    <string name="helpers_seen_alerts">%1$s vælger selv, hvordan beskeder skal komme. Det bliver ikke vist her.</string>
     <!-- Activity and Alerts sent (AC-40) -->
     <string name="helpers_activity">Aktivitet</string>
     <string name="helpers_sent_alerts">Sendte beskeder</string>
