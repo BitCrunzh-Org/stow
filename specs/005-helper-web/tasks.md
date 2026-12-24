@@ -59,7 +59,7 @@ connect two accounts on his own server.
       AC-34)* — runs in: sandbox (with a DB), CI
 - [x] **T-13 Tasks area** — list, filters, waiting and expired lists, add,
       edit, delete. *(AC-27, AC-30)* — runs in: sandbox
-- [ ] **T-14 Actions in Plan** — move with the full-day notice, undo, done,
+- [x] **T-14 Actions in Plan** — move with the full-day notice, undo, done,
       skip, push, capacity and settings pages. *(AC-31, AC-33, AC-34)* — runs
       in: sandbox
 - [ ] **T-15 Anchored tasks and helpers** — server guard and form. *(AC-32)* — runs in: sandbox (with a DB), CI

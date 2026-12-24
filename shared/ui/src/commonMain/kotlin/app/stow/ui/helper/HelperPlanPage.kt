@@ -109,7 +109,7 @@ internal fun ownedBy(
 /** A white box on the page with a heading and, if any, a line below it. */
 @Composable
 internal fun Panel(
-    title: String,
+    title: String?,
     below: String?,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
@@ -120,7 +120,7 @@ internal fun Panel(
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
         Column(Modifier.padding(20.dp)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            title?.let { Text(it, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
             below?.let { QuietText(it, Modifier.padding(bottom = 12.dp)) }
             content()
         }

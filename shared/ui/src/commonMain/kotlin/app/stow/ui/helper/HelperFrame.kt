@@ -191,7 +191,7 @@ private fun PlanArea(
                     onChooseDay = { choices.day = it },
                     openTask = choices.openTask,
                     onOpenTask = { choices.openTask = it },
-                    besideHeading = { if (shown.settingsToChange() != null) SettingsButton(doing.settings) },
+                    besideHeading = { if (shown.settingsPages().isNotEmpty()) SettingsButton(doing.settings) },
                     belowToday = { if (may(HelperAction.PUSH_REST_OF_TODAY)) PushControls(doing.pushing, now.date) },
                 )
             }

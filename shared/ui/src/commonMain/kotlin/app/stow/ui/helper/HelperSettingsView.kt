@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,18 +14,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -38,25 +37,31 @@ import app.stow.client.helper.HelperPlanState
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_ask_back
 import app.stow.ui.resources.helper_busy_only_user
+import app.stow.ui.resources.helper_settings_ask_after
 import app.stow.ui.resources.helper_settings_gone
 import app.stow.ui.resources.helper_settings_of
 import app.stow.ui.resources.helper_settings_of_s
-import app.stow.ui.resources.helper_settings_saved
+import app.stow.ui.resources.helper_settings_open_task_reminders
 import app.stow.ui.resources.settings_page_busy
 import app.stow.ui.resources.settings_title
-import app.stow.ui.resources.setup_save
 import app.stow.ui.settings.BusyEditor
 import app.stow.ui.settings.BusyPage
 import app.stow.ui.settings.BusyWords
 import app.stow.ui.settings.DaySettings
+import app.stow.ui.settings.FollowUpRows
 import app.stow.ui.settings.PlanSettingsProblem
+import app.stow.ui.settings.PlanningRows
 import app.stow.ui.settings.ProblemLine
+import app.stow.ui.settings.ReminderRows
 import app.stow.ui.settings.SettingsPage
 import app.stow.ui.settings.SettingsTags
+import app.stow.ui.settings.ViewSettingsRows
+import app.stow.ui.settings.ViewSettingsState
 import app.stow.ui.settings.label
 import app.stow.ui.settings.page
 import app.stow.ui.text.dayName
 import kotlinx.datetime.DayOfWeek
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The least width in which a day's steppers can be read. */
@@ -77,8 +82,8 @@ internal fun SettingsButton(settings: HelperSettings) {
 }
 
 /**
- * The user's settings in place of the plan (slice 005 AC-33): the phone's day limits with waking hours, and its busy
- * time. When the helper may no longer change them, it says so instead.
+ * The user's settings in place of the plan (slice 005 AC-33): those of the phone's pages the helper may change. When
+ * there are none any more, it says so instead.
  */
 @Composable
 internal fun SettingsOfUser(
@@ -86,7 +91,8 @@ internal fun SettingsOfUser(
     shown: HelperPlanState.Shown,
 ) {
     val nickname = shown.connection.nickname.orEmpty()
-    val now = shown.settingsToChange()
+    val pages = shown.settingsPages()
+    val tab = settings.tabAmong(pages)
     Column(Modifier.testTag(HelperTags.SETTINGS), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column {
             TextButton(
@@ -98,34 +104,98 @@ internal fun SettingsOfUser(
             }
             PageHeading(ownedBy(nickname, Res.string.helper_settings_of, Res.string.helper_settings_of_s))
         }
-        if (now == null) {
+        if (tab == null) {
             Text(
                 stringResource(Res.string.helper_settings_gone),
                 Modifier.testTag(HelperTags.SETTINGS_GONE).isReadOut(),
                 style = MaterialTheme.typography.bodyLarge,
             )
         } else {
-            Tabs(settings)
-            if (settings.tab == SettingsPage.DAYS) {
-                Days(settings.days, settings.days.onto(now, shown))
-            } else {
-                BusyTime(settings.busy, now, shown.plan.busy.filterNot { it.mayChange }, nickname)
-            }
+            Tabs(settings, pages, tab)
+            SettingsOf(tab, settings, shown, nickname)
         }
     }
 }
 
-/** The pages; the chosen one takes the focus when what had it is gone. */
 @Composable
-private fun Tabs(settings: HelperSettings) {
+private fun SettingsOf(
+    tab: SettingsPage,
+    settings: HelperSettings,
+    shown: HelperPlanState.Shown,
+    nickname: String,
+) {
+    val ofPlan = shown.plan.planSettings ?: return
+    when (tab) {
+        SettingsPage.DAYS -> {
+            Days(settings.days, settings.days.onto(ofPlan, shown))
+        }
+
+        SettingsPage.BUSY -> {
+            BusyTime(settings.busy, ofPlan, shown.plan.busy.filterNot { it.mayChange }, nickname)
+        }
+
+        SettingsPage.PLANNING -> {
+            SettingsPanel { Planning(settings.planning, settings.planning.onto(ofPlan, shown), nickname) }
+        }
+
+        SettingsPage.VIEWS -> {
+            val views = settings.views
+            val chosen = views.changes.onto(shown.plan.viewSettings, shown)
+            SettingsPanel { ViewSettingsRows(ViewSettingsState(chosen, views.detailsView), views) }
+        }
+
+        SettingsPage.REMINDERS, SettingsPage.FOLLOW_UP -> {
+            val reminders = settings.reminders
+            val chosen = reminders.changes.onto(shown.plan.reminderSettings ?: return, shown)
+            SettingsPanel {
+                if (tab == SettingsPage.FOLLOW_UP) {
+                    FollowUpRows(chosen.followUp, reminders)
+                } else {
+                    val openTasks = stringResource(Res.string.helper_settings_open_task_reminders, nickname)
+                    ReminderRows(chosen, reminders, openTasks)
+                }
+            }
+        }
+
+        // The user's own, which no permission gives.
+        SettingsPage.HELPERS, SettingsPage.ACCOUNT -> {}
+    }
+}
+
+/** One of the phone's pages in a box. Its name is on the chosen tab, and the page has headings of its own. */
+@Composable
+private fun SettingsPanel(content: @Composable ColumnScope.() -> Unit) =
+    Panel(title = null, below = null, Modifier.widthIn(max = PAGE_WIDTH)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+
+@Composable
+private fun Planning(
+    planning: HelperPlanning,
+    settings: PlanSettingsDto,
+    nickname: String,
+) = PlanningRows(
+    settings,
+    planning,
+    askAfter = { pluralStringResource(Res.plurals.helper_settings_ask_after, it, it, nickname) },
+    belowTime = { if (it == planning.problemAt) ProblemLine(PlanSettingsProblem.END_NOT_AFTER_START) },
+)
+
+/** The [pages]; the [chosen] one takes the focus when what had it is gone. */
+@Composable
+private fun Tabs(
+    settings: HelperSettings,
+    pages: List<SettingsPage>,
+    chosen: SettingsPage,
+) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (settings.takesFocus()) focus.requestFocus() }
-    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HelperSettings.PAGES.forEach { page ->
-            val isChosen = page == settings.tab
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        pages.forEach { page ->
+            val isChosen = page == chosen
             FilterChip(
                 selected = isChosen,
-                onClick = { settings.tab = page },
+                onClick = { settings.choose(page) },
                 label = { Text(stringResource(page.label())) },
                 modifier =
                     Modifier
@@ -151,7 +221,7 @@ private fun Days(
                     row.forEach { day ->
                         Panel(stringResource(day.dayName()), below = null, Modifier.weight(1f)) {
                             DaySettings(settings, day, days)
-                            if (day == days.problemDay) ProblemLine(PlanSettingsProblem.END_NOT_AFTER_START)
+                            if (day == days.problemAt) ProblemLine(PlanSettingsProblem.END_NOT_AFTER_START)
                         }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -197,41 +267,5 @@ private fun LockedBusy(
     ) {
         BusyWords(block.title, block.days, block.start, block.end)
         QuietText(stringResource(Res.string.helper_busy_only_user, nickname))
-    }
-}
-
-/** Save for the days, always in sight below them, with what came of it; [shown] is null in other areas. */
-@Composable
-internal fun SettingsBar(
-    settings: HelperSettings,
-    shown: HelperPlanState.Shown?,
-    isWide: Boolean,
-) {
-    val isDays = settings.isOpen && settings.tab == SettingsPage.DAYS
-    if (!isDays || shown?.settingsToChange() == null) return
-    val days = settings.days
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
-        Column {
-            HorizontalDivider()
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = if (isWide) 24.dp else 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    SendProblem(days.problem)
-                    if (days.isSaved) {
-                        Text(
-                            stringResource(Res.string.helper_settings_saved),
-                            Modifier.testTag(HelperTags.SETTINGS_SAVED).isReadOut(),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-                Button(onClick = days::save, modifier = Modifier.testTag(HelperTags.SETTINGS_SAVE)) {
-                    Text(stringResource(Res.string.setup_save))
-                }
-            }
-        }
     }
 }

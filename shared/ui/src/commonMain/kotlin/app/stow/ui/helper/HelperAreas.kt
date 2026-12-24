@@ -51,7 +51,7 @@ private val CONTENT_WIDTH = 1080.dp
 
 /**
  * The areas as a menu beside the page with [content], or as tabs above it. The page starts at its top again when
- * [pageKey] changes, and [bar] stays below it.
+ * [pageKey] changes, and [bar] stays below it, at the bottom.
  */
 @Composable
 internal fun AreaLayout(
@@ -72,7 +72,7 @@ internal fun AreaLayout(
                 }
             }
             Column(Modifier.weight(1f)) {
-                AreaPage(chosen to pageKey, Modifier.weight(1f, fill = false), Modifier.padding(24.dp), content)
+                AreaPage(chosen to pageKey, Modifier.weight(1f), Modifier.padding(24.dp), content)
                 bar()
             }
         }
@@ -85,7 +85,7 @@ internal fun AreaLayout(
         }
         Column {
             val inside = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            AreaPage(chosen to pageKey, Modifier.weight(1f, fill = false), inside, content)
+            AreaPage(chosen to pageKey, Modifier.weight(1f), inside, content)
             bar()
         }
     }

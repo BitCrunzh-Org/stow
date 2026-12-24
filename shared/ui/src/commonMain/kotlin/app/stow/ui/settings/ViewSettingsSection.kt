@@ -48,40 +48,49 @@ fun ViewSettingsSection(
     state: ViewSettingsState,
     actions: ViewSettingsActions,
 ) {
-    val settings = state.settings
-    val visible = ViewPrefs.visibleViews(settings)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Heading(Res.string.settings_start_view)
-        Column(Modifier.selectableGroup()) {
-            AppViewDto.entries.forEach { view ->
-                ChoiceRow(
-                    text = stringResource(view.label()),
-                    tag = SettingsTags.startView(view),
-                    selected = ViewPrefs.startView(settings) == view,
-                    enabled = view in visible,
-                ) { actions.startView(view) }
-            }
-        }
-        Heading(Res.string.settings_views)
-        listOf(AppViewDto.TODAY, AppViewDto.WEEK).forEach { view ->
-            SwitchRow(
-                text = stringResource(Res.string.settings_show_view, stringResource(view.label())),
-                tag = SettingsTags.shown(view),
-                on = view in visible,
-            ) { actions.shown(view, it) }
-        }
-        SwitchRow(stringResource(Res.string.settings_calendar), SettingsTags.CALENDAR, settings.calendarOn) {
-            actions.calendar(it)
-        }
-        val progressOn = settings.subtaskProgress
-        SwitchRow(stringResource(Res.string.settings_subtask_progress), SettingsTags.SUBTASK_PROGRESS, progressOn) {
-            actions.subtaskProgress(it)
-        }
-        DetailSwitches(state, actions)
+        ViewSettingsRows(state, actions)
     }
+}
+
+/** All of the view settings, without a page of their own around them. */
+@Composable
+internal fun ViewSettingsRows(
+    state: ViewSettingsState,
+    actions: ViewSettingsActions,
+) {
+    val settings = state.settings
+    val visible = ViewPrefs.visibleViews(settings)
+    Heading(Res.string.settings_start_view)
+    Column(Modifier.selectableGroup()) {
+        AppViewDto.entries.forEach { view ->
+            ChoiceRow(
+                text = stringResource(view.label()),
+                tag = SettingsTags.startView(view),
+                selected = ViewPrefs.startView(settings) == view,
+                enabled = view in visible,
+            ) { actions.startView(view) }
+        }
+    }
+    Heading(Res.string.settings_views)
+    listOf(AppViewDto.TODAY, AppViewDto.WEEK).forEach { view ->
+        SwitchRow(
+            text = stringResource(Res.string.settings_show_view, stringResource(view.label())),
+            tag = SettingsTags.shown(view),
+            on = view in visible,
+        ) { actions.shown(view, it) }
+    }
+    SwitchRow(stringResource(Res.string.settings_calendar), SettingsTags.CALENDAR, settings.calendarOn) {
+        actions.calendar(it)
+    }
+    val progressOn = settings.subtaskProgress
+    SwitchRow(stringResource(Res.string.settings_subtask_progress), SettingsTags.SUBTASK_PROGRESS, progressOn) {
+        actions.subtaskProgress(it)
+    }
+    DetailSwitches(state, actions)
 }
 
 /** The choice of view, its detail switches and its preview. */

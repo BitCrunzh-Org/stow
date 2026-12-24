@@ -43,24 +43,13 @@ class ViewSettingsFlow(
     }
 
     /** Picks the view the app opens on; a hidden view cannot be picked (AC-21). */
-    suspend fun setStartView(view: AppViewDto) =
-        change { settings ->
-            if (view in ViewPrefs.visibleViews(settings)) settings.copy(startView = view) else settings
-        }
+    suspend fun setStartView(view: AppViewDto) = change { it.withStartView(view) }
 
     /** Shows or hides Today or Week; Next is always shown (AC-21). */
     suspend fun setShown(
         view: AppViewDto,
         shown: Boolean,
-    ) = change { settings ->
-        val changed =
-            when (view) {
-                AppViewDto.NEXT -> settings
-                AppViewDto.TODAY -> settings.copy(todayHidden = !shown)
-                AppViewDto.WEEK -> settings.copy(weekHidden = !shown)
-            }
-        if (changed.startView in ViewPrefs.visibleViews(changed)) changed else changed.copy(startView = AppViewDto.NEXT)
-    }
+    ) = change { it.withShown(view, shown) }
 
     /** Turns the Today calendar on or off (AC-35). */
     suspend fun setCalendarOn(on: Boolean) = change { it.copy(calendarOn = on) }
@@ -88,4 +77,23 @@ class ViewSettingsFlow(
         }
 
     private fun current(): ViewSettingsDto = ViewPrefs.of(plan.value?.viewSettings)
+}
+
+/** These settings opening on [view]; unchanged when it is hidden. */
+internal fun ViewSettingsDto.withStartView(view: AppViewDto): ViewSettingsDto =
+    if (view in ViewPrefs.visibleViews(this)) copy(startView = view) else this
+
+/** These settings with [view] shown or hidden; the app opens on Next when it would open on a hidden one. */
+internal fun ViewSettingsDto.withShown(
+    view: AppViewDto,
+    shown: Boolean,
+): ViewSettingsDto {
+    val changed =
+        when (view) {
+            AppViewDto.NEXT -> this
+            AppViewDto.TODAY -> copy(todayHidden = !shown)
+            AppViewDto.WEEK -> copy(weekHidden = !shown)
+        }
+    val opensOnShown = changed.startView in ViewPrefs.visibleViews(changed)
+    return if (opensOnShown) changed else changed.copy(startView = AppViewDto.NEXT)
 }

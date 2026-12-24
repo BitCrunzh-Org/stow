@@ -46,13 +46,17 @@ import kotlin.test.Test
  *   need CHANGE_CAPACITY, every other field CHANGE_SETTINGS. One part that is
  *   not allowed refuses the whole action with `NOT_ALLOWED`. One that changes
  *   nothing needs either of the two.
- * - Private blocks are put back as follows. A block sent with `private = true`
+ * - With CHANGE_CAPACITY (setup rights too) private blocks are put back as follows. A block sent with `private = true`
  *   refuses the action (`NOT_ALLOWED`), also an exact copy of a stored one. Sent
  *   blocks that equal a stored shared one are that one. Of the rest, one block
  *   for each stored private one that is the same but for its title (days in any
  *   order) is taken as the private one and left out. The title sent never
  *   matters, so a helper cannot find out the title by guessing. Every other
  *   sent block is a shared one.
+ * - Without it the busy time sent must be the same blocks as that helper is told now (T-14 below): the order of blocks
+ *   and of days does not matter, the number of equal blocks does. Anything else is `NOT_ALLOWED` and changes nothing,
+ *   in the same way whether the block left out, titled or altered is private or shared. Otherwise a helper could find
+ *   the private one by trying.
  * - `UpdateViewSettings` and `UpdateReminderSettings` need CHANGE_SETTINGS.
  * - Before the user has plan settings: `NOT_APPLICABLE`, as the time zone comes
  *   only from the user's phone.
@@ -60,12 +64,16 @@ import kotlin.test.Test
  *   CAPACITY_CHANGED, WAKING_HOURS_CHANGED, BUSY_TIME_CHANGED,
  *   PLAN_SETTINGS_CHANGED, VIEW_SETTINGS_CHANGED, REMINDER_SETTINGS_CHANGED.
  *
- * T-14, second part: `HelperPlan` gains `planSettings: PlanSettingsDto?`, only while CHANGE_CAPACITY or setup rights
- * hold, and `HelperBusyDto` gains `mayChange`. Readings:
+ * T-14: `HelperPlan` gains `planSettings: PlanSettingsDto?`, only while CHANGE_CAPACITY, setup rights or
+ * CHANGE_SETTINGS hold, `reminderSettings: ReminderSettingsDto?`, only with CHANGE_SETTINGS (the defaults until the
+ * user has chosen any), and `HelperBusyDto` gains `mayChange`. Readings:
  * - The settings are the whole body of `UpdatePlanSettings`, the user's time zone included, so the page sends back
  *   what it was told and invents nothing. The zone sent is still ignored. A part left out would refuse the action.
- * - Their busy time is the shared blocks only; the server puts the private ones back.
- * - `mayChange` is false for every block without the right, and so tells nothing. With it, false means private. That
+ * - With CHANGE_CAPACITY (setup rights too) their busy time is the shared blocks only; the server puts the private ones
+ *   back. With CHANGE_SETTINGS alone it is every block just as `HelperPlan.busy` shows it, in that order: a private one
+ *   without its title and with `private = false`, like an untitled shared one. Otherwise the one missing here would be
+ *   the private one. It must be sent back as told.
+ * - `mayChange` is false for every block without CHANGE_CAPACITY. With it, false means private. That
  *   is what AC-33 says of such a block, and what a try to change it would show.
  */
 class HelperSettingsRouteTest : HelperServerTest() {
@@ -224,8 +232,54 @@ class HelperSettingsRouteTest : HelperServerTest() {
                 listOf(THERAPY.title, "Tandlæge").map {
                     send(helper, stored.copy(busy = shared + THERAPY.copy(title = it, private = false)))
                 }
-            right shouldBe wrong
+            (right to wrong) shouldBe (false to false)
             settingsOf(user).inOrder() shouldBe stored.inOrder()
+        }
+
+    @Test
+    fun `AC-17 AC-33 a helper who may not change busy time cannot find the private block by trying`() =
+        withServer {
+            // Two shared blocks without a title: one like the private block, one at another time.
+            val twin = THERAPY.copy(title = null, private = false)
+            val all = stored.copy(busy = stored.busy + twin + WALK.copy(title = null))
+            val user = signedIn(all)
+            val helper = helperOf(user, SETTINGS)
+            val told = checkNotNull(helperPlan(helper).planSettings).busy
+            told.count { it.title == null } shouldBe 3
+            val before = count("change_log")
+
+            told.forEachIndexed { index, block ->
+                val others = told.filterIndexed { other, _ -> other != index }
+                val tries =
+                    mapOf(
+                        "left out" to others,
+                        "with another title" to others + block.copy(title = "Tandlæge"),
+                        "with the private title" to others + block.copy(title = THERAPY.title),
+                        "with another energy" to others + block.copy(energy = block.energy + 1),
+                        "marked private" to others + block.copy(private = true),
+                        "sent twice" to told + block,
+                    )
+                tries.forEach { (name, busy) ->
+                    withClue("block no. $index $name") {
+                        send(helper, all.copy(busy = busy)) shouldBe false
+                        send(helper, all.copy(gracePeriodMinutes = 90, busy = busy)) shouldBe false
+                    }
+                }
+            }
+            withClue("one of two equal blocks replaced by a second of another") {
+                val walk = told.single { it.title == null && it.days == WALK.days }
+                val oneTwin = told.first { it.title == null && it.days != WALK.days }
+                send(helper, all.copy(busy = told - oneTwin + walk)) shouldBe false
+            }
+            count("change_log") shouldBe before
+            settingsOf(user).inOrder() shouldBe all.inOrder()
+
+            val reordered = told.reversed().map { it.copy(days = it.days.reversed()) }
+            send(helper, all.copy(gracePeriodMinutes = 90, busy = reordered)) shouldBe true
+            val kept = settingsOf(user)
+            kept.gracePeriodMinutes shouldBe 90
+            kept.busy.map { it.copy(days = it.days.sorted()) } shouldContainExactlyInAnyOrder
+                all.busy.map { it.copy(days = it.days.sorted()) }
         }
 
     @Test
@@ -245,20 +299,26 @@ class HelperSettingsRouteTest : HelperServerTest() {
     @Test
     fun `AC-14 AC-17 AC-33 the plan has the settings to change only while the helper may change them`() =
         withServer {
-            val untitled = WALK.copy(title = null)
+            val untitled = WALK.copy(days = listOf(DayOfWeek.SUNDAY, DayOfWeek.SATURDAY), title = null)
             val user = signedIn(stored.copy(busy = stored.busy + untitled))
             val helper = helperOf(user)
-            val may = Permission.CHANGE_CAPACITY
-            val without = listOf(SEE_ONLY, ALL - may).map { "00:00" to it }
+            val rounds = listOf(SEE_ONLY, ALL - Permission.CHANGE_CAPACITY, CAPACITY, SETTINGS).map { "00:00" to it }
+            allow(SETTINGS)
+            helperPlan(helper).reminderSettings shouldBe ReminderSettingsDto()
+            val reminders = ReminderSettingsDto(gentleRepeats = 3, followUp = FollowUpLevel.DAILY)
+            shouldApply(user.token, Action.UpdateReminderSettings("chosen", reminders))
 
-            (without + listOf("12:00" to SEE_ONLY, "00:00" to CAPACITY)).forEach { (setupUntil, permissions) ->
+            (rounds + ("12:00" to SEE_ONLY)).forEach { (setupUntil, permissions) ->
                 allow(permissions)
                 execute("UPDATE helper_connections SET setup_until = '2026-12-15 $setupUntil:00'")
                 val answer = helperPlan(helper)
-                val holds = may in permissions || setupUntil == "12:00"
+                val holds = Permission.CHANGE_CAPACITY in permissions || setupUntil == "12:00"
+                val changesOthers = Permission.CHANGE_SETTINGS in permissions
                 withClue("$permissions with setup rights until $setupUntil") {
-                    val shared = stored.copy(busy = listOf(WORK, CHOIR, untitled))
-                    answer.planSettings shouldBe if (holds) shared else null
+                    // Without the right to change busy time, nothing tells the private block from the untitled one.
+                    val told = if (holds) listOf(WORK, CHOIR, untitled) else seenBusy(helper)
+                    answer.planSettings shouldBe if (holds || changesOthers) stored.copy(busy = told) else null
+                    answer.reminderSettings shouldBe if (changesOthers) reminders else null
                     answer.busy.map { it.title to it.mayChange } shouldContainExactly
                         listOf("Arbejde" to holds, "Kor" to holds, null to false, null to holds)
                 }
@@ -268,16 +328,26 @@ class HelperSettingsRouteTest : HelperServerTest() {
     @Test
     fun `AC-33 the settings in the plan can be sent back as they are and with a change`() =
         withServer {
-            val user = signedIn(stored)
-            val helper = helperOf(user, CAPACITY)
-            val told = checkNotNull(helperPlan(helper).planSettings)
+            // Without its title the private block is the same as this shared one.
+            val twin = THERAPY.copy(title = null, private = false)
+            val user = signedIn(stored.copy(busy = stored.busy + twin))
+            val helper = helperOf(user)
+            val changes: Map<Set<Permission>, (PlanSettingsDto) -> PlanSettingsDto> =
+                mapOf(CAPACITY to { it.limits(energy = 5) }, SETTINGS to { it.copy(gracePeriodMinutes = 90) })
 
-            listOf(told to stored, told.limits(energy = 5) to stored.limits(energy = 5)).forEach { (sent, expected) ->
-                val id = "told-${++calls}"
-                val answer = postAsHelper(helper, Action.UpdatePlanSettings(id, sent))
-                answer.results() shouldContainExactly listOf(applied(id))
-                settingsOf(user).inOrder() shouldBe expected.inOrder()
+            changes.forEach { (permissions, change) ->
+                allow(permissions)
+                val before = settingsOf(user)
+                val told = checkNotNull(helperPlan(helper).planSettings)
+                listOf(told to before, change(told) to change(before)).forEach { (sent, expected) ->
+                    val id = "told-${++calls}"
+                    val answer = postAsHelper(helper, Action.UpdatePlanSettings(id, sent))
+                    answer.results() shouldContainExactly listOf(applied(id))
+                    settingsOf(user).inOrder() shouldBe expected.inOrder()
+                }
             }
+            activityOf(user).map { it.kind } shouldContainExactlyInAnyOrder
+                listOf(HelperActivityKind.CAPACITY_CHANGED, HelperActivityKind.PLAN_SETTINGS_CHANGED)
         }
 
     @Test

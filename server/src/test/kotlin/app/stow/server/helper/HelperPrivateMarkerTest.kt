@@ -67,6 +67,9 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         const val PRIVATE_ID = "private-id-Qm11"
         const val SHARED = "Delt vasketøj Ok55"
 
+        /** What the plan must hold, so that the test looks at all of it. */
+        val TOLD = listOf(SHARED, """"planSettings":{""", """"reminderSettings":{""")
+
         /** Private content of the plan. The type and the time belong to the private task only. */
         val PRIVATE =
             listOf(
@@ -218,7 +221,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 callable shouldContain ServedRoute("GET", PLAN)
                 callable shouldContain ServedRoute("POST", HELPER_ACTIONS)
                 callable shouldContain ServedRoute("GET", HELPER_PUSH_PREVIEW)
-                listOf(SHARED, """"planSettings":{""").forEach { getPlan(helper).bodyAsText() shouldContain it }
+                TOLD.forEach { getPlan(helper).bodyAsText() shouldContain it }
                 callable.sortedBy { it.toString() == LEAVE }.forEach { route ->
                     val shared = call(route, helper, "shared-id")
                     val private = call(route, helper, PRIVATE_ID)

@@ -26,7 +26,12 @@ interface DaysActions {
 }
 
 /** What the days and planning pages report. */
-interface PlannerSettingsActions : DaysActions {
+interface PlannerSettingsActions :
+    DaysActions,
+    PlanningActions
+
+/** What the planning page reports. */
+interface PlanningActions {
     fun gracePeriod(minutes: Int)
 
     fun lookAheadDays(days: Int)
