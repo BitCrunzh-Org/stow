@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -42,6 +44,7 @@ import app.stow.domain.CheckInKind
 import app.stow.domain.helper.AlertKind
 import app.stow.domain.helper.Permission
 import app.stow.ui.OpenedLinks
+import app.stow.ui.helper.HelperScreenFixtures.withSteps
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_alerts_quiet_end
 import app.stow.ui.resources.helper_proposed
@@ -49,6 +52,7 @@ import app.stow.ui.resources.helper_status_not_marked
 import app.stow.ui.resources.helper_status_planned
 import app.stow.ui.resources.settings_sign_out
 import app.stow.ui.resources.sign_in_check_mail_web
+import app.stow.ui.resources.subtask_state_not_done
 import app.stow.ui.shownText
 import app.stow.ui.signin.SignInPlace
 import app.stow.ui.signin.SignInProblem
@@ -56,6 +60,7 @@ import app.stow.ui.signin.SignInScreen
 import app.stow.ui.signin.SignInState
 import app.stow.ui.signin.SignInStep
 import app.stow.ui.signin.SignInTags
+import app.stow.ui.task.SubtaskTags
 import app.stow.ui.task.TaskFormTags
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -137,6 +142,8 @@ class HelperAppTest {
 
     private suspend fun act(actions: List<Action>) {
         batches += actions
+        val ticked = actions.filterIsInstance<Action.MarkSubtask>().map { it.subtaskId }
+        if (ticked.isNotEmpty()) planNow = planNow.withSteps(ticked + "s3")
         val after = planWith(actions.filterIsInstance<Action.AddTask>().map { it.task })
         answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(after)
         val results =
@@ -148,9 +155,13 @@ class HelperAppTest {
         actionGate.await()
     }
 
+    /** The plan without what is added. After a tick it has that one and "s3", which the user has ticked. */
+    @Volatile
+    private var planNow = HelperScreenFixtures.plan
+
     private fun planWith(added: List<TaskDto>): HelperPlan {
         val tasks = added.map { HelperScreenFixtures.tidy.copy(id = it.id, title = it.title) }
-        val before = HelperScreenFixtures.plan
+        val before = planNow
         val planned = before.occurrences.single { it.taskId == HelperScreenFixtures.tidy.id }
         return if (asksFirst) {
             val proposals = tasks.mapIndexed { index, task -> HelperProposalDto(index + 1L, time, task) }
@@ -394,6 +405,33 @@ class HelperAppTest {
             await(HelperTags.listed(added.task.id))
             assertFalse(isShown(TaskFormTags.SAVE))
             assertEquals(1, batches.size)
+        }
+
+    /** The clock stands still, so only the asking after the tick can bring what the user has ticked meanwhile. */
+    @Test
+    fun `AC-47 AC-29 AC-21 a tick is sent once and the ticks the user has made meanwhile are there`() =
+        runComposeUiTest {
+            planNow = HelperScreenFixtures.plan.withSteps(done = emptyList())
+            actionGate.complete(Unit)
+            answerPlan()
+            answers[Routes.HELPER_PLAN] = HttpStatusCode.OK to StowJson.encodeToString(planNow)
+            open()
+            await(HelperTags.USER)
+            choose(HelperTags.area(HelperArea.PLAN))
+            val today = HelperScreenFixtures.TODAY
+            choose(HelperTags.task(HelperScreenFixtures.tidy.id, today))
+
+            choose(SubtaskTags.tick("s1"))
+            waitUntil("the user's tick shows", TIMEOUT) {
+                words(Res.string.subtask_state_not_done) !in says(SubtaskTags.tick("s3"))
+            }
+
+            onNodeWithTag(SubtaskTags.tick("s1")).assertIsOn()
+            onNodeWithTag(SubtaskTags.tick("s2")).assertIsOff()
+            val sent = assertIs<Action.MarkSubtask>(batches.single().single())
+            assertTrue(sent.clientActionId.isNotBlank())
+            val expected = Action.MarkSubtask(sent.clientActionId, HelperScreenFixtures.tidy.id, today, "s1", true)
+            assertEquals(expected, sent)
         }
 
     /** The page opened before the user switched "Ask me first" on, so only the server's answer says that it waits. */

@@ -77,13 +77,17 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         const val PRIVATE_ID = "private-id-Qm11"
         const val SHARED = "Delt vasketøj Ok55"
 
-        /** In the title and note of the tasks the helper wants to add (T-16). */
+        /** The subtask of the shared task, which the helper sees, edits and ticks (T-29). */
+        const val STEP = "StepMarker Rb62"
+
+        /** In the title, note and subtask of the tasks the helper wants to add (T-16). */
         const val PROPOSED = "ProposalMarker Lx84"
 
         /** What the plan must hold, so that the test looks at all of it. */
         val TOLD =
             listOf(
                 SHARED,
+                """"subtasks":[{"id":"step","title":"$STEP"}]""",
                 """"planSettings":{""",
                 """"reminderSettings":{""",
                 """"statistics":[{"taskId":"shared-id-done"""",
@@ -119,12 +123,16 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         val PRIVATE_FACTS = listOf(TaskType.APPOINTMENT.name, "13:37", "KEEPS_SLIDING", "HEAVIER")
 
         /** What must not be in a log besides: who the two are, and shared task text (AC-45). */
-        val PEOPLE = listOf("NickMarker", "alice@example.test", HELPER_EMAIL, SHARED, "shared-id", PROPOSED)
+        val PEOPLE = listOf("NickMarker", "alice@example.test", HELPER_EMAIL, SHARED, "shared-id", PROPOSED, STEP)
+
+        /** What must not be in an email. */
+        val TASK_TEXT = PRIVATE + SHARED + PROPOSED + STEP
 
         /** Ends the connection, so it is called after every other route. */
         const val LEAVE = "DELETE /api/helper/connection"
 
         val LESS = SmallerTaskDto(SHARED, 1)
+        val STEPS = listOf(SubtaskDto("step", STEP))
 
         /**
          * What a helper sends about a task, the settings and a push. `{call}` becomes new for every
@@ -132,9 +140,10 @@ class HelperPrivateMarkerTest : HelperServerTest() {
          */
         val ACTIONS =
             listOf(
-                Action.EditTask("{call}-1", planTask("{id}", title = SHARED)),
+                Action.EditTask("{call}-1", planTask("{id}", title = SHARED).copy(subtasks = STEPS)),
                 Action.EditOccurrence("{call}-2", "{id}", D, title = SHARED),
                 mark("{call}-3", "{id}", D, "subtask-id-Tr22"),
+                mark("{call}-12", "{id}", D, "step"),
                 Action.AnswerCheckIn("{call}-4", CheckInKind.KEEPS_SLIDING, "{id}", D, SMALLER, LESS),
                 Action.MoveByHand("{call}-5", "{id}", D, day(2), null),
                 Action.MarkDone("{call}-6", "{id}", D),
@@ -196,7 +205,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         val therapy =
             BusyBlockDto(DayOfWeek.entries, time(20), time(21), 1, 0, emptyList(), "BusyMarker terapi", private = true)
         val ended = planTask("ended-id-Wc47", title = "EndedMarker").copy(private = true)
-        val shared = planTask("shared-id", title = SHARED).copy(ifNotDone = IfNotDone.TELL_HELPER)
+        val shared = planTask("shared-id", title = SHARED).copy(ifNotDone = IfNotDone.TELL_HELPER, subtasks = STEPS)
         val sharedDone = planTask("shared-id-done", title = SHARED)
         val busy = plan.copy(busy = listOf(therapy))
         val user = signedIn(busy, private, waiting, expired, ended, alerted, shared, sharedDone)
@@ -255,7 +264,9 @@ class HelperPrivateMarkerTest : HelperServerTest() {
     ) {
         val post = HttpMethod.Post
         step(post, "/api/helpers/ask-first", user.token, """{"active":true}""")
-        val wanted = (1..3).map { planTask("proposed-$it", day(5), title = PROPOSED, note = PROPOSED) }
+        val steps = listOf(SubtaskDto("step", PROPOSED))
+        val wanted =
+            (1..3).map { planTask("proposed-$it", day(5), title = PROPOSED, note = PROPOSED).copy(subtasks = steps) }
         postAsHelper(helper, *wanted.map { add("add-${it.id}", it) }.toTypedArray())
         val waiting = step(HttpMethod.Get, "/api/helpers/proposals", user.token)
         withClue("the user sees the text") { waiting shouldContain PROPOSED }
@@ -356,7 +367,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                     now?.busy?.map { it.title } shouldBe listOf("BusyMarker terapi")
                 }
                 withClue("the user's lists hold the text, also of a task that is private now, and the log does not") {
-                    listOf(SHARED, "NickMarker").forEach { shownTo(user, "activity") shouldContain it }
+                    listOf(SHARED, STEP, "NickMarker").forEach { shownTo(user, "activity") shouldContain it }
                     listOf(SHARED, "AlertMarker").forEach { shownTo(user, "alerts") shouldContain it }
                 }
                 logs.text().shouldHoldNone(listOf(user.token, helper), "the log")
@@ -369,7 +380,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
             logs.text().shouldHoldNone(PRIVATE + PEOPLE, "the log")
         }
         mailer.sent.shouldNotBeEmpty()
-        mailer.sent.forEach { "${it.subject} ${it.body}".shouldHoldNone(PRIVATE + SHARED + PROPOSED, "an email") }
+        mailer.sent.forEach { "${it.subject} ${it.body}".shouldHoldNone(TASK_TEXT, "an email") }
     }
 
     /** One step of connecting: who sends what where. */

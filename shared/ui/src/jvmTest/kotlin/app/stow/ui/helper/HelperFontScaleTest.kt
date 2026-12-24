@@ -75,6 +75,7 @@ class HelperFontScaleTest {
         fixtures.tidy.copy(
             title = "Rydde op i køkkenet og stuen",
             note = "Begynd med bordet",
+            subtasks = fixtures.steps,
             repeat = RepeatRuleDto.Daily,
         )
     private val photos = fixtures.call.copy(id = "photos", title = "Sortere fotos fra sommerferien")

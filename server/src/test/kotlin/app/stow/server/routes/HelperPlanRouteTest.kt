@@ -121,18 +121,19 @@ class HelperPlanRouteTest : HelperServerTest() {
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
                     (0 until type.elementsCount).map(type::getElementName).toSet() -
-                        setOf("private", "subtasks", "addedBy")
+                        setOf("private", "addedBy")
                 } + "addedByHelper"
             fieldsOf("occurrences") shouldBe
-                "taskId repeatDate date time status moved notMoved overrides".split(" ").toSet()
+                "taskId repeatDate date time status moved notMoved overrides subtasksDone".split(" ").toSet()
             fieldsOf("days") shouldBe
                 "date energy energyLimit privateEnergy tasks taskLimit privateTasks level".split(" ").toSet()
             fieldsOf("busy") shouldBe
                 "days start end energy restAfterMinutes pauses title mayChange".split(" ").toSet()
-            fieldsOf("waiting") shouldBe "taskId repeatDate waitingSince overrides handled".split(" ").toSet()
+            fieldsOf("waiting") shouldBe
+                "taskId repeatDate waitingSince overrides handled subtasksDone".split(" ").toSet()
             fieldsOf("sliding") shouldBe "taskId repeatDate moves".split(" ").toSet()
             fieldsOf("slidingQuestions") shouldBe "taskId repeatDate date".split(" ").toSet()
-            fieldsOf("expired") shouldBe "taskId repeatDate date reason overrides".split(" ").toSet()
+            fieldsOf("expired") shouldBe "taskId repeatDate date reason overrides subtasksDone".split(" ").toSet()
             fieldsOf("statistics") shouldBe "taskId date done moves".split(" ").toSet()
             fieldsOf("alerts") shouldBe
                 "id kind taskId repeatDate date time doneBy title madeAt closedAt end".split(" ").toSet()

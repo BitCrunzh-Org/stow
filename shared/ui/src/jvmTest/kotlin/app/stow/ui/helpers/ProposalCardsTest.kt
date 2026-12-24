@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
 import app.stow.api.RepeatRuleDto
+import app.stow.api.SubtaskDto
 import app.stow.api.TaskDto
 import app.stow.api.helper.ProposalDto
 import app.stow.client.helpers.ProposalProblem
@@ -163,6 +164,16 @@ class ProposalCardsTest {
             assertTrue(words(Res.string.task_form_repeat_daily) in daily, daily)
             val monthly = saysOf(STAMPS.copy(repeat = RepeatRuleDto.MonthlyOnDay(14)))
             assertTrue(words(Res.string.helper_repeat_monthly, 14) in monthly, monthly)
+        }
+
+    /** The user says yes to the whole task, so nothing of it may come as a surprise. */
+    @Test
+    fun `AC-13 AC-47 a card lists the subtasks of the task in order`() =
+        cards {
+            val steps = listOf("Finde kuverter", "Skrive adresser")
+            val said = saysOf(STAMPS.copy(subtasks = steps.mapIndexed { i, title -> SubtaskDto("s$i", title) }))
+            val places = steps.map { said.indexOf(it) }
+            assertTrue(-1 !in places && places == places.sorted(), said)
         }
 
     @Test
