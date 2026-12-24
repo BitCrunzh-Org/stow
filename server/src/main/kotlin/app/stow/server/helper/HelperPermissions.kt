@@ -3,12 +3,9 @@ package app.stow.server.helper
 import app.stow.domain.helper.Permission
 import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.db.HelperRequestsTable
-import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
 import java.time.Clock
 
@@ -90,29 +87,6 @@ class HelperPermissions(
                 it[shownPermissions] = permissions.toStored()
             }
         }
-    }
-
-    private fun lockSettled(which: Op<Boolean>): HelperConnection? = lock(which)?.takeIf { !it.waiting }
-
-    /**
-     * The connection that fits [which], as it is once its row is locked. The
-     * row is locked by its primary key, the same way as every change to it, so
-     * two changes cannot lock each other out.
-     */
-    private fun lock(which: Op<Boolean>): HelperConnection? {
-        val connectionId =
-            HelperConnectionsTable
-                .select(HelperConnectionsTable.id)
-                .where { which }
-                .singleOrNull()
-                ?.get(HelperConnectionsTable.id) ?: return null
-        val byId = HelperConnectionsTable.id eq connectionId
-        return HelperConnectionsTable
-            .select(HelperConnectionsTable.id)
-            .where { byId }
-            .forUpdate(ForUpdateOption.ForUpdate)
-            .singleOrNull()
-            ?.let { findConnection(byId) }
     }
 
     private fun store(

@@ -5,6 +5,7 @@ import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
 import app.stow.server.db.HelperConnectionsTable
 import app.stow.server.db.HelperInvitationsTable
+import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
@@ -52,6 +53,8 @@ data class HelperConnection(
     val offered: Set<Permission>? = null,
     /** What the user has changed since the helper was last shown their permissions; null for nothing. */
     val changed: PermissionsChanged? = null,
+    /** The day the user chose for the pause to end, also when it has ended; [access] has the moment. */
+    val pausedUntilDay: LocalDate? = null,
 )
 
 /**
@@ -92,9 +95,42 @@ class HelperConnections(
     /** The connection of [helperId] with the user they help, or null. */
     fun ofHelper(helperId: Long): HelperConnection? = read(HelperConnectionsTable.helperId eq helperId)
 
-    /** Ends the connection at once, with any open request; nothing happens when it has already ended. */
-    fun end(connectionId: Long) {
-        changing(database) { HelperConnectionsTable.deleteWhere { id eq connectionId } }
+    /**
+     * Ends the connection at once, with its open request, pause and setup
+     * rights, and drops any invitation between the two; tasks stay. Whoever of
+     * the two is not [endedBy] gets an end note. Nothing happens when it has
+     * already ended, so of two calls at once only one leaves a note.
+     */
+    fun end(
+        connectionId: Long,
+        endedBy: Long? = null,
+    ) {
+        changing(database) {
+            val connection = findConnection(HelperConnectionsTable.id eq connectionId)
+            if (connection != null && lockAccounts(connection.userId, connection.helperId)) {
+                val ended = HelperConnectionsTable.deleteWhere { id eq connectionId } > 0
+                if (ended) settleEnd(connection.userId, connection.helperId, endedBy)
+            }
+        }
+    }
+
+    private fun settleEnd(
+        userId: Long,
+        helperId: Long,
+        endedBy: Long?,
+    ) {
+        dropInvitation(userId, helperId)
+        dropInvitation(helperId, userId)
+        if (userId != endedBy) insertEndNote(userId, ConnectionSide.USER, otherId = helperId)
+        if (helperId != endedBy) insertEndNote(helperId, ConnectionSide.HELPER, otherId = userId)
+    }
+
+    /** Drops the invitation from [from] that [to] has typed the right code for, if any. */
+    private fun dropInvitation(
+        from: Long,
+        to: Long,
+    ) {
+        HelperInvitationsTable.deleteWhere { (accountId eq from) and (helperId eq to) }
     }
 
     /** The invitation [helperId] typed the right code for, with both accounts and its own row locked. */

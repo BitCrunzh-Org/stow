@@ -82,6 +82,21 @@ class HelperConnectionsTest {
     }
 
     @Test
+    fun `AC-8 of two answers to one request at the same moment only one counts`() {
+        val asked = PermissionPreset.CO_PLANNER.permissions
+        connections.connect(support.offer(alma, bo).invitationId, bo, asked)
+        val request = checkNotNull(connections.ofUser(alma)?.requestId)
+        val answers = listOf(asked, setOf(Permission.SEE_PLAN))
+
+        val counted = atOnce(answers.map { answer -> { support.permissions.settle(alma, request, answer) } })
+
+        counted.count { it } shouldBe 1
+        val stored = connections.ofUser(alma)
+        stored?.waiting shouldBe false
+        stored?.access shouldBe accessTo(answers[counted.indexOf(true)])
+    }
+
+    @Test
     fun `AC-7 only the helper who typed the right code can accept and only once`() {
         val offer = support.offer(alma, bo)
 

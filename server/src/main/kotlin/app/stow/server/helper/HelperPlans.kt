@@ -5,7 +5,6 @@ import app.stow.domain.helper.HelperAccess
 import app.stow.domain.helper.Permission
 import app.stow.server.actions.PlanRuns
 import app.stow.server.store.MoveRows
-import app.stow.server.store.PlanSettingsRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
 import kotlinx.datetime.TimeZone
@@ -36,7 +35,7 @@ class HelperPlans(
         return read {
             HelperSerializer.serialize(
                 StoredForHelper(
-                    today = now.toLocalDateTime(zoneInTransaction(userId)).date,
+                    today = now.toLocalDateTime(storedZone(userId)).date,
                     tasks = tasks.allInTransaction(userId),
                     plan = runs.load(userId, now, save = false),
                     moves = MoveRows.all(userId),
@@ -51,12 +50,7 @@ class HelperPlans(
     fun permissionsNow(access: HelperAccess): Set<Permission> = access.effective(clock.now())
 
     /** The time zone of [userId], a plan setting; UTC before the phone has sent it. */
-    fun timeZoneOf(userId: Long): TimeZone = read { zoneInTransaction(userId) }
-
-    private fun zoneInTransaction(userId: Long): TimeZone {
-        val settings = PlanSettingsRows.get(userId)
-        return if (settings == null) TimeZone.UTC else TimeZone.of(settings.timeZone)
-    }
+    fun timeZoneOf(userId: Long): TimeZone = read { storedZone(userId) }
 
     private fun <T> read(block: () -> T): T {
         val isolation = Connection.TRANSACTION_REPEATABLE_READ

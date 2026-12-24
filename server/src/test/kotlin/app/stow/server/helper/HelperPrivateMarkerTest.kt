@@ -80,6 +80,9 @@ class HelperPrivateMarkerTest : HelperServerTest() {
         /** What must not be in a log besides: who the two are, and shared task text (AC-45). */
         val PEOPLE = listOf("NickMarker", "alice@example.test", HELPER_EMAIL, SHARED, "shared-id")
 
+        /** Ends the connection, so it is called after every other route. */
+        const val LEAVE = "DELETE /api/helper/connection"
+
         /** A valid body for each helper route that takes one, with `{id}` where a task id goes. */
         val bodies: Map<String, String> =
             mapOf(
@@ -87,6 +90,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 "POST /api/helper/answer" to """{"invitationId":999999}""",
                 "POST /api/helper/requests" to """{"permissions":["SEE_PLAN"]}""",
                 "POST /api/helper/connection/seen" to """{"permissions":["SEE_PLAN"]}""",
+                LEAVE to "{}",
             )
 
         /**
@@ -175,7 +179,8 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 // The helper's session also reaches the phone's reads, which must stay on the helper's own account.
                 val callable = routes.filter { it.isForHelpers || (it.path.startsWith("/api/") && it.method == "GET") }
                 callable shouldContain ServedRoute("GET", PLAN)
-                callable.forEach { route ->
+                withClue("the plan does hold the shared task") { getPlan(helper).bodyAsText() shouldContain SHARED }
+                callable.sortedBy { it.toString() == LEAVE }.forEach { route ->
                     val shared = call(route, helper, "shared-id")
                     val private = call(route, helper, PRIVATE_ID)
                     val unknown = call(route, helper, "no-such-id")
@@ -193,7 +198,6 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                         (answer.bodyAsText() + answer.headers).shouldHoldNone(PRIVATE + PRIVATE_FACTS, "$route")
                     }
                 }
-                withClue("the plan does hold the shared task") { getPlan(helper).bodyAsText() shouldContain SHARED }
                 logs.text().shouldHoldNone(listOf(user.token, helper), "the log")
             }
             withClue("the helper's request was logged") {
@@ -250,6 +254,11 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 step(post, path, user.token, """{"approve":true,$asked}""")
                 step(HttpMethod.Patch, "/api/helpers/connection", user.token, """{"permissions":["SEE_PLAN"]}""")
                 forHelper += step(post, "/api/helper/requests", helper, "{$asked}")
+                forHelper += step(HttpMethod.Get, "/api/helper/connection", helper)
+                step(post, "/api/helpers/setup", user.token, """{"active":true}""")
+                step(post, "/api/helpers/pause", user.token, """{"until":"2026-12-22"}""")
+                forHelper += send(HttpMethod.Get, "/api/helper/connection", bearer = helper).bodyAsText()
+                step(HttpMethod.Delete, "/api/helpers/connection", user.token)
                 forHelper += step(HttpMethod.Get, "/api/helper/connection", helper)
             }
             forHelper.joinToString().shouldHoldNone(PRIVATE + PRIVATE_FACTS + "alice@example.test", "an answer")
