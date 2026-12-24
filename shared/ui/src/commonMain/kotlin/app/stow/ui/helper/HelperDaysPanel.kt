@@ -1,6 +1,10 @@
 package app.stow.ui.helper
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -8,18 +12,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.stow.api.helper.DayLevelDto
 import app.stow.api.helper.HelperDayDto
@@ -49,8 +58,13 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The least room for a day with its words, at the normal font size; it decides how many days stand in a row. */
-private val DAY_WIDTH = 40.dp
+/** The least room for a day with "10 af 12" on one line, at the normal font size; with less, the days scroll. */
+private val DAY_WIDTH = 62.dp
+
+private val DAY_GAP = 4.dp
+
+/** The part of the last visible day that shows when the days scroll. */
+private const val CUT_OFF = 0.5f
 
 /** The height of the day, or the limit, with the most points. */
 private val BARS_HEIGHT = 96.dp
@@ -71,21 +85,73 @@ internal fun DaysPanel(
 ) {
     val mostPoints = days.maxOf { maxOf(it.load.energy, it.load.energyLimit, 1) }
     Panel(stringResource(Res.string.helper_days), stringResource(Res.string.helper_days_about, nickname)) {
-        BoxWithConstraints(Modifier.selectableGroup()) {
-            val perRow = (maxWidth / (DAY_WIDTH * LocalDensity.current.fontScale)).toInt().coerceIn(1, days.size)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                days.chunked(perRow).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        row.forEach { day ->
-                            DayChoice(day, day.date == chosen, mostPoints, Modifier.weight(1f)) { onChoose(day.date) }
-                        }
-                        repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+        BoxWithConstraints {
+            val width = dayWidth(maxWidth, days.size)
+            if (width == null) {
+                Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(DAY_GAP)) {
+                    days.forEach { day ->
+                        DayChoice(day, day.date == chosen, mostPoints, Modifier.weight(1f)) { onChoose(day.date) }
+                    }
+                }
+            } else {
+                ScrollingDays(days.indexOfFirst { it.date == chosen }, width, maxWidth) {
+                    days.forEach { day ->
+                        DayChoice(day, day.date == chosen, mostPoints, Modifier.width(width)) { onChoose(day.date) }
                     }
                 }
             }
         }
         Legend()
     }
+}
+
+/**
+ * The width of each of [count] days that do not fit in [room], or null when they fit and share it. The days are widened
+ * so that half a day is cut off at the edge, which shows that there are more to the side.
+ */
+@Composable
+private fun dayWidth(
+    room: Dp,
+    count: Int,
+): Dp? {
+    val least = DAY_WIDTH * LocalDensity.current.fontScale
+    if (least * count + DAY_GAP * (count - 1) <= room) return null
+    val whole = ((room - least * CUT_OFF) / (least + DAY_GAP)).toInt()
+    return if (whole < 1) least else (room - DAY_GAP * whole) / (whole + CUT_OFF)
+}
+
+/** All days in one row that scrolls sideways, with the day at [chosen] and a day with keyboard focus in the middle. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ScrollingDays(
+    chosen: Int,
+    dayWidth: Dp,
+    room: Dp,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    val middle = with(density) { ((dayWidth + DAY_GAP) * chosen + (dayWidth - room) / 2).roundToPx() }.coerceAtLeast(0)
+    // Starting there shows the chosen day at once when the helper comes back to Plan.
+    val scroll = rememberScrollState(middle)
+    // Only this row scrolls: the page itself stays where it is when a day is chosen.
+    LaunchedEffect(middle) { scroll.animateScrollTo(middle) }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides InTheMiddle) {
+        Row(
+            Modifier.horizontalScroll(scroll).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(DAY_GAP),
+            content = content,
+        )
+    }
+}
+
+/** Brings a day with keyboard focus to the middle, so that the days on both sides of it show. */
+@OptIn(ExperimentalFoundationApi::class)
+private object InTheMiddle : BringIntoViewSpec {
+    override fun calculateScrollDistance(
+        offset: Float,
+        size: Float,
+        containerSize: Float,
+    ): Float = offset + (size - containerSize) / 2
 }
 
 /** A day's bar with its short words; a screen reader gets the full ones. */
