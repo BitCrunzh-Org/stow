@@ -108,10 +108,9 @@ internal fun TaskWords(
     title: String,
     task: HelperTaskDto,
     isWide: Boolean,
-    modifier: Modifier,
     more: @Composable () -> Unit = {},
 ) {
-    Column(modifier) {
+    Column {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
             if (task.anchored) AnchorIcon(Modifier.size(18.dp))
