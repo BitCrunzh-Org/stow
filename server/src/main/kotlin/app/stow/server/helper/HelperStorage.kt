@@ -20,7 +20,8 @@ import kotlin.time.Instant
  * What the invitation and connection stores share. Both change rows in the
  * same order, accounts before invitations and connections, so they cannot
  * lock each other out. HelperPermissions and HelperAccessTimes change a
- * connection that is already there and lock only its row.
+ * connection that is already there: they lock its row, and before it the user's
+ * account when the change is one that HelperAlerts must look before.
  */
 
 /**
