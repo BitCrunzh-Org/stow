@@ -1,0 +1,185 @@
+package app.stow.ui.helper
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.stow.api.ActorDto
+import app.stow.client.helper.HelperMove
+import app.stow.client.helper.HelperTaskDetails
+import app.stow.ui.next.AnchorIcon
+import app.stow.ui.next.SCRIM_ALPHA
+import app.stow.ui.resources.Res
+import app.stow.ui.resources.helper_detail_type
+import app.stow.ui.resources.helper_detail_when
+import app.stow.ui.resources.helper_history_by_user
+import app.stow.ui.resources.helper_points
+import app.stow.ui.resources.history_by_planner
+import app.stow.ui.resources.history_empty
+import app.stow.ui.resources.ic_close
+import app.stow.ui.resources.task_form_done_by
+import app.stow.ui.resources.task_form_duration
+import app.stow.ui.resources.task_form_energy
+import app.stow.ui.resources.task_form_note
+import app.stow.ui.resources.task_form_priority
+import app.stow.ui.resources.task_form_repeat
+import app.stow.ui.resources.task_sheet_close
+import app.stow.ui.resources.task_sheet_history
+import app.stow.ui.task.KeyboardStaysIn
+import app.stow.ui.text.moveWhereWords
+import app.stow.ui.text.plainWords
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+
+private val DETAILS_WIDTH = 560.dp
+
+/**
+ * An opened task over the page (slice 005 AC-24), read only: its details and, when the helper may see it, its move
+ * history. The close button, Escape and a press on the dimmed page close it.
+ */
+@Composable
+internal fun TaskDetails(
+    details: HelperTaskDetails,
+    userNickname: String,
+    isWide: Boolean,
+    onClose: () -> Unit,
+) {
+    KeyboardStaysIn(onEscape = onClose) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA))
+                // Not a control: the close button says the same in words.
+                .pointerInput(onClose) { detectTapGestures { onClose() } },
+        )
+        Box(Modifier.fillMaxSize(), contentAlignment = if (isWide) Alignment.Center else Alignment.BottomCenter) {
+            Surface(
+                Modifier
+                    .padding(top = 24.dp)
+                    .widthIn(max = DETAILS_WIDTH)
+                    .fillMaxWidth()
+                    .testTag(HelperTags.DETAILS),
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TitleRow(details, onClose)
+                    Facts(details)
+                    details.history?.let { History(it, userNickname) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TitleRow(
+    details: HelperTaskDetails,
+    onClose: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                details.row.title,
+                Modifier.weight(1f, fill = false).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+            )
+            if (details.row.anchored) AnchorIcon()
+        }
+        IconButton(onClick = onClose, modifier = Modifier.testTag(HelperTags.DETAILS_CLOSE)) {
+            Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.task_sheet_close))
+        }
+    }
+}
+
+@Composable
+private fun Facts(details: HelperTaskDetails) {
+    val row = details.row
+    Column {
+        Text(stringResource(row.status.words()), style = MaterialTheme.typography.bodyLarge)
+        if (row.moved) QuietText(movedWords(row.lastMove))
+    }
+    Fact(Res.string.helper_detail_when, listOf(dateWords(row.date), timeWords(row)).joinToString(", "))
+    Fact(Res.string.task_form_duration, row.durationMinutes.toString())
+    Fact(Res.string.task_form_energy, stringResource(Res.string.helper_points, row.energy))
+    Fact(Res.string.helper_detail_type, stringResource(row.type.plainWords()))
+    Fact(Res.string.task_form_priority, stringResource(row.priority.plainWords()))
+    repeatWords(details.task.repeat)?.let { Fact(Res.string.task_form_repeat, it) }
+    details.task.doneBy?.let { Fact(Res.string.task_form_done_by, dateWords(it)) }
+    row.note?.let { Fact(Res.string.task_form_note, it) }
+}
+
+/** One detail, read as one item. */
+@Composable
+private fun Fact(
+    label: StringResource,
+    value: String,
+) {
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        QuietText(stringResource(label))
+        Text(value, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** The task's [moves], newest first: from where to where, why, and who moved it. */
+@Composable
+private fun History(
+    moves: List<HelperMove>,
+    userNickname: String,
+) {
+    Column(Modifier.testTag(HelperTags.HISTORY), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            stringResource(Res.string.task_sheet_history),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (moves.isEmpty()) {
+            Text(stringResource(Res.string.history_empty), style = MaterialTheme.typography.bodyMedium)
+        }
+        moves.forEach { move ->
+            Column(Modifier.testTag(HelperTags.move(move.id)).semantics(mergeDescendants = true) {}) {
+                Text(moveWhereWords(move.fromDate, move.to), style = MaterialTheme.typography.bodyLarge)
+                Text(whyWords(move), style = MaterialTheme.typography.bodyMedium)
+                QuietText(whoWords(move.actor, userNickname))
+            }
+        }
+    }
+}
+
+@Composable
+private fun whoWords(
+    actor: ActorDto,
+    userNickname: String,
+): String =
+    when (actor) {
+        ActorDto.PLANNER -> stringResource(Res.string.history_by_planner)
+        ActorDto.USER -> stringResource(Res.string.helper_history_by_user, userNickname)
+    }

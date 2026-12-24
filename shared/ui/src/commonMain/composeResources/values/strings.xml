@@ -541,4 +541,60 @@
     <string name="sample_doctor">Ring til lægen</string>
     <string name="sample_laundry">Vask tøj</string>
     <string name="sample_shopping">Køb ind</string>
+
+    <!-- The helper web app's frame (slice 005 AC-22): %1$s is the user's nickname -->
+    <string name="helper_app_title">Stow for hjælpere</string>
+    <string name="helper_helping">Du hjælper %1$s</string>
+    <string name="helper_area_attention">Opmærksomhed</string>
+    <string name="helper_area_plan">Plan</string>
+    <string name="helper_area_tasks">Opgaver</string>
+    <string name="helper_area_statistics">Statistik</string>
+    <string name="helper_area_connection">Forbindelse</string>
+    <string name="helper_area_user_view">Brugerens visning</string>
+    <string name="helper_coming">Den her side er ikke klar endnu.</string>
+
+    <!-- What the helper has of the plan (slice 005 AC-21, AC-15): times such as 14:05, days such as 18/12 -->
+    <string name="helper_state_unreachable">Stow kan ikke nås lige nu. Siden prøver selv igen om lidt.</string>
+    <string name="helper_state_old">Stow kan ikke nås lige nu. Det, du ser, er fra kl. %1$s.</string>
+    <string name="helper_state_old_day">Stow kan ikke nås lige nu. Det, du ser, er fra den %1$s kl. %2$s.</string>
+    <string name="helper_state_not_connected">Du er ikke forbundet med nogen lige nu.</string>
+    <string name="helper_state_waiting">Du har bedt om andre tilladelser. Du kan se planen, når der er svaret på det.</string>
+    <string name="helper_state_paused">Adgangen er på pause indtil %1$s.</string>
+    <string name="helper_state_not_allowed">Du har ikke adgang til planen lige nu.</string>
+
+    <!-- The helper's Plan (slice 005 AC-18, AC-24): %1$d of %2$d, %3$d of them private -->
+    <string name="helper_plan_of">%1$ss plan</string>
+    <!-- For a nickname that ends in s, x or z -->
+    <string name="helper_plan_of_s">%1$s' plan</string>
+    <string name="helper_no_plan_yet">Der er ingen plan endnu. Den kommer, når Stow er sat op på telefonen.</string>
+    <string name="helper_days">Dagene</string>
+    <string name="helper_days_about">Energi pr. dag. Stregen viser, hvor meget %1$s kan på en dag.</string>
+    <string name="helper_day_energy_short">%1$d af %2$d</string>
+    <string name="helper_day_over_short">Over</string>
+    <string name="helper_day_energy">%1$d af %2$d point</string>
+    <string name="helper_day_energy_private">%1$d af %2$d point, %3$d fra private opgaver</string>
+    <string name="helper_day_tasks">%1$d af %2$d opgaver</string>
+    <plurals name="helper_day_tasks_private">
+        <item quantity="one">%1$d af %2$d opgaver, %3$d privat</item>
+        <item quantity="other">%1$d af %2$d opgaver, %3$d private</item>
+    </plurals>
+    <!-- Busy time takes energy too and is never part of the private share -->
+    <string name="helper_legend_shared">Opgaver, du kan se, og optaget tid</string>
+    <string name="helper_legend_private">Private opgaver</string>
+    <string name="helper_day_empty">Ingen opgaver, du kan se, på den her dag.</string>
+    <string name="helper_points">%1$d point</string>
+    <string name="helper_status_planned">Planlagt</string>
+    <string name="helper_status_not_marked">Ikke markeret endnu</string>
+    <string name="helper_status_done">Udført</string>
+    <string name="helper_status_skipped">Sprunget over</string>
+    <string name="helper_status_missed">Blev ikke til noget</string>
+    <string name="helper_moved">Flyttet</string>
+    <string name="helper_busy_titled">%1$s %2$s–%3$s</string>
+    <string name="helper_history_by_user">Flyttet af %1$s</string>
+    <string name="helper_move_made_room">Gav plads til en anden opgave</string>
+    <string name="helper_detail_when">Hvornår</string>
+    <string name="helper_detail_type">Type</string>
+    <string name="helper_repeat_every_n_days">Hver %1$d. dag</string>
+    <string name="helper_repeat_monthly">Den %1$d. i hver måned</string>
+    <string name="helper_repeat_last_day">Den sidste dag i hver måned</string>
 </resources>
