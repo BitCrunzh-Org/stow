@@ -97,7 +97,10 @@ internal fun ConnectionNotes(
     now?.ended.orEmpty().forEach { note ->
         key(note.id) {
             val confirmed = Request.EndConfirmed(note.id)
-            EndedNote(note, requests.failed == confirmed) { requests.send(confirmed) { confirmEnded(note) } }
+            val tag = HelperTags.ended(note.id)
+            EndedNote(note, tag, HelperTags.endedOk(note.id), requests.failed == confirmed) {
+                requests.send(confirmed) { confirmEnded(note) }
+            }
         }
     }
 }
@@ -133,15 +136,18 @@ private fun ChangedLines(
     }
 }
 
+/** The connection in [note] has ended (AC-16); the phone tells it to the user too. */
 @Composable
-private fun EndedNote(
+internal fun EndedNote(
     note: EndedConnectionDto,
+    tag: String,
+    okTag: String,
     hasFailed: Boolean,
     onOk: () -> Unit,
 ) {
     val words = stringResource(Res.string.helper_ended, note.nickname)
-    Panel(words, below = null, Modifier.testTag(HelperTags.ended(note.id)).isReadOut()) {
-        OkButton(HelperTags.endedOk(note.id), hasFailed, onOk)
+    Panel(words, below = null, Modifier.testTag(tag).isReadOut()) {
+        OkButton(okTag, hasFailed, onOk)
     }
 }
 
@@ -158,4 +164,4 @@ private fun OkButton(
 }
 
 /** Screen readers say it when it appears. */
-private fun Modifier.isReadOut() = semantics { liveRegion = LiveRegionMode.Polite }
+internal fun Modifier.isReadOut() = semantics { liveRegion = LiveRegionMode.Polite }

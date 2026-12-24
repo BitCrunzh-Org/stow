@@ -45,7 +45,7 @@ connect two accounts on his own server.
       AC-8, AC-11)* — runs in: sandbox, CI
 - [x] **T-9 Invitation and Connection on the web** — code, offered
       permissions, Connection area. *(AC-7, AC-8, AC-28)* — runs in: sandbox
-- [ ] **T-10 Helpers in the phone app: setup rights, pause, remove** —
+- [x] **T-10 Helpers in the phone app: setup rights, pause, remove** —
       *(AC-12 part, AC-14 … AC-16)* — runs in: sandbox
 
 ### What the helper can do
