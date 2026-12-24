@@ -7,19 +7,22 @@
 #
 # No secrets in here: every password comes from the environment at run time.
 
-# Build stage. The output is plain JVM bytecode, so it always runs on the
-# builder's own platform (no emulation) and is copied into each target image.
+# Build stage. The output is plain JVM bytecode and the files of the helper web
+# app, so it always runs on the builder's own platform (no emulation) and is
+# copied into each target image.
 FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk-noble AS build
 WORKDIR /src
 COPY . .
 # installDist, not a fat jar: Flyway's and flyway-mysql's META-INF/services
 # files stay in their own jars under lib/.
-RUN ./gradlew --no-daemon --console=plain :server:installDist
+RUN ./gradlew --no-daemon --console=plain :server:installDist :apps:helper-web:wasmJsBrowserDistribution
 
 # Run stage: Java 21 JRE, published for linux/amd64 and linux/arm64.
 FROM eclipse-temurin:21-jre-noble
 
 ENV STOW_LOG_DIR=/var/log/stow
+# The helper web app, served under /helper. A blank value in .env turns it off.
+ENV STOW_HELPER_WEB_DIR=/opt/stow/helper-web
 
 # curl is for the Compose health check on /health. The server runs as the
 # unprivileged user 10001 and may only write its log directory.
@@ -33,6 +36,7 @@ RUN apt-get update \
 
 WORKDIR /opt/stow
 COPY --from=build /src/server/build/install/server /opt/stow
+COPY --from=build /src/apps/helper-web/build/dist/wasmJs/productionExecutable /opt/stow/helper-web
 
 EXPOSE 8080
 USER 10001:10001
