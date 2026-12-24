@@ -74,6 +74,8 @@ class MigrationsTest {
                 "helper_activity",
                 // Slice 005 T-20 (spec 005 AC-35, AC-36): the alerts made for the helper.
                 "helper_alerts",
+                // Slice 005 T-21 (spec 005 AC-23): waiting and sliding tasks the helper marked Handled.
+                "helper_handled",
             )
 
         const val FLYWAY_HISTORY_TABLE = "flyway_schema_history"
