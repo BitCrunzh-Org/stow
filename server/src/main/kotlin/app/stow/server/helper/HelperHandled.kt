@@ -27,7 +27,7 @@ class HelperHandled(
     fun mark(
         connection: HelperConnection,
         request: HandledRequest,
-    ): HelperOwnResult = changingOwn(database, clock, connection, request.needs()) { markAllowed(it, request) }
+    ): HelperOwnResult = changingOwn(database, clock, connection, request::mayBeMarkedWith) { markAllowed(it, request) }
 
     private fun markAllowed(
         connection: HelperConnection,
@@ -57,13 +57,17 @@ class HelperHandled(
     }
 }
 
-/** The permissions to see what the request names. */
-private fun HandledRequest.needs(): Set<Permission> =
-    buildSet {
-        add(Permission.SEE_PLAN)
-        if (alerts.isNotEmpty()) add(Permission.GET_ALERTS)
-        if (waiting.isNotEmpty() || sliding.isNotEmpty()) add(Permission.SEE_HISTORY)
-    }
+/** Whether [permissions] let the helper see all that the request names: a sliding task also as a question (AC-39). */
+private fun HandledRequest.mayBeMarkedWith(permissions: Set<Permission>): Boolean {
+    val seesHistory = Permission.SEE_HISTORY in permissions
+    val seesSliding = seesHistory || Permission.ANSWER_SLIDING in permissions
+    return listOf(
+        Permission.SEE_PLAN in permissions,
+        alerts.isEmpty() || Permission.GET_ALERTS in permissions,
+        waiting.isEmpty() || seesHistory,
+        sliding.isEmpty() || seesSliding,
+    ).all { it }
+}
 
 /**
  * Whether this time of a task keeps sliding (AC-23): still to be done, [today]

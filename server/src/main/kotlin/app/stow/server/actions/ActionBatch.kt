@@ -2,6 +2,7 @@ package app.stow.server.actions
 
 import app.stow.api.Action
 import app.stow.api.BusyBlockDto
+import app.stow.api.OccurrenceOverridesDto
 import app.stow.api.PlanSettingsDto
 import app.stow.api.RepeatRuleDto
 import app.stow.api.StowJson
@@ -11,6 +12,7 @@ import app.stow.api.toBusyBlocks
 import app.stow.api.toDayLimits
 import app.stow.api.toDomain
 import app.stow.api.toUserSettings
+import app.stow.domain.CheckInAnswer
 import app.stow.domain.ReminderSettings
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
@@ -96,7 +98,7 @@ object ActionBatch {
 
                 is Action.UpdatePlanSettings -> isUsable(action.settings)
 
-                is Action.EditOccurrence -> isUsable(action)
+                is Action.EditOccurrence -> action.overrides?.let(::fitsOneTime) != false
 
                 is Action.UndoMoves -> action.pushActionId?.let(::isId) != false
 
@@ -104,7 +106,7 @@ object ActionBatch {
                 is Action.UpdateReminderSettings -> action.settings.gentleRepeats in ReminderSettings.GENTLE_REPEATS
 
                 // As CheckIn checks (spec 004 AC-17 to AC-20); kind, date and answer names are checked by decoding.
-                is Action.AnswerCheckIn -> action.taskId?.let(::isId) != false && action.fitsKind()
+                is Action.AnswerCheckIn -> action.taskId?.let(::isId) != false && fitsQuestion(action)
 
                 else -> true
             }
@@ -155,20 +157,6 @@ object ActionBatch {
             false
         }
 
-    /**
-     * Whether the values changed for one time (spec 003 AC-48) follow the
-     * limits of `AddTask`: a title that is not blank, energy 1 to 3, a
-     * duration of more than zero minutes, and text that fits its `TEXT`
-     * column. Null fields ("same as the series") are always usable.
-     */
-    private fun isUsable(edit: Action.EditOccurrence): Boolean =
-        try {
-            edit.overrides?.toDomain()
-            edit.title?.let(::fitsText) != false && edit.note?.let(::fitsText) != false
-        } catch (ignored: IllegalArgumentException) {
-            false
-        }
-
     /** `repeat_n` is a `SMALLINT`, and `repeat_weekdays` holds each weekday once. */
     private fun fitsRepeat(repeat: RepeatRuleDto): Boolean =
         when (repeat) {
@@ -185,6 +173,28 @@ private const val MAX_TEXT_BYTES = 65_535
 internal fun fitsBusyTime(busy: List<BusyBlockDto>): Boolean = fitsText(StowJson.encodeToString(busy))
 
 private fun fitsText(text: String): Boolean = text.encodeToByteArray().size <= MAX_TEXT_BYTES
+
+/**
+ * Whether the values changed for one time (spec 003 AC-48) follow the
+ * limits of `AddTask`: a title that is not blank, energy 1 to 3, a
+ * duration of more than zero minutes, and text that fits its `TEXT`
+ * column. Null fields ("same as the series") are always usable.
+ */
+private fun fitsOneTime(changed: OccurrenceOverridesDto): Boolean =
+    try {
+        changed.toDomain()
+        changed.title?.let(::fitsText) != false && changed.note?.let(::fitsText) != false
+    } catch (ignored: IllegalArgumentException) {
+        false
+    }
+
+/** Whether the answer fits its question. A smaller task belongs to that answer only (spec 005 AC-39). */
+private fun fitsQuestion(action: Action.AnswerCheckIn): Boolean {
+    val smaller = action.smaller ?: return action.fitsKind()
+    return action.fitsKind() &&
+        action.answer == CheckInAnswer.SMALLER &&
+        fitsOneTime(OccurrenceOverridesDto(title = smaller.title, energy = smaller.energy))
+}
 
 /** The longest busy time title, in Unicode code points (spec 003 AC-50), counted like a nickname. */
 private const val MAX_BUSY_TITLE_LENGTH = 60

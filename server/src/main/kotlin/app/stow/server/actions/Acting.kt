@@ -51,9 +51,13 @@ internal interface Acting {
 
 /** The answer of [Acting.checkInTransaction]. */
 internal sealed interface Checked {
-    /** [action] is to be applied, which may differ from what was sent. */
+    /**
+     * [action] is to be applied, which may differ from what was sent, and
+     * after it [then], as a part of it, if there is one (spec 005 AC-39).
+     */
     data class Allowed(
         val action: Action,
+        val then: Action? = null,
     ) : Checked
 
     data class Refused(

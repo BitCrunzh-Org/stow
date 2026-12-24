@@ -5,7 +5,6 @@ import app.stow.api.TaskDto
 import app.stow.api.helper.HelperActivityKind
 import app.stow.domain.CheckInAnswer
 import app.stow.domain.OccurrenceStatus
-import app.stow.server.store.CheckInRows
 import app.stow.server.store.OccurrenceRows
 import app.stow.server.store.SubtaskDoneRows
 import app.stow.server.store.TaskStore
@@ -119,9 +118,8 @@ internal class HelperActivityWatch(
         return did(kind, shown.title, shown.day, subtask?.title)
     }
 
-    /** The first answer to a question is kept, so a later one changes nothing (spec 004 AC-20). */
+    /** One entry for the answer, and none for what it did to the task (AC-39). */
     private fun answered(action: Action.AnswerCheckIn): Outcome {
-        if (CheckInRows.has(userId, action.kind, action.taskId, action.date)) return nothing
         val kind =
             when (action.answer) {
                 CheckInAnswer.KEEP -> HelperActivityKind.SLIDING_KEEP

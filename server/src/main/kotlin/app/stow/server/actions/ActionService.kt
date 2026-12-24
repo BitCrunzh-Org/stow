@@ -26,8 +26,8 @@ import kotlin.time.Instant
  * requests at once.
  *
  * After a batch in which at least one action that touches the plan (any but
- * `UpdateViewSettings`, `UpdateReminderSettings`, `AnswerCheckIn` and `MarkSubtask`) was newly applied, the planner
- * runs for the account at the server clock's "now" in the user's time zone,
+ * `UpdateViewSettings`, `UpdateReminderSettings`, `MarkSubtask` and an `AnswerCheckIn` that does nothing more) was
+ * newly applied, the planner runs for the account at the server clock's "now" in the user's time zone,
  * in one more transaction (AC-17), and then [onReplanned] is called with the
  * account id, so its scheduled re-plan follows the new plan (AC-22).
  *
@@ -63,9 +63,9 @@ class ActionService(
         val results = ArrayList<ActionResult>(actions.size)
         var changed = false
         for (action in actions) {
-            val (result, fresh) = applyOne(by, action) ?: return null
+            val (result, touched) = applyOne(by, action) ?: return null
             results += result
-            changed = changed || (fresh && result is ActionResult.Applied && action.touchesPlan())
+            changed = changed || touched
         }
         if (changed) afterChange(by.userId)
         return results
@@ -95,7 +95,7 @@ class ActionService(
         onReplanned(accountId)
     }
 
-    /** The result of [action] and whether it was applied now (not a stored result); null without the account. */
+    /** The result of [action] and whether it changed the plan now (not a stored result); null without the account. */
     private fun applyOne(
         by: Acting,
         action: Action,
@@ -103,9 +103,10 @@ class ActionService(
         by.inTransaction(database) {
             if (!by.lockInTransaction()) return@inTransaction null
             applied.findInTransaction(by.resultsId, action.clientActionId)?.let { return@inTransaction it to false }
-            val result = settle(by, action.clientActionId, by.checkInTransaction(action, now()))
+            val checked = by.checkInTransaction(action, now())
+            val result = settle(by, action.clientActionId, checked)
             applied.recordInTransaction(by.resultsId, result, now())
-            result to true
+            result to (result is ActionResult.Applied && checked.touchesPlan())
         }
 
     /** Does what [checked] says of the action [clientActionId] of [by], inside the caller's transaction. */
@@ -117,7 +118,7 @@ class ActionService(
         when (checked) {
             is Checked.Allowed -> {
                 by
-                    .applyInTransaction(checked.action, now()) { applyAllowed(by, checked.action) }
+                    .applyInTransaction(checked.action, now()) { applyAllowed(by, checked.action, checked.then) }
                     .also { if (it is ActionResult.Applied) watch.changed(by.userId, now()) }
             }
 
@@ -131,15 +132,23 @@ class ActionService(
             }
         }
 
+    /** Applies [action] and [then] what goes with it. If only the first can be applied, both are rolled back. */
     private fun applyAllowed(
         by: Acting,
         action: Action,
-    ): ActionResult =
-        taskActions.applyInTransaction(by, action, now())
-            ?: viewSettingsAction(by.userId, action)
-            ?: subtaskActions.applyInTransaction(by.userId, by.actor, action, now())
-            ?: checkInActions.applyInTransaction(by.userId, action, now())
-            ?: checkNotNull(planActions.applyInTransaction(by, action, now()))
+        then: Action? = null,
+    ): ActionResult {
+        val result =
+            taskActions.applyInTransaction(by, action, now())
+                ?: viewSettingsAction(by.userId, action)
+                ?: subtaskActions.applyInTransaction(by.userId, by.actor, action, now())
+                ?: checkInActions.applyInTransaction(by.userId, action, now())
+                ?: checkNotNull(planActions.applyInTransaction(by, action, now()))
+        if (then != null && result is ActionResult.Applied) {
+            check(applyAllowed(by, then) is ActionResult.Applied) { "The rest of an action was refused" }
+        }
+        return result
+    }
 
     private fun replan(accountId: Long) {
         transaction(database) {
@@ -168,6 +177,13 @@ class ActionService(
         return Instant.fromEpochSeconds(instant.epochSecond, instant.nano)
     }
 }
+
+/** Whether what was allowed can change the plan. */
+private fun Checked.touchesPlan(): Boolean =
+    when (this) {
+        is Checked.Allowed -> action.touchesPlan() || then?.touchesPlan() == true
+        is Checked.Refused, is Checked.AskFirst -> false
+    }
 
 /** Whether applying this action can change the plan, so the planner must run after it. */
 private fun Action.touchesPlan(): Boolean =

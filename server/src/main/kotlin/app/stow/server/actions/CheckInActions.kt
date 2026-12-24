@@ -15,8 +15,9 @@ import kotlin.time.Instant
  *
  * The first answer or dismissal for a key (account, kind, task or none, day)
  * is stored; a later one is applied but changes nothing, so a question is
- * never asked twice. It never changes the plan, so it needs no plan
- * settings. A question about a task the account does not have is rejected.
+ * never asked twice. It never changes the plan itself, so it needs no plan
+ * settings; what a helper's answer also does is [Checked.Allowed.then]. A
+ * question about a task the account does not have is rejected.
  * [watch] is told of an answer only when it is stored.
  */
 internal class CheckInActions(
