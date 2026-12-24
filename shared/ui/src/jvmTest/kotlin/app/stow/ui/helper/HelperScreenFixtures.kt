@@ -26,6 +26,7 @@ import app.stow.api.Action
 import app.stow.api.ActorDto
 import app.stow.api.CancelNearNextRepeatDto
 import app.stow.api.MoveTargetDto
+import app.stow.api.ReminderSettingsDto
 import app.stow.api.RepeatRuleDto
 import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.ConnectionState
@@ -191,6 +192,7 @@ internal object HelperScreenFixtures {
                 ),
             expired = emptyList(),
             viewSettings = ViewSettingsDto(),
+            reminderSettings = ReminderSettingsDto(),
         )
 
     val titles = plan.tasks.map { it.title }

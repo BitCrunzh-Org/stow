@@ -57,8 +57,12 @@ import org.jetbrains.exposed.v1.jdbc.Database
  *         val moves: List<HelperMoveDto>?,           // null without SEE_HISTORY; oldest first
  *         val expired: List<HelperExpiredDto>,       // T-13; as on the phone: Expired and Cancelled, 30 days back
  *         val viewSettings: ViewSettingsDto,
- *         val planSettings: PlanSettingsDto? = null, // T-14; null without CHANGE_CAPACITY in force and before
- *     )                                              // plan settings; its busy time is the shared blocks only
+ *         val planSettings: PlanSettingsDto? = null, // T-14; null before plan settings, and unless CHANGE_CAPACITY
+ *                                                    // or CHANGE_SETTINGS is in force. Its busy: the shared blocks
+ *                                                    // only with CHANGE_CAPACITY, else every block as in [busy], a
+ *                                                    // private one without title and with private = false
+ *         val reminderSettings: ReminderSettingsDto? = null, // T-14; null without CHANGE_SETTINGS
+ *     )
  *     // HelperTaskDto: every field of TaskDto but `private` and `subtasks` (subtasks come with T-29)
  *     data class HelperOccurrenceDto(
  *         val taskId: String, val repeatDate: LocalDate, val date: LocalDate, val time: LocalTime?,

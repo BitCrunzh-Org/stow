@@ -18,6 +18,7 @@ import app.stow.api.helper.HelperBusyDto
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperSendResult
+import app.stow.client.helper.HelperSettingsChange
 import app.stow.domain.helper.Permission
 import app.stow.domain.helper.PermissionPreset
 import app.stow.ui.helper.HelperScreenFixtures.FETCHED
@@ -126,7 +127,10 @@ class HelperSettingsScreenTest {
     }
 
     /** The settings after the last change sent, put onto [now]. */
-    private fun HelperPage.saved(now: PlanSettingsDto = settings) = settingsSent.last().onto(now)
+    private fun HelperPage.saved(now: PlanSettingsDto = settings): PlanSettingsDto? {
+        val last = settingsSent.last() as HelperSettingsChange.OfPlan
+        return last.onto(now)
+    }
 
     private fun PlanSettingsDto.monday(
         energy: Int,

@@ -107,7 +107,7 @@ class HelperPlanRouteTest : HelperServerTest() {
             json.keys shouldBe
                 "today permissions tasks occurrences days busy waiting moves expired viewSettings planSettings"
                     .split(" ")
-                    .toSet()
+                    .toSet() + "reminderSettings"
             fieldsOf("tasks") shouldBe
                 TaskDto.serializer().descriptor.let { type ->
                     (0 until type.elementsCount).map(type::getElementName).toSet() - setOf("private", "subtasks")

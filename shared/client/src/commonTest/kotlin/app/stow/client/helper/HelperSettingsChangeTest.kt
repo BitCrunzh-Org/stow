@@ -2,26 +2,40 @@ package app.stow.client.helper
 
 import app.stow.api.Action
 import app.stow.api.ActionsRequest
+import app.stow.api.AppViewDto
 import app.stow.api.BusyBlockDto
 import app.stow.api.DayLimitDto
 import app.stow.api.PlanSettingsDto
+import app.stow.api.ReminderSettingsDto
 import app.stow.api.Routes
+import app.stow.api.StowJson
 import app.stow.api.TimeRangeDto
+import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.ConnectionState
 import app.stow.api.planSettingsDto
 import app.stow.client.helper.HelperPlanFixtures.TOMORROW
 import app.stow.domain.DayLimit
 import app.stow.domain.DayLimits
+import app.stow.domain.FollowUpLevel
+import app.stow.domain.ReminderSound
 import app.stow.domain.UserSettings
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.DayOfWeek.TUESDAY
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Slice 005 T-14, second part (AC-14, AC-21, AC-29, AC-33): what a helper changes in the capacity, waking hours and
@@ -29,8 +43,9 @@ import kotlin.test.assertNull
  * so a whole old page would undo what the user has changed since.
  *
  * API chosen here, in `app.stow.client.helper`:
- * - `sealed interface HelperSettingsChange` with `fun onto(now: PlanSettingsDto): PlanSettingsDto?`, null when what it
- *   changes is no longer there. `opened` is the settings as they were when the helper began:
+ * - `sealed interface HelperSettingsChange`, and in it `sealed interface OfPlan : HelperSettingsChange` with
+ *   `fun onto(now: PlanSettingsDto): PlanSettingsDto?`, null when what it changes is no longer there. `opened` is
+ *   the settings as they were when the helper began:
  *   `data class Days(opened: PlanSettingsDto, chosen: PlanSettingsDto)` and
  *   `data class Busy(opened: PlanSettingsDto, original: BusyBlockDto?, block: BusyBlockDto?)`, which adds without an
  *   [HelperSettingsChange.Busy.original] and removes without a block
@@ -45,6 +60,16 @@ import kotlin.test.assertNull
  * - A busy block the user has changed, removed or made private meanwhile is not changed by the helper: saved as a new
  *   one it could show again what the user has just hidden. Removing one that is gone is done already.
  * - After a lost answer the change may be there. A block that is there once more than when the helper began is theirs.
+ *
+ * Third part, the settings that need CHANGE_SETTINGS:
+ * - `data class Planning(opened: PlanSettingsDto, chosen: PlanSettingsDto) : OfPlan`, for all but the time zone and
+ *   what `Days` and `Busy` change, so the busy time goes back just as the newest plan told it;
+ *   `data class Views(opened: ViewSettingsDto, chosen: ViewSettingsDto)` with its own
+ *   `fun onto(now: ViewSettingsDto): ViewSettingsDto`; and `data class Reminders` likewise with `ReminderSettingsDto`
+ * - `sendSettings` takes them too and sends one `UpdatePlanSettings`, `UpdateViewSettings` or `UpdateReminderSettings`.
+ *   `HelperPlan` gains `reminderSettings: ReminderSettingsDto? = null`; null gives `NoAccess`
+ * - Every setting is kept on its own: in the views each detail of each view, and each time of day with its start and
+ *   end together. The app cannot open on a hidden view: when the two changes together would, it opens on Next.
  */
 class HelperSettingsChangeTest {
     private val school = busy(8, "Skole")
@@ -78,11 +103,56 @@ class HelperSettingsChangeTest {
 
     private val lessOnMonday = HelperSettingsChange.Days(opened, opened.limit(5, 6))
 
-    private val ConnectingPage.sentSettings
+    private val views = ViewSettingsDto()
+    private val reminders = ReminderSettingsDto()
+
+    private val calendarOff = HelperSettingsChange.Views(views, views.copy(calendarOn = false))
+    private val daily = HelperSettingsChange.Reminders(reminders, reminders.copy(followUp = FollowUpLevel.DAILY))
+    private val longerGrace = HelperSettingsChange.Planning(opened, opened.copy(gracePeriodMinutes = 90))
+
+    /** Each of [edits] by the helper, while the user has made all the others. */
+    private fun <T> assertKeptApart(
+        from: T,
+        edits: List<(T) -> T>,
+        onto: (chosen: T, now: T) -> T?,
+    ) = edits.forEachIndexed { index, edit ->
+        val now = edits.filterIndexed { other, _ -> other != index }.fold(from) { settings, other -> other(settings) }
+        val chosen = edit(from)
+        assertEquals(chosen, onto(chosen, from), "edit no. $index alone")
+        assertEquals(edit(now), onto(chosen, now), "edit no. $index with the user's others")
+        assertEquals(now, onto(from, now), "nothing chosen")
+    }
+
+    /** Where each switch is in this JSON, so that one added later is tested too. */
+    private fun JsonObject.switches(): List<List<String>> =
+        flatMap { (name, value) ->
+            when {
+                value is JsonObject -> value.switches().map { listOf(name) + it }
+                (value as? JsonPrimitive)?.booleanOrNull != null -> listOf(listOf(name))
+                else -> emptyList()
+            }
+        }
+
+    private fun JsonElement.turned(path: List<String>): JsonElement =
+        if (this is JsonObject) {
+            JsonObject(this + (path.first() to getValue(path.first()).turned(path.drop(1))))
+        } else {
+            JsonPrimitive(!jsonPrimitive.boolean)
+        }
+
+    private fun ViewSettingsDto.encoded() = StowJson.encodeToJsonElement(ViewSettingsDto.serializer(), this).jsonObject
+
+    private fun ViewSettingsDto.turned(path: List<String>) =
+        StowJson.decodeFromJsonElement(ViewSettingsDto.serializer(), encoded().turned(path))
+
+    private val ConnectingPage.sentActions
         get() =
             server.sent.indices
                 .filter { server.sent[it].url.encodedPath == Routes.HELPER_ACTIONS }
-                .map { assertIs<Action.UpdatePlanSettings>(server.body<ActionsRequest>(it).actions.single()).settings }
+                .map { server.body<ActionsRequest>(it).actions.single() }
+
+    private val ConnectingPage.sentSettings
+        get() = sentActions.map { assertIs<Action.UpdatePlanSettings>(it).settings }
 
     /** An open page whose plan has [opened]. */
     private fun page(test: suspend ConnectingPage.() -> Unit) =
@@ -92,9 +162,17 @@ class HelperSettingsChangeTest {
             test()
         }
 
-    private fun ConnectingPage.userHas(settings: PlanSettingsDto?) {
-        base.plan = HelperPlanFixtures.plan().copy(planSettings = settings)
+    private fun ConnectingPage.userHas(
+        settings: PlanSettingsDto?,
+        views: ViewSettingsDto = this@HelperSettingsChangeTest.views,
+        reminders: ReminderSettingsDto? = null,
+    ) {
+        val plan = HelperPlanFixtures.plan()
+        base.plan = plan.copy(planSettings = settings, viewSettings = views, reminderSettings = reminders)
     }
+
+    private suspend fun ConnectingPage.sendAll(): List<HelperSendResult> =
+        listOf(longerGrace, calendarOff, daily).map { sender.sendSettings(it) }
 
     @Test
     fun `AC-33 only the days the helper changed are put onto the user's newer settings`() {
@@ -186,5 +264,115 @@ class HelperSettingsChangeTest {
 
             assertEquals(1, server.appliedActions.size)
             assertEquals(opened.with(school, choir, walk), sentSettings.first())
+        }
+
+    @Test
+    fun `AC-33 each planning setting is put onto the user's newer settings on its own`() {
+        val hours = TimeRangeDto(LocalTime(6, 30), LocalTime(7, 0))
+        val edits: List<(PlanSettingsDto) -> PlanSettingsDto> =
+            listOf(
+                { it.copy(gracePeriodMinutes = 90) },
+                { it.copy(lookAheadDays = 10) },
+                { it.copy(autoMove = !opened.autoMove) },
+                // Off, which is not the same as not chosen.
+                { it.copy(cancelNearNextRepeatDays = null) },
+                { it.copy(askAfterMoves = 5) },
+                { it.copy(lateMarkingDays = 2) },
+                { it.copy(timesOfDay = it.timesOfDay.copy(morning = hours)) },
+                { it.copy(timesOfDay = it.timesOfDay.copy(afternoon = hours)) },
+                { it.copy(timesOfDay = it.timesOfDay.copy(evening = hours)) },
+            )
+        assertKeptApart(opened, edits) { chosen, now -> HelperSettingsChange.Planning(opened, chosen).onto(now) }
+    }
+
+    @Test
+    fun `AC-17 AC-33 a planning setting is sent with the busy time just as the newest plan told it`() =
+        page {
+            // Two alike without a title: one of them may be private, which the page is not told.
+            val untitled = walk.copy(title = null)
+            val now = opened.with(untitled, school, untitled)
+            userHas(now)
+
+            assertEquals(HelperSendResult.Done, sender.sendSettings(longerGrace))
+
+            assertEquals(now.copy(gracePeriodMinutes = 90), sentSettings.single())
+        }
+
+    @Test
+    fun `AC-33 each reminder setting and the follow-up level is put onto the user's newer settings on its own`() {
+        val edits: List<(ReminderSettingsDto) -> ReminderSettingsDto> =
+            listOf(
+                { it.copy(bundleTime = LocalTime(10, 30)) },
+                { it.copy(gentleRepeats = 3) },
+                { it.copy(showTitles = false) },
+                { it.copy(sound = ReminderSound.SILENT) },
+                { it.copy(anchoredThroughFocus = true) },
+                { it.copy(followUp = FollowUpLevel.DAILY) },
+                { it.copy(openTaskReminders = true) },
+            )
+        assertKeptApart(reminders, edits) { chosen, now -> HelperSettingsChange.Reminders(reminders, chosen).onto(now) }
+    }
+
+    @Test
+    fun `AC-33 each switch of the views is put onto the user's newer settings on its own`() {
+        val edits = views.encoded().switches().map { path -> { settings: ViewSettingsDto -> settings.turned(path) } }
+        assertTrue(edits.size > 30, "${edits.size} switches")
+        assertKeptApart(views, edits) { chosen, now -> HelperSettingsChange.Views(views, chosen).onto(now) }
+    }
+
+    @Test
+    fun `AC-33 the app never opens on a view that one of the two has hidden`() {
+        val opensOnWeek = views.copy(startView = AppViewDto.WEEK)
+        val hidden = views.copy(weekHidden = true)
+
+        assertEquals(opensOnWeek, HelperSettingsChange.Views(views, opensOnWeek).onto(views))
+        assertEquals(hidden, HelperSettingsChange.Views(views, opensOnWeek).onto(hidden))
+        assertEquals(hidden, HelperSettingsChange.Views(views, hidden).onto(opensOnWeek))
+    }
+
+    @Test
+    fun `AC-21 AC-29 AC-33 each kind is sent once as the phone's own action onto the user's newest settings`() =
+        page {
+            val done = List<HelperSendResult>(3) { HelperSendResult.Done }
+            val newPlanning = opened.copy(autoMove = false, gracePeriodMinutes = 15)
+            val newViews = views.copy(subtaskProgress = false)
+            val newReminders = reminders.copy(showTitles = false, followUp = FollowUpLevel.NONE)
+            userHas(newPlanning, newViews, newReminders)
+            assertEquals(done, sendAll())
+
+            val ids = sentActions.map { it.clientActionId }
+            val planningNow = newPlanning.copy(gracePeriodMinutes = 90)
+            val viewsNow = newViews.copy(calendarOn = false)
+            val remindersNow = newReminders.copy(followUp = FollowUpLevel.DAILY)
+            val expected =
+                listOf(
+                    Action.UpdatePlanSettings(ids[0], planningNow),
+                    Action.UpdateViewSettings(ids[1], viewsNow),
+                    Action.UpdateReminderSettings(ids[2], remindersNow),
+                )
+            assertEquals<List<Action>>(expected, sentActions)
+
+            userHas(planningNow, viewsNow, remindersNow)
+            assertEquals(done, sendAll())
+            assertEquals(3, sentActions.size, "it is so already")
+        }
+
+    @Test
+    fun `AC-10 AC-29 AC-33 without the settings nothing is sent and after a lost answer nothing is done twice`() =
+        page {
+            userHas(null)
+            listOf(longerGrace, daily).forEach { assertEquals(HelperSendResult.NoAccess, sender.sendSettings(it)) }
+            userHas(opened, reminders = reminders)
+            base.offline = true
+            assertEquals(List<HelperSendResult>(3) { HelperSendResult.NoAnswer }, sendAll())
+            assertEquals(emptyList(), sentActions)
+            base.offline = false
+
+            listOf(calendarOff, daily).forEach {
+                server.loseAnswer = true
+                assertEquals(HelperSendResult.NoAnswer, sender.sendSettings(it))
+                assertEquals(HelperSendResult.Done, sender.sendSettings(it))
+            }
+            assertEquals(2, server.appliedActions.size)
         }
 }
