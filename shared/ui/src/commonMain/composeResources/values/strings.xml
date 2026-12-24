@@ -828,6 +828,7 @@
     <string name="helper_changed_added">Det må du nu også</string>
     <string name="helper_changed_removed">Det må du ikke længere</string>
     <string name="helper_ended">Din forbindelse med %1$s er afsluttet.</string>
+    <string name="helper_ended_ok_name">OK, jeg har set, at forbindelsen med %1$s er slut</string>
     <string name="helper_note_ok">OK</string>
 
     <!-- The phone's Helpers page (slice 005 AC-6, AC-8, AC-11, AC-14 to AC-16): %1$s is the helper's nickname -->

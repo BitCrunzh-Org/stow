@@ -84,3 +84,16 @@ tasks.withType<Test>().configureEach {
             .asFile.absolutePath,
     )
 }
+
+// HelperTextSourceTest (slice 005 T-26) and the tests of infra/ read these by path.
+tasks.named<Test>("test") {
+    inputs
+        .files(
+            rootProject.fileTree("shared/api/src/commonMain/kotlin/app/stow/api/helper"),
+            rootProject.fileTree("infra"),
+            rootProject.file(".gitignore"),
+            fileTree("src/main"),
+            file("build.gradle.kts"),
+        ).withPropertyName("scannedFiles")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

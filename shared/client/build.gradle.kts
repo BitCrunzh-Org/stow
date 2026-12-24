@@ -50,14 +50,26 @@ sqldelight {
     }
 }
 
-// HelperWebPageTest and HelperWebSourceTest (slice 005 T-5) read the helper web app's page and sources.
+// The scans of sources, build files and the web app's page read these by path (slice 005 T-26). Without them as
+// inputs, a change in another module would leave the tests up to date.
 tasks.named<Test>("jvmTest") {
     // Failure messages in the CI log, not only in the report.
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     inputs
         .files(
-            rootProject.fileTree("apps/helper-web/src/wasmJsMain"),
-            rootProject.fileTree("shared/ui/src") { exclude("*Test/**") },
-        ).withPropertyName("helperWebSources")
+            rootProject.fileTree("apps") { exclude("*/build/**", "*/src/*Test/**", "*/src/test/**/*.kt") },
+            rootProject.fileTree("shared") {
+                include("*/build.gradle.kts", "*/src/**")
+                exclude("*/src/*Test/**", "*/src/*/composeResources/**/*.xml")
+            },
+            rootProject.fileTree("build-logic") { include("build.gradle.kts", "src/main/**") },
+            rootProject.files(
+                "build.gradle.kts",
+                "settings.gradle.kts",
+                "gradle.properties",
+                "gradle/libs.versions.toml",
+                "NOTICE",
+            ),
+        ).withPropertyName("scannedFiles")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }

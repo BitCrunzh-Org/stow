@@ -97,7 +97,7 @@ connect two accounts on his own server.
 
 ### Checks and walk-through
 
-- [ ] **T-26 Scan and accessibility checks** — extend the slice 003 scans to
+- [x] **T-26 Scan and accessibility checks** — extend the slice 003 scans to
       the web app and helper routes. *(AC-43 … AC-45)* — runs in: sandbox, CI
 - [ ] **T-27 Image with the web app** — Dockerfile and self-hosting notes.
       *(AC-2)* — runs in: CI
