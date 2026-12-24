@@ -31,18 +31,22 @@ import kotlin.time.Instant
  * runs for the account at the server clock's "now" in the user's time zone,
  * in one more transaction (AC-17), and then [onReplanned] is called with the
  * account id, so its scheduled re-plan follows the new plan (AC-22).
+ *
+ * [watch] is told of every newly applied action and of the re-plan, each in the
+ * same transaction.
  */
 class ActionService(
     private val database: Database,
     private val accounts: AccountStore,
     private val tasks: TaskStore,
-    private val applied: AppliedActionStore,
     private val clock: Clock,
+    private val watch: PlanWatch = PlanWatch.None,
     private val onReplanned: (accountId: Long) -> Unit = {},
 ) {
-    private val runs = PlanRuns(tasks)
+    private val applied = AppliedActionStore()
+    private val runs = PlanRuns(tasks, watch)
     private val planActions = PlanActions(tasks, runs)
-    private val checkInActions = CheckInActions(tasks)
+    private val checkInActions = CheckInActions(tasks, watch)
     private val subtaskActions = SubtaskActions()
 
     /** One result per action of [accountId], in order; null when the account no longer exists. */
@@ -81,7 +85,9 @@ class ActionService(
             val result =
                 when (val checked = by.checkInTransaction(action, now())) {
                     is Checked.Allowed -> {
-                        by.applyInTransaction(checked.action, now()) { applyAllowed(by, checked.action) }
+                        by
+                            .applyInTransaction(checked.action, now()) { applyAllowed(by, checked.action) }
+                            .also { if (it is ActionResult.Applied) watch.changed(by.userId, now()) }
                     }
 
                     is Checked.Refused -> {

@@ -3,6 +3,7 @@ package app.stow.server
 import app.stow.api.StowJson
 import app.stow.server.actions.ActionService
 import app.stow.server.actions.PlanReads
+import app.stow.server.actions.PlanWatch
 import app.stow.server.auth.LinkRateLimiter
 import app.stow.server.auth.OriginCheck
 import app.stow.server.auth.SESSION_AUTH
@@ -25,7 +26,9 @@ import app.stow.server.helper.HelperPermissions
 import app.stow.server.helper.HelperPlans
 import app.stow.server.helper.helperGate
 import app.stow.server.helper.helperPauseGate
+import app.stow.server.jobs.AlertJobs
 import app.stow.server.jobs.ReplanJobs
+import app.stow.server.jobs.startScheduler
 import app.stow.server.logging.RequestLog
 import app.stow.server.mail.Mailer
 import app.stow.server.mail.SignInMail
@@ -51,7 +54,6 @@ import app.stow.server.routes.userAccessTimeRoutes
 import app.stow.server.routes.userConnectionRoutes
 import app.stow.server.routes.userInvitationRoutes
 import app.stow.server.store.AccountStore
-import app.stow.server.store.AppliedActionStore
 import app.stow.server.store.TaskStore
 import app.stow.server.sync.ChangeFeedService
 import io.ktor.serialization.kotlinx.json.json
@@ -65,12 +67,13 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import org.jetbrains.exposed.v1.jdbc.Database
 import java.time.Clock
 import java.time.Duration
 
 private const val JOBS_POLLING_SECONDS = 10L
 
-/** How often the running server looks for due scheduled re-plans (AC-22). */
+/** How often the running server checks for due jobs: re-plans (AC-22) and looks for alerts (spec 005 AC-35). */
 val JOBS_POLLING_INTERVAL: Duration = Duration.ofSeconds(JOBS_POLLING_SECONDS)
 
 /**
@@ -87,9 +90,9 @@ val JOBS_POLLING_INTERVAL: Duration = Duration.ofSeconds(JOBS_POLLING_SECONDS)
  * `/health` reports it (AC-4).
  *
  * With a [jobsPollingInterval] the server runs a db-scheduler instance that
- * looks for due scheduled re-plans at that interval, with [clock] as its
- * clock, until the application stops (AC-22). With null no scheduler thread
- * runs, but the jobs are still kept in the database.
+ * runs the due jobs, re-plans (AC-22) and looks for alerts (spec 005 AC-35), at
+ * that interval, with [clock] as its clock, until the application stops. With
+ * null no scheduler thread runs, but the jobs are still kept in the database.
  */
 fun Application.module(
     config: ServerConfig,
@@ -105,8 +108,11 @@ fun Application.module(
             .onFailure { db.close() }
             .getOrThrow()
     log.info("Database schema up to date ({} migrations applied)", applied)
-    val jobs = ReplanJobs(db.dataSource, clock)
-    val scheduler = jobsPollingInterval?.let(jobs::start)
+    val alertJobs = AlertJobs(db.dataSource, clock)
+    val alerts = alertJobs.alerts
+    val jobs = ReplanJobs(db.dataSource, clock, alerts)
+    val scheduler =
+        jobsPollingInterval?.let { startScheduler(db.dataSource, clock, listOf(jobs.task, alertJobs.task), it) }
     monitor.subscribe(ApplicationStopped) {
         scheduler?.stop()
         db.close()
@@ -134,7 +140,7 @@ fun Application.module(
 
         val accounts = AccountStore(db.database)
         val tasks = TaskStore(db.database)
-        val actions = ActionService(db.database, accounts, tasks, AppliedActionStore(), clock, jobs::schedule)
+        val actions = ActionService(db.database, accounts, tasks, clock, alerts, jobs::schedule)
         val feed = ChangeFeedService(db.database, tasks)
         val reads = PlanReads(db.database, tasks, clock)
 
@@ -146,38 +152,53 @@ fun Application.module(
                 changesRoute(feed)
                 planReadRoutes(reads)
                 val plans = HelperPlans(db.database, tasks, clock)
-                helperRoutes(config.publicBaseUrl, db, plans, HelperActions(actions, tasks), clock)
+                val stores = ConnectionStores(db.database, clock, alerts)
+                helperRoutes(config.publicBaseUrl, stores, plans, HelperActions(actions, tasks), clock)
             }
         }
     }
 }
 
+/** The stores behind the routes of a user and their helper; [alerts] is told when what the helper may do changes. */
+private class ConnectionStores(
+    database: Database,
+    clock: Clock,
+    alerts: PlanWatch,
+) {
+    val invitations = HelperInvitations(database, clock)
+    val connections = HelperConnections(database, clock, alerts)
+    val permissions = HelperPermissions(database, clock, alerts)
+    val accessTimes = HelperAccessTimes(database, clock, alerts)
+    val notes = HelperEndNotes(database)
+    val activity = HelperActivity(database)
+    val overview = HelperOverview(AccountStore(database), invitations, connections, notes, clock)
+}
+
 /** The routes of a user and their helper (spec 005): `/api/helpers` for the user, `/api/helper` for the helper. */
 private fun Route.helperRoutes(
     publicBaseUrl: String,
-    db: Db,
+    stores: ConnectionStores,
     plans: HelperPlans,
     actions: HelperActions,
     clock: Clock,
 ) {
-    val invitations = HelperInvitations(db.database, clock)
-    val connections = HelperConnections(db.database, clock)
-    val permissions = HelperPermissions(db.database, clock)
-    val notes = HelperEndNotes(db.database)
-    val overview = HelperOverview(AccountStore(db.database), invitations, connections, notes, clock)
+    val connections = stores.connections
+    val permissions = stores.permissions
+    val notes = stores.notes
+    val overview = stores.overview
     route("/helpers") {
-        userInvitationRoutes(publicBaseUrl, invitations, overview)
+        userInvitationRoutes(publicBaseUrl, stores.invitations, overview)
         userConnectionRoutes(permissions, overview)
-        userAccessTimeRoutes(HelperAccessTimes(db.database, clock), overview)
+        userAccessTimeRoutes(stores.accessTimes, overview)
         endConnectionRoute(ConnectionSide.USER, connections, notes)
-        helperActivityRoute(HelperActivity(db.database))
+        helperActivityRoute(stores.activity)
     }
     route("/helper") {
         // Outside both gates: a helper can leave at any time, also during a pause (AC-16).
         endConnectionRoute(ConnectionSide.HELPER, connections, notes)
         // Only what a helper needs before there is a connection (AC-7, AC-8).
         helperPauseGate(connections::ofHelper, plans::timeZoneOf, clock) {
-            helperConnectingRoutes(invitations, connections, overview)
+            helperConnectingRoutes(stores.invitations, connections, overview)
         }
         // Every route to a user's plan for their helper goes behind this gate (spec 005 AC-10).
         helperGate(connections::ofHelper, plans::timeZoneOf, clock) {

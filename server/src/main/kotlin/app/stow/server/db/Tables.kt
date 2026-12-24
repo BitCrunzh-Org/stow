@@ -41,6 +41,7 @@ object Tables {
             HelperRequestsTable,
             HelperEndNotesTable,
             HelperActivityTable,
+            HelperAlertsTable,
         )
 }
 
@@ -336,6 +337,9 @@ object HelperConnectionsTable : Table("helper_connections") {
 
     /** The day a pause ends, when it starts in the user's time zone at that time (V14, AC-15). */
     val pausedUntil = date("paused_until").nullable()
+
+    /** When the server last looked for new alerts, at first when the two were connected (V18, AC-35). */
+    val alertsLookedAt = utcInstant("alerts_looked_at")
     val createdAt = utcInstant("created_at")
     override val primaryKey = PrimaryKey(id)
 }
@@ -377,5 +381,29 @@ object HelperActivityTable : Table("helper_activity") {
     val taskCount = integer("task_count").nullable()
     val nickname = varchar("nickname", NICKNAME_LENGTH)
     val madeAt = utcInstant("made_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** One alert made for a helper, with the title of then (V18, spec 005 AC-35, AC-36). Task content, never logged. */
+object HelperAlertsTable : Table("helper_alerts") {
+    val id = long("id").autoIncrement()
+
+    /** The user whose plan it is about. */
+    val accountId = long("account_id")
+
+    /** The connection it was made for, null when that has ended. */
+    val connectionId = long("connection_id").nullable()
+    val kind = code("kind", LENGTH_32)
+    val taskId = binId("task_id")
+    val repeatDate = date("repeat_date")
+    val alertDate = date("alert_date").nullable()
+    val alertTime = time("alert_time").nullable()
+    val doneBy = date("done_by").nullable()
+    val title = text("title")
+    val madeAt = utcInstant("made_at")
+
+    /** Both null while the alert is open. */
+    val closedAt = utcInstant("closed_at").nullable()
+    val endReason = code("end_reason", LENGTH_32).nullable()
     override val primaryKey = PrimaryKey(id)
 }

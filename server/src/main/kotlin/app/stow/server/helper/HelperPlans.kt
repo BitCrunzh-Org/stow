@@ -11,7 +11,10 @@ import app.stow.server.store.ReminderSettingsRows
 import app.stow.server.store.TaskHelperRows
 import app.stow.server.store.TaskStore
 import app.stow.server.store.ViewSettingsRows
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -41,9 +44,13 @@ class HelperPlans(
     ): HelperPlan {
         val now = clock.now()
         return read {
+            val zone = storedZone(userId)
+            val today = now.toLocalDateTime(zone).date
+            // Closed alerts are shown on the day they closed and the next one, so one look a day shows how it went.
+            val yesterday = today.minus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
             HelperSerializer.serialize(
                 StoredForHelper(
-                    today = now.toLocalDateTime(storedZone(userId)).date,
+                    today = today,
                     tasks = tasks.allInTransaction(userId),
                     plan = runs.load(userId, now, save = false),
                     moves = MoveRows.all(userId),
@@ -53,7 +60,11 @@ class HelperPlans(
                             views = ViewSettingsRows.get(userId),
                             reminders = ReminderSettingsRows.get(userId),
                         ),
-                    addedByHelper = TaskHelperRows.addedBy(userId, helperId),
+                    ofHelper =
+                        StoredOfHelper(
+                            addedTasks = TaskHelperRows.addedBy(userId, helperId),
+                            alerts = HelperAlertRows.between(userId, helperId, closedSince = yesterday),
+                        ),
                 ),
                 permissions,
             )

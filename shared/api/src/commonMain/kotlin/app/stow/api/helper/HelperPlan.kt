@@ -62,6 +62,11 @@ data class HelperPlan(
     val planSettings: PlanSettingsDto? = null,
     /** The reminder settings and follow-up level (AC-33); null without [Permission.CHANGE_SETTINGS] now. */
     val reminderSettings: ReminderSettingsDto? = null,
+    /**
+     * The alerts about shared tasks that are open, or closed yesterday or today (AC-35, AC-36), newest first; null
+     * without [Permission.GET_ALERTS] now.
+     */
+    val alerts: List<HelperAlertDto>? = null,
 )
 
 /** A shared task: the fields of `TaskDto` but `private` and, until T-29, its subtasks, and who added it. */

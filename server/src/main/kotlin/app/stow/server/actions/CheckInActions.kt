@@ -4,6 +4,7 @@ import app.stow.api.Action
 import app.stow.api.ActionResult
 import app.stow.api.CheckInDto
 import app.stow.api.RejectReason
+import app.stow.api.toDomain
 import app.stow.server.store.CheckInRows
 import app.stow.server.store.TaskStore
 import kotlin.time.Instant
@@ -16,9 +17,11 @@ import kotlin.time.Instant
  * is stored; a later one is applied but changes nothing, so a question is
  * never asked twice. It never changes the plan, so it needs no plan
  * settings. A question about a task the account does not have is rejected.
+ * [watch] is told of an answer only when it is stored.
  */
 internal class CheckInActions(
     private val tasks: TaskStore,
+    private val watch: PlanWatch,
 ) {
     /** The result of [action], or null when it is not an `AnswerCheckIn`. */
     fun applyInTransaction(
@@ -31,7 +34,10 @@ internal class CheckInActions(
         return if (taskId != null && !tasks.existsInTransaction(accountId, taskId)) {
             ActionResult.Rejected(action.clientActionId, RejectReason.TASK_NOT_FOUND)
         } else {
-            CheckInRows.putIfAbsent(accountId, CheckInDto(action.kind, taskId, action.date, action.answer), now)
+            val checkIn = CheckInDto(action.kind, taskId, action.date, action.answer)
+            if (CheckInRows.putIfAbsent(accountId, checkIn, now)) {
+                watch.changed(accountId, now, answers = listOf(checkIn.toDomain()))
+            }
             ActionResult.Applied(action.clientActionId)
         }
     }

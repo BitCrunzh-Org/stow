@@ -10,6 +10,7 @@ import app.stow.api.ReminderSettingsDto
 import app.stow.api.TaskDto
 import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.DayLevelDto
+import app.stow.api.helper.HelperAlertDto
 import app.stow.api.helper.HelperBusyDto
 import app.stow.api.helper.HelperDayDto
 import app.stow.api.helper.HelperExpiredDto
@@ -47,8 +48,15 @@ internal class StoredForHelper(
     val plan: LoadedPlan?,
     val moves: List<MoveDto>,
     val settings: StoredSettings,
-    /** The ids of the tasks added by the helper who gets the plan. */
-    val addedByHelper: Set<String>,
+    val ofHelper: StoredOfHelper,
+)
+
+/** What there is of the helper who gets the plan. */
+internal class StoredOfHelper(
+    /** The ids of the tasks they added. */
+    val addedTasks: Set<String>,
+    /** The alerts made for their connection that are still shown, newest first. */
+    val alerts: List<HelperAlertDto>,
 )
 
 internal class StoredSettings(
@@ -85,7 +93,7 @@ internal object HelperSerializer {
         return HelperPlan(
             today = stored.today,
             permissions = permissions.sorted(),
-            tasks = shared.map { it.toHelper(addedByHelper = it.id in stored.addedByHelper) },
+            tasks = shared.map { it.toHelper(addedByHelper = it.id in stored.ofHelper.addedTasks) },
             occurrences = others.filter { it.date >= stored.today }.map { it.toHelper() },
             days = days,
             busy =
@@ -108,6 +116,10 @@ internal object HelperSerializer {
                     ?.takeIf { changesBusy || changesOthers }
                     ?.toldToHelper(mayChangeBusy = changesBusy),
             reminderSettings = stored.settings.reminders.takeIf { changesOthers },
+            alerts =
+                stored.ofHelper.alerts
+                    .filter { it.taskId in sharedIds }
+                    .takeIf { Permission.GET_ALERTS in permissions },
         )
     }
 

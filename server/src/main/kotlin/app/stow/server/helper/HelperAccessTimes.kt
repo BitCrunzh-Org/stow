@@ -1,5 +1,6 @@
 package app.stow.server.helper
 
+import app.stow.server.actions.PlanWatch
 import app.stow.server.db.HelperConnectionsTable
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
@@ -25,11 +26,14 @@ enum class PauseResult {
 /**
  * What the user lets their helper do for a while only: setup rights and pauses
  * (spec 005 AC-14, AC-15). As in [HelperPermissions], each call first locks the
- * connection's row, and none of them changes the chosen permissions.
+ * connection's row, and none of them changes the chosen permissions. [pause]
+ * tells [watch] before it changes anything, so that alerts follow the access of
+ * each moment (AC-15); for that it locks the user's account before the connection.
  */
 class HelperAccessTimes(
     private val database: Database,
     private val clock: Clock,
+    private val watch: PlanWatch = PlanWatch.None,
 ) {
     /**
      * [userId] gives their helper setup rights for [SETUP_TIME], or ends them
@@ -58,7 +62,8 @@ class HelperAccessTimes(
         until: LocalDate?,
     ): PauseResult =
         changing(database) {
-            val connection = lockSettled(HelperConnectionsTable.accountId eq userId)
+            val connection =
+                if (lockAccounts(userId)) lockSettled(HelperConnectionsTable.accountId eq userId) else null
             when {
                 connection == null -> {
                     PauseResult.NOT_CONNECTED
@@ -69,6 +74,7 @@ class HelperAccessTimes(
                 }
 
                 else -> {
+                    watch.changed(userId, clock.now())
                     HelperConnectionsTable.update({ HelperConnectionsTable.id eq connection.id }) {
                         it[pausedUntil] = until
                     }
