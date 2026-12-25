@@ -110,5 +110,5 @@ connect two accounts on his own server.
       the web app and helper routes. *(AC-43 … AC-45)* — runs in: sandbox, CI
 - [x] **T-27 Image with the web app** — Dockerfile and self-hosting notes.
       *(AC-2)* — runs in: CI
-- [ ] **T-28 Walk-through** — `walkthrough.md`; the owner runs it. *(AC-46)*
+- [x] **T-28 Walk-through** — `walkthrough.md`; the owner runs it. *(AC-46)*
       — *manual*

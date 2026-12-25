@@ -249,7 +249,7 @@ The user and helpers can see how often tasks get done, both overall and for one 
 | Ended as | Counts as |
 | --- | --- |
 | Done, also when marked late | Done |
-| Missed or Cancelled | Not done |
+| Missed, Cancelled or Expired | Not done |
 | Skipped | Left out |
 | Still Planned or Waiting | Left out until it ends |
 

@@ -230,3 +230,20 @@ ACs above.
     reasons, so this slice needs no change. (Owner decision, 2026-12-10)
 13. [#39](https://github.com/BitCrunzh-Org/stow/issues/39) A missed occurrence is never placed later the same day,
     not even by the any-time fallback; only later days. (AC-10)
+14. [#26](https://github.com/BitCrunzh-Org/stow/issues/26) Push the rest of the day and undo (owner, 2026-12-23, one
+    card per point). (AC-20, AC-21)
+    1. A pushed task whose Done by is today goes to the waiting list.
+    2. Undo when the old day has passed puts the task on today at its old
+       time.
+    3. An undo does nothing if the task has since been done or moved again.
+    4. An undo stays in the history as an undone move, and the task's move
+       count goes down by one.
+    5. **A push move is recorded with the person who pushed (the user, or a
+       helper with permission) as actor, not the planner.** This changes
+       what was built (task T-15).
+    6. A push can be undone for the rest of the same day; after that, single
+       moves can still be undone from the history.
+    7. "That day has passed" means a date before today (after midnight), not
+       the end of waking hours.
+    8. A push may move lower-priority tasks aside on later days, the same way
+       re-planning makes room; Anchored tasks never move.
