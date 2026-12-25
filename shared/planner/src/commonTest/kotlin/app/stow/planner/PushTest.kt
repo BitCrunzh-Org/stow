@@ -40,9 +40,8 @@ import kotlin.test.assertTrue
  *     MoveReason.Push   // the reason on every move a push makes (AC-21)
  *
  * Only days and statuses are asserted for occurrences on later days, never
- * their times (open issues #17, #18, #19). The actor of a push move is not
- * asserted: the spec says moves record who made them, but [PlanInput] does not
- * say who pushed.
+ * their times (open issues #17, #18, #19). The actor of a push move is
+ * tested in PushActorTest (T-15).
  *
  * The days: Tuesday 15 December 2026 onward. It is Tuesday at 15:00 and the
  * user feels drained. Each day holds 8 energy points and 6 tasks, as in the
