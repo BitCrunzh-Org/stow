@@ -184,7 +184,9 @@ later slice's job.
   fewer before it, counted back from the next occurrence) is Cancelled
   instead of moved. With it off, a moved occurrence is still dropped when the
   next occurrence arrives, so two never show at once. A task's N follows the
-  user setting unless that task overrides it. *(Tasks: Cancel near next repeat;
+  user setting unless that task overrides it. A time later the same day
+  (AC-10) is always allowed, however near the next occurrence is; only a move
+  to another day can be cancelled here. *(Tasks: Cancel near next repeat;
   repetition rules 1–2; owner answers to [#13](https://github.com/BitCrunzh-Org/stow/issues/13) and
   [#25](https://github.com/BitCrunzh-Org/stow/issues/25))*
 
