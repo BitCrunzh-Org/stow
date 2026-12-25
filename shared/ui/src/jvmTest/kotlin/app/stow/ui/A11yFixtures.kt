@@ -7,6 +7,7 @@ import app.stow.api.TodayDetailsDto
 import app.stow.api.WeekDetailsDto
 import app.stow.client.sync.ShownPlan
 import app.stow.client.views.AnotherDayChoice
+import app.stow.client.views.DayPlace
 import app.stow.client.views.MoveReasonKey
 import app.stow.client.views.MoveWhy
 import app.stow.client.views.MovedMark
@@ -85,7 +86,7 @@ object A11yFixtures {
     val car = row("car", "Vaske bil i hallen ved siden af genbrugsstationen", date = THURSDAY)
     private val doneRows = (1..2).map { row("done$it", "Færdig $it") }
     private val yesterday = TODAY.minus(1, DateTimeUnit.DAY)
-    private val gym = row("gym", "Træning").copy(date = yesterday, repeatDate = yesterday)
+    private val gym = row("gym", "Træning", time = LocalTime(9, 0))
 
     fun markFor(moveId: Long) =
         MovedMark(
@@ -126,11 +127,35 @@ object A11yFixtures {
                     showPush = true,
                     day = TODAY,
                     details = allTodayDetails,
+                    dayBefore = yesterday,
+                    dayAfter = day(1),
                 ),
             doneOpen = true,
             earlierOpen = true,
             marks = marks,
         )
+
+    /** Yesterday, gone back to from Today (AC-40), or with [tasks] false a day with nothing. */
+    fun yesterday(tasks: Boolean = true): TodayState {
+        val shown = checkNotNull(today().today)
+        val gym = row("gym", "Træning", yesterday, LocalTime(9, 0))
+        return TodayState(
+            today =
+                shown.copy(
+                    withTime = emptyList(),
+                    anyTime = emptyList(),
+                    done = if (tasks) listOf(row("vacuum", "Støvsuge", yesterday)) else emptyList(),
+                    earlierNotMarked = if (tasks) listOf(gym) else emptyList(),
+                    load = null,
+                    showPush = false,
+                    day = yesterday,
+                    dayBefore = day(-2),
+                    dayAfter = TODAY,
+                    place = DayPlace.EARLIER,
+                    canUntick = setOf("occ-vacuum"),
+                ),
+        )
+    }
 
     private val mowing =
         WaitingEntry("occ-mowing", "task-mowing", TODAY, "Slå græs", LocalDateTime(2026, 12, 12, 9, 0))

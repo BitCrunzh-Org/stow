@@ -45,7 +45,7 @@ import org.jetbrains.compose.resources.stringResource
 /** The preview's height: room for the top of the view, so the switches stay close by. */
 private val PREVIEW_HEIGHT = 360.dp
 
-/** The day the sample tasks are on; only its weekday shows. */
+/** The day the sample tasks are on; Today shows its date and Week its weekday. */
 private val SAMPLE_DAY = LocalDate.parse("2026-03-02")
 
 /** The push screen stays closed in the preview. */

@@ -73,18 +73,18 @@ object NextTask {
         snoozes: List<LocalSnooze> = emptyList(),
     ): Next {
         val details = ViewPrefs.of(plan.viewSettings).next
-        val today = TodayModel.of(plan, now, nowOccurrenceId = null)
+        val planned = TodayModel.plannedOn(plan, now.date)
         val snoozed = snoozes.filter { it.date == now.date && now.time < it.until }.map { it.occurrenceId }.toSet()
         val dueById = plan.occurrences.associateBy({ it.id }, ::dueTime)
         val picker = Picker(now, plan.settings?.gracePeriodMinutes ?: DEFAULT_GRACE_MINUTES, dueById)
-        val fixed = today.withTime.filter { it.occurrenceId !in snoozed }
-        val open = today.anyTime.filter { it.occurrenceId !in snoozed }
+        val fixed = planned.fixed.filter { it.occurrenceId !in snoozed }
+        val open = planned.open.filter { it.occurrenceId !in snoozed }
         val task = picker.pick(fixed, open)
         val then = task?.takeIf { details.thenLine }?.let { shown -> picker.pick(fixed - shown, open - shown) }
         return Next(
             task = task,
             then = then,
-            doneCount = if (details.doneCount) today.done.size else null,
+            doneCount = if (details.doneCount) TodayModel.of(plan, now, nowOccurrenceId = null).done.size else null,
             details = details,
         )
     }

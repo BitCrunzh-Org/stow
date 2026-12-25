@@ -179,7 +179,7 @@
     <string name="expired_done_by_passed">Senest-datoen er passeret</string>
     <string name="expired_near_next_repeat">Aflyst, næste gang er %1$s</string>
     <string name="expired_next_repeat_arrived">Aflyst, fordi næste gang er kommet</string>
-    <!-- Today view (AC-25, AC-40): %1$s is a task title, %1$d a number -->
+    <!-- Today view (AC-25, AC-25a): %1$s is a task title, %1$d a number -->
     <string name="today_with_time">Nu og senere</string>
     <string name="today_any_time">Når som helst i dag</string>
     <plurals name="today_done">
@@ -198,9 +198,18 @@
     <!-- The Move button on a task's card, for screen readers: %1$s is the task (AC-29a; slice 005 AC-49) -->
     <string name="task_move_name">Flyt %1$s</string>
     <string name="today_skip_earlier">Spring over</string>
-    <!-- Whether a folded group (Done, Earlier, not marked) is open, for screen readers (AC-25, AC-43) -->
+    <!-- Whether a folded group (Done, Tidligere) is open, for screen readers (AC-25, AC-43) -->
     <string name="today_folded">Foldet sammen</string>
     <string name="today_unfolded">Foldet ud</string>
+
+    <!-- Other days from Today (AC-40): %1$s is a weekday and %2$s a date such as 14/12; the arrows' names are for
+         screen readers -->
+    <string name="today_day_title">%1$s %2$s</string>
+    <string name="today_day_before">Dagen før</string>
+    <string name="today_day_after">Dagen efter</string>
+    <string name="today_back_to_today">I dag</string>
+    <string name="today_not_marked">Ikke markeret</string>
+    <string name="today_nothing_that_day">Der er ingen opgaver på denne dag.</string>
 
     <!-- Today calendar (AC-26): %1$s is a time such as 17:00 -->
     <string name="today_show_list">Liste</string>

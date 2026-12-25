@@ -73,7 +73,7 @@ class TodayTicksScreenTest {
     private val dentist = row("dentist", "Tandlæge", LocalTime(15, 20))
     private val laundry = row("laundry", "Vasketøj")
     private val dishes = row("dishes", "Opvask")
-    private val gym = row("gym", "Træning", daysAgo = 1)
+    private val gym = row("gym", "Træning", LocalTime(9, 0))
     private val vacuum = row("vacuum", "Støvsuge")
     private val sweep = row("sweep", "Feje gulv")
     private val open = listOf(gym, dentist, laundry, dishes)

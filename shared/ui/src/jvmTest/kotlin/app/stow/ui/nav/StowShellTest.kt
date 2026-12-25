@@ -41,12 +41,15 @@ import kotlin.time.Instant
  * - `object ShellTags` with `BOTTOM_BAR`, `ADD_BUTTON`, `SETTINGS_BUTTON`, `SYNC_LINE`,
  *   `NOTICE`, `NOTICE_DISMISS` and `fun tab(view: AppViewDto): String`;
  *   bottom bar items are selectable (selected state in semantics)
+ * - T-44 (AC-40): `StowShell` gains `onView: (AppViewDto) -> Unit = {}` before the trailing `content`: each press of a
+ *   view in the bottom bar, also of the one shown, so that Today goes back to today.
  */
 @OptIn(ExperimentalTestApi::class)
 class StowShellTest {
     private val zone = TimeZone.of("Europe/Copenhagen")
     private var added = 0
     private var settingsOpened = 0
+    private val chosen = mutableListOf<AppViewDto>()
 
     private fun ComposeUiTest.showShell(
         settings: ViewSettingsDto = ViewSettingsDto(),
@@ -58,6 +61,7 @@ class StowShellTest {
             onAdd = { added++ },
             onSettings = { settingsOpened++ },
             onDismissNotice = {},
+            onView = { chosen += it },
         ) { view -> BasicText("content-$view") }
     }
 
@@ -107,6 +111,20 @@ class StowShellTest {
             onNodeWithText("content-WEEK").assertExists()
             onNodeWithText("content-NEXT").assertDoesNotExist()
             onNodeWithTag(ShellTags.tab(AppViewDto.WEEK)).assertIsSelected()
+        }
+
+    @Test
+    fun `AC-40 pressing Today in the menu is told also while Today is shown`() =
+        runComposeUiTest {
+            showShell(ViewSettingsDto(startView = AppViewDto.TODAY))
+            assertEquals(emptyList(), chosen)
+
+            onNodeWithTag(ShellTags.tab(AppViewDto.TODAY)).performClick()
+            assertEquals(listOf(AppViewDto.TODAY), chosen)
+            onNodeWithText("content-TODAY").assertExists()
+
+            onNodeWithTag(ShellTags.tab(AppViewDto.WEEK)).performClick()
+            assertEquals(listOf(AppViewDto.TODAY, AppViewDto.WEEK), chosen)
         }
 
     @Test

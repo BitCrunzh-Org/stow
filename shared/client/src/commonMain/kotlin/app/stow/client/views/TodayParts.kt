@@ -1,4 +1,4 @@
-// The parts of the Today logic behind TodayModel: row order, calendar and load.
+// The parts of the Today logic behind TodayModel: row order, the days around today, calendar and load.
 @file:Suppress("ktlint:standard:filename")
 
 package app.stow.client.views
@@ -14,11 +14,17 @@ import app.stow.domain.Now
 import app.stow.planner.LoadLevel
 import app.stow.planner.PlanInput
 import app.stow.planner.Planner
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 private const val SECONDS_PER_MINUTE = 60
 private const val LAST_MINUTE_OF_DAY = 24 * 60 - 1
+
+/** How far Stow plans ahead before there are plan settings (Tasks "Decided questions"). */
+private const val DEFAULT_LOOK_AHEAD_DAYS = 14
 
 /** The orders of the Today rows; every one ends in ids, so it is deterministic. */
 internal object TodayOrder {
@@ -39,6 +45,54 @@ internal object TodayOrder {
             .thenBy { it.taskId }
             .thenBy { it.repeatDate }
             .thenBy { it.occurrenceId }
+}
+
+/** The days around today (AC-40), and which of today's tasks are over (AC-25a). */
+internal object TodayDays {
+    fun placeOf(
+        day: LocalDate,
+        today: LocalDate,
+    ): DayPlace =
+        when {
+            day < today -> DayPlace.EARLIER
+            day > today -> DayPlace.LATER
+            else -> DayPlace.TODAY
+        }
+
+    /** The day before [day], or null when a task that long ago can't be marked late. */
+    fun before(
+        plan: ShownPlan,
+        day: LocalDate,
+        today: LocalDate,
+    ): LocalDate? {
+        val first = today.minus(plan.settings?.lateMarkingDays ?: DEFAULT_LATE_MARKING_DAYS, DateTimeUnit.DAY)
+        return day.minus(1, DateTimeUnit.DAY).takeIf { it >= first }
+    }
+
+    /** The day after [day], or null when Stow does not plan that far ahead. */
+    fun after(
+        plan: ShownPlan,
+        day: LocalDate,
+        today: LocalDate,
+    ): LocalDate? {
+        val last = today.plus(plan.settings?.lookAheadDays ?: DEFAULT_LOOK_AHEAD_DAYS, DateTimeUnit.DAY)
+        return day.plus(1, DateTimeUnit.DAY).takeIf { it <= last }
+    }
+
+    /**
+     * Whether the time of today's task [row], or the time it is [postponedTo], and its duration have passed at [now].
+     * False for a task without a time, and all day for one that runs past midnight.
+     */
+    fun isOver(
+        row: TodayRow,
+        postponedTo: LocalTime?,
+        now: LocalTime,
+    ): Boolean {
+        val start = row.time?.let { postponedTo ?: it } ?: return false
+        return minuteOf(start) + row.durationMinutes <= minuteOf(now)
+    }
+
+    private fun minuteOf(time: LocalTime): Int = time.toSecondOfDay() / SECONDS_PER_MINUTE
 }
 
 /** The calendar items of a day (AC-26). */

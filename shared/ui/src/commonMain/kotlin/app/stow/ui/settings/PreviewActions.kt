@@ -95,6 +95,12 @@ internal object NoTodayActions :
 
     override fun toggleEarlier() = Unit
 
+    override fun dayBefore() = Unit
+
+    override fun dayAfter() = Unit
+
+    override fun backToToday() = Unit
+
     override fun showCalendar(shown: Boolean) = Unit
 
     override fun addAt(

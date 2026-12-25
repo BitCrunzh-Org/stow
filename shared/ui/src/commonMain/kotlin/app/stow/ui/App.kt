@@ -205,6 +205,8 @@ private fun MainScreen(
     val taskSheet = rememberTaskSheetFlow(engine, store, taskForm, history)
     var dismissed by remember { mutableIntStateOf(0) }
     var settingsOpen by remember { mutableStateOf(false) }
+    // How often Today was asked for: each time it goes back to today (AC-40).
+    var todayAsked by remember { mutableIntStateOf(0) }
     val status by produceState<SyncStatus>(SyncStatus.Quiet, plan) { value = engine.status() }
     val notices by produceState(emptyList<Notice>(), plan, dismissed) { value = store.notices() }
     val zone =
@@ -233,7 +235,8 @@ private fun MainScreen(
             },
             requests = koinInject<OpenRequests>(),
             onOpenTask = { taskSheet.openOccurrence(it) },
-            content = { view -> ViewContent(view, engine, store, push, taskForm, taskSheet) },
+            onView = { view -> if (view == AppViewDto.TODAY) todayAsked++ },
+            content = { view -> ViewContent(view, engine, store, push, taskForm, taskSheet, todayAsked) },
         )
         TaskFormRoot(taskForm)
         HistoryRoot(history)
@@ -241,7 +244,10 @@ private fun MainScreen(
     }
 }
 
-/** The chosen [view] with the task sheet over it (AC-21, AC-37); Today's Make smaller opens [taskForm]. */
+/**
+ * The chosen [view] with the task sheet over it (AC-21, AC-37); Today's Make smaller opens [taskForm], and Today goes
+ * back to today when [todayAsked] changes (AC-40).
+ */
 @Composable
 private fun ViewContent(
     view: AppViewDto,
@@ -250,6 +256,7 @@ private fun ViewContent(
     push: PushScreenFlow,
     taskForm: TaskFormFlow,
     taskSheet: TaskSheetFlow,
+    todayAsked: Int,
 ) {
     Box(Modifier.fillMaxSize()) {
         when (view) {
@@ -265,6 +272,7 @@ private fun ViewContent(
                     onAddAt = taskForm::openAddAt,
                     onOpenTask = taskSheet::open,
                     onSmaller = { taskForm.openSmaller(it) },
+                    todayAsked = todayAsked,
                 )
             }
 

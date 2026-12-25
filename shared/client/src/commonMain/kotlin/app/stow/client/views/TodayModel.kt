@@ -5,9 +5,16 @@ import app.stow.api.TaskDto
 import app.stow.client.sync.ShownPlan
 import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
+
+/** The statuses of a task on its day that the user has not marked. */
+private val NOT_MARKED = setOf(OccurrenceStatus.PLANNED, OccurrenceStatus.MISSED)
+
+/** A day's Planned occurrences: [fixed] with a time, in time order, and [open] without, in the Any time order. */
+internal data class PlannedRows(
+    val fixed: List<TodayRow>,
+    val open: List<TodayRow>,
+)
 
 /**
  * Today logic (plan 003 "views/TodayModel.kt"; spec 003 AC-25 … AC-28
@@ -24,8 +31,8 @@ object TodayModel {
      * callers keep passing what Next shows.
      *
      * [day] is the day to show, today by default; the Week view opens other
-     * days in the Today layout (AC-30). On a day other than today there is no
-     * "Earlier, not marked" group and no push button.
+     * days in the Today layout (AC-30), and the arrows lead to them (AC-40).
+     * On a day other than today there is no push button.
      *
      * [ticked] are the occurrences just ticked on their cards (AC-39a): until
      * their time is over one that is Done has the place it had before its
@@ -40,7 +47,7 @@ object TodayModel {
         day: LocalDate = now.date,
         ticked: Set<String> = emptySet(),
     ): Today {
-        val hasLoad = plan.viewSettings?.today?.dayLoad == true
+        val hasLoad = plan.viewSettings?.today?.dayLoad == true && day >= now.date
         return rowsOf(plan.beforeTicks(ticked), now, day, ticked)
             .copy(load = if (hasLoad) TodayLoad.of(plan, now, day) else null)
     }
@@ -52,45 +59,66 @@ object TodayModel {
         day: LocalDate,
         ticked: Set<String>,
     ): Today {
-        val isToday = day == now.date
-        val tasksById = plan.tasks.associateBy { it.id }
-        val onDay = plan.occurrences.filter { it.date == day }
-        val planned = onDay.filter { it.status == OccurrenceStatus.PLANNED }.mapNotNull { rowOf(it, tasksById) }
-        val fixed = planned.filter { it.time != null }.sortedWith(TodayOrder.withTime)
-        val open = planned.filter { it.time == null }.sortedWith(TodayOrder.anyTime { tasksById[it]?.doneBy })
+        val place = TodayDays.placeOf(day, now.date)
+        val isEarlier = place == DayPlace.EARLIER
+        val planned = if (isEarlier) PlannedRows(emptyList(), emptyList()) else plannedOn(plan, day)
+        val notMarked = notMarked(plan, now, day)
+        val over = notMarked.map { it.occurrenceId }.toSet()
         val viewSettings = plan.viewSettings
         val details = ViewPrefs.of(viewSettings).today
-        val done = onDay.filter { it.status == OccurrenceStatus.DONE }.mapNotNull { rowOf(it, tasksById) }
+        val done = rowsOn(plan, day) { it.status == OccurrenceStatus.DONE }
+        val calendar = TodayCalendars.of(plan, day, planned.fixed.without(ticked), planned.open.without(ticked))
         return Today(
-            withTime = fixed,
-            anyTime = open,
+            withTime = planned.fixed.without(over),
+            anyTime = planned.open,
             done = done.sortedWith(TodayOrder.byDateTimeTitle),
-            earlierNotMarked = if (isToday) earlierNotMarked(plan, day, tasksById) else emptyList(),
+            earlierNotMarked = notMarked,
             calendarOn = viewSettings?.calendarOn ?: true,
-            calendar = TodayCalendars.of(plan, day, fixed.without(ticked), open.without(ticked)),
+            calendar = calendar.takeUnless { isEarlier },
             load = null,
-            showPush = isToday && planned.any { !it.anchored },
+            showPush = place == DayPlace.TODAY && (planned.fixed + planned.open).any { !it.anchored },
             day = day,
             details = details,
-            busy = if (details.busyTime) TodayCalendars.busyOn(plan, day) else emptyList(),
+            busy = if (details.busyTime && !isEarlier) TodayCalendars.busyOn(plan, day) else emptyList(),
             canUntick = done.map { it.occurrenceId }.filter { plan.canUntick(it, now) }.toSet(),
+            dayBefore = TodayDays.before(plan, day, now.date),
+            dayAfter = TodayDays.after(plan, day, now.date),
+            place = place,
         )
     }
 
-    private fun List<TodayRow>.without(ticked: Set<String>) = filter { it.occurrenceId !in ticked }
+    private fun List<TodayRow>.without(ids: Set<String>) = filter { it.occurrenceId !in ids }
 
-    private fun earlierNotMarked(
+    /** The Planned occurrences on [day], also those whose time is over, for the views that do not set them apart. */
+    internal fun plannedOn(
         plan: ShownPlan,
-        today: LocalDate,
-        tasksById: Map<String, TaskDto>,
+        day: LocalDate,
+    ): PlannedRows {
+        val doneBy = plan.tasks.associate { it.id to it.doneBy }
+        val (fixed, open) = rowsOn(plan, day) { it.status == OccurrenceStatus.PLANNED }.partition { it.time != null }
+        return PlannedRows(fixed.sortedWith(TodayOrder.withTime), open.sortedWith(TodayOrder.anyTime { doneBy[it] }))
+    }
+
+    /** [Today.earlierNotMarked] of [day]. */
+    private fun notMarked(
+        plan: ShownPlan,
+        now: Now,
+        day: LocalDate,
     ): List<TodayRow> {
-        val days = plan.settings?.lateMarkingDays ?: DEFAULT_LATE_MARKING_DAYS
-        val window = today.minus(days, DateTimeUnit.DAY)..today.minus(1, DateTimeUnit.DAY)
-        return plan.occurrences
-            .filter { it.date in window }
-            .filter { it.status == OccurrenceStatus.PLANNED || it.status == OccurrenceStatus.MISSED }
-            .mapNotNull { rowOf(it, tasksById) }
+        if (day > now.date) return emptyList()
+        val postponed = plan.occurrences.associate { it.id to it.postponedTo }
+        return rowsOn(plan, day) { it.status in NOT_MARKED }
+            .filter { day < now.date || TodayDays.isOver(it, postponed[it.occurrenceId], now.time) }
             .sortedWith(TodayOrder.byDateTimeTitle)
+    }
+
+    private fun rowsOn(
+        plan: ShownPlan,
+        day: LocalDate,
+        isShown: (OccurrenceDto) -> Boolean,
+    ): List<TodayRow> {
+        val tasksById = plan.tasks.associateBy { it.id }
+        return plan.occurrences.filter { it.date == day && isShown(it) }.mapNotNull { rowOf(it, tasksById) }
     }
 
     /**

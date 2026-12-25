@@ -29,8 +29,8 @@ import kotlin.test.assertNull
 
 /**
  * Slice 003 T-43 in Today and a day opened from Week (AC-39a, with AC-25, AC-29a, AC-39 and AC-40): the tick on a card
- * can be taken back, over the real `LocalApply`. It is Tuesday 15 December 2026, 15:00 in Copenhagen; the gym was left
- * undone yesterday and the car is washed on Thursday. That each tick stays its own 5 seconds is in [TodayTickTimeTest].
+ * can be taken back, over the real `LocalApply`. It is Tuesday 15 December 2026, 15:00 in Copenhagen; the gym at 10:00
+ * was not marked and the car is washed on Thursday. That each tick stays its own 5 seconds is in [TodayTickTimeTest].
  *
  * API (names chosen here):
  * - `TodayState.ticked: Map<String, UndoOffer> = emptyMap()`: by occurrence id, the tasks that stay in their place
@@ -52,12 +52,11 @@ import kotlin.test.assertNull
 class TodayTickFlowTest {
     private val now = at(15, 0)
     private val store = SqlDelightStore(DriverFactory().createDriver())
-    private val yesterday = day(-1)
 
     private val medicine = fixedTask("medicine", "Medicin", LocalTime(20, 0), anchored = true)
     private val dishes = openTask("dishes", "Opvask")
     private val laundry = openTask("laundry", "Vasketøj")
-    private val gym = openTask("gym", "Træning")
+    private val gym = fixedTask("gym", "Træning", LocalTime(10, 0))
     private val car = openTask("car", "Vaske bil")
     private val vacuum = openTask("vacuum", "Støvsuge")
     private val windows = openTask("windows", "Pudse vinduer")
@@ -65,9 +64,8 @@ class TodayTickFlowTest {
         FakeQueue(
             copyWith(
                 listOf(medicine, dishes, laundry, gym, car, vacuum, windows),
-                listOf(medicine, dishes, laundry).map { occurrenceOf(it) } +
+                listOf(medicine, dishes, laundry, gym).map { occurrenceOf(it) } +
                     listOf(
-                        on(gym, yesterday),
                         on(car, THURSDAY),
                         occurrenceOf(vacuum, OccurrenceStatus.DONE),
                         on(windows, day(-8)).copy(status = OccurrenceStatus.DONE),
@@ -298,6 +296,19 @@ class TodayTickFlowTest {
             assertEquals(listOf("Opvask", "Vasketøj", "Støvsuge"), groups()[2])
             assertEquals(emptyList(), groups()[3])
             assertNull(state.value.undo, "the same tick marks it done again")
+        }
+
+    @Test
+    fun `AC-39a AC-25a a task of Tidligere goes to Done and its tick there brings it back to Tidligere`() =
+        onToday {
+            tick(row(gym))
+            tickGone(UndoOffer("action-1"))
+            assertEquals(emptyList(), groups()[0])
+            assertEquals(listOf("Støvsuge", "Træning"), groups()[3].sorted())
+
+            untick(row(gym))
+            assertEquals(listOf(markDone(1, gym), unmarkDone(2, gym)), queue.unsentActions)
+            assertEquals(before, groups())
         }
 
     @Test

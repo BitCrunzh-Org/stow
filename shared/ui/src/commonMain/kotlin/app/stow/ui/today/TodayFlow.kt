@@ -36,7 +36,7 @@ import kotlinx.datetime.LocalTime
 
 /**
  * What the Today view shows (AC-25, AC-26): [today] is null until the plan is
- * loaded; whether Done and "Earlier, not marked" are unfolded (both start
+ * loaded; whether Done and "Tidligere" are unfolded (both start
  * folded); the open Postpone sheet, the Undo bar and a refused choice's
  * [problem], as in the Next view; [calendarShown] is the list/calendar
  * switch (the list by default), kept while the app runs; [marks] the moved
@@ -69,8 +69,9 @@ data class TodayState(
  * with an Undo bar; the Postpone sheet follows the [Postponer] rules, as in
  * the Next view. Every action works out the state again itself.
  *
- * [day] is the day shown: null follows today; a date shows that day in the
- * Today layout, as the Week view opens it (AC-30).
+ * [day] is a day opened from the Week view (AC-30): that day shows in the Today
+ * layout, without arrows to other days. Without it the flow starts on today and
+ * follows it past midnight, until [showDay] goes to another day (AC-40).
  */
 @Suppress("TooManyFunctions") // one entry point per user action on the view, by design
 class TodayFlow(
@@ -83,6 +84,9 @@ class TodayFlow(
 ) {
     private val shown = MutableStateFlow(TodayState())
     private val lock = Mutex()
+
+    /** The other day the user went to (AC-40); null follows today. */
+    private var otherDay: LocalDate? = null
     private val postponer = Postponer(plan, now, enqueue, snoozes)
 
     val state: StateFlow<TodayState> = shown.asStateFlow()
@@ -90,9 +94,21 @@ class TodayFlow(
     /** Works out the list again (a new plan, or time has passed). */
     suspend fun refresh() = lock.withLock { recompute() }
 
+    /** Shows [date], where an arrow leads (AC-40); today's own date follows today again. */
+    suspend fun showDay(date: LocalDate) = lock.withLock { goTo(date) }
+
+    /** Back to today, which is then followed past midnight (AC-40). */
+    suspend fun showToday() = lock.withLock { goTo(null) }
+
+    /** "Tidligere" is folded each time Today opens (AC-25a), and what is open over a row of the day left closes. */
+    private suspend fun goTo(date: LocalDate?) {
+        otherDay = date
+        recompute { it.copy(earlierOpen = false, postpone = null, problem = null, dayChoice = null) }
+    }
+
     /**
-     * The round tick: Done on [row] (AC-25, also late in "Earlier, not marked", AC-40), with Undo (AC-39). The task
-     * stays in its place until [tickGone]; a second tick meanwhile, as by a double tap, does nothing.
+     * The round tick: Done on [row] (AC-25, also late in "Tidligere", AC-25a, and on an earlier day, AC-40), with Undo
+     * (AC-39). The task stays in its place until [tickGone]; a second tick meanwhile, as by a double tap, does nothing.
      */
     suspend fun tick(row: TodayRow) =
         lock.withLock {
@@ -112,7 +128,7 @@ class TodayFlow(
     /** The time of the tick with [offer] is over: its task goes to Done (AC-39a). */
     suspend fun tickGone(offer: UndoOffer) = lock.withLock { recompute { it.copy(ticked = it.ticked.without(offer)) } }
 
-    /** Skip on a row of "Earlier, not marked" (AC-40), for its repeat date, with Undo (AC-39). */
+    /** Skip on a row of "Tidligere" (AC-25a) or of an earlier day (AC-40), for its repeat date, with Undo (AC-39). */
     suspend fun skipEarlier(row: TodayRow) = lock.withLock { held(Action.MarkSkipped("", row.taskId, row.repeatDate)) }
 
     /** Takes the offered action back while its hold lasts; the bar goes either way. */
@@ -133,7 +149,7 @@ class TodayFlow(
         shown.update { it.copy(doneOpen = !it.doneOpen) }
     }
 
-    /** Folds or unfolds "Earlier, not marked". */
+    /** Folds or unfolds "Tidligere". */
     fun toggleEarlier() {
         shown.update { it.copy(earlierOpen = !it.earlierOpen) }
     }
@@ -225,12 +241,18 @@ class TodayFlow(
         val at = now()
         val nextId = current?.let { NextTask.of(it, at, snoozes.snoozes(it)).task?.occurrenceId }
         val progress = SubtaskTicking.progressOf(current)
+        // Another day that has become today is today, and followed as such.
+        otherDay = otherDay.takeIf { it != at.date }
+        val date = day ?: otherDay ?: at.date
         shown.update { old ->
             val state = change(old)
             val ticked = state.ticked.keys
-            val today = current?.let { TodayModel.of(it, at, nextId, day ?: at.date, ticked) }
+            val today = current?.let { arrowsIn(TodayModel.of(it, at, nextId, date, ticked)) }
             val marks = current?.let { Moves.marks(it.beforeTicks(ticked), AppViewDto.TODAY) }.orEmpty()
             state.copy(today = today, marks = marks, progress = progress)
         }
     }
+
+    /** A day opened from Week keeps its way back to Week and has no arrows (AC-40). */
+    private fun arrowsIn(today: Today) = if (day == null) today else today.copy(dayBefore = null, dayAfter = null)
 }

@@ -49,7 +49,9 @@ import org.jetbrains.compose.resources.stringResource
  * view is selected; it starts at [startView], and a view that gets hidden
  * falls back to it. A reminder tapped in [requests] selects Today and, for one
  * task, hands its occurrence id to [onOpenTask]; the morning note selects
- * Week, or the start view while Week is hidden (spec 004 AC-15).
+ * Week, or the start view while Week is hidden (spec 004 AC-15). [onView] hears
+ * every view asked for, by a press in the bottom bar or a tapped reminder, also
+ * the one already shown, so that Today goes back to today (AC-40).
  */
 @Composable
 fun StowShell(
@@ -59,16 +61,22 @@ fun StowShell(
     onDismissNotice: (Long) -> Unit,
     requests: OpenRequests = remember { OpenRequests() },
     onOpenTask: (occurrenceId: String) -> Unit = {},
+    onView: (AppViewDto) -> Unit = {},
     content: @Composable (AppViewDto) -> Unit,
 ) {
     val views = visibleViews(state.settings)
     var selected by remember { mutableStateOf(startView(state.settings)) }
     val open by rememberUpdatedState(onOpenTask)
+    val viewAsked by rememberUpdatedState(onView)
+    val select = { view: AppViewDto ->
+        selected = view
+        viewAsked(view)
+    }
     LaunchedEffect(requests) {
         // A tapped reminder (spec 004 AC-15) opens Today, with its task's sheet, or Week for the morning note;
         // taken, so it opens once only.
         requests.pending.filterNotNull().collect { request ->
-            selected = if (request == OpenRequest.Week) AppViewDto.WEEK else AppViewDto.TODAY
+            select(if (request == OpenRequest.Week) AppViewDto.WEEK else AppViewDto.TODAY)
             if (request is OpenRequest.TaskSheet) open(request.occurrenceId)
             requests.taken(request)
         }
@@ -77,7 +85,7 @@ fun StowShell(
     Scaffold(
         topBar = { TopLine(state, onSettings) },
         bottomBar = {
-            if (showsBottomBar(state.settings)) BottomBar(views, shown) { selected = it }
+            if (showsBottomBar(state.settings)) BottomBar(views, shown, select)
         },
         floatingActionButton = { AddButton(onAdd) },
     ) { padding ->

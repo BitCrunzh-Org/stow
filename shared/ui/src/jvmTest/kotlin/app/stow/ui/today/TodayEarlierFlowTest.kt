@@ -22,20 +22,19 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /**
- * T-26 marking "Earlier, not marked" (spec 003 AC-40, with AC-39's Undo; Tasks "Task status and repetition"
- * rule 4): the folded group's rows can be marked done or skipped. On the JVM over [FakeQueue] (the real
+ * T-26 marking a task of an earlier day (spec 003 AC-40, with AC-39's Undo; Tasks "Task status and repetition"
+ * rule 4), as changed by the owner on 2026-12-25 (T-44): the user has gone back to Monday, where the tasks that are
+ * not marked can be marked done or skipped. On the JVM over [FakeQueue] (the real
  * `LocalApply` over a server copy with the default plan settings, late marking 7 days back). Which occurrences
- * are in the group is `TodayModel`'s job (T-12, tested in `shared/client`).
+ * are not marked is `TodayModel`'s job (T-12, tested in `shared/client`).
  *
  * Today is Tuesday 15 December 2026, 15:00 in Copenhagen. Gym ("Træning") was left Planned yesterday, Monday
- * 14 December. Laundry ("Vasketøj") was planned for Saturday 12 December and moved to Sunday 13 December, where
- * it was left Planned. Medicine ("Medicin", Anchored) was Missed on Monday.
+ * 14 December. Laundry ("Vasketøj") was planned for Saturday 12 December and moved to Monday, where it was left
+ * Planned. Medicine ("Medicin", Anchored) was Missed on Monday.
  *
  * API (names chosen here): `TodayFlow` gains `suspend fun skipEarlier(row: TodayRow)`, which sends `MarkSkipped`
  * for the row's task and repeat date with the Undo bar, as Skip does in the Postpone sheet. Done on an earlier
@@ -49,7 +48,6 @@ class TodayEarlierFlowTest {
     private val store = SqlDelightStore(DriverFactory().createDriver())
 
     private val monday: LocalDate = TODAY.minus(1, DateTimeUnit.DAY)
-    private val sunday: LocalDate = TODAY.minus(2, DateTimeUnit.DAY)
     private val saturday: LocalDate = TODAY.minus(3, DateTimeUnit.DAY)
 
     private val gym = openTask("gym", "Træning")
@@ -58,11 +56,14 @@ class TodayEarlierFlowTest {
 
     private lateinit var queue: FakeQueue
 
+    /** Today's view gone back to Monday. */
+    private suspend fun onMonday(): TodayFlow = flow().apply { showDay(monday) }
+
     private fun flow(): TodayFlow {
         val occurrences =
             listOf(
                 occurrenceOf(gym).copy(repeatDate = monday, date = monday),
-                occurrenceOf(laundry).copy(repeatDate = saturday, date = sunday, moveCount = 1),
+                occurrenceOf(laundry).copy(repeatDate = saturday, date = monday, moveCount = 1),
                 occurrenceOf(medicine, OccurrenceStatus.MISSED).copy(repeatDate = monday, date = monday),
             )
         queue = FakeQueue(copyWith(listOf(gym, laundry, medicine), occurrences)) { now }
@@ -82,42 +83,14 @@ class TodayEarlierFlowTest {
     @Test
     fun `AC-40 the earlier rows are there to be marked`() =
         runBlocking<Unit> {
-            val flow = flow()
-            flow.refresh()
-
+            val flow = onMonday()
             assertEquals(setOf("Træning", "Vasketøj", "Medicin"), flow.earlierTitles())
         }
 
     @Test
-    fun `AC-40 Tidligere is closed when Today opens even with rows in it`() =
+    fun `AC-40 the tick on an earlier row marks it done for its repeat date and then it leaves those not marked`() =
         runBlocking<Unit> {
-            val flow = flow()
-            flow.refresh()
-
-            assertTrue(flow.earlierTitles().isNotEmpty())
-            assertFalse(flow.state.value.earlierOpen)
-        }
-
-    @Test
-    fun `AC-40 Tidligere opened on one visit is closed again when Today opens next time`() =
-        runBlocking<Unit> {
-            val first = flow()
-            first.refresh()
-            first.toggleEarlier()
-            assertTrue(first.state.value.earlierOpen)
-
-            val next = TodayFlow(queue.plan, { now }, queue::enqueue, queue::cancel, StoredSnoozes(store, zone))
-            next.refresh()
-
-            assertFalse(next.state.value.earlierOpen)
-        }
-
-    @Test
-    fun `AC-40 the tick on an earlier row marks it done for its repeat date and then it leaves the group`() =
-        runBlocking<Unit> {
-            val flow = flow()
-            flow.refresh()
-
+            val flow = onMonday()
             flow.tick(flow.earlier("Vasketøj"))
             flow.tickGone(UndoOffer("action-1"))
 
@@ -128,9 +101,7 @@ class TodayEarlierFlowTest {
     @Test
     fun `AC-40 a Missed Anchored task can be marked done late`() =
         runBlocking<Unit> {
-            val flow = flow()
-            flow.refresh()
-
+            val flow = onMonday()
             flow.tick(flow.earlier("Medicin"))
             flow.tickGone(UndoOffer("action-1"))
 
@@ -141,20 +112,16 @@ class TodayEarlierFlowTest {
     @Test
     fun `AC-39 marking an earlier row done offers Undo`() =
         runBlocking<Unit> {
-            val flow = flow()
-            flow.refresh()
-
+            val flow = onMonday()
             flow.tick(flow.earlier("Træning"))
 
             assertEquals(UndoOffer("action-1"), flow.state.value.undo)
         }
 
     @Test
-    fun `AC-40 Skip on an earlier row skips it for its repeat date and it leaves the group`() =
+    fun `AC-40 Skip on an earlier row skips it for its repeat date and it leaves those not marked`() =
         runBlocking<Unit> {
-            val flow = flow()
-            flow.refresh()
-
+            val flow = onMonday()
             flow.skipEarlier(flow.earlier("Vasketøj"))
 
             assertEquals(listOf<Action>(Action.MarkSkipped("action-1", laundry.id, saturday)), queue.enqueued)
@@ -164,19 +131,16 @@ class TodayEarlierFlowTest {
     @Test
     fun `AC-39 skipping an earlier row offers Undo`() =
         runBlocking<Unit> {
-            val flow = flow()
-            flow.refresh()
-
+            val flow = onMonday()
             flow.skipEarlier(flow.earlier("Træning"))
 
             assertEquals(UndoOffer("action-1"), flow.state.value.undo)
         }
 
     @Test
-    fun `AC-39 Undo of a late Skip brings the row back into the group`() =
+    fun `AC-39 Undo of a late Skip brings the row back`() =
         runBlocking<Unit> {
-            val flow = flow()
-            flow.refresh()
+            val flow = onMonday()
             flow.skipEarlier(flow.earlier("Træning"))
 
             flow.undo()
@@ -187,10 +151,9 @@ class TodayEarlierFlowTest {
         }
 
     @Test
-    fun `AC-39 Undo of a late Done brings the row back into the group`() =
+    fun `AC-39 Undo of a late Done brings the row back`() =
         runBlocking<Unit> {
-            val flow = flow()
-            flow.refresh()
+            val flow = onMonday()
             flow.tick(flow.earlier("Medicin"))
 
             flow.undo()
@@ -200,11 +163,9 @@ class TodayEarlierFlowTest {
         }
 
     @Test
-    fun `AC-40 when every earlier row is marked the group is empty and so hidden`() =
+    fun `AC-40 when every row of an earlier day is marked none is left not marked`() =
         runBlocking<Unit> {
-            val flow = flow()
-            flow.refresh()
-
+            val flow = onMonday()
             flow.tick(flow.earlier("Træning"))
             flow.skipEarlier(flow.earlier("Vasketøj"))
             flow.tick(flow.earlier("Medicin"))

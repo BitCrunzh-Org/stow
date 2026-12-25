@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 
@@ -16,13 +17,13 @@ import androidx.compose.ui.Modifier
  */
 internal val LocalShownToHelper: ProvidableCompositionLocal<Boolean> = staticCompositionLocalOf { false }
 
-/** Scrolls on the phone; not when shown to the helper. */
+/** Scrolls on the phone, from the top again when [page] changes; not when shown to the helper. */
 @Composable
-internal fun Modifier.scrollsForUser(): Modifier =
+internal fun Modifier.scrollsForUser(page: Any? = null): Modifier =
     if (LocalShownToHelper.current) {
         this
     } else {
-        verticalScroll(rememberScrollState())
+        verticalScroll(key(page) { rememberScrollState() })
     }
 
 /** Takes the room that is left on the phone's screen; its own height on the helper's page, which has no end. */

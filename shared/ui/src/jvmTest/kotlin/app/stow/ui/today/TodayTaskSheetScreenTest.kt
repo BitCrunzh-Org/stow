@@ -19,9 +19,7 @@ import app.stow.ui.resources.today_skip_earlier
 import app.stow.ui.screenReaderLabel
 import app.stow.ui.shownText
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,8 +57,7 @@ class TodayTaskSheetScreenTest {
     private val dentist = row("dentist", "Tandlæge", LocalTime(15, 20))
     private val medicine = row("medicine", "Medicin", LocalTime(20, 0))
     private val laundry = row("laundry", "Vasketøj")
-    private val yesterday = TODAY.minus(1, DateTimeUnit.DAY)
-    private val gym = row("gym", "Træning").copy(date = yesterday, repeatDate = yesterday)
+    private val gym = row("gym", "Træning", LocalTime(9, 0))
 
     private val calendar =
         TodayCalendar(
@@ -137,7 +134,7 @@ class TodayTaskSheetScreenTest {
         }
 
     @Test
-    fun `AC-40 an earlier row has a round tick that marks it done`() =
+    fun `AC-25a an earlier row has a round tick that marks it done`() =
         runComposeUiTest {
             show(TodayState(today, earlierOpen = true))
 
@@ -150,7 +147,7 @@ class TodayTaskSheetScreenTest {
         }
 
     @Test
-    fun `AC-40 an earlier row has Skip which skips it`() =
+    fun `AC-25a an earlier row has Skip which skips it`() =
         runComposeUiTest {
             show(TodayState(today, earlierOpen = true))
 
@@ -163,7 +160,7 @@ class TodayTaskSheetScreenTest {
         }
 
     @Test
-    fun `AC-40 the earlier group sits above every group of today`() =
+    fun `AC-25a the earlier group sits above every group of today`() =
         runComposeUiTest {
             show(TodayState(today))
 
@@ -175,7 +172,7 @@ class TodayTaskSheetScreenTest {
         }
 
     @Test
-    fun `AC-40 the folded group shows no tick or Skip for its rows`() =
+    fun `AC-25a the folded group shows no tick or Skip for its rows`() =
         runComposeUiTest {
             show(TodayState(today, earlierOpen = false))
 
@@ -184,7 +181,7 @@ class TodayTaskSheetScreenTest {
         }
 
     @Test
-    fun `AC-40 today's open rows have no Skip button`() =
+    fun `AC-25a today's open rows have no Skip button`() =
         runComposeUiTest {
             show(TodayState(today, earlierOpen = true))
 

@@ -214,6 +214,16 @@ class ScreenReaderLabelTest {
         }
 
     @Test
+    fun `AC-43 AC-40 every control on an earlier day has a screen reader label`() =
+        runComposeUiTest {
+            show { TodayScreen(A11yFixtures.yesterday(), PushScreenState(), noActions<TodayActions>()) }
+
+            assertEveryControlIsLabelled("an earlier day")
+            assertLabelled(TodayTags.DAY_BEFORE, "arrow back")
+            assertLabelled(TodayTags.DAY_AFTER, "arrow forward")
+        }
+
+    @Test
     fun `AC-43 every control on the push screen has a screen reader label`() =
         runComposeUiTest {
             val preview =

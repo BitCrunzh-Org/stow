@@ -8,7 +8,7 @@ import kotlinx.datetime.LocalTime
 /**
  * [TodayActions] that write down every tap in [taps] as a short line, such as
  * `tick occ-laundry`, `calendar true`, `add 2026-12-15 17:00` or
- * `open task occ-laundry`, for the Today screen tests (T-21, T-22, T-26, T-41, T-43).
+ * `open task occ-laundry`, for the Today screen tests (T-21, T-22, T-26, T-41, T-43, T-44).
  */
 class RecordingTodayActions : TodayActions {
     val taps = mutableListOf<String>()
@@ -62,6 +62,12 @@ class RecordingTodayActions : TodayActions {
     override fun undoPush() = tap("undo push")
 
     override fun pushMessageShown() = tap("message shown")
+
+    override fun dayBefore() = tap("day before")
+
+    override fun dayAfter() = tap("day after")
+
+    override fun backToToday() = tap("back to today")
 
     override fun showCalendar(shown: Boolean) = tap("calendar $shown")
 

@@ -40,8 +40,8 @@ import kotlin.test.assertTrue
  * that of `WeekModel.drag`.
  *
  * Readings:
- * - The days are those of the week Week shows, today first, but the day the task is on; for a task of "Tidligere" that
- *   is all seven.
+ * - The days are those of the week Week shows, today first, but the day the task is on; for a task of an earlier day
+ *   that is all seven (T-44).
  * - An Anchored task has no Move here, so there is no question about unanchoring it either: no choice opens, and one
  *   that was open when the task was anchored elsewhere moves nothing.
  * - A Missed task is one that was Anchored. When it is not any more it can be moved, as the server allows.
@@ -197,20 +197,38 @@ class TodayMoveFlowTest {
         }
 
     @Test
-    fun `AC-29a AC-40 a task of Tidligere can be moved to today and leaves the group`() =
+    fun `AC-29a AC-40 a task not marked on an earlier day can be moved to today or a later day`() =
         onDay {
+            showDay(monday)
             moveChoice(row(gym))
             assertEquals((0..6).map { day(it) }, days())
 
             chooseDay(TODAY)
             assertEquals(moveTo(TODAY, gym, repeatDate = sunday), queue.enqueued)
-            assertTrue(today().open().any { it.taskId == gym.id })
             assertTrue(today().earlierNotMarked.none { it.taskId == gym.id })
+            showToday()
+            assertTrue(today().open().any { it.taskId == gym.id })
+        }
+
+    @Test
+    fun `AC-29a AC-25a a task of Tidligere can be moved to a later day and leaves the group`() =
+        onDay {
+            val run = fixedTask("run", "Løbetur", LocalTime(9, 0))
+            queue.arrive { it.copy(tasks = it.tasks + run, occurrences = it.occurrences + occurrenceOf(run)) }
+            refresh()
+            assertEquals(listOf("Løbetur"), today().earlierNotMarked.map { it.title })
+
+            moveChoice(row(run))
+            assertEquals((1..6).map { day(it) }, days())
+            chooseDay(FRIDAY)
+            assertEquals(moveTo(FRIDAY, run), queue.enqueued)
+            assertEquals(emptyList(), today().earlierNotMarked)
         }
 
     @Test
     fun `AC-29a AC-40 a Missed task that is not Anchored any more can be moved too`() =
         onDay {
+            showDay(monday)
             moveChoice(row(pills))
             chooseDay(FRIDAY)
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
@@ -31,6 +32,7 @@ import app.stow.client.helpers.ProposalProblem
 import app.stow.client.helpers.SeenByHelperState
 import app.stow.client.sync.SyncStatus
 import app.stow.client.views.FormHelper
+import app.stow.client.views.TodayRow
 import app.stow.domain.IfNotDone
 import app.stow.domain.Now
 import app.stow.ui.A11yFixtures.noActions
@@ -70,6 +72,7 @@ import app.stow.ui.theme.StowTheme
 import app.stow.ui.today.PushScreenState
 import app.stow.ui.today.TodayActions
 import app.stow.ui.today.TodayScreen
+import app.stow.ui.today.TodayState
 import app.stow.ui.today.TodayTags
 import app.stow.ui.week.WeekActions
 import app.stow.ui.week.WeekScreen
@@ -97,12 +100,13 @@ import kotlin.test.assertTrue
 class FontScaleTest {
     private fun ComposeUiTest.showOnPhone(
         fontScale: Float = LARGEST_FONT_SCALE,
+        width: Int = PHONE_WIDTH,
         content: @Composable () -> Unit,
     ) = setContent {
         val density = LocalDensity.current.density
         CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
             StowTheme {
-                Box(Modifier.requiredSize(PHONE_WIDTH.dp, PHONE_HEIGHT.dp)) { content() }
+                Box(Modifier.requiredSize(width.dp, PHONE_HEIGHT.dp)) { content() }
             }
         }
     }
@@ -210,6 +214,35 @@ class FontScaleTest {
                 TodayTags.tick(A11yFixtures.laundry.occurrenceId),
             )
         }
+
+    @Test
+    fun `AC-43 AC-40 the arrows and the way back to today work on a narrow phone at the largest font size`() {
+        val arrows = arrayOf(TodayTags.DAY_BEFORE, TodayTags.DAY_AFTER)
+        // Without the tasks: how their cards look on so narrow a phone is not looked at here.
+        val today = checkNotNull(A11yFixtures.today().today)
+        val none = emptyList<TodayRow>()
+        val noTasks = today.copy(withTime = none, anyTime = none, done = none, earlierNotMarked = none, load = null)
+        val screens =
+            mapOf(
+                TodayState(noTasks) to arrows,
+                A11yFixtures.yesterday(tasks = false) to arrows + TodayTags.BACK_TO_TODAY + TodayTags.NOTHING,
+            )
+        screens.forEach { (state, controls) ->
+            runComposeUiTest {
+                showOnPhone(width = NARROW_PHONE) {
+                    TodayScreen(state, PushScreenState(), noActions<TodayActions>())
+                }
+
+                assertNoTextIsCutOff("${state.today?.day}")
+                assertReachable(TodayTags.DAY_TITLE, *controls)
+                val screen = onRoot().fetchSemanticsNode().boundsInRoot
+                val places = controls.map { onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
+                places.forEach { assertTrue(it.left >= screen.left && it.right <= screen.right, "$it in $screen") }
+                val overlaps = places.indices.any { i -> places.drop(i + 1).any { it.overlaps(places[i]) } }
+                assertTrue(!overlaps, "the controls ${controls.toList()} at $places are apart")
+            }
+        }
+    }
 
     @Test
     fun `AC-43 slice 005 AC-13 a helper's proposal at the largest font size cuts off no text and keeps its buttons`() =
@@ -363,6 +396,7 @@ class FontScaleTest {
     private companion object {
         const val LARGEST_FONT_SCALE = 2f
         const val PHONE_WIDTH = 360
+        const val NARROW_PHONE = 320
         const val PHONE_HEIGHT = 720
         const val CLIPPING_HEIGHT = 12
 
