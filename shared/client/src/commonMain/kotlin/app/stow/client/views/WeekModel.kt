@@ -84,16 +84,20 @@ sealed class HandMove {
  * gives the real id.
  */
 object WeekModel {
-    /** The Week view of [plan] at [now]: today and the next 6 days. */
+    /**
+     * The Week view of [plan] at [now]: today and the next 6 days. One of the occurrences [ticked], just ticked on
+     * their cards, is still at its place while it is Done (AC-39a).
+     */
     fun of(
         plan: ShownPlan,
         now: Now,
+        ticked: Set<String> = emptySet(),
     ): Week {
         val details = ViewPrefs.of(plan.viewSettings).week
         val tasksById = plan.tasks.associateBy { it.id }
         val days =
             days(now.date).map { date ->
-                val today = TodayModel.of(plan, now, null, day = date)
+                val today = TodayModel.of(plan, now, null, day = date, ticked = ticked)
                 val rows = today.withTime + today.anyTime
                 WeekDay(
                     date = date,

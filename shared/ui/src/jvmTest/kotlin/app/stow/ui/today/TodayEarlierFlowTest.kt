@@ -113,12 +113,13 @@ class TodayEarlierFlowTest {
         }
 
     @Test
-    fun `AC-40 the tick on an earlier row marks it done for its repeat date and it leaves the group`() =
+    fun `AC-40 the tick on an earlier row marks it done for its repeat date and then it leaves the group`() =
         runBlocking<Unit> {
             val flow = flow()
             flow.refresh()
 
             flow.tick(flow.earlier("Vasketøj"))
+            flow.tickGone(UndoOffer("action-1"))
 
             assertEquals(listOf<Action>(Action.MarkDone("action-1", laundry.id, saturday)), queue.enqueued)
             assertEquals(setOf("Træning", "Medicin"), flow.earlierTitles())
@@ -131,6 +132,7 @@ class TodayEarlierFlowTest {
             flow.refresh()
 
             flow.tick(flow.earlier("Medicin"))
+            flow.tickGone(UndoOffer("action-1"))
 
             assertEquals(listOf<Action>(Action.MarkDone("action-1", medicine.id, monday)), queue.enqueued)
             assertEquals(setOf("Træning", "Vasketøj"), flow.earlierTitles())
@@ -206,6 +208,7 @@ class TodayEarlierFlowTest {
             flow.tick(flow.earlier("Træning"))
             flow.skipEarlier(flow.earlier("Vasketøj"))
             flow.tick(flow.earlier("Medicin"))
+            listOf("action-1", "action-3").forEach { flow.tickGone(UndoOffer(it)) }
 
             assertEquals(emptyList(), flow.today().earlierNotMarked)
         }

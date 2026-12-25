@@ -94,14 +94,22 @@ internal fun ShownPlan.unmarkDone(
 ): ShownPlan? =
     changeOccurrence(action.taskId, action.repeatDate) { target ->
         val occurrence = target.occurrence
-        val oldest = now.date.minus(target.settings.lateMarkingDays, DateTimeUnit.DAY)
-        val tooLate = occurrence.beforeDone?.status != OccurrenceStatus.WAITING && occurrence.date < oldest
+        val tooLate = occurrence.isTooLateToUnmark(now, target.settings.lateMarkingDays)
         if (occurrence.status != OccurrenceStatus.DONE || tooLate) {
             null
         } else {
             occurrence.changed { unmarkedDone(target.task.anchored, now) }
         }
     }
+
+/** Whether this Done occurrence is from before the late-marking limit; one marked on the waiting list never is. */
+internal fun OccurrenceDto.isTooLateToUnmark(
+    now: Now,
+    lateMarkingDays: Int,
+): Boolean {
+    val oldest = now.date.minus(lateMarkingDays, DateTimeUnit.DAY)
+    return beforeDone?.status != OccurrenceStatus.WAITING && date < oldest
+}
 
 /** This occurrence after [change]. The marks are kept by repeat date, which no change touches (spec 006 AC-4). */
 private fun OccurrenceDto.changed(change: Occurrence.() -> Occurrence): OccurrenceDto =

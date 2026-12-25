@@ -31,5 +31,7 @@ internal fun ColumnScope.restOfScreen(): Modifier = if (LocalShownToHelper.curre
 
 /** Can be pressed on the phone; not when shown to the helper. */
 @Composable
-internal fun Modifier.clickableForUser(onClick: () -> Unit): Modifier =
-    if (LocalShownToHelper.current) this else clickable(onClick = onClick)
+internal fun Modifier.clickableForUser(
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+): Modifier = if (LocalShownToHelper.current) this else clickable(enabled = enabled, onClick = onClick)

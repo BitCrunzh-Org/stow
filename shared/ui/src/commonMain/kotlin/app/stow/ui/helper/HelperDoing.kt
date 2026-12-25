@@ -53,7 +53,7 @@ internal class HelperDoing(
     onDone: () -> Unit,
 ) {
     val problems = PageProblems()
-    val marks = HelperMarks(page.send, scope, problems)
+    val marks = HelperMarks(page, scope, problems)
 
     /** A held mark goes before what is done after it. */
     private val afterMarks =

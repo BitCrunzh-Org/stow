@@ -31,7 +31,6 @@ import app.stow.ui.resources.today_earlier_not_marked
 import app.stow.ui.resources.today_folded
 import app.stow.ui.resources.today_unfolded
 import app.stow.ui.resources.today_with_time
-import app.stow.ui.task.quietTaskCard
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -51,7 +50,8 @@ internal fun Groups(
     state: TodayState,
     actions: TodayActions,
 ) {
-    val look = RowLook(today.details, state.marks, rememberPictograms(today.details.icons), state.progress)
+    val catalogue = rememberPictograms(today.details.icons)
+    val look = RowLook(today.details, state.marks, catalogue, state.progress, state.ticked.keys)
     EarlierGroup(today, state.earlierOpen, look, actions)
     val busy = today.busy.takeIf { today.details.busyTime }.orEmpty()
     if (today.withTime.isNotEmpty() || busy.isNotEmpty()) {
@@ -83,7 +83,7 @@ private fun EarlierGroup(
     if (open) today.earlierNotMarked.forEach { EarlierRow(it, look, actions) }
 }
 
-/** "Done (n)", or "Done" while the Done count detail is off (AC-35), folded. */
+/** "Done (n)", or "Done" while the Done count detail is off (AC-35), folded; open, ticks can be taken back (AC-39a). */
 @Composable
 private fun DoneGroup(
     today: Today,
@@ -100,7 +100,7 @@ private fun DoneGroup(
             stringResource(Res.string.today_done_heading)
         }
     FoldHeading(text, Fold(TodayTags.GROUP_DONE, TodayTags.DONE_ARROW, open), actions::toggleDone)
-    if (open) today.done.forEach { PlainRow(it, look, Modifier.quietTaskCard()) }
+    if (open) today.done.forEach { DoneRow(it, look, it.occurrenceId in today.canUntick, actions) }
 }
 
 @Composable

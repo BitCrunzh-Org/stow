@@ -60,7 +60,8 @@ import kotlin.test.assertTrue
  * `task_move_name` ("Flyt %1$s").
  *
  * Readings:
- * - A missed task can be marked and moved, as when it is opened; one that is done or skipped has neither.
+ * - A missed task can be marked and moved, as when it is opened. One that is skipped has neither, and one that is done
+ *   only the tick, which takes the mark back (slice 003 T-43; [HelperPlanUntickScreenTest]).
  * - An Anchored task has no Move, also if a helper should be allowed to move one some day.
  * - The tasks are the only ones on cards: a busy time stays as it is.
  * - After a move from the card, as after one that is cancelled, no opened task lies over the plan.
@@ -138,7 +139,8 @@ class HelperPlanCardsScreenTest {
                 return tasks.filter { isShown(tick(it)) } to tasks.filter { isShown(move(it)) }
             }
             val movable = listOf(shopping, evening, tidy, call)
-            assertEquals(listOf(medicine) + movable to movable, shownFor(PermissionPreset.FULL_SUPPORT.permissions))
+            val withTick = listOf(medicine, shopping, evening, tidy, laundry, call)
+            assertEquals(withTick to movable, shownFor(PermissionPreset.FULL_SUPPORT.permissions))
             assertEquals(emptyList<HelperTaskDto>() to movable, shownFor(PermissionPreset.CO_PLANNER.permissions))
             val neither = emptyList<HelperTaskDto>() to emptyList<HelperTaskDto>()
             assertEquals(neither, shownFor(PermissionPreset.SEE_ONLY.permissions))

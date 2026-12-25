@@ -33,6 +33,8 @@ import kotlinx.datetime.LocalTime
  * - [busy]: the day's busy blocks in start order while the Busy time detail
  *   is on (AC-35), for the list layout; empty while it is off or without
  *   plan settings. They are no task rows and are in none of the groups.
+ * - [canUntick]: the occurrence ids in [done] whose mark can still be taken
+ *   back (AC-39a).
  */
 data class Today(
     val withTime: List<TodayRow>,
@@ -46,6 +48,7 @@ data class Today(
     val day: LocalDate,
     val details: TodayDetailsDto = TodayDetailsDto(),
     val busy: List<BusyItem> = emptyList(),
+    val canUntick: Set<String> = emptySet(),
 )
 
 /**

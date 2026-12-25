@@ -13,6 +13,7 @@ import app.stow.client.views.ExpiredEntry
 import app.stow.client.views.ExpiredFilter
 import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
+import app.stow.ui.next.UndoOffer
 import app.stow.ui.today.PushScreenFlow
 import app.stow.ui.week.DayChoiceActions
 import app.stow.ui.week.ExpiredActions
@@ -81,6 +82,10 @@ private class WeekActionsOf(
     override fun openTask(row: TodayRow) = onOpenTask(row)
 
     override fun done(row: TodayRow) = launch { flow.done(row) }
+
+    override fun untick(row: TodayRow) = launch { flow.untick(row) }
+
+    override fun tickGone(offer: UndoOffer) = launch { flow.tickGone(offer) }
 
     override fun drag(
         occurrenceId: String,

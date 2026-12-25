@@ -31,13 +31,14 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * What a Today row shows besides its title (AC-35): the view's detail switches, its moved marks and the
  * pictogram set for "Vis ikoner" (null while it loads or the switch is off); the subtask [progress] by
- * occurrence id (spec 006 AC-12).
+ * occurrence id (spec 006 AC-12); [ticked] the occurrences just ticked on their cards (AC-39a).
  */
 internal data class RowLook(
     val details: TodayDetailsDto,
     val marks: Map<String, MovedMark>,
     val catalogue: PictogramCatalogue? = null,
     val progress: Map<String, SubtaskProgress> = emptyMap(),
+    val ticked: Set<String> = emptySet(),
 )
 
 /** The size of a task's picture (AC-35 "Icons") and of the moved mark, which is not pressed here. */

@@ -46,7 +46,6 @@ import androidx.compose.ui.zIndex
 import app.stow.api.WeekDetailsDto
 import app.stow.client.views.ExpiredEntry
 import app.stow.client.views.ExpiredFilter
-import app.stow.client.views.MovedMark
 import app.stow.client.views.SubtaskProgress
 import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
@@ -58,6 +57,7 @@ import app.stow.ui.clickableForUser
 import app.stow.ui.next.AnchorIcon
 import app.stow.ui.next.PriorityMark
 import app.stow.ui.next.UndoBar
+import app.stow.ui.next.UndoOffer
 import app.stow.ui.pictogram.PictogramCatalogue
 import app.stow.ui.pictogram.TaskPicture
 import app.stow.ui.pictogram.rememberPictograms
@@ -73,6 +73,7 @@ import app.stow.ui.task.CARD_SHAPE
 import app.stow.ui.task.MoveButton
 import app.stow.ui.task.SubtaskProgressBar
 import app.stow.ui.task.TickButton
+import app.stow.ui.task.TickTimes
 import app.stow.ui.task.taskCard
 import app.stow.ui.text.dayName
 import app.stow.ui.text.plainWords
@@ -162,6 +163,12 @@ interface WeekActions :
     /** The round tick on a task's card: Done (AC-29a). */
     fun done(row: TodayRow)
 
+    /** A press on a tick that is checked: takes back that the task is done (AC-39a). */
+    fun untick(row: TodayRow)
+
+    /** The time in which the tick of [offer] keeps its task in its place is over (AC-39a). */
+    fun tickGone(offer: UndoOffer)
+
     /** A task dropped on another day (AC-31). */
     fun drag(
         occurrenceId: String,
@@ -176,9 +183,9 @@ interface WeekActions :
  * round tick and Move (AC-29a), which open the task sheet on a tap (AC-37) and also move to another day by a long
  * press and a drag, or by "Flyt til …" for a screen reader; the "Venter (n)" line at
  * the bottom while something waits, and the "Udløbet (n)" line below it while
- * something expired (AC-33). A task the planner moved carries its mark while
- * [WeekState.marks] has it (AC-34). The waiting and expired lists, the open
- * mark, the day choice, the Anchored ask and the Undo bar go over it.
+ * something expired (AC-33). One just ticked has only its tick to press until its time is over (AC-39a). A task the
+ * planner moved carries its mark while [WeekState.marks] has it (AC-34). The waiting and expired lists, the open mark,
+ * the day choice, the Anchored ask and the Undo bar go over it.
  * Stateless; shows [state] and reports taps to [actions].
  */
 @Composable
@@ -187,7 +194,8 @@ fun WeekScreen(
     actions: WeekActions,
 ) {
     Box(Modifier.fillMaxSize()) {
-        state.week?.let { week -> Days(week, state.marks, state.progress, actions) }
+        state.week?.let { week -> Days(week, state, actions) }
+        TickTimes(state.ticked, actions::tickGone)
         if (state.waitingOpen) WaitingListView(state.waiting, actions)
         if (state.expiredOpen) {
             val today =
@@ -209,8 +217,7 @@ fun WeekScreen(
 @Composable
 private fun Days(
     week: Week,
-    marks: Map<String, MovedMark>,
-    progress: Map<String, SubtaskProgress>,
+    state: WeekState,
     actions: WeekActions,
 ) {
     // Where each day's row is on the screen, so a dragged task knows which day it is dropped on.
@@ -239,8 +246,9 @@ private fun Days(
                     DayHeading(day, week.details.busyTime, actions)
                     day.rows.forEach { row ->
                         val onDragging = { dragging: Boolean -> dragFrom = if (dragging) day.date else null }
-                        val moved = marks[row.occurrenceId] != null
-                        val look = TaskLook(week.details, moved, catalogue, progress[row.occurrenceId])
+                        val id = row.occurrenceId
+                        val look =
+                            TaskLook(week.details, id in state.marks, catalogue, state.progress[id], id in state.ticked)
                         TaskItem(row, look, dropOn, onDragging, actions)
                     }
                 }
@@ -326,13 +334,15 @@ private val PICTURE_SIZE = 24.dp
 
 /**
  * What a task in a day's row shows besides its title (AC-35): the view's detail switches, whether the planner
- * [moved] it (AC-34) and the pictogram set for "Vis ikoner" (null while it loads or the switch is off).
+ * [moved] it (AC-34) and the pictogram set for "Vis ikoner" (null while it loads or the switch is off). When it
+ * [isTicked], as it was just marked done, only its tick can be pressed (AC-39a).
  */
 private data class TaskLook(
     val details: WeekDetailsDto,
     val moved: Boolean,
     val catalogue: PictogramCatalogue?,
     val progress: SubtaskProgress? = null,
+    val isTicked: Boolean = false,
 )
 
 /**
@@ -368,7 +378,8 @@ private fun TaskItem(
         actions,
         Modifier
             .onGloballyPositioned { origin = it.positionInRoot() }
-            .pointerInput(row) {
+            .pointerInput(row, look.isTicked) {
+                if (look.isTicked) return@pointerInput
                 detectDragGesturesAfterLongPress(
                     onDragStart = { at ->
                         start = at
@@ -391,8 +402,9 @@ private fun TaskItem(
                 translationY = dragged.y
             }.shadow(if (dragging) DRAG_LIFT else 0.dp, CARD_SHAPE)
             .taskCard()
-            .clickable { actions.openTask(row) }
+            .clickable(enabled = !look.isTicked) { actions.openTask(row) }
             .semantics(mergeDescendants = true) {
+                if (look.isTicked) return@semantics
                 customActions =
                     listOf(
                         CustomAccessibilityAction(moveLabel) {
@@ -424,12 +436,13 @@ private fun TaskItemRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (isPressed) {
-            TickButton(row.title, { actions.done(row) }, Modifier.testTag(WeekTags.tick(row.occurrenceId)))
+            val press = { if (look.isTicked) actions.untick(row) else actions.done(row) }
+            TickButton(row.title, look.isTicked, press, Modifier.testTag(WeekTags.tick(row.occurrenceId)))
         }
         TaskItemContent(row, look, Modifier.weight(1f), actions)
         if (isPressed && !row.anchored) {
             val move = Modifier.testTag(WeekTags.moveButton(row.occurrenceId))
-            MoveButton(row.title, { actions.moveChoice(row) }, move)
+            MoveButton(row.title, { actions.moveChoice(row) }, move, enabled = !look.isTicked)
         }
     }
 }
@@ -466,7 +479,7 @@ private fun TaskItemContent(
             if (details.energy) {
                 Text(stringResource(Res.string.next_energy, row.energy), style = MaterialTheme.typography.bodyMedium)
             }
-            if (look.moved) MovedMarkIcon(row.occurrenceId, actions)
+            if (look.moved) MovedMarkIcon(row.occurrenceId, actions, enabled = !look.isTicked)
         }
     }
 }
@@ -483,7 +496,7 @@ private fun WaitingLine(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag(WeekTags.WAITING_LINE)
-            .clickableForUser(actions::openWaiting)
+            .clickableForUser(onClick = actions::openWaiting)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         style = MaterialTheme.typography.titleMedium,
     )

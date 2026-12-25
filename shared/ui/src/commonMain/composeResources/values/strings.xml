@@ -193,6 +193,8 @@
         <item quantity="other">Tidligere (%1$d)</item>
     </plurals>
     <string name="today_mark_done">Markér %1$s som færdig</string>
+    <!-- The checked tick on a done task's card, for screen readers: %1$s is the task (AC-39a; slice 005 AC-49) -->
+    <string name="task_unmark_name">Fjern markeringen af %1$s som færdig</string>
     <!-- The Move button on a task's card, for screen readers: %1$s is the task (AC-29a; slice 005 AC-49) -->
     <string name="task_move_name">Flyt %1$s</string>
     <string name="today_skip_earlier">Spring over</string>

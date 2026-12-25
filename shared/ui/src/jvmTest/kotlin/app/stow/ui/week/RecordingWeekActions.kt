@@ -4,11 +4,12 @@ import app.stow.client.views.ExpiredEntry
 import app.stow.client.views.ExpiredFilter
 import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
+import app.stow.ui.next.UndoOffer
 import kotlinx.datetime.LocalDate
 
 /**
  * [WeekActions] that write down every tap in [taps] as a short line, such as `open 2026-12-17`,
- * `drag occ-laundry 2026-12-16` or `let go occ-mowing`, for the Week screen tests (T-23, T-24, T-26, T-41).
+ * `drag occ-laundry 2026-12-16` or `let go occ-mowing`, for the Week screen tests (T-23, T-24, T-26, T-41, T-43).
  * Each expired-list filter reported is also kept whole in [filters].
  */
 class RecordingWeekActions : WeekActions {
@@ -24,6 +25,10 @@ class RecordingWeekActions : WeekActions {
     override fun openTask(row: TodayRow) = tap("open task ${row.occurrenceId}")
 
     override fun done(row: TodayRow) = tap("done ${row.occurrenceId}")
+
+    override fun untick(row: TodayRow) = tap("untick ${row.occurrenceId}")
+
+    override fun tickGone(offer: UndoOffer) = tap("tick gone ${offer.clientActionId}")
 
     override fun drag(
         occurrenceId: String,

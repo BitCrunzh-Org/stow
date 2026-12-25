@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.ic_move
 import app.stow.ui.resources.task_move_name
+import app.stow.ui.resources.task_unmark_name
 import app.stow.ui.resources.today_mark_done
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -53,17 +55,18 @@ internal fun Modifier.quietTaskCard(): Modifier = clip(CARD_SHAPE).background(ca
 private fun cardColour(tint: Float): Color =
     with(MaterialTheme.colorScheme) { primaryContainer.copy(alpha = tint).compositeOver(background) }
 
-/** The round tick on a card, which marks the task [title] done. */
+/** The round tick on a card: marks the task [title] done, and when it [isChecked] takes that back (AC-39a). */
 @Composable
 internal fun TickButton(
     title: String,
+    isChecked: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    CardButton(stringResource(Res.string.today_mark_done, title), onClick, modifier, enabled) {
-        Box(Modifier.size(24.dp).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
-    }
+    val name = if (isChecked) Res.string.task_unmark_name else Res.string.today_mark_done
+    val pressed = Modifier.toggleable(isChecked, enabled, Role.Checkbox) { onClick() }
+    CardButton(stringResource(name, title), pressed, modifier, enabled) { RoundTick(isChecked) }
 }
 
 /** Move on a card: asks where to move the task [title]. */
@@ -74,16 +77,17 @@ internal fun MoveButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    CardButton(stringResource(Res.string.task_move_name, title), onClick, modifier, enabled) {
+    val pressed = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    CardButton(stringResource(Res.string.task_move_name, title), pressed, modifier, enabled) {
         Icon(painterResource(Res.drawable.ic_move), null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
-/** An icon to press on a card, with its [name] for a screen reader. */
+/** An icon to press on a card, with its [name] for a screen reader; [pressed] is what a press does. */
 @Composable
 private fun CardButton(
     name: String,
-    onClick: () -> Unit,
+    pressed: Modifier,
     modifier: Modifier,
     enabled: Boolean,
     icon: @Composable () -> Unit,
@@ -92,7 +96,7 @@ private fun CardButton(
         modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(pressed)
             .semantics { contentDescription = name }
             .alpha(if (enabled) 1f else TURNED_OFF_ALPHA),
         contentAlignment = Alignment.Center,

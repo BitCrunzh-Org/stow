@@ -30,6 +30,7 @@ import app.stow.ui.LocalShownToHelper
 import app.stow.ui.next.PostponeActions
 import app.stow.ui.next.PostponeSheetView
 import app.stow.ui.next.UndoBar
+import app.stow.ui.next.UndoOffer
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.next_postpone
 import app.stow.ui.resources.today_skip_earlier
@@ -37,6 +38,8 @@ import app.stow.ui.scrollsForUser
 import app.stow.ui.task.CARD_GAP
 import app.stow.ui.task.MoveButton
 import app.stow.ui.task.TickButton
+import app.stow.ui.task.TickTimes
+import app.stow.ui.task.quietTaskCard
 import app.stow.ui.task.taskCard
 import app.stow.ui.week.DayChoiceView
 import app.stow.ui.week.MoveChoiceActions
@@ -76,6 +79,9 @@ interface TodayRowActions {
     /** The round tick: Done, also late on a row of "Earlier, not marked" (AC-40). */
     fun tick(row: TodayRow)
 
+    /** A press on a tick that is checked: takes back that the task is done (AC-39a). */
+    fun untick(row: TodayRow)
+
     /** A tap on the task: the app opens the task sheet (AC-37). */
     fun openTask(row: TodayRow)
 
@@ -91,6 +97,9 @@ interface TodayActions :
     PushActions,
     TodayRowActions,
     MoveChoiceActions {
+    /** The time in which the tick of [offer] keeps its task in its place is over (AC-39a). */
+    fun tickGone(offer: UndoOffer)
+
     fun undo()
 
     fun undoGone()
@@ -116,9 +125,9 @@ interface TodayActions :
  * an empty group has no heading; busy rows among Nu og senere while Busy time is on, AC-35), each task on a
  * card of its own (AC-29a), each open one with a round tick, Move unless it is Anchored, the task sheet on a tap
  * (AC-37) and Postpone on a swipe from the end or as a screen reader action, each earlier one with Skip instead of
- * the swipe (AC-40); "Push the rest of today" at the bottom with the push's Undo; the
- * Postpone sheet, the day choice of Move, the push screen and the Undo bar over it. Stateless; shows
- * [state] and [push] and reports taps to [actions].
+ * the swipe (AC-40), and one just ticked with only its tick to press until its time is over (AC-39a); "Push the rest
+ * of today" at the bottom with the push's Undo; the Postpone sheet, the day choice of Move, the push screen and the
+ * Undo bar over it. Stateless; shows [state] and [push] and reports taps to [actions].
  */
 @Composable
 fun TodayScreen(
@@ -137,6 +146,7 @@ fun TodayScreen(
         state.undo?.let { offer ->
             UndoBar(offer, TodayTags.UNDO, actions::undo, actions::undoGone, Modifier.align(Alignment.BottomCenter))
         }
+        TickTimes(state.ticked, actions::tickGone)
         state.postpone?.let { sheet -> PostponeSheetView(sheet, state.problem, actions) }
         state.dayChoice?.let { choice -> DayChoiceView(choice, actions) }
         if (push.open) PushOverlay(push, actions)
@@ -165,7 +175,7 @@ private fun DayContent(
 
 /**
  * The card of a Planned task of today: the round tick, the title and its time, and Move unless it is Anchored
- * (AC-29a); a tap opens the task sheet (AC-37); Postpone on a swipe or as an action.
+ * (AC-29a); a tap opens the task sheet (AC-37); Postpone on a swipe or as an action. Just ticked it has only the tick.
  */
 @Composable
 internal fun OpenRow(
@@ -177,37 +187,50 @@ internal fun OpenRow(
         PlainRow(row, look, Modifier.taskCard())
         return
     }
-    val postponeLabel = stringResource(Res.string.next_postpone)
-    val fromEnd = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1f else 1f
-    val swiped =
-        Modifier
-            .semantics {
-                customActions =
-                    listOf(
-                        CustomAccessibilityAction(postponeLabel) {
-                            actions.postpone(row)
-                            true
-                        },
-                    )
-            }.pointerInput(row, fromEnd) {
-                val needed = SWIPE_DISTANCE.toPx()
-                var dragged = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { dragged = 0f },
-                    onDragEnd = { if (dragged * fromEnd >= needed) actions.postpone(row) },
-                    onDragCancel = { dragged = 0f },
-                ) { change, amount ->
-                    dragged += amount
-                    change.consume()
-                }
-            }
-    OpenCard(row, actions, swiped) { RowText(row, look) }
+    val isTicked = row.occurrenceId in look.ticked
+    OpenCard(row, isTicked, actions, if (isTicked) Modifier else Modifier.postponeOnSwipe(row, actions)) {
+        RowText(row, look)
+    }
 }
 
-/** A task's card with the tick, what [text] says of it, and Move; a tap on the rest opens the task sheet. */
+/** Postpone on a swipe from the end, or as a screen reader action. */
+@Composable
+private fun Modifier.postponeOnSwipe(
+    row: TodayRow,
+    actions: TodayActions,
+): Modifier {
+    val postponeLabel = stringResource(Res.string.next_postpone)
+    val fromEnd = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1f else 1f
+    return semantics {
+        customActions =
+            listOf(
+                CustomAccessibilityAction(postponeLabel) {
+                    actions.postpone(row)
+                    true
+                },
+            )
+    }.pointerInput(row, fromEnd) {
+        val needed = SWIPE_DISTANCE.toPx()
+        var dragged = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { dragged = 0f },
+            onDragEnd = { if (dragged * fromEnd >= needed) actions.postpone(row) },
+            onDragCancel = { dragged = 0f },
+        ) { change, amount ->
+            dragged += amount
+            change.consume()
+        }
+    }
+}
+
+/**
+ * A task's card with the tick, what [text] says of it, and Move; a tap on the rest opens the task sheet. When it
+ * [isTicked], only the tick can be pressed, and everything keeps its place.
+ */
 @Composable
 private fun OpenCard(
     row: TodayRow,
+    isTicked: Boolean,
     actions: TodayActions,
     modifier: Modifier = Modifier,
     text: @Composable () -> Unit,
@@ -218,17 +241,54 @@ private fun OpenCard(
             .testTag(TodayTags.row(row.occurrenceId))
             .then(modifier)
             .taskCard()
-            .clickable { actions.openTask(row) }
+            .clickable(enabled = !isTicked) { actions.openTask(row) }
             .padding(CARD_PADDING),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        TickButton(row.title, { actions.tick(row) }, Modifier.testTag(TodayTags.tick(row.occurrenceId)))
+        RowTick(row, isTicked, actions)
         Box(Modifier.weight(1f)) { text() }
         if (!row.anchored) {
             val move = Modifier.testTag(TodayTags.moveButton(row.occurrenceId))
-            MoveButton(row.title, { actions.moveChoice(row) }, move)
+            MoveButton(row.title, { actions.moveChoice(row) }, move, enabled = !isTicked)
         }
+    }
+}
+
+@Composable
+private fun RowTick(
+    row: TodayRow,
+    isChecked: Boolean,
+    actions: TodayActions,
+) {
+    val press = { if (isChecked) actions.untick(row) else actions.tick(row) }
+    TickButton(row.title, isChecked, press, Modifier.testTag(TodayTags.tick(row.occurrenceId)))
+}
+
+/** The card of a task in Done: only shown but for its tick, which is there while it [canUntick] (AC-39a). */
+@Composable
+internal fun DoneRow(
+    row: TodayRow,
+    look: RowLook,
+    canUntick: Boolean,
+    actions: TodayActions,
+) {
+    if (LocalShownToHelper.current || !canUntick) {
+        PlainRow(row, look, Modifier.quietTaskCard())
+        return
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag(TodayTags.row(row.occurrenceId))
+            .semantics(mergeDescendants = true) {}
+            .quietTaskCard()
+            .padding(CARD_PADDING),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RowTick(row, isChecked = true, actions)
+        Box(Modifier.weight(1f)) { RowText(row, look) }
     }
 }
 
@@ -255,7 +315,7 @@ internal fun PlainRow(
 
 /**
  * A card of "Earlier, not marked" (AC-40): the round tick marks it done late, Skip below its title skips it, and Move
- * takes it to another day (AC-29a); a tap opens the task sheet.
+ * takes it to another day (AC-29a); a tap opens the task sheet. Just ticked it has only the tick.
  */
 @Composable
 internal fun EarlierRow(
@@ -267,12 +327,14 @@ internal fun EarlierRow(
         PlainRow(row, look, Modifier.taskCard())
         return
     }
-    OpenCard(row, actions) {
+    val isTicked = row.occurrenceId in look.ticked
+    OpenCard(row, isTicked, actions) {
         Column {
             RowText(row, look)
             TextButton(
                 onClick = { actions.skipEarlier(row) },
                 modifier = Modifier.testTag(TodayTags.skip(row.occurrenceId)),
+                enabled = !isTicked,
                 contentPadding = PaddingValues(0.dp),
             ) {
                 Text(stringResource(Res.string.today_skip_earlier))
