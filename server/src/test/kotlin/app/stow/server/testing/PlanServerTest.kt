@@ -46,7 +46,8 @@ import kotlin.test.BeforeTest
  * does through `POST /api/actions`, and its rejection reasons.
  *
  * Scenarios are told in the user's time (Copenhagen, waking hours 08:00 to
- * 22:00, grace period 60 minutes, late marking 7 days); "D" is Tuesday 15
+ * 22:00, missed tasks re-planned the same day, 30 minutes after a task's 30,
+ * late marking 7 days); "D" is Tuesday 15
  * December 2026 and "D+n" the days after it. Stored effects are read through
  * `PlanStore` (contract on `PlanTestSupport`) and `TaskStore`.
  *
@@ -60,7 +61,8 @@ import kotlin.test.BeforeTest
  *   Missed or Waiting occurrence and up to 7 days back (the late-marking
  *   limit: today minus 7 days is still allowed). Older gets `TOO_LATE`.
  * - `PostponeReminder` keeps the occurrence on its slot and sets
- *   `postponedTo`; re-planning waits until the grace period after it.
+ *   `postponedTo`; re-planning waits until the task's duration and the grace
+ *   period after it.
  *   Anchored occurrences can be postponed too.
  * - `MoveByHand` puts a movable occurrence on any day, also over capacity,
  *   Planned and hand-placed, and stores a move with reason `ByHand` and

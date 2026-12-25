@@ -21,14 +21,17 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * T-12 worked examples (AC-24): the three worked examples of the *Tasks* spec,
  * run end to end through [Planner.replan] and [Planner.pushRestOfDay], step by
  * step. Each later step starts from the occurrences the planner returned in the
  * step before. Both users hold 8 energy points and 6 tasks per day, with the
- * default settings (grace 60 min, waking hours 08-22, look-ahead 14 days,
- * cancel near next repeat 2 days, ask after 3 moves).
+ * default settings (missed tasks re-planned at the end of the day, grace 30 min,
+ * waking hours 08-22, look-ahead 14 days, cancel near next repeat 2 days, ask
+ * after 3 moves), except that the user of "a task that keeps sliding" has chosen
+ * "The same day" for missed tasks.
  *
  * Only planner results are asserted: dates, times where the spec determines
  * them, statuses, moves with their reasons, and signals. Out of the planner's
@@ -272,14 +275,15 @@ class WorkedExamplesTest {
             type = TaskType.HOUSEHOLD,
             timeMode = TimeMode.FIXED_TIME,
             time = at(10),
+            duration = 30.minutes,
             energy = Energy(energy),
             repeat = RepeatRule.Weekdays(setOf(DayOfWeek.SATURDAY)),
             cancelNearNextRepeat = CancelNearNextRepeat.Days(2),
         )
 
-    /** Saturday 19 at 11:00: the grace period of vacuuming at 10:00 ends. */
+    /** Saturday 19 at 11:00: the wait of 30 minutes after vacuuming (10:00, 30 minutes) ends. */
     private fun keepsSliding(): PlanInput {
-        val scenario = PlanScenario(Now(saturday19, at(11)), eightPointsSixTasks)
+        val scenario = PlanScenario(Now(saturday19, at(11)), eightPointsSixTasks, sameDaySettings)
         scenario.busy(BusyBlock(setOf(DayOfWeek.SUNDAY), at(8), at(13), energy = 0))
         val slidTwice = Occurrence(vacuuming, saturday19, at(10), moveCount = 2)
         scenario.series(vacuumingTask(), listOf(slidTwice, nextVacuuming))
@@ -312,6 +316,13 @@ class WorkedExamplesTest {
         val from = Slot(saturday19, at(10))
         val move = Move(vacuuming, from, Slot(monday21, at(10)), MoveReason.Automatic, Actor.PLANNER)
         assertEquals(listOf(move), result.moves)
+    }
+
+    @Test
+    fun `AC-24 AC-11 keeps sliding step 1 vacuuming stays on Saturday until 11 00`() {
+        val before = keepsSliding().copy(now = Now(saturday19, at(10, 59)))
+
+        assertEquals(emptyList(), Planner.replan(before).moves)
     }
 
     @Test

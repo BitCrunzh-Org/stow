@@ -48,7 +48,7 @@ import kotlin.test.assertTrue
  *   kind and repeat number only).
  *
  * Scenario: see [ReminderFixtures]; it is Tuesday 15 December at 07:30,
- * waking hours 08:00 to 22:00 every day, grace period 60 minutes.
+ * waking hours 08:00 to 22:00 every day, grace period 30 minutes.
  */
 class ReminderPlanWakingHoursTest {
     private val noRepeats = ReminderSettings(gentleRepeats = 0)

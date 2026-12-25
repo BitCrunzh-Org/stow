@@ -214,9 +214,9 @@ class PlanSettingsFlowTest {
         runBlocking<Unit> {
             val flow = flowOver()
 
-            flow.setGracePeriod(30)
+            flow.setGracePeriod(15)
 
-            assertEquals(listOf(SETTINGS.copy(gracePeriodMinutes = 30)), sent())
+            assertEquals(listOf(SETTINGS.copy(gracePeriodMinutes = 15)), sent())
         }
 
     @Test

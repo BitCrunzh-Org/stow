@@ -226,8 +226,8 @@ class RoomTest {
 
     @Test
     fun `AC-16 never moves aside a task on today`() {
-        // Tuesday 10:00. The High task was due at 08:00 and its grace period has passed.
-        val scenario = scenario(Now(tuesday, LocalTime(10, 0)))
+        // Tuesday 10:00. The High task was due at 08:00 and its grace period has passed, with "The same day".
+        val scenario = PlanScenario(Now(tuesday, LocalTime(10, 0)), eightPointsFourTasks, sameDaySettings)
         // Tuesday is full without the High task: 3 Anchored and a Low task still open for today.
         scenario.anchoredTasks("Tuesday anchored", tuesday, count = 3)
         val photos = scenario.chore("Sort old photos", tuesday, priority = Priority.LOW)

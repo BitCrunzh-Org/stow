@@ -50,11 +50,12 @@ class MovesTest {
 
     private val eightPointsFourTasks = DayLimit(energy = 8, tasks = 4)
 
-    private fun scenario(now: Now): PlanScenario = PlanScenario(now, eightPointsFourTasks)
+    private fun scenario(now: Now): PlanScenario = PlanScenario(now, eightPointsFourTasks, sameDaySettings)
 
     /**
      * Tuesday at 11:30: "Call the plumber" was at 10:00, Normal, energy 2, and is
-     * not done; with the 60-minute grace period it is due for re-planning. The
+     * not done; with "The same day" for missed tasks it is due for re-planning, as its
+     * 30 minutes and the grace period of 30 are over. The
      * rest of Tuesday already holds 7 points of Anchored tasks, so it no longer
      * fits today. Wednesday is empty.
      */

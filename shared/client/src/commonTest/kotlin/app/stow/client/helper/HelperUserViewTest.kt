@@ -69,7 +69,7 @@ import kotlin.time.Instant
  *   marks without the move history ([HelperPlan.moves] null; `moved` alone does not say that Stow did it), and
  *   "Venter (n)" without the waiting list. "Tidligere" holds today's own tasks whose time is over (slice 003 AC-25a).
  * - A postponed reminder is not in the helper's plan, and neither is the grace period without plan settings; Next then
- *   uses the task's own time and the 60 minutes the phone starts with.
+ *   uses the task's own time and duration and the 30 minutes the phone starts with.
  */
 class HelperUserViewTest {
     private val now = Now(TODAY, LocalTime(12, 0))
@@ -132,8 +132,10 @@ class HelperUserViewTest {
         val long = plan.copy(planSettings = settings.copy(gracePeriodMinutes = 90))
 
         fun HelperPlan.at(minute: Int) = next(this, LocalTime(19, minute)).task?.taskId
+        // Dinner is at 18:00 and takes 30 minutes.
         assertNull(short.at(0))
         assertEquals("dinner", plan.at(0))
+        assertNull(plan.at(1))
         assertEquals("dinner", long.at(30))
     }
 

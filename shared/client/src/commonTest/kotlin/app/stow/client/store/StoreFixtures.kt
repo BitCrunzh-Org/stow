@@ -208,7 +208,7 @@ object StoreFixtures {
     ): PlanSettingsDto =
         PlanSettingsDto(
             timeZone = timeZone,
-            gracePeriodMinutes = 60,
+            gracePeriodMinutes = 30,
             wakingHours = DayOfWeek.entries.associateWith { range(8, 22) },
             lookAheadDays = 14,
             autoMove = true,

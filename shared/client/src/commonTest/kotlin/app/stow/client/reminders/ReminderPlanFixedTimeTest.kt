@@ -13,6 +13,7 @@ import app.stow.client.reminders.ReminderFixtures.planOf
 import app.stow.client.reminders.ReminderFixtures.remind
 import app.stow.client.reminders.ReminderFixtures.timesOf
 import app.stow.client.store.StoreFixtures
+import app.stow.domain.MissedTasks
 import app.stow.domain.RemindBefore
 import app.stow.domain.ReminderSettings
 import kotlinx.datetime.LocalTime
@@ -44,13 +45,14 @@ import kotlin.test.assertTrue
  * - The reminder uses the occurrence's day and time (a moved occurrence
  *   reminds at its new slot, keeping the task's "remind before").
  * - Gentle repeat n comes 15 x n minutes after the reminder; one that would
- *   come after the occurrence's time plus the grace period is left out.
+ *   come after the occurrence's time plus its duration and the grace period is
+ *   left out (spec 003 AC-41a).
  * - Own reminders belong to tasks open for the day only: an own-reminder
  *   override left on an occurrence after its task became fixed-time is
  *   ignored, and the task reminds by its "remind before".
  *
  * Scenario: see [ReminderFixtures]; it is Tuesday 15 December at 07:30,
- * grace period 60 minutes, one gentle repeat unless a test says otherwise.
+ * tasks of 30 minutes, grace period 30 minutes, one gentle repeat unless a test says otherwise.
  */
 class ReminderPlanFixedTimeTest {
     private val noRepeats = ReminderSettings(gentleRepeats = 0)
@@ -133,20 +135,60 @@ class ReminderPlanFixedTimeTest {
 
     @Test
     fun `AC-4 never repeats after the grace period has ended`() {
-        // A grace period of 20 minutes after 10:00 ends at 10:20: 10:15 comes, 10:30 and 10:45 do not.
-        val shortGrace = StoreFixtures.settings().copy(gracePeriodMinutes = 20)
+        // 10:00 and 30 minutes, then a grace period of 5 ends at 10:35: 10:15 and 10:30 come, 10:45 does not.
+        val shortGrace = StoreFixtures.settings().copy(gracePeriodMinutes = 5)
         val dentist = fixedTask("dentist", TUESDAY, 10)
 
         val shown = plan(listOf(dentist), listOf(occurrenceOf(dentist)), shortGrace)
 
         val reminders = remind(shown, settings = threeRepeats)
 
-        assertEquals(listOf(at(TUESDAY, 10, 15)), reminders.timesOf(NotificationKind.GENTLE_REPEAT))
+        assertEquals(
+            listOf(at(TUESDAY, 10, 15), at(TUESDAY, 10, 30)),
+            reminders.timesOf(NotificationKind.GENTLE_REPEAT),
+        )
+    }
+
+    @Test
+    fun `AC-4 AC-41a repeats up to and at the end of the wait after the duration changed for this time`() {
+        // The wait is 0. The task takes 10 minutes, so no repeat; for this time 15 or 45, so one or all three.
+        val noWait = StoreFixtures.settings().copy(gracePeriodMinutes = 0)
+        val dentist = fixedTask("dentist", TUESDAY, 10).copy(durationMinutes = 10)
+        val repeatsWith =
+            mapOf(null to emptyList(), 15 to listOf(15), 45 to listOf(15, 30, 45))
+
+        repeatsWith.forEach { (minutes, repeats) ->
+            val changed = minutes?.let { OccurrenceOverridesDto(durationMinutes = it) }
+            val shown = plan(listOf(dentist), listOf(occurrenceOf(dentist, overrides = changed)), noWait)
+
+            val reminders = remind(shown, settings = threeRepeats)
+
+            assertEquals(repeats.map { at(TUESDAY, 10, it) }, reminders.timesOf(NotificationKind.GENTLE_REPEAT))
+        }
+    }
+
+    @Test
+    fun `AC-4 AC-41a gentle repeats are the same whatever is chosen for missed tasks`() {
+        val dentist = fixedTask("dentist", TUESDAY, 10).copy(durationMinutes = 5)
+
+        MissedTasks.entries.forEach { choice ->
+            val settings = StoreFixtures.settings().copy(missedTasks = choice)
+            val shown = plan(listOf(dentist), listOf(occurrenceOf(dentist)), settings)
+            val reminders = remind(shown, settings = threeRepeats)
+
+            // 10:05 and 30 minutes is 10:35, so 10:45 does not come.
+            assertEquals(
+                listOf(at(TUESDAY, 10, 15), at(TUESDAY, 10, 30)),
+                reminders.timesOf(NotificationKind.GENTLE_REPEAT),
+                "$choice",
+            )
+        }
     }
 
     @Test
     fun `AC-4 measures the grace period from the task time not from an early reminder`() {
-        // Reminder 09:00 for a 10:00 task; grace 10 minutes ends 10:10, so all three repeats (09:15 to 09:45) come.
+        // Reminder 09:00 for a 10:00 task of 30 minutes; grace 10 minutes ends 10:40, so all
+        // three repeats (09:15 to 09:45) come.
         val tightGrace = StoreFixtures.settings().copy(gracePeriodMinutes = 10)
         val dentist = fixedTask("dentist", TUESDAY, 10, remindBefore = RemindBefore.MIN_60)
 

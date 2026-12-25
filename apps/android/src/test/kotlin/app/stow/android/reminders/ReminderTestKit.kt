@@ -35,7 +35,7 @@ import kotlin.time.Instant
 /**
  * Plans, fakes and a rig for the Android scheduler tests (spec 004 T-13). The phone is in Copenhagen in
  * winter (UTC+01:00, a fixed offset); it is Tuesday 15 December 2026. Waking hours and the grace period are
- * the defaults (08:00 to 22:00, 60 minutes), because the plans carry no plan settings.
+ * the defaults (08:00 to 22:00, 30 minutes), because the plans carry no plan settings.
  *
  * The fakes stand in for the Android-facing ports that the real app backs with `AlarmManager`,
  * `NotificationManager` and `SharedPreferences`. Android unit tests run against a stubbed `android.jar`, and

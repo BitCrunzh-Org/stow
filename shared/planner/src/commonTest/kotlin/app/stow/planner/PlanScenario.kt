@@ -4,6 +4,7 @@ import app.stow.domain.BusyBlock
 import app.stow.domain.DayLimit
 import app.stow.domain.DayLimits
 import app.stow.domain.Energy
+import app.stow.domain.MissedTasks
 import app.stow.domain.Now
 import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
@@ -19,6 +20,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.assertEquals
+
+/** The defaults for a user who chose "The same day" for missed tasks: 30 minutes after they should be done (AC-11). */
+internal val sameDaySettings: UserSettings = UserSettings.DEFAULT.copy(missedTasks = MissedTasks.SAME_DAY)
 
 /**
  * A small scenario builder for planner tests (T-7 onward), so a test reads like

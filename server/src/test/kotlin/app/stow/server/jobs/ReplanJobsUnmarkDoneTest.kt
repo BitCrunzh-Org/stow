@@ -29,11 +29,14 @@ import kotlin.test.Test
  * the task is planned again then and not first at the end of the day.
  */
 class ReplanJobsUnmarkDoneTest : ReplanJobsServerTest() {
+    /** The wait is an hour here, so it is not the same as the duration. */
+    private val hourPlan = plan.copy(gracePeriodMinutes = 60)
+
     /** The one task "t", done on D at 09:00 and taken back at 14:00 on the day [daysLater]. */
     private suspend fun ApplicationTestBuilder.takenBackAt14(
         task: TaskDto,
         daysLater: Int,
-        with: PlanSettingsDto = plan,
+        with: PlanSettingsDto = hourPlan,
     ): User {
         clock.setTo(at(D, time(8)))
         val alice = signedIn(with, task)
@@ -73,7 +76,7 @@ class ReplanJobsUnmarkDoneTest : ReplanJobsServerTest() {
     @Test
     fun `AC-39a the server tries a task that is back on the waiting list again an hour later`() =
         withServer {
-            val full = settings(energyPerDay = 10, busy = busyAllDayEnergy(10))
+            val full = settings(energyPerDay = 10, busy = busyAllDayEnergy(10)).copy(gracePeriodMinutes = 60)
             clock.setTo(at(D, time(8)))
             val alice = signedIn(full, planTask("t"))
             clock.setTo(at(D, time(22)))
@@ -81,7 +84,7 @@ class ReplanJobsUnmarkDoneTest : ReplanJobsServerTest() {
             occurrence(alice.id, "t", D).status shouldBe WAITING
             shouldApply(alice.token, Action.MarkDone("done", "t", D))
             clock.setTo(at(day(1), time(14)))
-            shouldApply(alice.token, Action.UpdatePlanSettings("room", plan), Action.UnmarkDone("back", "t", D))
+            shouldApply(alice.token, Action.UpdatePlanSettings("room", hourPlan), Action.UnmarkDone("back", "t", D))
             occurrence(alice.id, "t", D).status shouldBe WAITING
 
             jobs.nextRunFor(alice.id) shouldBe at(day(1), time(15))

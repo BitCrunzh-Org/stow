@@ -2,14 +2,20 @@ package app.stow.server.actions
 
 import app.stow.api.Action
 import app.stow.api.ActionResult
+import app.stow.api.PlanSettingsDto
 import app.stow.api.TimeRangeDto
+import app.stow.domain.MissedTasks
 import app.stow.domain.OccurrenceStatus.PLANNED
 import app.stow.server.testing.ActionTestSupport.accountIdOf
+import app.stow.server.testing.ActionTestSupport.actionJson
 import app.stow.server.testing.ActionTestSupport.applied
+import app.stow.server.testing.ActionTestSupport.batchJson
 import app.stow.server.testing.ActionTestSupport.postActions
+import app.stow.server.testing.ActionTestSupport.postActionsBody
 import app.stow.server.testing.ActionTestSupport.rejected
 import app.stow.server.testing.ActionTestSupport.results
 import app.stow.server.testing.ActionTestSupport.tasks
+import app.stow.server.testing.ChangeFeedTestSupport.snapshot
 import app.stow.server.testing.PlanServerTest
 import app.stow.server.testing.PlanTestSupport.D
 import app.stow.server.testing.PlanTestSupport.busyAllDayEnergy
@@ -27,7 +33,10 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import kotlinx.datetime.DayOfWeek
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 
@@ -55,6 +64,7 @@ class PlanSettingsActionTest : PlanServerTest() {
                 settings(timeZone = "Europe/Oslo", energyPerDay = 7, tasksPerDay = 4, lookAheadDays = 10)
                     .copy(
                         gracePeriodMinutes = 45,
+                        missedTasks = MissedTasks.END_OF_DAY,
                         wakingHours =
                             settings().wakingHours +
                                 (DayOfWeek.SATURDAY to TimeRangeDto(time(9), time(23))),
@@ -68,6 +78,61 @@ class PlanSettingsActionTest : PlanServerTest() {
                 listOf(applied("c1"))
 
             plans.settings(accountIdOf("alice@example.test")) shouldBe full
+        }
+
+    @Test
+    fun `AC-15 AC-41a each choice for missed tasks is stored and sent to the phone also with no wait`() =
+        withServer {
+            val alice = signedIn(plan)
+
+            MissedTasks.entries.forEach { choice ->
+                val chosen = plan.copy(missedTasks = choice, gracePeriodMinutes = 0)
+                withClue(choice) {
+                    val sent = postActions(alice.token, Action.UpdatePlanSettings("c-$choice", chosen))
+                    sent.results() shouldContainExactly listOf(applied("c-$choice"))
+                    plans.settings(alice.id) shouldBe chosen
+                    snapshot(alice.token).feed.settings shouldBe chosen
+                }
+            }
+        }
+
+    /** UpdatePlanSettings with [id] and [settings] as JSON, whose missed tasks are [choice], or left out. */
+    private fun rawSettings(
+        id: String,
+        settings: PlanSettingsDto,
+        choice: String?,
+    ): String {
+        val action = actionJson(Action.UpdatePlanSettings(id, settings))
+        val without = action.getValue("settings").jsonObject - "missedTasks"
+        val sent = if (choice == null) without else without + ("missedTasks" to JsonPrimitive(choice))
+        return batchJson(listOf(JsonObject(action + ("settings" to JsonObject(sent)))))
+    }
+
+    @Test
+    fun `AC-15 AC-41a settings from an older phone without the choice are stored with the default`() =
+        withServer {
+            val token = signIn("alice@example.test", clock)
+
+            postActionsBody(token, rawSettings("c1", plan, choice = null)).results() shouldContainExactly
+                listOf(applied("c1"))
+
+            plans.settings(accountIdOf("alice@example.test")) shouldBe
+                plan.copy(missedTasks = MissedTasks.END_OF_DAY_EXCEPT_DUE_TODAY)
+        }
+
+    @Test
+    fun `AC-16 AC-41a a choice for missed tasks the server does not know is refused and the settings stay`() =
+        withServer {
+            val alice = signedIn(plan)
+
+            listOf("NEVER", "", "same_day").forEachIndexed { i, choice ->
+                withClue("'$choice'") {
+                    postActionsBody(alice.token, rawSettings("c$i", plan, choice)).status shouldBe
+                        HttpStatusCode.BadRequest
+                }
+            }
+
+            plans.settings(alice.id) shouldBe plan
         }
 
     @Test

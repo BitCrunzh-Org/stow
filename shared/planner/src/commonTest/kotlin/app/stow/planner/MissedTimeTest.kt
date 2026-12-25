@@ -39,9 +39,10 @@ import kotlin.time.Duration.Companion.minutes
  *
  * The worked example is the *Tasks* spec "a task that keeps sliding", step 1:
  * vacuuming is planned for Saturday at 10:00, Sunday 08:00-13:00 is busy for a
- * family visit, and at 11:00 on Saturday (grace period 60 minutes over) it
+ * family visit, and at 11:00 on Saturday (its 30 minutes and the grace period of 30 over) it
  * moves to Monday at 10:00. Here vacuuming does not repeat, so that cancel
- * near next repeat plays no part.
+ * near next repeat plays no part. As in the example, the user has chosen "The
+ * same day" for missed tasks (AC-11), so they are re-planned during the day.
  *
  * Everything goes through [Planner.replan]. Days: Saturday 19, Sunday 20 and
  * Monday 21 December 2026. Limits are 8 points and 6 tasks every day; waking
@@ -57,7 +58,7 @@ class MissedTimeTest {
         minute: Int = 0,
     ): LocalTime = LocalTime(hour, minute)
 
-    private fun scenario(now: Now): PlanScenario = PlanScenario(now, DayLimit(energy = 8, tasks = 6))
+    private fun scenario(now: Now): PlanScenario = PlanScenario(now, DayLimit(energy = 8, tasks = 6), sameDaySettings)
 
     /**
      * A movable Household task (energy 2, Normal) set to a fixed [time] on [on],

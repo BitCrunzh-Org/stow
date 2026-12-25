@@ -45,7 +45,7 @@ import kotlin.test.assertEquals
  *   task's "remind before" does not apply to it, since it is already the
  *   time the user chose.
  * - Gentle repeat n then comes 15 x n minutes after `postponedTo`, up to the
- *   grace period after `postponedTo` (re-planning waits that long, AC-14).
+ *   grace period after `postponedTo` and the task's duration (re-planning waits that long, AC-14).
  * - A snooze moves an open task's own reminder to the snooze's `until` on the
  *   snooze's date; it does not apply to the occurrence on another date or to
  *   an occurrence not in the plan.
@@ -56,7 +56,7 @@ import kotlin.test.assertEquals
  *   own reminder schedules, and a snooze that ends before the own reminder.
  *
  * Scenario: see [ReminderFixtures]; it is Tuesday 15 December at 07:30,
- * grace period 60 minutes, one gentle repeat unless a test says otherwise.
+ * tasks of 30 minutes, grace period 30 minutes, one gentle repeat unless a test says otherwise.
  */
 class ReminderPlanPostponeTest {
     private val noRepeats = ReminderSettings(gentleRepeats = 0)
@@ -103,14 +103,17 @@ class ReminderPlanPostponeTest {
 
     @Test
     fun `AC-6 ends gentle repeats at the grace period after the postponed time`() {
-        // Grace 20 minutes after the postponed 10:30 ends at 10:50: 10:45 comes, 11:00 and 11:15 do not.
-        // Counted from the task time (10:20) no repeat would come at all.
-        val shortGrace = StoreFixtures.settings().copy(gracePeriodMinutes = 20)
+        // Postponed to 10:30 and 30 minutes long, then grace 5 minutes ends at 11:05: 10:45 and 11:00 come,
+        // 11:15 does not. Counted from the task time (10:35) no repeat would come at all.
+        val shortGrace = StoreFixtures.settings().copy(gracePeriodMinutes = 5)
         val shown = plan(listOf(dentist), listOf(dentistPostponedTo(10, 30)), shortGrace)
 
         val reminders = remind(shown, settings = threeRepeats)
 
-        assertEquals(listOf(at(TUESDAY, 10, 45)), reminders.timesOf(NotificationKind.GENTLE_REPEAT))
+        assertEquals(
+            listOf(at(TUESDAY, 10, 45), at(TUESDAY, 11)),
+            reminders.timesOf(NotificationKind.GENTLE_REPEAT),
+        )
     }
 
     @Test

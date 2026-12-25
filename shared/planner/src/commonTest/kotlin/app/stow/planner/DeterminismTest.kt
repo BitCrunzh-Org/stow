@@ -38,7 +38,7 @@ class DeterminismTest {
     private val saturday = LocalDate(2026, 12, 19)
 
     private fun busyWeek(now: Now): PlanScenario {
-        val scenario = PlanScenario(now, DayLimit(energy = 8, tasks = 4))
+        val scenario = PlanScenario(now, DayLimit(energy = 8, tasks = 4), sameDaySettings)
         scenario.chore("Vacuum", tuesday, energy = 2, moveCount = 2)
         scenario.chore("Laundry", tuesday, energy = 3)
         scenario.chore("Call the bank", tuesday, priority = Priority.HIGH, doneBy = friday)

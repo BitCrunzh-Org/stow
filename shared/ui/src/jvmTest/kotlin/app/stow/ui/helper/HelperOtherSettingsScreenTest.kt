@@ -171,7 +171,7 @@ class HelperOtherSettingsScreenTest {
             waitForIdle()
             assertFalse(isShown(SettingsTags.energy(MONDAY)))
             choose(SettingsTags.page(SettingsPage.PLANNING))
-            assertGrace(60)
+            assertGrace(30)
             assertEquals(emptyList(), page.settingsSent)
 
             page.state = with(PermissionPreset.SEE_ONLY.permissions)
@@ -190,24 +190,24 @@ class HelperOtherSettingsScreenTest {
             repeat(8) { choose(SettingsTags.less(SettingsTags.timeOfDayEnd(PreferredTime.MORNING))) }
             assertTrue(isShown(SettingsTags.PROBLEM))
             assertEquals(emptyList(), page.settingsSent, "not saved yet")
-            val newer = planning.copy(lookAheadDays = 5, gracePeriodMinutes = 30)
+            val newer = planning.copy(lookAheadDays = 5, gracePeriodMinutes = 15)
             page.state = with(planning = newer)
             waitForIdle()
 
             page.settingsAnswer = { HelperSendResult.NoAnswer }
             choose(HelperTags.SETTINGS_SAVE)
             assertProblem(Res.string.helper_send_no_answer)
-            assertGrace(75)
+            assertGrace(45)
             page.settingsAnswer = { HelperSendResult.Done }
             choose(HelperTags.SETTINGS_SAVE)
             assertSaved()
-            assertGrace(75)
+            assertGrace(45)
 
             assertEquals(2, page.settingsSent.size)
             val morning = newer.timesOfDay.morning.copy(end = LocalTime(8, 30))
             val expected =
                 newer.copy(
-                    gracePeriodMinutes = 75,
+                    gracePeriodMinutes = 45,
                     cancelNearNextRepeatDays = null,
                     askAfterMoves = 0,
                     timesOfDay = newer.timesOfDay.copy(morning = morning),

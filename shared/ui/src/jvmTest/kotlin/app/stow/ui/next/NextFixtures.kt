@@ -28,13 +28,16 @@ import kotlinx.datetime.LocalTime
 
 /**
  * Plans for the Next view tests (T-20): today is Tuesday 15 December 2026,
- * default plan settings in Europe/Copenhagen (grace period 60 minutes). Occurrence ids are
+ * default plan settings in Europe/Copenhagen (grace period 30 minutes). Occurrence ids are
  * `occ-<name>`, task ids `task-<name>`.
  */
 object NextFixtures {
     val TODAY: LocalDate = LocalDate(2026, 12, 15)
 
-    /** Default settings: the grace period is 60 minutes. Without plan settings occurrence actions do not apply. */
+    /**
+     * Default settings: the grace period is 30 minutes, and each task takes 30. Without plan settings
+     * occurrence actions do not apply.
+     */
     private val SETTINGS =
         planSettingsDto("Europe/Copenhagen", UserSettings.DEFAULT, DayLimits.everyDay(DayLimit(6, 5)), emptyList())
 

@@ -33,7 +33,8 @@ import kotlin.test.fail
  * re-planned"; ADR-0005): scheduled re-planning without any client action.
  *
  * Scenarios are told in the user's time (Copenhagen unless a test says
- * otherwise, waking hours 08:00 to 22:00, grace period 60 minutes); "D" is
+ * otherwise, waking hours 08:00 to 22:00, "The same day" for missed tasks,
+ * a grace period of 30 minutes after a task's 30); "D" is
  * Tuesday 15 December 2026 and "D+n" the days after it.
  *
  * Contract assumed here (for the implementer), package `app.stow.server.jobs`:
@@ -43,10 +44,11 @@ import kotlin.test.fail
  *     next scheduled re-plan is due, as kept in the database. Null for an
  *     account without plan settings. For an account with plan settings it is
  *     the earliest of
- *     - for each Planned occurrence of a movable fixed-time task: its time (or
- *       its postponed time, if the reminder was postponed) plus the account's
- *       grace period, on its day, in the user's time zone, if that is still to
- *       come;
+ *     - for each Planned occurrence of a movable fixed-time task that the
+ *       setting for missed tasks re-plans the same day (`ReplanJobsMissedTasksTest`):
+ *       its time (or its postponed time, if the reminder was postponed) plus its
+ *       duration (as changed for this time) and the account's grace period, on its
+ *       day, in the user's time zone, if that is still to come;
  *     - the end of the user's waking hours on the user's current day (the
  *       weekday's own end time), in the user's time zone, or, once that has
  *       passed, the next day's.
