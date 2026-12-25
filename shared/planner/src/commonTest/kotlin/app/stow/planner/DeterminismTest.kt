@@ -87,7 +87,7 @@ class DeterminismTest {
 
         val first = Planner.replan(input)
         Planner.replan(other)
-        Planner.pushRestOfDay(other)
+        Planner.pushRestOfDay(other, Actor.USER)
         val again = Planner.replan(input)
 
         assertEquals(first, again)
@@ -108,15 +108,15 @@ class DeterminismTest {
         val input = busyWeek(tuesdayAfternoon).input()
 
         assertEquals(Planner.previewPushRestOfDay(input), Planner.previewPushRestOfDay(input))
-        val first = Planner.pushRestOfDay(input)
+        val first = Planner.pushRestOfDay(input, Actor.USER)
         assertTrue(first.moves.isNotEmpty(), "the push moves Tuesday's tasks")
-        assertEquals(first, Planner.pushRestOfDay(input))
+        assertEquals(first, Planner.pushRestOfDay(input, Actor.USER))
     }
 
     @Test
     fun `AC-22 undo gives the same result for the same input`() {
         val before = busyWeek(tuesdayAfternoon).input()
-        val pushed = Planner.pushRestOfDay(before)
+        val pushed = Planner.pushRestOfDay(before, Actor.USER)
         val after = before.copy(occurrences = pushed.occurrences)
 
         assertEquals(Planner.undoMoves(after, pushed.moves), Planner.undoMoves(after, pushed.moves))

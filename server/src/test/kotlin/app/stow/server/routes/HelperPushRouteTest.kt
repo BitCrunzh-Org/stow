@@ -74,7 +74,7 @@ import kotlin.test.Test
  *   is without a word. `NOT_APPLICABLE` when nothing is put back, and for every
  *   id that is no push of this account, all alike.
  * - A move with reason Push made for a helper has the actor `HELPER`, and so
- *   has its undo; for the user it stays `PLANNER`.
+ *   has its undo; for the user it is `USER` (spec 001 T-15, #26 answer 5).
  * - Activity: DAY_PUSHED and PUSH_UNDONE, one entry each, with the day that was
  *   pushed as `day`, how many it moved or put back, private ones too, as `count`,
  *   and no title. A push that moves nothing has none.
@@ -261,7 +261,7 @@ class HelperPushRouteTest : HelperServerTest() {
 
             stored(user.id) shouldBe before
             val move = movesOf(user.id, "s1").single()
-            move.actor shouldBe ActorDto.PLANNER
+            move.actor shouldBe ActorDto.USER
             refusalOf(helper, Action.UndoMoves("one", listOf(move.id))) shouldBe null
             daysOf(user, "s1", "s2", "p").map { it == D } shouldBe listOf(true, false, false)
         }

@@ -80,12 +80,18 @@ object Planner {
      * cannot otherwise be placed in time (AC-16). One with no slot goes on its
      * Done by day if that is tomorrow or later (AC-18), else it waits (AC-17).
      * One whose Done by day has ended expires instead (AC-18a).
-     * Anchored occurrences stay. Every placing move has reason [MoveReason.Push] and
-     * actor [Actor.PLANNER]; occurrences moved aside to make room keep reason
-     * [MoveReason.MadeRoomFor]. Signals (AC-23) are given as in [replan].
+     * Anchored occurrences stay. Every placing move has reason [MoveReason.Push];
+     * occurrences moved aside to make room keep reason [MoveReason.MadeRoomFor].
+     * Both carry [actor], the one who pushed (AC-21, T-15); expiries and
+     * cancellations stay the planner's. Signals (AC-23) are given as in [replan].
      */
-    fun pushRestOfDay(input: PlanInput): PlanResult =
-        Replan(input, input.now.date.plus(1, DateTimeUnit.DAY), MoveReason.Push).run(pushIndices(input))
+    fun pushRestOfDay(
+        input: PlanInput,
+        actor: Actor,
+    ): PlanResult {
+        val tomorrow = input.now.date.plus(1, DateTimeUnit.DAY)
+        return Replan(input, tomorrow, MoveReason.Push, actor).run(pushIndices(input))
+    }
 
     /**
      * Postpones [occurrence], one of `input.occurrences`, to another day (spec
@@ -146,12 +152,14 @@ private fun postpone(
 /**
  * One planning run. Occurrences are referred to by their index in the input
  * list. Slots are searched from [firstDay] on, and each placed occurrence's
- * move has [reason].
+ * move has [reason]. Placing moves, and those that make room for them, are by
+ * [actor].
  */
 private class Replan(
     private val input: PlanInput,
     private val firstDay: LocalDate,
     private val reason: MoveReason,
+    private val actor: Actor = Actor.PLANNER,
 ) {
     private val tasksById = input.tasks.associateBy { it.id }
     private val working: MutableList<Occurrence> = input.occurrences.toMutableList()
@@ -316,7 +324,7 @@ private class Replan(
         } else {
             working[index] = from.movedTo(target.date, target.time)
         }
-        moves += Move(from.taskId, Slot(from.date, from.time), target ?: MoveTarget.Waiting, reason, Actor.PLANNER)
+        moves += Move(from.taskId, Slot(from.date, from.time), target ?: MoveTarget.Waiting, reason, actor)
         val onDoneByFallback = slot == null && target != null
         val askAfter = input.settings.askAfterMoves
         val found = signalsForMove(from, working[index], onDoneByFallback, askAfter, keepsSlidingAsked)

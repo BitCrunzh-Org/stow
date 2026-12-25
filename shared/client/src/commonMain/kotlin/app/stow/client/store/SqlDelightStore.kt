@@ -242,7 +242,25 @@ class SqlDelightStore(
             queries.deleteAllPending()
             queries.deleteAllNotices()
             queries.deleteAllSnoozes()
+            queries.deleteKeptPush()
         }
+    }
+
+    override suspend fun keptPush(): KeptPush? =
+        queries.keptPush().executeAsOneOrNull()?.let {
+            KeptPush(
+                clientActionId = it.client_action_id,
+                date = LocalDate.parse(it.push_date),
+                lastMoveIdBefore = it.last_move_id_before,
+            )
+        }
+
+    override suspend fun keepPush(push: KeptPush) {
+        queries.putKeptPush(push.clientActionId, push.date.toString(), push.lastMoveIdBefore)
+    }
+
+    override suspend fun forgetPush() {
+        queries.deleteKeptPush()
     }
 }
 

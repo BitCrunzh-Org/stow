@@ -35,14 +35,13 @@ import kotlin.test.assertTrue
  *
  *     data class PushPreview(val moving: List<Occurrence>, val staying: List<Occurrence>)
  *     fun Planner.previewPushRestOfDay(input: PlanInput): PushPreview
- *     fun Planner.pushRestOfDay(input: PlanInput): PlanResult
+ *     fun Planner.pushRestOfDay(input: PlanInput, actor: Actor): PlanResult
  *     fun Planner.undoMoves(input: PlanInput, moves: List<Move>): PlanResult
  *     MoveReason.Push   // the reason on every move a push makes (AC-21)
  *
  * Only days and statuses are asserted for occurrences on later days, never
- * their times (open issues #17, #18, #19). The actor of a push move is not
- * asserted: the spec says moves record who made them, but [PlanInput] does not
- * say who pushed.
+ * their times (open issues #17, #18, #19). The actor of a push move is
+ * tested in PushActorTest (T-15).
  *
  * The days: Tuesday 15 December 2026 onward. It is Tuesday at 15:00 and the
  * user feels drained. Each day holds 8 energy points and 6 tasks, as in the
@@ -147,7 +146,7 @@ class PushTest {
 
     private fun PlanScenario.preview(): PushPreview = Planner.previewPushRestOfDay(input())
 
-    private fun PlanScenario.push(): PlanResult = Planner.pushRestOfDay(input())
+    private fun PlanScenario.push(): PlanResult = Planner.pushRestOfDay(input(), Actor.USER)
 
     private fun PushPreview.movingIds(): Set<TaskId> = moving.map { it.taskId }.toSet()
 

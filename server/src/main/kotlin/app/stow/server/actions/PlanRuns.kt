@@ -250,7 +250,7 @@ internal class PlanRuns(
     ): RejectReason? {
         val plan = load(accountId, at)
         if (plan == null || plan.input.now.date != date) return RejectReason.NOT_APPLICABLE
-        store(accountId, plan, Planner.pushRestOfDay(plan.input), at, askedBy)
+        store(accountId, plan, Planner.pushRestOfDay(plan.input, askedBy.actor.toActor()), at, askedBy)
         return null
     }
 
@@ -267,7 +267,7 @@ internal class PlanRuns(
         val plan = load(accountId, at, save = false) ?: return null
         val today = plan.input.now.date
         val anchored = plan.anchored.map { it.value }.toSet()
-        val result = Planner.pushRestOfDay(plan.input)
+        val result = Planner.pushRestOfDay(plan.input, Actor.USER)
         return PushPreview(
             moves = plannerMoves(plan, result, at),
             occurrences = plan.changes(result.occurrences),
@@ -316,24 +316,26 @@ private fun plannerMoves(
 
 /**
  * Who a stored move is by: a postpone to another day is by [askedBy], who asked
- * for it (spec 003 AC-47), and so is a push by a helper (spec 005 AC-34). A push
- * by the user stays the planner's.
+ * for it (spec 003 AC-47); any other move by the planner's [Move.actor], which
+ * for a push is the one who pushed (spec 001 T-15).
  */
 private fun Move.actorDto(askedBy: ActorDto): ActorDto =
-    when {
-        reason == MoveReason.Postponed -> {
-            askedBy
+    if (reason == MoveReason.Postponed) {
+        askedBy
+    } else {
+        when (actor) {
+            Actor.PLANNER -> ActorDto.PLANNER
+            Actor.USER -> ActorDto.USER
+            Actor.HELPER -> ActorDto.HELPER
         }
+    }
 
-        reason == MoveReason.Push && askedBy == ActorDto.HELPER -> {
-            askedBy
-        }
-
-        else -> {
-            when (actor) {
-                Actor.PLANNER -> ActorDto.PLANNER
-            }
-        }
+/** The planner's [Actor] for one who asked for a run (spec 001 T-15). */
+private fun ActorDto.toActor(): Actor =
+    when (this) {
+        ActorDto.PLANNER -> Actor.PLANNER
+        ActorDto.USER -> Actor.USER
+        ActorDto.HELPER -> Actor.HELPER
     }
 
 /** A fresh occurrence as the repeat rule makes it, to tell whether a stored one was ever touched. */
