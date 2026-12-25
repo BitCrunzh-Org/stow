@@ -124,6 +124,12 @@ class TodayTickTimeTest {
         waitForIdle()
     }
 
+    /** Goes on to [millis] after [start] on the test's clock, however much of it the presses since then have used. */
+    private fun ComposeUiTest.passUntil(
+        start: Long,
+        millis: Long,
+    ) = pass(start + millis - mainClock.currentTime)
+
     @Test
     fun `AC-39 AC-39a two tasks ticked in Today go to Done each after its own 5 seconds and the bar with the last`() =
         onToday {
@@ -177,14 +183,15 @@ class TodayTickTimeTest {
     @Test
     fun `AC-39a a task ticked in Week leaves after 5 seconds and one taken back stays`() =
         onWeek {
+            val ticked = mainClock.currentTime
             press(WeekTags.tick("occ-dishes"))
             press(WeekTags.tick("occ-laundry"))
             press(WeekTags.tick("occ-laundry"))
-            pass(4_500)
+            passUntil(ticked, 4_500)
             onNodeWithTag(WeekTags.tick("occ-dishes")).assertIsOn()
             onNodeWithTag(WeekTags.tick("occ-laundry")).assertIsOff()
 
-            pass(1_000)
+            passUntil(ticked, 5_500)
             assertEquals(false, has(WeekTags.task("occ-dishes")))
             assertEquals(true, has(WeekTags.task("occ-laundry")))
             assertEquals(listOf<Action>(Action.MarkDone("action-1", dishes.id, TODAY)), queue.unsentActions)
