@@ -60,7 +60,7 @@ Each task sits on its own card, so it is clear that it can be tapped. It has a r
 
 **Other days.** Arrows by the date go one day back or forward at a time: back as far as a task can be marked late (7 days by default), and forward as far as Huske plans ahead. On any other day an "I dag" button leads straight back to today. On an earlier day the user sees what was done and what was not marked, and can mark a task done, take a tick back, skip it or move it to today or later. Today itself shows only today's tasks.
 
-**Earlier today.** A task whose time today is over and that is not marked stands in a group at the top, so the user can see what was missed and catch up. A task that can move leaves the group when Huske re-plans it.
+**Earlier today.** A task whose time today is over and that is not marked stands in a group at the top. The group is folded and shows only the number of tasks, so it does not blame. The user can open it to see what was missed and catch up. A task that can move leaves the group when Huske re-plans it.
 
 **Push the rest of today.** A button at the bottom of both list and calendar, as in the tasks spec. It is hidden when nothing is left that can move.
 

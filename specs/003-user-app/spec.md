@@ -266,8 +266,11 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   - a task comes there when its time and its duration have passed. Until then
     it is happening now and stays in Nu og senere. When its reminder is
     postponed, the postponed time counts instead;
-  - the group shows as "Tidligere (n)" at the top, in time order. It is open
-    when Today opens, can be folded with a tap, and is hidden when empty;
+  - the group shows as "Tidligere (n)" at the top, folded each time Today
+    opens, so it tells only how many there are and neither blames nor
+    reminds the user of what was forgotten. A tap opens it, with the tasks in
+    time order. The heading is in the calm colours of the other groups, with
+    no warning colour or mark. The group is hidden when empty;
   - a card has the tick, "Spring over" and, when the task is not Anchored,
     Move (AC-29a). A tick taken back puts the task in Tidligere again;
   - Stow still re-plans a movable task when its wait is over (default 60
