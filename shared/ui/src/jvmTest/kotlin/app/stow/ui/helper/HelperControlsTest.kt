@@ -90,6 +90,10 @@ class HelperControlsTest {
                 "an open task" to (HelperArea.PLAN to listOf(HelperTags.task(tidy.id, TODAY))),
                 "moving a task" to
                     (HelperArea.PLAN to listOf(HelperTags.task(tidy.id, TODAY), HelperTags.TASK_MOVE)),
+                "skipping a task" to
+                    (HelperArea.PLAN to listOf(HelperTags.task(tidy.id, TODAY), HelperTags.TASK_SKIP)),
+                "undoing a move" to
+                    (HelperArea.PLAN to listOf(HelperTags.task(tidy.id, TODAY), HelperTags.undoMove(2))),
                 "a push" to (HelperArea.PLAN to listOf(HelperTags.PUSH)),
                 "a new task" to (HelperArea.TASKS to listOf(HelperTags.TASK_ADD, TaskFormTags.MORE)),
                 "a filter" to (HelperArea.TASKS to listOf(HelperTags.filterType(tidy.type))),
