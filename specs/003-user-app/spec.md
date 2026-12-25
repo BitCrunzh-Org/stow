@@ -432,12 +432,20 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
     as any other task that is not done; ticked subtasks keep their ticks.
 
   *(Owner 2026-12-25, #243; Tasks "Task status and repetition" rule 4)*
-- **AC-40** The user can go back to earlier days. Today shows its date with
-  an arrow to the day before, as far back as a task can be marked late
-  (default 7 days; with 0 days there is no arrow). On an earlier day:
-  - an arrow leads to the day after, up to today, and "I dag" leads straight
-    back to today. The heading says which day it is, so it can't be mistaken
-    for today. The app opens on today when it is started again;
+- **AC-40** The user can go from Today to earlier and later days, one day at
+  a time. The date at the top has an arrow on each side:
+  - back, as far as a task can be marked late (default 7 days; with 0 days
+    there is no arrow back from today);
+  - forward, as far as Stow plans ahead (default 14 days);
+  - at the last day in a direction that arrow is gone. On every day but today
+    an "I dag" button stands at the top, in the same place each time, and
+    leads straight back in one tap. The heading says which day it is, so it
+    can't be mistaken for today. Pressing Today in the menu, or starting the
+    app again, also shows today.
+
+  A later day is as a day opened from Week (AC-30), with list and calendar. A
+  day opened from Week keeps its way back to Week and has no arrows. On an
+  earlier day:
   - the list shows the tasks that stand on that day: first those not marked
     ("Ikke markeret": Missed, Not moved, or still Planned), in time order,
     then Done, which is open here. Both show times and details as Today
@@ -451,8 +459,7 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
 
   Nothing in Today points to tasks from earlier days: the former "Tidligere"
   group is gone. A `TOO_LATE` rejection becomes a notice (AC-16). The
-  helper's web app shows no earlier days, and neither do User's view and
-  "Se hvad hjælperen ser". *(Owner 2026-12-25; Tasks "Task status and
+  helper's web app, User's view and "Se hvad hjælperen ser" have no arrows. *(Owner 2026-12-25; Tasks "Task status and
   repetition" rule 4; slice 002 AC-15; replaces OQ-6 (a) #75)*
 
 ### Settings

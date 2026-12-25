@@ -107,7 +107,7 @@ that take that state, so they can be tested and reused by the helper app.
 | `signin` | email, check mail, paste link, nickname | AC-5, AC-6, AC-7 |
 | `setup` | day limits, school or work (days and hours, then energy and rest after) | AC-11 |
 | `next` | Next view, Postpone sheet, Undo bar | AC-22 … AC-24, AC-39 |
-| `today` | list, calendar, load bar, push screen, going back to earlier days | AC-25 … AC-29, AC-40 |
+| `today` | list, calendar, load bar, push screen, going to earlier and later days | AC-25 … AC-29, AC-40 |
 | `week` | rows, drag and drop, waiting list, expired list with filters, moved mark | AC-30 … AC-34 |
 | `task` | add/edit sheet, task sheet, history | AC-36 … AC-39 |
 | `settings` | view settings with live preview, plan settings, busy time, account, sign out | AC-9, AC-10, AC-35, AC-41 |
