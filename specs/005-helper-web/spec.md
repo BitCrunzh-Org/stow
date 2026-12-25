@@ -249,6 +249,24 @@ Danish texts in this file are suggestions for the owner to read.
   006 actions and are logged with the helper as the one who did it. *(Tasks
   "Subtasks"; slice 006 AC-6)*
 
+- **AC-48** In an opened task, the buttons are easy to tell apart and the
+  risky ones are hard to press by mistake:
+  - Every button has an icon beside its word; the icon never stands alone.
+  - **Done** is the most prominent: filled, full width, and right under the
+    task's title and status, so it is reached without scrolling.
+  - Move, Skip and Edit come after it, less prominent.
+  - **Delete** stands alone at the very bottom, after the details and the
+    history, in the error colour and never beside Done.
+  - A button that acts at once asks first in a dialog that names the task:
+    Skip, Delete, and Undo of a move in the history. The way back is offered
+    in the same dialog and has the focus when it opens. Done does not ask;
+    it keeps its short Undo.
+  - Move and Edit open their own page, where nothing happens before the
+    helper confirms or saves, so they ask nothing more. Ticking a subtask
+    does not ask either, as the same press takes it back.
+
+  Which buttons a helper has still follows AC-22. *(Owner 2026-12-25)*
+
 ### Alerts
 
 - **AC-35** The server makes an alert, for shared tasks only and only for a
