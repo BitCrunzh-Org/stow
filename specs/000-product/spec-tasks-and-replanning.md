@@ -155,6 +155,8 @@ Huske looks for a slot in this order, up to 14 days ahead by default. The user o
 
 A task with preferred time "any" goes straight to the nearest free slot, which can be later today. Open-for-the-day tasks are placed on a day, not at a time.
 
+A missed task that is re-planned at the end of the day looks from tomorrow. One that is re-planned the same day first looks for a free time later today, and goes to a later day if there is none. If it must be done today and nothing is free, it stays where it is until the day ends.
+
 ### Which task goes first
 
 When several tasks need a slot, they are placed one at a time in this order:
@@ -296,9 +298,9 @@ The 20:00 reminder still comes. If the evening dose isn't marked done by 22:00, 
 
 ### Autistic user without a helper: a task that keeps sliding
 
-Weekly vacuuming is planned for Saturdays at 10:00, with Normal priority and a 2-day cancel-near-next-repeat setting. Sunday 08:00 to 13:00 is busy time for a family visit, so the whole Sunday morning is taken. The user has chosen "The same day" for missed tasks, and vacuuming takes 30 minutes.
+Weekly vacuuming is planned for Saturdays at 10:00, with Normal priority and a 2-day cancel-near-next-repeat setting. Sunday 08:00 to 13:00 is busy time for a family visit, so the whole Sunday morning is taken.
 
-1. At 11:00 on Saturday the wait ends and vacuuming isn't done. Saturday morning is over and Sunday morning is busy, so it moves to Monday at 10:00.
+1. Vacuuming isn't done when Saturday ends. Sunday morning is busy, so it moves to Monday at 10:00.
 2. This is its third move, because it already slid twice the week before. Huske asks: "This one keeps sliding. Keep it, make it smaller, or let it go?"
 3. The user picks Make it smaller, renames it "Vacuum the living room" and sets energy to 1.
 4. Saturday evening's teeth brushing isn't marked done. At 22:00 it becomes Missed. It doesn't move, and nobody is alerted. The statistics now read "Teeth brushed 6 of 7 evenings".
