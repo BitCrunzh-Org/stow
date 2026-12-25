@@ -253,3 +253,17 @@ to T-37 may be done before the screens that use them.
       words), the "Billede" picker in the add and edit sheet, the "Om
       Stow" credit line and a `NOTICE` file. Needs ADR-0016 accepted.
       *(AC-52)* — runs in: sandbox
+- [ ] **T-40 Clearer buttons in the task sheet** — icons, and a question
+      before Delete, Anchor, Unanchor, Make private and Make shared. Uses
+      the parts from slice 005 T-30. *(AC-37a)* — runs in: sandbox, CI
+- [ ] **T-41 Task cards in Today and Week** — a card per task with a tick
+      and a Move button, the tick alone on an Anchored one. *(AC-29a)* —
+      runs in: sandbox, CI
+- [ ] **T-42 Take a mark as done back** — the `UnmarkDone` action in
+      `shared/api`, the server and the phone's local copy, with the place the
+      task had, and the helper's right to mark (slice 005 AC-49) and
+      Activity line. *(AC-39a)* — runs in: sandbox (with a DB), CI
+- [ ] **T-43 Taking a tick back on the cards** — the ticked card stays 5
+      seconds, and the tick in Done can be pressed. Also in the helper's
+      Plan (slice 005 AC-49). Needs T-41 and T-42. *(AC-39a)* — runs in:
+      sandbox, CI
