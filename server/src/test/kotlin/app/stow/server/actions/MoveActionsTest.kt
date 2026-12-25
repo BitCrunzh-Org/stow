@@ -9,6 +9,7 @@ import app.stow.api.MoveTargetDto
 import app.stow.api.RejectReason.NOT_APPLICABLE
 import app.stow.domain.OccurrenceStatus.PLANNED
 import app.stow.domain.OccurrenceStatus.WAITING
+import app.stow.planner.Actor
 import app.stow.planner.Planner
 import app.stow.server.testing.ActionTestSupport.applied
 import app.stow.server.testing.ActionTestSupport.postActions
@@ -159,7 +160,7 @@ class MoveActionsTest : PlanServerTest() {
         withServer {
             val alice = withDayToPush()
             val input = plannerInput(alice.id, at(D, time(14)))
-            val expected = Planner.pushRestOfDay(input).occurrences.associateBy { it.taskId.value }
+            val expected = Planner.pushRestOfDay(input, Actor.USER).occurrences.associateBy { it.taskId.value }
 
             postActions(alice.token, Action.PushRestOfToday("c1", D)).results() shouldContainExactly
                 listOf(applied("c1"))

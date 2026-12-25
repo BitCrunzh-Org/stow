@@ -82,7 +82,7 @@ class PushedStaysOffTodayTest {
         val laundry = scenario.chore("Laundry", tuesday, priority = Priority.NORMAL)
         val photos = scenario.chore("Sort old photos", tuesday, priority = Priority.LOW)
         scenario.fullFrom(thursday)
-        val pushed = Planner.pushRestOfDay(scenario.input())
+        val pushed = Planner.pushRestOfDay(scenario.input(), Actor.USER)
         val after = Replanned(pushed.occurrences)
         assertEquals(wednesday, after.dateOf(laundry), "precondition: the push puts Laundry on Wednesday")
         assertEquals(
@@ -167,7 +167,7 @@ class PushedStaysOffTodayTest {
         val scenario = PlanScenario(tuesdayAfternoon, oneTaskADay)
         val call = scenario.fixedChore("Call mum", tuesday, LocalTime(18, 0))
         scenario.fullFrom(wednesday)
-        val pushed = Planner.pushRestOfDay(scenario.input())
+        val pushed = Planner.pushRestOfDay(scenario.input(), Actor.USER)
         assertEquals(
             OccurrenceStatus.WAITING,
             Replanned(pushed.occurrences).only(call).status,
@@ -192,7 +192,7 @@ class PushedStaysOffTodayTest {
         scenario.anchored("Wednesday class", wednesday)
         scenario.fullFrom(thursday, perDay = 2)
         val medicineBefore = scenario.occurrence(medicine)
-        val pushed = Planner.pushRestOfDay(scenario.input())
+        val pushed = Planner.pushRestOfDay(scenario.input(), Actor.USER)
         val afterPush = Replanned(pushed.occurrences)
         assertEquals(wednesday, afterPush.dateOf(laundry), "precondition: Laundry goes to Wednesday")
         assertEquals(OccurrenceStatus.WAITING, afterPush.only(photos).status, "precondition: Sort old photos waits")
