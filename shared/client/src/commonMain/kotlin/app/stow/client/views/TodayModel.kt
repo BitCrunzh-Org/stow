@@ -9,9 +9,6 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
-/** The late-marking limit before there are plan settings (Tasks "Task status and repetition" rule 4). */
-private const val DEFAULT_LATE_MARKING_DAYS = 7
-
 /**
  * Today logic (plan 003 "views/TodayModel.kt"; spec 003 AC-25 … AC-28
  * visibility, AC-40): pure, no I/O, time passed in. See [Today] for the
@@ -29,6 +26,11 @@ object TodayModel {
      * [day] is the day to show, today by default; the Week view opens other
      * days in the Today layout (AC-30). On a day other than today there is no
      * "Earlier, not marked" group and no push button.
+     *
+     * [ticked] are the occurrences just ticked on their cards (AC-39a): until
+     * their time is over one that is Done has the place it had before its
+     * mark, and is not in [Today.done]. The calendar and the load follow
+     * [plan] at once.
      */
     @Suppress("UnusedParameter", "UNUSED_PARAMETER")
     fun of(
@@ -36,6 +38,19 @@ object TodayModel {
         now: Now,
         nowOccurrenceId: String?,
         day: LocalDate = now.date,
+        ticked: Set<String> = emptySet(),
+    ): Today {
+        val hasLoad = plan.viewSettings?.today?.dayLoad == true
+        return rowsOf(plan.beforeTicks(ticked), now, day, ticked)
+            .copy(load = if (hasLoad) TodayLoad.of(plan, now, day) else null)
+    }
+
+    /** All of [Today] but its load. */
+    private fun rowsOf(
+        plan: ShownPlan,
+        now: Now,
+        day: LocalDate,
+        ticked: Set<String>,
     ): Today {
         val isToday = day == now.date
         val tasksById = plan.tasks.associateBy { it.id }
@@ -45,24 +60,24 @@ object TodayModel {
         val open = planned.filter { it.time == null }.sortedWith(TodayOrder.anyTime { tasksById[it]?.doneBy })
         val viewSettings = plan.viewSettings
         val details = ViewPrefs.of(viewSettings).today
+        val done = onDay.filter { it.status == OccurrenceStatus.DONE }.mapNotNull { rowOf(it, tasksById) }
         return Today(
             withTime = fixed,
             anyTime = open,
-            done =
-                onDay
-                    .filter { it.status == OccurrenceStatus.DONE }
-                    .mapNotNull { rowOf(it, tasksById) }
-                    .sortedWith(TodayOrder.byDateTimeTitle),
+            done = done.sortedWith(TodayOrder.byDateTimeTitle),
             earlierNotMarked = if (isToday) earlierNotMarked(plan, day, tasksById) else emptyList(),
             calendarOn = viewSettings?.calendarOn ?: true,
-            calendar = TodayCalendars.of(plan, day, fixed, open),
-            load = if (viewSettings?.today?.dayLoad == true) TodayLoad.of(plan, now, day) else null,
+            calendar = TodayCalendars.of(plan, day, fixed.without(ticked), open.without(ticked)),
+            load = null,
             showPush = isToday && planned.any { !it.anchored },
             day = day,
             details = details,
             busy = if (details.busyTime) TodayCalendars.busyOn(plan, day) else emptyList(),
+            canUntick = done.map { it.occurrenceId }.filter { plan.canUntick(it, now) }.toSet(),
         )
     }
+
+    private fun List<TodayRow>.without(ticked: Set<String>) = filter { it.occurrenceId !in ticked }
 
     private fun earlierNotMarked(
         plan: ShownPlan,

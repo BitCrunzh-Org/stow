@@ -24,14 +24,17 @@ import app.stow.ui.text.words
 import kotlinx.datetime.format
 import org.jetbrains.compose.resources.stringResource
 
-/** The small mark on a task the planner moved, with its own screen reader label; a tap opens it (AC-34). */
+/** The small mark on a task the planner moved, with a screen reader label; a tap opens it if [enabled] (AC-34). */
 @Composable
 internal fun MovedMarkIcon(
     occurrenceId: String,
     actions: MarkActions,
+    enabled: Boolean,
 ) {
     MovedMarkBadge(
-        Modifier.testTag(WeekTags.movedMark(occurrenceId)).clickableForUser { actions.openMark(occurrenceId) },
+        Modifier
+            .testTag(WeekTags.movedMark(occurrenceId))
+            .clickableForUser(enabled) { actions.openMark(occurrenceId) },
     )
 }
 

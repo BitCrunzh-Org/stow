@@ -92,6 +92,9 @@ object NextTask {
     /** Done on the shown [row] (AC-23); the queue fills in the client action id. */
     fun done(row: TodayRow): Action.MarkDone = Action.MarkDone("", row.taskId, row.repeatDate)
 
+    /** Takes the mark as done on [row] back (AC-39a); the queue fills in the client action id. */
+    fun undone(row: TodayRow): Action.UnmarkDone = Action.UnmarkDone("", row.taskId, row.repeatDate)
+
     private fun dueTime(occurrence: OccurrenceDto): LocalTime? = occurrence.postponedTo ?: occurrence.time
 
     /** The three rules at [now], with due times in minutes of the day. */

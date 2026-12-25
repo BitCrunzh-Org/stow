@@ -46,7 +46,9 @@ private val CARD_SIDE = 8.dp
 
 /** What the helper can do with a task right on its card in Plan; null is what they cannot. */
 internal class CardActions(
-    val done: (() -> Unit)?,
+    val tick: (() -> Unit)?,
+    /** The tick is checked: a press takes back that the task is done. */
+    val isDone: Boolean,
     val move: (() -> Unit)?,
     /** The page of Move is open from this card. */
     val isMoving: Boolean,
@@ -64,8 +66,14 @@ internal fun cardActions(
     val task = remember(shown.plan, row, now) { HelperTasksView.opened(shown.plan, row.taskId, row.repeatDate, now) }
     val allowed = task?.let { HelperTaskActions.allowed(it, shown.connection) }.orEmpty()
     val moved = doing.moving.choice?.task
+    val canUnmark = task != null && HelperTaskActions.canUnmark(shown.plan, task, shown.connection, now)
+    val isDone = doing.marks.isDone(row, shown)
     return CardActions(
-        done = task?.takeIf { HelperTaskAction.DONE in allowed }?.let { { doing.marks.hold(it, isDone = true) } },
+        tick =
+            task
+                ?.takeIf { HelperTaskAction.DONE in allowed || canUnmark }
+                ?.let { { if (isDone) doing.marks.takeBack(it) else doing.marks.hold(it, isDone = true) } },
+        isDone = isDone,
         // Never an Anchored task, whatever the helper may do.
         move =
             task
@@ -92,7 +100,7 @@ internal fun TaskCard(
     onOpen: () -> Unit,
 ) {
     val tag = HelperTags.task(row.taskId, row.repeatDate)
-    val hasButtons = actions.done != null || actions.move != null
+    val hasButtons = actions.tick != null || actions.move != null
     if (isWide) {
         Row(Modifier.fillMaxWidth().taskCard().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { OpeningRow(tag, isOpen, onOpen, CARD_SIDE) { TaskText(row, catalogue) } }
@@ -118,9 +126,9 @@ private fun CardButtons(
         wasMoving = actions.isMoving
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        actions.done?.let {
+        actions.tick?.let {
             val tag = HelperTags.rowDone(row.taskId, row.repeatDate)
-            ChangeTick(row.title, it, Modifier.testTag(tag))
+            ChangeTick(row.title, actions.isDone, it, Modifier.testTag(tag))
         }
         actions.move?.let {
             val tag = HelperTags.rowMove(row.taskId, row.repeatDate)

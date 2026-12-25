@@ -25,7 +25,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.stow.api.Action
 import app.stow.client.helper.HelperOpenedTask
+import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperSendResult
+import app.stow.client.helper.HelperTaskRow
+import app.stow.client.helper.HelperTaskStatus
 import app.stow.ui.next.UNDO_HOLD
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_note_ok
@@ -43,43 +46,75 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
-/** A task that will be marked as done, or else as skipped. */
-internal class HeldMark(
+/** What the helper says of one time of a task. */
+internal enum class MarkAs { DONE, SKIPPED, NOT_DONE }
+
+/** The task called [title] will be marked as [mark], or is. */
+internal class HelperMark(
     val taskId: String,
     val repeatDate: LocalDate,
     val title: String,
-    val isDone: Boolean,
+    val mark: MarkAs,
 ) {
+    /** When the plan on the page is from as this is done; the next one has it, or what the user did since. */
+    var doneAt by mutableStateOf<Instant?>(null)
+
     val action: Action
-        get() {
-            val skipped = Action.MarkSkipped("", taskId, repeatDate)
-            return if (isDone) Action.MarkDone("", taskId, repeatDate) else skipped
-        }
+        get() =
+            when (mark) {
+                MarkAs.DONE -> Action.MarkDone("", taskId, repeatDate)
+                MarkAs.SKIPPED -> Action.MarkSkipped("", taskId, repeatDate)
+                MarkAs.NOT_DONE -> Action.UnmarkDone("", taskId, repeatDate)
+            }
+
+    fun isNewerThan(shown: HelperPlanState.Shown) = doneAt == null || doneAt == shown.fetchedAt
+
+    fun isOn(
+        taskId: String,
+        repeatDate: LocalDate,
+    ) = this.taskId == taskId && this.repeatDate == repeatDate
 }
 
 /**
- * Done and Skip (slice 005 AC-34), which the server cannot take back: each is [held] for [UNDO_HOLD], as on the phone,
- * and then sent. One is held at a time: a mark on another task sends the held one at once, as [sendNow] does, and one
- * on the same task replaces it, as the helper has thought again.
+ * Done and Skip (slice 005 AC-34): each is [held] for [UNDO_HOLD], as on the phone, and then sent. One is held at a
+ * time: a mark on another task sends the held one at once, as [sendNow] does, and one on the same task replaces it, as
+ * the helper has thought again. Done can also be taken back later (AC-49). They are sent one after the other.
+ *
+ * A task shows as the helper left it from the press until the next plan has come, as in [HelperTicks]. When it is not
+ * done, it goes back to what the plan has, and the page says why.
  */
 @Stable
 internal class HelperMarks(
-    private val send: suspend (List<Action>) -> HelperSendResult,
+    private val page: PageNow,
     private val scope: CoroutineScope,
     private val problems: PageProblems,
 ) {
-    var held by mutableStateOf<HeldMark?>(null)
+    var held by mutableStateOf<HelperMark?>(null)
         private set
+
+    /** What the helper has marked, oldest first, with the [held] one; the plan may have the older ones by now. */
+    private var marks by mutableStateOf<List<HelperMark>>(emptyList())
     private val underway = mutableSetOf<Deferred<Boolean>>()
+
+    /** Whether the task of [row] is done, by what the helper has marked or else by the plan [shown]. */
+    fun isDone(
+        row: HelperTaskRow,
+        shown: HelperPlanState.Shown,
+    ): Boolean {
+        val latest = marks.lastOrNull { it.isOn(row.taskId, row.repeatDate) && it.isNewerThan(shown) }
+        return if (latest == null) row.status == HelperTaskStatus.DONE else latest.mark == MarkAs.DONE
+    }
 
     fun hold(
         task: HelperOpenedTask,
         isDone: Boolean,
     ) {
         val repeatDate = task.repeatDate ?: return
-        if (held?.let { it.taskId == task.task.id && it.repeatDate == repeatDate } != true) sendNow()
-        val mark = HeldMark(task.task.id, repeatDate, task.title, isDone)
+        if (held?.isOn(task.task.id, repeatDate) == true) undo() else sendNow()
+        val mark = HelperMark(task.task.id, repeatDate, task.title, if (isDone) MarkAs.DONE else MarkAs.SKIPPED)
+        add(mark)
         held = mark
         scope.launch {
             delay(UNDO_HOLD)
@@ -88,17 +123,45 @@ internal class HelperMarks(
     }
 
     fun undo() {
+        held?.let { marks -= it }
         held = null
+    }
+
+    /** [task] is not done after all: a mark that is held is dropped, and else the server is told at once. */
+    fun takeBack(task: HelperOpenedTask) {
+        val repeatDate = task.repeatDate ?: return
+        if (held?.isOn(task.task.id, repeatDate) == true) {
+            undo()
+        } else {
+            sendNow()
+            val mark = HelperMark(task.task.id, repeatDate, task.title, MarkAs.NOT_DONE)
+            add(mark)
+            send(mark)
+        }
     }
 
     fun sendNow() {
         val mark = held ?: return
         held = null
-        val actions = listOf(mark.action)
+        send(mark)
+    }
+
+    private fun add(mark: HelperMark) {
+        val shown = page.shown()
+        marks = marks.filter { shown != null && it.isNewerThan(shown) } + mark
+    }
+
+    /** Sends [mark] when those before it have been answered, so that the last press on a task counts. */
+    private fun send(mark: HelperMark) {
+        val before = underway.toList()
         val sending =
             scope.async {
-                val result = send(actions)
+                before.awaitAll()
+                val actions = listOf(mark.action)
+                val result = page.send(actions)
                 val isDone = result == HelperSendResult.Done
+                val shownAt = page.shown()?.fetchedAt
+                if (isDone && shownAt != null) mark.doneAt = shownAt else marks -= mark
                 if (!isDone) problems.add(PageProblem(mark.title, result.words(actions)))
                 isDone
             }
@@ -153,11 +216,11 @@ private fun ProposedNote(
 
 @Composable
 private fun MarkNote(
-    mark: HeldMark,
+    mark: HelperMark,
     onUndo: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val words = if (mark.isDone) Res.string.helper_will_be_done else Res.string.helper_will_be_skipped
+    val words = if (mark.mark == MarkAs.DONE) Res.string.helper_will_be_done else Res.string.helper_will_be_skipped
     NoteBar(colors.inverseSurface, Modifier.testTag(HelperTags.MARK_NOTE).isReadOut()) {
         Text(
             stringResource(words, mark.title),

@@ -12,6 +12,8 @@ import app.stow.client.views.Today
 import app.stow.client.views.TodayModel
 import app.stow.client.views.TodayRow
 import app.stow.client.views.WeekModel
+import app.stow.client.views.beforeTicks
+import app.stow.client.views.canUntick
 import app.stow.domain.Now
 import app.stow.ui.next.NextProblem
 import app.stow.ui.next.PostponeOutcome
@@ -20,6 +22,8 @@ import app.stow.ui.next.Postponer
 import app.stow.ui.next.SnoozeKeeper
 import app.stow.ui.next.UndoOffer
 import app.stow.ui.task.SubtaskTicking
+import app.stow.ui.task.takeTickBack
+import app.stow.ui.task.without
 import app.stow.ui.week.DayChoice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +43,9 @@ import kotlinx.datetime.LocalTime
  * marks by occurrence id, empty while Today's Moved mark detail is off
  * (AC-34, AC-35); [progress] the subtask progress by occurrence id, empty
  * while "Vis fremskridt for delopgaver" is off (spec 006 AC-12);
- * [dayChoice] the open "Flyt til …" choice (AC-29a).
+ * [dayChoice] the open "Flyt til …" choice (AC-29a); [ticked] the tasks just
+ * ticked on their cards, by occurrence id, each with the mark that waits: they
+ * stay in their place until their time is over (AC-39a).
  */
 data class TodayState(
     val today: Today? = null,
@@ -52,6 +58,7 @@ data class TodayState(
     val marks: Map<String, MovedMark> = emptyMap(),
     val progress: Map<String, SubtaskProgress> = emptyMap(),
     val dayChoice: DayChoice.Move? = null,
+    val ticked: Map<String, UndoOffer> = emptyMap(),
 )
 
 /**
@@ -83,8 +90,27 @@ class TodayFlow(
     /** Works out the list again (a new plan, or time has passed). */
     suspend fun refresh() = lock.withLock { recompute() }
 
-    /** The round tick: Done on [row] (AC-25, also late in "Earlier, not marked", AC-40), with Undo (AC-39). */
-    suspend fun tick(row: TodayRow) = lock.withLock { held(NextTask.done(row)) }
+    /**
+     * The round tick: Done on [row] (AC-25, also late in "Earlier, not marked", AC-40), with Undo (AC-39). The task
+     * stays in its place until [tickGone]; a second tick meanwhile, as by a double tap, does nothing.
+     */
+    suspend fun tick(row: TodayRow) =
+        lock.withLock {
+            val isTicked = row.occurrenceId in shown.value.ticked
+            if (!isTicked) held(NextTask.done(row), ticked = row)
+        }
+
+    /** A press on a tick that is checked, on a task just ticked or in Done: it is not done after all (AC-39a). */
+    suspend fun untick(row: TodayRow) =
+        lock.withLock {
+            val offer = shown.value.ticked[row.occurrenceId]
+            val canUntick = plan.value?.canUntick(row.occurrenceId, now()) == true
+            takeTickBack(row, offer, canUntick, enqueue, cancel)
+            recompute { it.copy(ticked = it.ticked - row.occurrenceId, undo = it.undo?.takeIf { bar -> bar != offer }) }
+        }
+
+    /** The time of the tick with [offer] is over: its task goes to Done (AC-39a). */
+    suspend fun tickGone(offer: UndoOffer) = lock.withLock { recompute { it.copy(ticked = it.ticked.without(offer)) } }
 
     /** Skip on a row of "Earlier, not marked" (AC-40), for its repeat date, with Undo (AC-39). */
     suspend fun skipEarlier(row: TodayRow) = lock.withLock { held(Action.MarkSkipped("", row.taskId, row.repeatDate)) }
@@ -94,8 +120,7 @@ class TodayFlow(
         lock.withLock {
             val offer = shown.value.undo ?: return@withLock
             cancel(offer.clientActionId)
-            shown.update { it.copy(undo = null) }
-            recompute()
+            recompute { it.copy(undo = null, ticked = it.ticked.without(offer)) }
         }
 
     /** The Undo bar's time is over: it goes, and the action stays queued. */
@@ -167,11 +192,14 @@ class TodayFlow(
         shown.update { it.copy(dayChoice = null) }
     }
 
-    /** Sends a held [action] (Done, Skip) with the Undo bar. */
-    private suspend fun held(action: Action) {
-        val queued = enqueue(action)
-        shown.update { it.copy(postpone = null, undo = UndoOffer(queued.clientActionId), problem = null) }
-        recompute()
+    /** Sends a held [action] (Done, Skip) with the Undo bar; the row [ticked] for it stays in its place. */
+    private suspend fun held(
+        action: Action,
+        ticked: TodayRow? = null,
+    ) {
+        val offer = UndoOffer(enqueue(action).clientActionId)
+        val more = ticked?.let { mapOf(it.occurrenceId to offer) }.orEmpty()
+        recompute { it.copy(postpone = null, undo = offer, problem = null, ticked = it.ticked + more) }
     }
 
     private suspend fun settle(outcome: PostponeOutcome) {
@@ -191,16 +219,18 @@ class TodayFlow(
         }
     }
 
-    private suspend fun recompute() {
+    /** Makes [change] and works out the list, shown at once so that no task is in two places or none in between. */
+    private suspend fun recompute(change: (TodayState) -> TodayState = { it }) {
         val current = plan.value
-        val today =
-            current?.let {
-                val at = now()
-                val next = NextTask.of(it, at, snoozes.snoozes(it))
-                TodayModel.of(it, at, next.task?.occurrenceId, day = day ?: at.date)
-            }
-        val marks = current?.let { Moves.marks(it, AppViewDto.TODAY) }.orEmpty()
+        val at = now()
+        val nextId = current?.let { NextTask.of(it, at, snoozes.snoozes(it)).task?.occurrenceId }
         val progress = SubtaskTicking.progressOf(current)
-        shown.update { it.copy(today = today, marks = marks, progress = progress) }
+        shown.update { old ->
+            val state = change(old)
+            val ticked = state.ticked.keys
+            val today = current?.let { TodayModel.of(it, at, nextId, day ?: at.date, ticked) }
+            val marks = current?.let { Moves.marks(it.beforeTicks(ticked), AppViewDto.TODAY) }.orEmpty()
+            state.copy(today = today, marks = marks, progress = progress)
+        }
     }
 }

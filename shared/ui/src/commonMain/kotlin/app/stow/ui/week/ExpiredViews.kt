@@ -56,7 +56,7 @@ internal fun ExpiredLine(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag(WeekTags.EXPIRED_LINE)
-            .clickableForUser(actions::openExpired)
+            .clickableForUser(onClick = actions::openExpired)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         style = MaterialTheme.typography.titleMedium,
     )

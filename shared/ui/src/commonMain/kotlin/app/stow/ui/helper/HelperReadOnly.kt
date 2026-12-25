@@ -51,9 +51,10 @@ internal fun ChangeOutlinedButton(
 @Composable
 internal fun ChangeTick(
     title: String,
+    isChecked: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) = TickButton(title, onClick, modifier, enabled = !LocalReadOnly.current)
+) = TickButton(title, isChecked, onClick, modifier, enabled = !LocalReadOnly.current)
 
 /** As [ChangeButton]: Move on a task's card. */
 @Composable

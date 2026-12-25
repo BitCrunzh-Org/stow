@@ -6,6 +6,7 @@ import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
 import app.stow.ui.next.NextActions
 import app.stow.ui.next.PostponeActions
+import app.stow.ui.next.UndoOffer
 import app.stow.ui.today.PushActions
 import app.stow.ui.today.TodayActions
 import app.stow.ui.today.TodayRowActions
@@ -61,6 +62,8 @@ private object NoPushActions : PushActions {
 private object NoTodayRowActions : TodayRowActions {
     override fun tick(row: TodayRow) = Unit
 
+    override fun untick(row: TodayRow) = Unit
+
     override fun openTask(row: TodayRow) = Unit
 
     override fun postpone(row: TodayRow) = Unit
@@ -82,6 +85,8 @@ internal object NoTodayActions :
     PushActions by NoPushActions,
     TodayRowActions by NoTodayRowActions,
     MoveChoiceActions by NoMoveChoiceActions {
+    override fun tickGone(offer: UndoOffer) = Unit
+
     override fun undo() = Unit
 
     override fun undoGone() = Unit
@@ -145,6 +150,10 @@ internal object NoWeekActions :
     override fun openTask(row: TodayRow) = Unit
 
     override fun done(row: TodayRow) = Unit
+
+    override fun untick(row: TodayRow) = Unit
+
+    override fun tickGone(offer: UndoOffer) = Unit
 
     override fun drag(
         occurrenceId: String,

@@ -14,9 +14,11 @@ import app.stow.client.views.TodayRow
 import app.stow.client.views.WaitingEntry
 import app.stow.client.views.Week
 import app.stow.client.views.WeekModel
+import app.stow.client.views.beforeTicks
 import app.stow.domain.Now
 import app.stow.ui.next.UndoOffer
 import app.stow.ui.task.SubtaskTicking
+import app.stow.ui.task.without
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +37,9 @@ import kotlinx.datetime.LocalDate
  * shown while [expiredOpen] (AC-33); [marks] the moved marks by occurrence id
  * while Week's Moved mark detail is on, and [openMark] the tapped one (AC-34);
  * [progress] the subtask progress by occurrence id, empty while "Vis
- * fremskridt for delopgaver" is off (spec 006 AC-12).
+ * fremskridt for delopgaver" is off (spec 006 AC-12); [ticked] the tasks just
+ * ticked on their cards, by occurrence id, each with the mark that waits: they
+ * stay in their place until their time is over (AC-39a).
  */
 data class WeekState(
     val week: Week? = null,
@@ -51,6 +55,7 @@ data class WeekState(
     val marks: Map<String, MovedMark> = emptyMap(),
     val openMark: MovedMark? = null,
     val progress: Map<String, SubtaskProgress> = emptyMap(),
+    val ticked: Map<String, UndoOffer> = emptyMap(),
 )
 
 /** A choice of day: where to move a task to, or where to place a waiting one. */
@@ -80,20 +85,31 @@ internal class WeekCore(
     val shown = MutableStateFlow(WeekState())
     val lock = Mutex()
 
-    suspend fun recompute() {
+    /**
+     * Makes [change] and works out the week, shown at once so that no task is gone in between. While a day is open the
+     * week is not on the screen, so no tick keeps its task in place there (AC-39a).
+     */
+    fun recompute(change: (WeekState) -> WeekState = { it }) {
         val current = plan.value
-        val week = current?.let { WeekModel.of(it, now()) }
+        val at = now()
         val waiting = current?.let { Lists.waiting(it) }.orEmpty()
-        val marks = current?.let { Moves.marks(it, AppViewDto.WEEK) }.orEmpty()
         val progress = SubtaskTicking.progressOf(current)
-        shown.update { state ->
-            val expired = current?.let { Lists.expired(it, now(), state.expiredFilter) }.orEmpty()
-            state.copy(week = week, waiting = waiting, expired = expired, marks = marks, progress = progress)
+        shown.update { old ->
+            val changed = change(old)
+            val state = if (changed.openDay == null) changed else changed.copy(ticked = emptyMap())
+            val ticked = state.ticked.keys
+            state.copy(
+                week = current?.let { WeekModel.of(it, at, ticked) },
+                waiting = waiting,
+                expired = current?.let { Lists.expired(it, at, state.expiredFilter) }.orEmpty(),
+                marks = current?.let { Moves.marks(it.beforeTicks(ticked), AppViewDto.WEEK) }.orEmpty(),
+                progress = progress,
+            )
         }
     }
 
     /** Works out the week again after a waiting task left the list; an emptied list does not stay open. */
-    suspend fun recomputeAfterWaitingLeft() {
+    fun recomputeAfterWaitingLeft() {
         recompute()
         shown.update { if (it.waiting.isEmpty()) it.copy(waitingOpen = false) else it }
     }
@@ -137,8 +153,7 @@ private class WaitingControlsOf(
         core.lock.withLock {
             val offer = core.shown.value.undo ?: return@withLock
             core.cancel(offer.clientActionId)
-            core.shown.update { it.copy(undo = null) }
-            core.recompute()
+            core.recompute { it.copy(undo = null, ticked = it.ticked.without(offer)) }
         }
 
     override fun undoGone() {
@@ -175,9 +190,15 @@ class WeekFlow private constructor(
     /** Works out the week again (a new plan, or time has passed). */
     suspend fun refresh() = core.lock.withLock { core.recompute() }
 
-    /** Shows [date] in the Today layout (AC-30). */
+    /**
+     * Shows [date] in the Today layout (AC-30). The week is left: what was just ticked is in Done there, and can be
+     * taken back there, so its Undo goes too (AC-39a).
+     */
     fun openDay(date: LocalDate) {
-        core.shown.update { it.copy(openDay = date) }
+        core.recompute { state ->
+            val undo = state.undo?.takeIf { it !in state.ticked.values }
+            state.copy(openDay = date, undo = undo)
+        }
     }
 
     /** Back from the opened day to the week. */

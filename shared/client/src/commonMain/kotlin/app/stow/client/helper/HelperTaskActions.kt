@@ -12,8 +12,10 @@ import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.TimeMode
 import app.stow.domain.helper.HelperAction
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.minus
 
 enum class HelperTaskAction {
     MOVE,
@@ -44,6 +46,23 @@ object HelperTaskActions {
                 is HelperTaskPlace.Later -> emptySet()
             }
         return fitting.filterTo(mutableSetOf()) { HelperActions.allows(it.asked(), connection, opened.task) }
+    }
+
+    /**
+     * Whether the helper may take back that [opened] is done (AC-49). How late that can be is in the settings of
+     * [plan], which not every helper gets; without them the server says no when it is too late.
+     */
+    fun canUnmark(
+        plan: HelperPlan,
+        opened: HelperOpenedTask,
+        connection: HelperConnectionResponse,
+        now: Now,
+    ): Boolean {
+        val row = (opened.place as? HelperTaskPlace.InPlan)?.row
+        if (row?.status != HelperTaskStatus.DONE) return false
+        val oldest = plan.planSettings?.let { now.date.minus(it.lateMarkingDays, DateTimeUnit.DAY) }
+        val inTime = oldest == null || row.date >= oldest
+        return inTime && HelperActions.allows(HelperAction.MARK_DONE, connection, opened.task)
     }
 
     private fun HelperOpenedTask.inPlan(): Set<HelperTaskAction> {

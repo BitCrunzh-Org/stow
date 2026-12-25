@@ -21,10 +21,12 @@ import app.stow.client.views.TodayRow
 import app.stow.domain.Now
 import app.stow.ui.next.PostponeActions
 import app.stow.ui.next.StoredSnoozes
+import app.stow.ui.next.UndoOffer
 import app.stow.ui.today.PushActions
 import app.stow.ui.today.PushScreenFlow
 import app.stow.ui.today.TodayActions
 import app.stow.ui.today.TodayFlow
+import app.stow.ui.today.TodayRowActions
 import app.stow.ui.today.TodayScreen
 import app.stow.ui.week.MoveChoiceActions
 import app.stow.ui.week.OpenDayScreen
@@ -124,19 +126,14 @@ private class TodayActionsOf(
     private val flow: TodayFlow,
     push: PushScreenFlow,
     private val onAddAt: (LocalDate, LocalTime) -> Unit,
-    private val onOpenTask: (TodayRow) -> Unit,
+    onOpenTask: (TodayRow) -> Unit,
     private val launch: (suspend () -> Unit) -> Unit,
 ) : TodayActions,
+    TodayRowActions by TodayRowActionsOf(flow, onOpenTask, launch),
     PostponeActions by PostponeActionsOf(flow, launch),
     PushActions by PushActionsOf(push, launch),
     MoveChoiceActions by MoveChoiceActionsOf(flow, launch) {
-    override fun tick(row: TodayRow) = launch { flow.tick(row) }
-
-    override fun openTask(row: TodayRow) = onOpenTask(row)
-
-    override fun skipEarlier(row: TodayRow) = launch { flow.skipEarlier(row) }
-
-    override fun postpone(row: TodayRow) = flow.openPostpone(row)
+    override fun tickGone(offer: UndoOffer) = launch { flow.tickGone(offer) }
 
     override fun undo() = launch { flow.undo() }
 
@@ -152,6 +149,23 @@ private class TodayActionsOf(
         day: LocalDate,
         time: LocalTime,
     ) = onAddAt(day, time)
+}
+
+/** What is done on a task's card onto [flow], a tapped task to [onOpenTask]. */
+private class TodayRowActionsOf(
+    private val flow: TodayFlow,
+    private val onOpenTask: (TodayRow) -> Unit,
+    private val launch: (suspend () -> Unit) -> Unit,
+) : TodayRowActions {
+    override fun tick(row: TodayRow) = launch { flow.tick(row) }
+
+    override fun untick(row: TodayRow) = launch { flow.untick(row) }
+
+    override fun openTask(row: TodayRow) = onOpenTask(row)
+
+    override fun skipEarlier(row: TodayRow) = launch { flow.skipEarlier(row) }
+
+    override fun postpone(row: TodayRow) = flow.openPostpone(row)
 }
 
 /** Move and its day choice onto [flow]. */

@@ -5,14 +5,26 @@ import app.stow.client.views.ExpiredFilter
 import app.stow.client.views.Lists
 import app.stow.client.views.NextTask
 import app.stow.client.views.TodayRow
+import app.stow.client.views.canUntick
 import app.stow.ui.next.UndoOffer
+import app.stow.ui.task.takeTickBack
+import app.stow.ui.task.without
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
 
-/** The round tick on a task's card (AC-29a). */
+/** The round tick on a task's card (AC-29a, AC-39a). */
 interface DoneControls {
-    /** Done on [row], also an Anchored one, with the Undo bar (AC-39). */
+    /**
+     * Done on [row], also an Anchored one, with the Undo bar (AC-39). The task stays in its place until [tickGone]; a
+     * second tick meanwhile, as by a double tap, does nothing.
+     */
     suspend fun done(row: TodayRow)
+
+    /** A press on the tick of [row] while it is checked: it is not done after all. */
+    suspend fun untick(row: TodayRow)
+
+    /** The time of the tick with [offer] is over: its task leaves the list. */
+    suspend fun tickGone(offer: UndoOffer)
 }
 
 internal class DoneControlsOf(
@@ -20,10 +32,25 @@ internal class DoneControlsOf(
 ) : DoneControls {
     override suspend fun done(row: TodayRow) =
         core.lock.withLock {
-            val queued = core.enqueue(NextTask.done(row))
-            core.shown.update { it.copy(undo = UndoOffer(queued.clientActionId)) }
-            core.recompute()
+            if (row.occurrenceId in core.shown.value.ticked) return@withLock
+            val offer = UndoOffer(core.enqueue(NextTask.done(row)).clientActionId)
+            core.recompute { it.copy(undo = offer, ticked = it.ticked + (row.occurrenceId to offer)) }
         }
+
+    override suspend fun untick(row: TodayRow) =
+        core.lock.withLock {
+            val offer = core.shown.value.ticked[row.occurrenceId]
+            val canUntick =
+                core.plan.value?.canUntick(row.occurrenceId, core.now()) == true
+            takeTickBack(row, offer, canUntick, core.enqueue, core.cancel)
+            core.recompute {
+                it.copy(ticked = it.ticked - row.occurrenceId, undo = it.undo?.takeIf { bar -> bar != offer })
+            }
+        }
+
+    override suspend fun tickGone(offer: UndoOffer) {
+        core.lock.withLock { core.recompute { it.copy(ticked = it.ticked.without(offer)) } }
+    }
 }
 
 /** The expired list's controls (AC-33): open, filter and re-plan by hand; there is no "Let it go". */

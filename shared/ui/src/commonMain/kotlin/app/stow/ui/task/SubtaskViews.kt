@@ -138,7 +138,7 @@ private fun TickRow(
 
 /** A circle, filled with a check mark while [done]. */
 @Composable
-private fun RoundTick(done: Boolean) {
+internal fun RoundTick(done: Boolean) {
     val colors = MaterialTheme.colorScheme
     val look =
         if (done) {
