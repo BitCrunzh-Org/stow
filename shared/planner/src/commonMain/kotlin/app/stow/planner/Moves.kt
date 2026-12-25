@@ -52,8 +52,8 @@ sealed interface MoveReason {
     ) : MoveReason
 }
 
-/** Who made a move. */
-enum class Actor { PLANNER, }
+/** Who made a move: the planner on its own, or the user or a helper who asked for it (AC-21). */
+enum class Actor { PLANNER, USER, HELPER }
 
 /** One move of an occurrence of [taskId] [from] its old slot [to] a new place, with its [reason] (AC-21). */
 data class Move(

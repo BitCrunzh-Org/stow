@@ -170,7 +170,7 @@ class WorkedExamplesTest {
     fun `AC-24 hard afternoon step 1 Call the bank goes first and lands on Wednesday at 5 points and 4 tasks`() {
         val input = hardAfternoon()
 
-        val result = Planner.pushRestOfDay(input)
+        val result = Planner.pushRestOfDay(input, Actor.USER)
 
         assertEquals(bank, result.moves.first().taskId, "Call the bank goes first because of its Done by date")
         assertEquals(wednesday16, result.only(bank).date)
@@ -182,7 +182,7 @@ class WorkedExamplesTest {
     fun `AC-24 hard afternoon step 2 Laundry goes next and Wednesday reaches 7 points and 5 tasks`() {
         val input = hardAfternoon()
 
-        val result = Planner.pushRestOfDay(input)
+        val result = Planner.pushRestOfDay(input, Actor.USER)
 
         assertEquals(laundry, result.moves[1].taskId, "Laundry goes second")
         assertEquals(wednesday16, result.only(laundry).date)
@@ -194,7 +194,7 @@ class WorkedExamplesTest {
     fun `AC-24 hard afternoon step 3 Shopping would make Wednesday 9 points so it lands on Thursday`() {
         val input = hardAfternoon()
 
-        val result = Planner.pushRestOfDay(input)
+        val result = Planner.pushRestOfDay(input, Actor.USER)
 
         assertEquals(shopping, result.moves[2].taskId, "Shopping goes last")
         assertEquals(thursday17, result.only(shopping).date)
@@ -204,13 +204,13 @@ class WorkedExamplesTest {
 
     @Test
     fun `AC-24 hard afternoon the 3 pushed tasks are Planned with one move each and reason Push`() {
-        val result = Planner.pushRestOfDay(hardAfternoon())
+        val result = Planner.pushRestOfDay(hardAfternoon(), Actor.USER)
 
         assertEquals(3, result.moves.size)
         result.moves.forEach { move ->
             assertEquals(Slot(tuesday15, null), move.from)
             assertEquals(MoveReason.Push, move.reason)
-            assertEquals(Actor.PLANNER, move.actor)
+            assertEquals(Actor.USER, move.actor)
             val moved = result.only(move.taskId)
             assertEquals(Slot(moved.date, null), move.to)
             assertEquals(OccurrenceStatus.PLANNED, moved.status)
@@ -224,14 +224,14 @@ class WorkedExamplesTest {
         val pushed = setOf(bank, laundry, shopping)
         val unmoved = input.occurrences.filter { it.taskId !in pushed }
 
-        val result = Planner.pushRestOfDay(input)
+        val result = Planner.pushRestOfDay(input, Actor.USER)
 
         assertEquals(unmoved.toSet(), result.occurrences.filter { it.taskId !in pushed }.toSet())
     }
 
     @Test
     fun `AC-24 hard afternoon the push raises no signal so nothing else reaches the helper`() {
-        val result = Planner.pushRestOfDay(hardAfternoon())
+        val result = Planner.pushRestOfDay(hardAfternoon(), Actor.USER)
 
         assertEquals(emptyList(), result.signals)
     }
@@ -239,7 +239,7 @@ class WorkedExamplesTest {
     @Test
     fun `AC-24 hard afternoon the evening dose not done by 22 00 is Missed and stays at 20 00 on Tuesday`() {
         val input = hardAfternoon()
-        val pushed = Planner.pushRestOfDay(input)
+        val pushed = Planner.pushRestOfDay(input, Actor.USER)
 
         val night = Planner.replan(input.after(pushed, Now(tuesday15, at(22))))
 
