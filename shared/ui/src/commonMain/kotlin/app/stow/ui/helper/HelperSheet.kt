@@ -1,21 +1,13 @@
 package app.stow.ui.helper
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import app.stow.client.helper.HelperOpenedTask
 import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperTaskActions
 import app.stow.domain.Now
-import app.stow.ui.resources.Res
-import app.stow.ui.resources.undo
 import app.stow.ui.task.TaskFormState
-import org.jetbrains.compose.resources.stringResource
 
 /** What lies over the page; one at a time. */
 internal sealed interface HelperSheet {
@@ -25,6 +17,10 @@ internal sealed interface HelperSheet {
 
     data class Move(
         val choice: MoveChoice,
+    ) : HelperSheet
+
+    data class Ask(
+        val question: TaskQuestion,
     ) : HelperSheet
 
     data object Push : HelperSheet
@@ -46,10 +42,12 @@ internal fun openSheet(
 ): HelperSheet? {
     val form by doing.changes.form.collectAsState()
     val choice = doing.moving.choice
+    val question = doing.asking.question
     val answer = doing.handling.open
     return when {
         doing.changes.isOpen(form) -> HelperSheet.Changes(form)
         choice != null -> HelperSheet.Move(choice)
+        question != null -> HelperSheet.Ask(question)
         doing.pushing.isOpen -> HelperSheet.Push
         answer != null -> HelperSheet.Answer(answer)
         else -> details?.let { HelperSheet.Details(it) }
@@ -69,6 +67,7 @@ internal fun OpenSheet(
         null -> Unit
         is HelperSheet.Changes -> TaskChangesView(doing.changes, sheet.form, shown, isWide)
         is HelperSheet.Move -> MoveSheet(sheet.choice, doing.moving, shown.plan, now, isWide)
+        is HelperSheet.Ask -> TaskQuestionSheet(sheet.question, doing.asking, isWide, onMarked = onCloseTask)
         HelperSheet.Push -> PushSheet(doing.pushing, isWide)
         is HelperSheet.Answer -> AnswerSheet(sheet.open, doing.handling, isWide)
         is HelperSheet.Details -> DetailsOf(sheet.task, shown, isWide, doing, onCloseTask)
@@ -86,25 +85,18 @@ private fun DetailsOf(
 ) {
     val connection = shown.connection
     val undoable = HelperTaskActions.undoable(shown.plan, details, connection)
+    val focus = rememberTaskButtonFocus(doing)
     TaskDetails(
         details,
         connection.nickname.orEmpty(),
         isWide,
         onClose,
+        buttons = { TaskButtons(details, connection, doing, focus, onMarked = onClose) },
+        subtasks = { SubtasksOfTask(details, shown, doing.ticks) },
         undo = { move ->
             SendProblem(doing.moving.undoProblem(move.id))
-            if (move.id in undoable) {
-                ChangeTextButton(
-                    onClick = { doing.moving.undo(details, move.id) },
-                    modifier = Modifier.testTag(HelperTags.undoMove(move.id)),
-                    contentPadding = PaddingValues(0.dp),
-                ) {
-                    Text(stringResource(Res.string.undo))
-                }
-            }
+            if (move.id in undoable) UndoMoveButton(details, move.id, doing.asking, focus)
         },
-    ) {
-        SubtasksOfTask(details, shown, doing.ticks)
-        TaskButtons(details, connection, doing, onMarked = onClose)
-    }
+        deleteButton = { DeleteTaskButton(details, connection, doing.changes, focus) },
+    )
 }

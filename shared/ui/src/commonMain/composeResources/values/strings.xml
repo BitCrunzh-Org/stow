@@ -700,6 +700,14 @@
 
     <string name="helper_delete_all_times">Alle gange bliver slettet.</string>
 
+    <!-- Asked before a task is skipped or a move of it is undone (slice 005 AC-48): %1$s is the title of the task. The
+         last is the way back in both -->
+    <string name="helper_skip_question">Vil du springe %1$s over?</string>
+    <string name="helper_skip_yes">Ja, spring over</string>
+    <string name="helper_undo_move_question">Vil du fortryde flytningen af %1$s?</string>
+    <string name="helper_undo_move_yes">Ja, fortryd</string>
+    <string name="helper_question_back">Nej, gå tilbage</string>
+
     <!-- The helper moves, marks and pushes (slice 005 AC-31, AC-34): %1$s is a day such as Onsdag 16/12, or the title
          of the task, and %1$d a number of private tasks -->
     <string name="helper_move">Flyt</string>

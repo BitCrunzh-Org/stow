@@ -36,9 +36,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
 
-/** The buttons of an opened task that open something in its place. */
-internal enum class TaskButton { MOVE, EDIT, DELETE }
-
 /** The task the helper is asked about before it is deleted. */
 internal data class Deletion(
     val taskId: String,
@@ -95,7 +92,7 @@ internal class HelperTaskChanges private constructor(
         repeatDate: LocalDate?,
     ) {
         close()
-        returnsTo = TaskButton.EDIT
+        returnsTo = TaskButton.Edit
         asked = task.id to repeatDate
         if (task.repeat != RepeatRuleDto.None && repeatDate != null) {
             core.shown.value = TaskFormState(askScopeFor = formOccurrenceId(task.id, repeatDate))
@@ -135,7 +132,7 @@ internal class HelperTaskChanges private constructor(
         repeats: Boolean,
     ) {
         close()
-        returnsTo = TaskButton.DELETE
+        returnsTo = TaskButton.Delete
         deletion = Deletion(taskId, title, repeats)
     }
 

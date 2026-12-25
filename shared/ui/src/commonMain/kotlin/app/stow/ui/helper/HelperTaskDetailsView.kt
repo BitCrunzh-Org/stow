@@ -60,9 +60,9 @@ import org.jetbrains.compose.resources.stringResource
 internal val SHEET_WIDTH = 560.dp
 
 /**
- * An opened task over the page (slice 005 AC-24, AC-27): its details, then [content] with its subtasks and buttons
- * and, when the helper may see it, its move history with the [undo] of each move. The close button, Escape and a press
- * on the dimmed page close it.
+ * An opened task over the page (slice 005 AC-24, AC-27, AC-48): how it stands with it and at once its [buttons], then
+ * its details, its [subtasks] and, when the helper may see it, its move history with the [undo] of each move. The
+ * [deleteButton] is last, far from the others. The close button, Escape and a press on the dimmed page close it.
  */
 @Composable
 internal fun TaskDetails(
@@ -70,14 +70,19 @@ internal fun TaskDetails(
     userNickname: String,
     isWide: Boolean,
     onClose: () -> Unit,
+    buttons: @Composable () -> Unit,
+    subtasks: @Composable () -> Unit,
     undo: @Composable (HelperMove) -> Unit,
-    content: @Composable () -> Unit,
+    deleteButton: @Composable () -> Unit,
 ) {
     OverPage(isWide, HelperTags.DETAILS, onClose) {
         TitleRow(details, onClose)
+        PlaceWords(details.place)
+        buttons()
         Facts(details)
-        content()
+        subtasks()
         details.history?.let { History(it, userNickname, undo) }
+        deleteButton()
     }
 }
 
@@ -148,7 +153,6 @@ private fun TitleRow(
 @Composable
 private fun Facts(details: HelperOpenedTask) {
     val task = details.task
-    PlaceWords(details.place)
     whenWords(details)?.let { Fact(Res.string.helper_detail_when, it) }
     Fact(Res.string.task_form_duration, details.durationMinutes.toString())
     Fact(Res.string.task_form_energy, stringResource(Res.string.helper_points, details.energy))

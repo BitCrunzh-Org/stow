@@ -3,12 +3,9 @@ package app.stow.ui.helper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,8 +20,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.api.Action
 import app.stow.client.helper.HelperPlanState
@@ -33,10 +28,6 @@ import app.stow.client.views.formHelper
 import app.stow.ui.next.SCRIM_ALPHA
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.add_task
-import app.stow.ui.resources.checkin_let_go_no
-import app.stow.ui.resources.checkin_let_go_question
-import app.stow.ui.resources.checkin_let_go_yes
-import app.stow.ui.resources.helper_delete_all_times
 import app.stow.ui.resources.helper_form_ask_first
 import app.stow.ui.task.TaskFormScreen
 import app.stow.ui.task.TaskFormState
@@ -132,35 +123,6 @@ private fun FormOverPage(
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.padding(vertical = 24.dp).widthIn(max = SHEET_WIDTH)) { content() }
-    }
-}
-
-/** Asks before the task called [title] is deleted; [problem] is why that did not happen. */
-@Composable
-internal fun DeleteQuestion(
-    title: String,
-    repeats: Boolean,
-    problem: StringResource?,
-    isWide: Boolean,
-    onDelete: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    OverPage(isWide, HelperTags.DELETE_DIALOG, onCancel) {
-        Text(
-            stringResource(Res.string.checkin_let_go_question, title),
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-        )
-        if (repeats) {
-            Text(stringResource(Res.string.helper_delete_all_times), style = MaterialTheme.typography.bodyLarge)
-        }
-        SendProblem(problem)
-        Button(onClick = onDelete, modifier = Modifier.fillMaxWidth().testTag(HelperTags.DELETE_CONFIRM)) {
-            Text(stringResource(Res.string.checkin_let_go_yes))
-        }
-        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().testTag(HelperTags.DELETE_CANCEL)) {
-            Text(stringResource(Res.string.checkin_let_go_no))
-        }
     }
 }
 

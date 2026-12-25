@@ -76,6 +76,7 @@ internal class HelperDoing(
         )
     val changes = HelperTaskChanges(afterMarks, scope, onDone)
     val moving = HelperMoving(afterMarks, scope, problems)
+    val asking = HelperAsking(afterMarks, marks, moving)
     val ticks = HelperTicks(afterMarks, scope, problems)
     val pushing = HelperPushing(afterMarks, scope, problems)
     val settings = HelperSettings(afterMarks, scope, problems)
@@ -84,10 +85,19 @@ internal class HelperDoing(
 
     /** The button to give the focus, once. */
     fun takeReturnsTo(): TaskButton? {
-        val button = if (moving.returnsFocus) TaskButton.MOVE else changes.returnsTo
+        val button = if (moving.returnsFocus) TaskButton.Move else changes.returnsTo ?: asking.returnsTo
         moving.returnsFocus = false
         changes.returnsTo = null
+        asking.returnsTo = null
         return button
+    }
+
+    /** Another task is open, or none. */
+    fun leaveTask() {
+        moving.leaveTask()
+        ticks.leaveTask()
+        // Its button is not one of the next task's.
+        takeReturnsTo()
     }
 
     /** Calls [signOut] when the server has the marks. When it has not taken one, the page says so instead. */
@@ -100,6 +110,7 @@ internal class HelperDoing(
         marks.sendNow()
         changes.close()
         moving.close()
+        asking.close()
         ticks.forget()
         pushing.close()
         settings.close()
