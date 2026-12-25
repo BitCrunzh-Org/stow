@@ -74,8 +74,9 @@ kotlinx-datetime and kotlinx-serialization, and do no I/O.
    "add task"). The phone queues actions while offline and sends them in order.
    The server checks permissions, applies the action, runs the planner, stores
    the new plan and the moves, and returns the changes.
-3. **Re-planning.** The scheduler runs the planner when a slot passes its
-   grace period, when a day ends, and when room appears.
+3. **Re-planning.** The scheduler runs the planner when a day ends, when room
+   appears, and, for users who want missed tasks re-planned the same day, when
+   a slot passes its grace period.
 4. **Reminders.** After each sync the phone reschedules its local
    notifications from the plan. No task text passes through Apple or Google.
 5. **Helpers.** Helper requests go through the same API. Every response for a

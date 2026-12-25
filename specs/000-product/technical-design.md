@@ -58,8 +58,9 @@ Helper web app (Wasm) ─────────┘          │            │
                                           └──> Apple push service / FCM: content-free "sync" nudge
 ```
 
-- The server runs the planner whenever a task changes, a slot passes its grace
-  period, or the day ends. It saves the result and the move history.
+- The server runs the planner whenever a task changes, the day ends, or, for a
+  user who chose "The same day", a slot passes its grace period.
+  It saves the result and the move history.
 - The phone keeps a copy of the user's plan (SQLite) and schedules its own local
   notifications from it. It works offline and syncs when back online.
 - The planner module is common Kotlin and runs unchanged on server and
@@ -83,7 +84,7 @@ re-planning", "Making room", "Waiting list", "Push the rest of the day").
   stored with the move and shown to the user.
 - Anchored tasks are never moved by the planner. Hand-placed tasks and tasks on
   today are never moved aside for another task.
-- Defaults from the decided questions: grace 60 min, waking hours 08:00–22:00,
+- Defaults from the decided questions: missed tasks re-planned at the end of the day (or the same day, 30 min after they should have ended), waking hours 08:00–22:00,
   look-ahead 14 days, cancel near next repeat on at 2 days, ask after 3 moves,
   late marking up to 7 days back, High may make room when its nearest slot is
   more than 2 days away.
