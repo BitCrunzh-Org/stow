@@ -70,7 +70,8 @@ import kotlin.test.Test
  *     )
  *     // HelperActivityKind, and what its `day` is:
  *     //   ADDED (the task's day), EDITED (the new day, only when the edit changes it), DELETED (null),
- *     //   EDITED_ONCE, DONE, SKIPPED, SUBTASK_TICKED, SUBTASK_UNTICKED (the day that time of the task stands on),
+ *     //   EDITED_ONCE, DONE, UNMARKED, SKIPPED, SUBTASK_TICKED, SUBTASK_UNTICKED (the day that time of the task
+ *     //   stands on),
  *     //   MOVED (where it went, also with PostponeToAnotherDay; null only in entries from before T-19, which do not
  *     //   say more), and when it has no day after the move (T-19): MOVED_TO_WAITING, MOVED_CANCELLED (too near the
  *     //   next repeat), MOVED_EXPIRED (its Done by day has ended) (null),
@@ -132,6 +133,8 @@ class HelperActivityRouteTest : HelperServerTest() {
             Did(HelperActivityKind.SLIDING_SMALLER, "Task s2"),
             Did(HelperActivityKind.SLIDING_LET_GO, "Task s3"),
             Did(HelperActivityKind.SLIDING_DISMISSED, "Task s4"),
+            // Slice 003 T-42 (AC-39a, AC-49).
+            Did(HelperActivityKind.UNMARKED, "Only today", D),
         )
 
     private fun HelperActivityDto.did() = Did(kind, title, day, subtask)
@@ -206,6 +209,7 @@ class HelperActivityRouteTest : HelperServerTest() {
                 sliding("18", "s2", CheckInAnswer.SMALLER),
                 sliding("19", "s3", CheckInAnswer.LET_GO),
                 sliding("20", "s4", null),
+                Action.UnmarkDone("21", "o", D),
             )
 
             val oldestFirst = did(user).reversed()

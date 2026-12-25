@@ -67,6 +67,8 @@ class ActionQueueTest {
             Action.ReplanExpired(placeholder, "task-gym", MONDAY),
             Action.UpdatePlanSettings(placeholder, settings(timeZone = "Europe/Oslo")),
             Action.EditOccurrence(placeholder, "task-laundry", MONDAY, title = "Vasketøj og håndklæder", energy = 3),
+            // T-42 (AC-39a): taking a tick back is not held.
+            Action.UnmarkDone(placeholder, "task-laundry", MONDAY),
         )
 
     private val uuidPattern = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")

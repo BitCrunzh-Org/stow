@@ -56,6 +56,7 @@ class NoPlanSettingsYetTest : PlanServerTest() {
                     Action.MoveByHand("c4", "t2", D, day(3), null),
                     Action.MoveByHand("c5", "t1", D, day(2), time(15)),
                     Action.ReplanExpired("c6", "t2", D),
+                    Action.UnmarkDone("c7", "t1", D),
                 )
             postActions(token, *actions.toTypedArray()).results() shouldContainExactly
                 actions.map { rejected(it.clientActionId, NOT_APPLICABLE) }
@@ -80,6 +81,7 @@ class NoPlanSettingsYetTest : PlanServerTest() {
                     Action.PostponeReminder("c3", "missing", D, 15),
                     Action.MoveByHand("c4", "missing", D, day(3), null),
                     Action.ReplanExpired("c5", "missing", D),
+                    Action.UnmarkDone("c6", "missing", D),
                 )
             postActions(token, *actions.toTypedArray()).results() shouldContainExactly
                 actions.map { rejected(it.clientActionId, TASK_NOT_FOUND) }

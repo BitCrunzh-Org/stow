@@ -1,6 +1,7 @@
 package app.stow.client.store
 
 import app.stow.api.ActorDto
+import app.stow.api.BeforeDoneDto
 import app.stow.api.BusyBlockDto
 import app.stow.api.CancelNearNextRepeatDto
 import app.stow.api.ChangeFeed
@@ -156,6 +157,9 @@ object StoreFixtures {
                     durationMinutes = 90,
                     note = "Husk kortet",
                 ),
+            // T-42 (AC-39a).
+            beforeDone = BeforeDoneDto(OccurrenceStatus.WAITING, LocalDateTime(2026, 12, 15, 10, 0)),
+            takenBackAt = LocalDateTime(2026, 12, 15, 14, 0, 30),
         )
 
     fun move(

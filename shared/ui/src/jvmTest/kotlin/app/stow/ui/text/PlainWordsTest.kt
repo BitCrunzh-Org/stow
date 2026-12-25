@@ -82,6 +82,11 @@ class PlainWordsTest {
     }
 
     @Test
+    fun `AC-39a a refused UnmarkDone says that the mark was not taken off`() {
+        assertEquals("Markeringen som færdig blev ikke fjernet.", text(ActionKind.UNMARK_DONE.noticeWordsWithoutTask()))
+    }
+
+    @Test
     fun `AC-42 every load level has its own plain words`() {
         assertAllWorded("LoadLevel", LoadLevel.entries.associateWith { text(it.plainWords()) })
     }
