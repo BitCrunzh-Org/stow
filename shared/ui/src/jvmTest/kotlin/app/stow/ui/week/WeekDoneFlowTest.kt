@@ -26,6 +26,8 @@ import kotlin.test.assertNull
  *
  * API: `WeekFlow` gains `suspend fun done(row: TodayRow)`, which sends Done for that time of the task and offers the
  * Undo that letting a waiting task go has: `WeekState.undo`, `undo()` and `undoGone()`.
+ *
+ * That the task stays on its day until `tickGone` (AC-39a, T-43) is in [WeekTickFlowTest].
  */
 class WeekDoneFlowTest {
     private val now = at(15, 0)
@@ -57,9 +59,10 @@ class WeekDoneFlowTest {
     private fun WeekFlow.titles() = rows().map { it.title }.toSet()
 
     @Test
-    fun `AC-29a the tick marks that time of the task done and it leaves its day`() =
+    fun `AC-29a the tick marks that time of the task done and it leaves its day when its time is over`() =
         onWeek {
             done(row(car))
+            tickGone(UndoOffer("action-1"))
 
             assertEquals(listOf<Action>(Action.MarkDone("action-1", car.id, FRIDAY)), queue.enqueued)
             assertEquals(setOf("Vasketøj", "Medicin"), titles())
@@ -91,6 +94,7 @@ class WeekDoneFlowTest {
         onWeek {
             done(row(laundry))
             undoGone()
+            tickGone(UndoOffer("action-1"))
 
             assertNull(state.value.undo)
             assertEquals(1, queue.unsentActions.size)
@@ -105,6 +109,7 @@ class WeekDoneFlowTest {
             assertEquals(UndoOffer("action-2"), state.value.undo)
 
             undo()
+            tickGone(UndoOffer("action-1"))
             assertEquals(setOf("Medicin", "Vaske bil"), titles())
         }
 }

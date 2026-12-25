@@ -142,7 +142,7 @@ class TodayFlowTest {
         }
 
     @Test
-    fun `AC-25 the tick marks the row Done, moves it to Done and offers Undo`() =
+    fun `AC-25 the tick marks the row Done, offers Undo and moves it to Done when the time is over`() =
         runBlocking {
             val flow = flowOver()
             flow.refresh()
@@ -150,8 +150,9 @@ class TodayFlowTest {
             flow.tick(flow.row("Vasketøj"))
 
             assertEquals(Action.MarkDone("action-1", laundry.id, TODAY), queue.enqueued.single())
-            assertEquals(listOf("Vasketøj"), flow.today().done.titles())
             assertEquals(UndoOffer("action-1"), flow.state.value.undo)
+            flow.tickGone(UndoOffer("action-1"))
+            assertEquals(listOf("Vasketøj"), flow.today().done.titles())
         }
 
     @Test

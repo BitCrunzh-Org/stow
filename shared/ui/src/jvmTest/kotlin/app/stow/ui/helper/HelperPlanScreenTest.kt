@@ -325,7 +325,7 @@ class HelperPlanScreenTest {
             val movable = listOf(shopping, evening, tidy, call)
             val onCards =
                 movable.map { HelperTags.rowMove(it.id, TODAY) } +
-                    (movable + medicine).map { HelperTags.rowDone(it.id, TODAY) }
+                    (movable + medicine + laundry).map { HelperTags.rowDone(it.id, TODAY) }
             val known = areas + plan.days.map { HelperTags.day(it.date) } + today + onCards + HelperTags.SIGN_OUT
             assertEquals(known.toSet(), controlTags(onAllNodes(hasClickAction()).fetchSemanticsNodes()))
 

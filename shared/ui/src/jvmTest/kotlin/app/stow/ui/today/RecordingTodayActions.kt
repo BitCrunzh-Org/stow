@@ -1,13 +1,14 @@
 package app.stow.ui.today
 
 import app.stow.client.views.TodayRow
+import app.stow.ui.next.UndoOffer
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 /**
  * [TodayActions] that write down every tap in [taps] as a short line, such as
  * `tick occ-laundry`, `calendar true`, `add 2026-12-15 17:00` or
- * `open task occ-laundry`, for the Today screen tests (T-21, T-22, T-26, T-41).
+ * `open task occ-laundry`, for the Today screen tests (T-21, T-22, T-26, T-41, T-43).
  */
 class RecordingTodayActions : TodayActions {
     val taps = mutableListOf<String>()
@@ -17,6 +18,10 @@ class RecordingTodayActions : TodayActions {
     }
 
     override fun tick(row: TodayRow) = tap("tick ${row.occurrenceId}")
+
+    override fun untick(row: TodayRow) = tap("untick ${row.occurrenceId}")
+
+    override fun tickGone(offer: UndoOffer) = tap("tick gone ${offer.clientActionId}")
 
     override fun openTask(row: TodayRow) = tap("open task ${row.occurrenceId}")
 

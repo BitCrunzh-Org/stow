@@ -27,6 +27,7 @@ import app.stow.ui.helper.HelperScreenFixtures
 import app.stow.ui.helper.HelperScreenFixtures.TODAY
 import app.stow.ui.helper.HelperScreenFixtures.TUESDAY
 import app.stow.ui.helper.HelperScreenFixtures.dentist
+import app.stow.ui.helper.HelperScreenFixtures.laundry
 import app.stow.ui.helper.HelperScreenFixtures.medicine
 import app.stow.ui.helper.HelperScreenFixtures.steps
 import app.stow.ui.helper.HelperScreenFixtures.tidy
@@ -102,7 +103,7 @@ class SeenByHelperScreenTest : HelperListsPage() {
     /** The ticks and the Move buttons on the cards of Plan (AC-49). */
     private val onCards =
         movable.map { HelperTags.rowMove(it.id, TODAY) } +
-            (movable + medicine).map { HelperTags.rowDone(it.id, TODAY) }
+            (movable + medicine + laundry).map { HelperTags.rowDone(it.id, TODAY) }
     private val alertRow = HelperTags.alert(4)
     private val slidingRow = HelperTags.attentionSliding(tidy.id, TODAY)
 
@@ -228,7 +229,8 @@ class SeenByHelperScreenTest : HelperListsPage() {
         cases.forEach { (plan, turnedOff) ->
             val web = onTheWeb(plan)
             server.preview.plan = plan
-            seen(bo(plan.permissions.toSet())) {
+            // As wide as the web page: on a wider one the user's view can be shown as on a tablet (AC-25a).
+            seen(bo(plan.permissions.toSet()), isSmall = true) {
                 comparedAreas.forEach { area ->
                     ui.choose(HelperTags.area(area))
                     val expected = web.getValue(area).turnedOff(turnedOff[area].orEmpty())
@@ -249,7 +251,7 @@ class SeenByHelperScreenTest : HelperListsPage() {
                 web[it] = lookAt(HelperTags.PAGE)
             }
         }
-        seen {
+        seen(isSmall = true) {
             ui.choose(HelperTags.area(HelperArea.USER_VIEW))
             views.forEach {
                 ui.choose(it)
