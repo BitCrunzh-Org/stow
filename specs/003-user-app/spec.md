@@ -250,16 +250,17 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
 
 ### Today view
 
-- **AC-25** The list groups today's tasks, top to bottom, as Earlier
-  ("Tidligere", AC-40), Now and later ("Nu og senere": every task with a
+- **AC-25** The list groups today's tasks, top to bottom, as Now and later
+  ("Nu og senere": every task with a
   time today, including the one happening now, in time order), Any time today
   (priority, then planned order) and Done, folded with a count such as
   "Done (4)". A folded group shows that it can be opened (an arrow next to
   its heading) and opens or closes on a tap, so its tasks can be seen. Each
   row has a round tick that marks it done; swiping a row shows Postpone
-  (AC-24). The group names "Tidligere" and "Nu og senere" were chosen by
-  the owner on 2026-12-22. *(Views: "Today view" — List; owner's feedback
-  2026-12-22)*
+  (AC-24). Today shows only today's tasks; earlier days are opened with the
+  arrows of AC-40. The group name "Nu og senere" was chosen by the owner on
+  2026-12-22. *(Views: "Today view" — List; owner's feedback 2026-12-22 and
+  2026-12-25)*
 - **AC-26** A switch at the top changes between list (default) and
   calendar; the calendar can be turned off in settings. The calendar is a
   timeline of today's waking hours with busy time as grey blocks, their
@@ -293,8 +294,9 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
     moves before a day is chosen;
   - an Anchored task has the tick only.
 
-  A done task has neither. The tick and the Move button are at least 48 dp,
-  stand apart from each other, and name the task for a screen reader.
+  A done task has no Move button, and its tick is shown as in AC-39a. The
+  tick and the Move button are at least 48 dp, stand apart from each other,
+  and name the task for a screen reader.
   Swiping in Today (AC-24) and dragging in Week (AC-31) work as before.
   *(Owner 2026-12-25)*
 
@@ -420,7 +422,8 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
     Week, leave the list);
   - a task in the folded Done group has its tick shown; pressing it sends
     `UnmarkDone`, and the task is at once back where it was before it was
-    marked: the same day and time, the waiting list, or Tidligere;
+    marked: the same day and time, or the waiting list. On an earlier day
+    (AC-40) it is again among the tasks of that day that are not marked;
   - `UnmarkDone` works for as long back as a task can be marked late
     (default 7 days). It is rejected for a task that is not done;
   - the wait before Stow re-plans an undone task starts again when the tick
@@ -429,15 +432,28 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
     as any other task that is not done; ticked subtasks keep their ticks.
 
   *(Owner 2026-12-25, #243; Tasks "Task status and repetition" rule 4)*
-- **AC-40** Undone occurrences from up to the late-marking limit back
-  (default 7 days: Missed, Not moved, or still Planned on a past day) show
-  in a folded "Tidligere (n)" group, closed when Today opens, at the top
-  of Today (before
-  the tasks with a time, since they come first in time; changed by the
-  owner 2026-12-22),
-  hidden when empty, and can be marked done or skipped. A `TOO_LATE`
-  rejection becomes a notice (AC-16). *(Tasks "Task status and repetition"
-  rule 4; slice 002 AC-15; OQ-6 (a) #75)*
+- **AC-40** The user can go back to earlier days. Today shows its date with
+  an arrow to the day before, as far back as a task can be marked late
+  (default 7 days; with 0 days there is no arrow). On an earlier day:
+  - an arrow leads to the day after, up to today, and "I dag" leads straight
+    back to today. The heading says which day it is, so it can't be mistaken
+    for today. The app opens on today when it is started again;
+  - the list shows the tasks that stand on that day: first those not marked
+    ("Ikke markeret": Missed, Not moved, or still Planned), in time order,
+    then Done, which is open here. Both show times and details as Today
+    does. A task Stow moved to another day shows on its new day, and skipped
+    tasks are left out as in Today. A day with nothing says so calmly;
+  - a task that is not marked can be marked done (AC-39), skipped, or, when
+    it is not Anchored, moved to today or a later day. A done task's tick can
+    be taken back (AC-39a). A tap opens the task sheet;
+  - there is no calendar, no day load, no "Push the rest of today" and no
+    adding of a task to that day.
+
+  Nothing in Today points to tasks from earlier days: the former "Tidligere"
+  group is gone. A `TOO_LATE` rejection becomes a notice (AC-16). The
+  helper's web app shows no earlier days, and neither do User's view and
+  "Se hvad hjælperen ser". *(Owner 2026-12-25; Tasks "Task status and
+  repetition" rule 4; slice 002 AC-15; replaces OQ-6 (a) #75)*
 
 ### Settings
 
@@ -614,6 +630,8 @@ on the issues). OQ-13 is an environment setting, not a spec question.
   when empty; (b) only from the task sheet's history; (c) Week scrolls back
   7 days. **Recommended: (a).**
   **Answered 2026-12-12: (a)** (#75).
+  **Changed by the owner 2026-12-25:** the group is replaced by going back
+  day by day in Today (AC-40).
 - **OQ-7 Where are view settings kept?** The start view, hidden views,
   calendar switch and detail switches are not in `PlanSettingsDto`, but the
   *Views* spec says a helper with Full support can change detail settings.

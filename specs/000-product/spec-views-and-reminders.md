@@ -58,6 +58,8 @@ Each task sits on its own card, so it is clear that it can be tapped. It has a r
 
 **Calendar.** A timeline of the user's waking hours. Busy time shows as grey blocks with its rest time shaded. Fixed-time tasks sit at their time, and tasks open for the day sit in a strip at the top. Tapping an empty slot adds a task there.
 
+**Earlier days.** An arrow by the date goes back one day at a time, as far back as a task can be marked late (7 days by default). There the user sees what was done and what was not marked, and can mark a task done, take a tick back, skip it or move it to today or later. Today itself shows only today's tasks.
+
 **Push the rest of today.** A button at the bottom of both list and calendar, as in the tasks spec. It is hidden when nothing is left that can move.
 
 **Load.** If the user turns it on, a thin bar under the date shows the day's load as room left, full or over.
