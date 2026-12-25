@@ -268,6 +268,6 @@ to T-37 may be done before the screens that use them.
       Plan (slice 005 AC-49). Needs T-41 and T-42. *(AC-39a)* — runs in:
       sandbox, CI
 - [ ] **T-44 Going to other days from Today** — arrows back and forward and
-      an "I dag" button in Today, the list of an earlier day with its tasks not marked and done, and the
-      "Tidligere" group removed. *(AC-40, with AC-25, AC-29a, AC-39a)* —
+      an "I dag" button in Today, the list of an earlier day with its tasks
+      not marked and done, and the "Tidligere" group removed. *(AC-40, with AC-25, AC-29a, AC-39a)* —
       runs in: sandbox, CI

@@ -459,8 +459,9 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
 
   Nothing in Today points to tasks from earlier days: the former "Tidligere"
   group is gone. A `TOO_LATE` rejection becomes a notice (AC-16). The
-  helper's web app, User's view and "Se hvad hjælperen ser" have no arrows. *(Owner 2026-12-25; Tasks "Task status and
-  repetition" rule 4; slice 002 AC-15; replaces OQ-6 (a) #75)*
+  helper's web app, User's view and "Se hvad hjælperen ser" have no arrows.
+  *(Owner 2026-12-25; Tasks "Task status and repetition" rule 4; slice 002
+  AC-15; replaces OQ-6 (a) #75)*
 
 ### Settings
 
