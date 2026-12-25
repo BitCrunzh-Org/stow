@@ -250,17 +250,33 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
 
 ### Today view
 
-- **AC-25** The list groups today's tasks, top to bottom, as Now and later
-  ("Nu og senere": every task with a
-  time today, including the one happening now, in time order), Any time today
+- **AC-25** The list groups today's tasks, top to bottom, as Earlier
+  ("Tidligere", AC-25a), Now and later ("Nu og senere": every other task with
+  a time today, including the one happening now, in time order), Any time today
   (priority, then planned order) and Done, folded with a count such as
   "Done (4)". A folded group shows that it can be opened (an arrow next to
   its heading) and opens or closes on a tap, so its tasks can be seen. Each
   row has a round tick that marks it done; swiping a row shows Postpone
   (AC-24). Today shows only today's tasks; earlier days are opened with the
-  arrows of AC-40. The group name "Nu og senere" was chosen by the owner on
-  2026-12-22. *(Views: "Today view" — List; owner's feedback 2026-12-22 and
-  2026-12-25)*
+  arrows of AC-40. The group names "Tidligere" and "Nu og senere" were chosen
+  by the owner on 2026-12-22. *(Views: "Today view" — List; owner's feedback
+  2026-12-22 and 2026-12-25)*
+- **AC-25a** Tidligere holds today's tasks that are not marked and whose time
+  is over, so the user can find what was missed and catch up:
+  - a task comes there when its time and its duration have passed. Until then
+    it is happening now and stays in Nu og senere. When its reminder is
+    postponed, the postponed time counts instead;
+  - the group shows as "Tidligere (n)" at the top, in time order. It is open
+    when Today opens, can be folded with a tap, and is hidden when empty;
+  - a card has the tick, "Spring over" and, when the task is not Anchored,
+    Move (AC-29a). A tick taken back puts the task in Tidligere again;
+  - Stow still re-plans a movable task when its wait is over (default 60
+    minutes), and the task then shows at its new time. Anchored tasks, and
+    tasks that Stow may not move, stay in Tidligere for the rest of the day;
+  - tasks without a time stay in Any time today, and tasks from earlier days
+    are never here (AC-40).
+
+  *(Owner 2026-12-25; Tasks "Automatic re-planning")*
 - **AC-26** A switch at the top changes between list (default) and
   calendar; the calendar can be turned off in settings. The calendar is a
   timeline of today's waking hours with busy time as grey blocks, their
@@ -422,7 +438,8 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
     Week, leave the list);
   - a task in the folded Done group has its tick shown; pressing it sends
     `UnmarkDone`, and the task is at once back where it was before it was
-    marked: the same day and time, or the waiting list. On an earlier day
+    marked: the same day and time (in Tidligere if that time is over), or
+    the waiting list. On an earlier day
     (AC-40) it is again among the tasks of that day that are not marked;
   - `UnmarkDone` works for as long back as a task can be marked late
     (default 7 days). It is rejected for a task that is not done;
@@ -457,8 +474,8 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   - there is no calendar, no day load, no "Push the rest of today" and no
     adding of a task to that day.
 
-  Nothing in Today points to tasks from earlier days: the former "Tidligere"
-  group is gone. A `TOO_LATE` rejection becomes a notice (AC-16). The
+  Nothing in Today points to tasks from earlier days: Tidligere holds only
+  today's own (AC-25a). A `TOO_LATE` rejection becomes a notice (AC-16). The
   helper's web app, User's view and "Se hvad hjælperen ser" have no arrows.
   *(Owner 2026-12-25; Tasks "Task status and repetition" rule 4; slice 002
   AC-15; replaces OQ-6 (a) #75)*
@@ -638,8 +655,9 @@ on the issues). OQ-13 is an environment setting, not a spec question.
   when empty; (b) only from the task sheet's history; (c) Week scrolls back
   7 days. **Recommended: (a).**
   **Answered 2026-12-12: (a)** (#75).
-  **Changed by the owner 2026-12-25:** the group is replaced by going back
-  day by day in Today (AC-40).
+  **Changed by the owner 2026-12-25:** tasks from earlier days are reached by
+  going back day by day in Today (AC-40); the group holds only today's own
+  (AC-25a).
 - **OQ-7 Where are view settings kept?** The start view, hidden views,
   calendar switch and detail switches are not in `PlanSettingsDto`, but the
   *Views* spec says a helper with Full support can change detail settings.
