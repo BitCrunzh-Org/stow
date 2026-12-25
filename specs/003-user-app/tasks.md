@@ -267,3 +267,16 @@ to T-37 may be done before the screens that use them.
       seconds, and the tick in Done can be pressed. Also in the helper's
       Plan (slice 005 AC-49). Needs T-41 and T-42. *(AC-39a)* — runs in:
       sandbox, CI
+- [ ] **T-44 Going to other days from Today** — arrows back and forward and
+      an "I dag" button in Today, the list of an earlier day with its tasks
+      not marked and done, and "Tidligere" with today's own passed tasks
+      only. *(AC-40, AC-25a, with AC-25, AC-29a, AC-39a)* —
+      runs in: sandbox, CI
+- [ ] **T-45 When missed tasks are re-planned** — the setting in
+      `shared/domain`, `shared/api` and the server (with a migration), the
+      planner's three ways, the wait from the task's end, and the
+      server's jobs. *(001 AC-6, AC-11; 002 AC-22; AC-41a without its page)* —
+      runs in: sandbox (with a DB), CI
+- [ ] **T-46 The setting for missed tasks** — the three choices and the wait on
+      the planning page, for the user and for a helper who may change it.
+      Needs T-45. *(AC-41a)* — runs in: sandbox, CI

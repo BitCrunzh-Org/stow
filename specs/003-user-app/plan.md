@@ -80,7 +80,7 @@ Package `app.stow.client`. Everything here is common Kotlin unless marked.
 | `sync/TimeZoneWatch.kt` | compares `TimeZone.currentSystemDefault()` with the settings zone; enqueues `UpdatePlanSettings` | AC-19 |
 | `setup/FirstStart.kt` | detects "no plan settings"; builds the first `PlanSettingsDto` from the answers, `UserSettings.DEFAULT` and the phone zone | AC-11 |
 | `views/NextTask.kt` | which task is next; "Then:" task; done count | AC-22, AC-23 |
-| `views/TodayModel.kt` | Earlier ("Tidligere") / Now and later ("Nu og senere", incl. the task happening now; heading texts from Compose resources) / Any time today / Done groups; calendar items (busy blocks with rest, fixed, open strip); load via `Planner.dayLoad`; push button visibility; "Earlier, not marked" | AC-25 … AC-28, AC-40 |
+| `views/TodayModel.kt` | Earlier ("Tidligere": today's own passed tasks) / Now and later ("Nu og senere", incl. the task happening now; heading texts from Compose resources) / Any time today / Done groups; calendar items (busy blocks with rest, fixed, open strip); load via `Planner.dayLoad`; push button visibility; an earlier day's "Ikke markeret" and Done | AC-25, AC-25a, AC-26 … AC-28, AC-40 |
 | `views/PushFlow.kt` | preview source choice (server after flushing the queue, local fallback after 3 s or offline), preview text parts, confirm, same-day undo (cancel pending or `UndoMoves` for the push's moves) | AC-28, AC-29 |
 | `views/WeekModel.kt` | 7 day rows (count, load, birthdays); hand-move rules incl. the Anchored ask | AC-30, AC-31 |
 | `views/Lists.kt` | waiting list (since when); expired list of the last 30 days with reason from status and the latest move (`DoneByPassed`, `NearNextRepeat(nextDate)`, `NextRepeatArrived`) and filters (type, priority, reason, date range) | AC-32, AC-33 |
@@ -107,7 +107,7 @@ that take that state, so they can be tested and reused by the helper app.
 | `signin` | email, check mail, paste link, nickname | AC-5, AC-6, AC-7 |
 | `setup` | day limits, school or work (days and hours, then energy and rest after) | AC-11 |
 | `next` | Next view, Postpone sheet, Undo bar | AC-22 … AC-24, AC-39 |
-| `today` | list, calendar, load bar, push screen, earlier-not-marked group | AC-25 … AC-29, AC-40 |
+| `today` | list, calendar, load bar, push screen, going to earlier and later days | AC-25 … AC-29, AC-40 |
 | `week` | rows, drag and drop, waiting list, expired list with filters, moved mark | AC-30 … AC-34 |
 | `task` | add/edit sheet, task sheet, history | AC-36 … AC-39 |
 | `settings` | view settings with live preview, plan settings, busy time, account, sign out | AC-9, AC-10, AC-35, AC-41 |

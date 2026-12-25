@@ -58,6 +58,10 @@ Each task sits on its own card, so it is clear that it can be tapped. It has a r
 
 **Calendar.** A timeline of the user's waking hours. Busy time shows as grey blocks with its rest time shaded. Fixed-time tasks sit at their time, and tasks open for the day sit in a strip at the top. Tapping an empty slot adds a task there.
 
+**Other days.** Arrows by the date go one day back or forward at a time: back as far as a task can be marked late (7 days by default), and forward as far as Huske plans ahead. On any other day an "I dag" button leads straight back to today. On an earlier day the user sees what was done and what was not marked, and can mark a task done, take a tick back, skip it or move it to today or later. Today itself shows only today's tasks.
+
+**Earlier today.** A task whose time today is over and that is not marked stands in a group at the top. The group is folded and shows only the number of tasks, so it does not blame. The user can open it to see what was missed and catch up. By default the tasks stay there until the day ends, and then those that can move are re-planned. A task that must be done today gets a new time the same day.
+
 **Push the rest of today.** A button at the bottom of both list and calendar, as in the tasks spec. It is hidden when nothing is left that can move.
 
 **Load.** If the user turns it on, a thin bar under the date shows the day's load as room left, full or over.
@@ -128,7 +132,7 @@ In V1 reminders are phone notifications (iPhone and Android) with Done and Postp
 | Own reminder for an open task | Optional, at a time set on that task | Done, Postpone |
 | Birthday | In the morning of the day | Open |
 
-**Postpone.** Postpones the reminder by 15 minutes, 30 minutes or 1 hour. Postponing keeps the task on its slot, so re-planning waits until the grace period has passed after the last postponed time.
+**Postpone.** Postpones the reminder by 15 minutes, 30 minutes or 1 hour. Postponing keeps the task on its slot, so re-planning on the same day waits until the grace period has passed after the last postponed time.
 
 **Lock screen.** Titles show by default. Private tasks show only "A private task". The user can hide all titles, so every reminder reads "Huske: time for a task".
 

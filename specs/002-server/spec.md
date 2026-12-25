@@ -151,9 +151,10 @@ checks that the data belongs to the signed-in user (AC-13).
 
 ### Scheduled re-planning
 
-- **AC-22** Without any client action, the server re-plans a user when a
-  fixed-time occurrence passes its grace period and when the user's day ends,
-  both in the user's time zone. The result shows up in the change feed. Jobs
+- **AC-22** Without any client action, the server re-plans a user when the
+  user's day ends and, for occurrences that are re-planned the same day
+  (001 AC-11), when a fixed-time one passes its grace period, both in the user's time
+  zone. The result shows up in the change feed. Jobs
   are stored in MariaDB, so a restart does not lose or repeat them.
   *(design §3; Tasks "When a task is re-planned"; ADR-0005)*
 

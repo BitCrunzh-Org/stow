@@ -118,11 +118,14 @@ The capacity review that suggests new limits from real use comes after the trial
 
 ## Automatic re-planning
 
-Huske re-plans a task as soon as its slot has passed undone, and puts it in the nearest free slot where it fits. By default that is the same time of day as before. Tasks that do not fit anywhere go to a waiting list rather than overloading a day.
+Huske re-plans a task that was not done and puts it in the nearest free slot where it fits. By default this happens at the end of the day, so tasks do not move around during the day. Only a task that must be done today gets a new time the same day. The slot is by default at the same time of day as before. Tasks that do not fit anywhere go to a waiting list rather than overloading a day.
 
 ### When a task is re-planned
 
-- **Fixed-time tasks** that can move are re-planned when their time has passed by a grace period without being marked done. The grace period is 60 minutes by default. Postponing the reminder counts as still on.
+- **Fixed-time tasks** that can move follow the user's setting "When a task was missed":
+  - **At the end of the day:** the task stays where it is until the user's day ends, then it is re-planned to a later day. Until then the user can still do it and mark it done.
+  - **At the end of the day, except tasks that must be done today** (default): as above, but a task whose Done by date is today is re-planned as with "The same day", so it can still be done in time.
+  - **The same day:** the task is re-planned when a wait has passed after its time and duration are over. The wait is 30 minutes by default and can be 0. Postponing the reminder counts as still on.
 - **Tasks open for the day** stay on today until the user's day ends (default 22:00), then are re-planned.
 - **Push the rest of the day** re-plans at once, when the user asks.
 - Re-planning runs on the server, so it also happens when the phone is off.
@@ -293,9 +296,9 @@ The 20:00 reminder still comes. If the evening dose isn't marked done by 22:00, 
 
 ### Autistic user without a helper: a task that keeps sliding
 
-Weekly vacuuming is planned for Saturdays at 10:00, with Normal priority and a 2-day cancel-near-next-repeat setting. Sunday 08:00 to 13:00 is busy time for a family visit, so the whole Sunday morning is taken.
+Weekly vacuuming is planned for Saturdays at 10:00, with Normal priority and a 2-day cancel-near-next-repeat setting. Sunday 08:00 to 13:00 is busy time for a family visit, so the whole Sunday morning is taken. The user has chosen "The same day" for missed tasks, and vacuuming takes 30 minutes.
 
-1. At 11:00 on Saturday the grace period ends and vacuuming isn't done. Saturday morning is over and Sunday morning is busy, so it moves to Monday at 10:00.
+1. At 11:00 on Saturday the wait ends and vacuuming isn't done. Saturday morning is over and Sunday morning is busy, so it moves to Monday at 10:00.
 2. This is its third move, because it already slid twice the week before. Huske asks: "This one keeps sliding. Keep it, make it smaller, or let it go?"
 3. The user picks Make it smaller, renames it "Vacuum the living room" and sets energy to 1.
 4. Saturday evening's teeth brushing isn't marked done. At 22:00 it becomes Missed. It doesn't move, and nobody is alerted. The statistics now read "Teeth brushed 6 of 7 evenings".
@@ -313,9 +316,9 @@ The same user with PTSD has a full week ahead.
 
 ## Decided questions
 
-Brian answered these on 8 December, and the spec above follows the answers. Re-planning as soon as a task fits, at its preferred time of day, was decided on 8 December and is built in above.
+Brian answered these on 8 December, and the spec above follows the answers. Placing a task at its preferred time of day was decided on 8 December and is built in above.
 
-1. **Grace period before a missed fixed-time task is re-planned:** 60 minutes, set per user.
+1. **When a missed fixed-time task is re-planned:** at the end of the day, except tasks that must be done today, which are re-planned 30 minutes after they should have been finished. The user can also choose the end of the day for all tasks, or the same day for all. (Changed by Brian on 25 December; it was 60 minutes after its time.)
 2. **Default waking hours:** 08:00 to 22:00, set per weekday.
 3. **How far ahead Huske looks for room:** 14 days by default, and configurable.
 4. **Priority or Done by first:** priority comes first. A Done by date can still move lower-priority tasks aside when it would otherwise be missed.
