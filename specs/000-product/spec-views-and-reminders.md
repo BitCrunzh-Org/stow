@@ -52,7 +52,7 @@ The today view shows the whole day as a list or as a calendar, with a switch at 
 3. **Any time today:** tasks open for the day, by priority and then planned order.
 4. **Done:** folded away, with a count such as "Done (4)".
 
-Each row has a round tick to mark it done. Swiping a row shows Postpone.
+Each task sits on its own card, so it is clear that it can be tapped. It has a round tick to mark it done and a Move button to choose another day. An Anchored task has only the tick. Swiping a row shows Postpone.
 
 **Calendar.** A timeline of the user's waking hours. Busy time shows as grey blocks with its rest time shaded. Fixed-time tasks sit at their time, and tasks open for the day sit in a strip at the top. Tapping an empty slot adds a task there.
 
@@ -66,6 +66,7 @@ The week view shows today and the next 6 days, one row per day, so the user can 
 
 - **Each day** shows its name, the number of tasks, and its load as room left, full or over. Birthdays show by name, because they are easy to forget and nice to see coming.
 - **Tapping a day** opens that day in the same layout as the today view.
+- **Each task** sits on its own card, with a round tick to mark it done and a Move button, as in the today view. An Anchored task has only the tick.
 - **Dragging a task** to another day moves it by hand. Anchored tasks resist, and Huske asks whether to unanchor them first.
 - **Waiting list.** A line at the bottom, such as "Waiting (2)", opens the waiting list. From there the user can place a task on a day, or let it go. The line is hidden when the list is empty.
 - **Expired list.** A line below it, such as "Expired (3)", opens the list of expired tasks (Done by passed or cancelled repeats, see the tasks spec). It can be filtered by type, priority, reason and date. From there the user can re-plan a task by hand, or let it go. The line is hidden when the list is empty.
@@ -108,6 +109,8 @@ Adding a task takes one short screen, and everything beyond title and day is opt
 - **Anchor** or **Unanchor**, and **Make private** or **Make shared**.
 - **History**, showing every move with Undo.
 - **Delete**, at the bottom.
+
+Every button has an icon beside its word, and Done stands out. Buttons that act at once ask first: Delete, Anchor or Unanchor, and Make private or Make shared. Done does not ask.
 
 **Undo.** After Done, Skip or Delete, a small Undo button shows for 5 seconds.
 

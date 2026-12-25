@@ -197,6 +197,12 @@ Danish texts in this file are suggestions for the owner to read.
   and one line says that private tasks are not shown. "Later today" on the
   user's phone is known only to that phone, so Next can differ then.
   *(Helpers "Helper view"; slice 003 AC-24, AC-35)*
+- **AC-25a** In User's view the helper chooses between "Telefon" (the
+  default) and "Tablet". The user's screen then shows in a frame as wide as
+  a phone (400 dp) or a tablet (800 dp), laid out as the user's app is at
+  that width. The choice lasts while the page is open. Where there is no
+  room for more than a phone, the choice is hidden; where a tablet does not
+  quite fit, the frame takes the room there is. *(Owner 2026-12-25)*
 - **AC-26** **Statistics** shows done out of planned per repeating task with
   how often it moved, and overall per week and per task type, for the last 7
   days, last 30 days or chosen dates. What counts follows the *Tasks* table.
@@ -266,6 +272,13 @@ Danish texts in this file are suggestions for the owner to read.
     does not ask either, as the same press takes it back.
 
   Which buttons a helper has still follows AC-22. *(Owner 2026-12-25)*
+
+- **AC-49** In Plan, each task of the day sits on a card of its own that
+  clearly looks like something to press. On the card itself are a round
+  tick for Done and a Move button, each only when the helper may do it
+  (AC-22) and it fits the task. An Anchored task has the tick only. The
+  tick has the short Undo and Move opens its page, as in an opened task
+  (AC-48). User's view stays only to look at (AC-25). *(Owner 2026-12-25)*
 
 ### Alerts
 

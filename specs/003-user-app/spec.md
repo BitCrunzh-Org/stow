@@ -285,6 +285,19 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   taken out of the queue; if it has, the app sends `UndoMoves` with the
   ids of that push's moves. *(Tasks: "Push the rest of the day" step 5)*
 
+- **AC-29a** In Today, in Week and in a day opened from Week, each task
+  sits on a card of its own that clearly looks like something to tap. A tap
+  opens the task sheet. On the card itself:
+  - a round tick marks the task done, with the Undo of AC-39;
+  - a Move button opens "Flyt til …" (the day choice of AC-31), and nothing
+    moves before a day is chosen;
+  - an Anchored task has the tick only.
+
+  A done task has neither. The tick and the Move button are at least 48 dp,
+  stand apart from each other, and name the task for a screen reader.
+  Swiping in Today (AC-24) and dragging in Week (AC-31) work as before.
+  *(Owner 2026-12-25)*
+
 ### Week view
 
 - **AC-30** The week view shows today and the next 6 days, one row per day,
@@ -382,6 +395,14 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   only and sends `EditOccurrence` (AC-48); a changed day or time also sends
   `MoveByHand`. *(Views: "Actions on a task"; Tasks "Task status and
   repetition" rule 5; OQ-4 (b) #73)*
+- **AC-37a** In the task sheet every button has an icon beside its word.
+  Done comes first, filled; Delete stands apart at the bottom in the error
+  colour. Delete, Anchor, Unanchor, Make private and Make shared act at
+  once, so each asks first in a dialog that names the task; the way back is
+  in the same dialog and has the focus when it opens. Done does not ask,
+  and Postpone, Edit and History open something of their own first. After
+  a confirmed Delete the Undo of AC-39 still shows. *(Owner 2026-12-25;
+  same rules as slice 005 AC-48)*
 - **AC-38** History lists every move of the task with the old day, the new
   day, why (in plain words for each `MoveReasonDto`) and who made it, each
   with Undo (`UndoMoves`). Online it reads `GET /api/tasks/{id}/moves`;

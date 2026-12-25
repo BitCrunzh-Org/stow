@@ -99,6 +99,11 @@ connect two accounts on his own server.
       apart, and a question before Skip, Delete and Undo of a move. *(AC-48)*
       — runs in: sandbox
 
+- [ ] **T-31 Phone or tablet in User's view** — the choice and the frame.
+      *(AC-25a)* — runs in: sandbox
+- [ ] **T-32 Task cards in Plan** — a card per task with a tick and a Move
+      button. *(AC-49)* — runs in: sandbox
+
 ### Checks and walk-through
 
 - [x] **T-26 Scan and accessibility checks** — extend the slice 003 scans to
