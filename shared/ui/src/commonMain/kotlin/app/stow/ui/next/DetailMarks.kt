@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.ic_anchor
@@ -50,13 +51,16 @@ internal fun PriorityMark(tag: String) {
 
 /**
  * The moved mark on a task the planner moved (AC-34), read as "Flyttet af Stow"; [modifier] carries the tag
- * and, where the view opens the mark, the tap.
+ * and, where the view opens the mark, the tap. Where it does not, [size] may be less than what a finger needs.
  */
 @Composable
-internal fun MovedMarkBadge(modifier: Modifier) {
+internal fun MovedMarkBadge(
+    modifier: Modifier,
+    size: Dp = 48.dp,
+) {
     val label = stringResource(Res.string.moved_mark)
     Box(
-        modifier.size(48.dp).semantics { contentDescription = label },
+        modifier.size(size).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(Res.drawable.ic_moved), contentDescription = null, Modifier.size(18.dp))

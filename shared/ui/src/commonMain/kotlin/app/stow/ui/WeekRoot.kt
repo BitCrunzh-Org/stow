@@ -80,6 +80,8 @@ private class WeekActionsOf(
 
     override fun openTask(row: TodayRow) = onOpenTask(row)
 
+    override fun done(row: TodayRow) = launch { flow.done(row) }
+
     override fun drag(
         occurrenceId: String,
         toDate: LocalDate,

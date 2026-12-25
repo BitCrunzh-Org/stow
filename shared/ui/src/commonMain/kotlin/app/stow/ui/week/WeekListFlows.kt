@@ -3,8 +3,28 @@ package app.stow.ui.week
 import app.stow.client.views.ExpiredEntry
 import app.stow.client.views.ExpiredFilter
 import app.stow.client.views.Lists
+import app.stow.client.views.NextTask
+import app.stow.client.views.TodayRow
+import app.stow.ui.next.UndoOffer
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
+
+/** The round tick on a task's card (AC-29a). */
+interface DoneControls {
+    /** Done on [row], also an Anchored one, with the Undo bar (AC-39). */
+    suspend fun done(row: TodayRow)
+}
+
+internal class DoneControlsOf(
+    private val core: WeekCore,
+) : DoneControls {
+    override suspend fun done(row: TodayRow) =
+        core.lock.withLock {
+            val queued = core.enqueue(NextTask.done(row))
+            core.shown.update { it.copy(undo = UndoOffer(queued.clientActionId)) }
+            core.recompute()
+        }
+}
 
 /** The expired list's controls (AC-33): open, filter and re-plan by hand; there is no "Let it go". */
 interface ExpiredControls {

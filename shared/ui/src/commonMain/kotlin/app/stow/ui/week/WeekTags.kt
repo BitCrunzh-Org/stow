@@ -7,6 +7,7 @@ import kotlinx.datetime.LocalDate
 
 /** Test tags of the Week view, the waiting and expired lists, the moved mark and an opened day; never shown. */
 object WeekTags :
+    TaskCardTags,
     WaitingTags,
     ExpiredTags {
     const val ASK = "week-ask"
@@ -44,9 +45,6 @@ object WeekTags :
     /** The birthdays on [date]. */
     fun birthdays(date: LocalDate): String = "week-birthdays-$date"
 
-    /** Occurrence [occurrenceId] in its day's row. */
-    fun task(occurrenceId: String): String = "week-task-$occurrenceId"
-
     /** [date] in the day choice. */
     fun choose(date: LocalDate): String = "week-choose-$date"
 
@@ -58,6 +56,18 @@ object WeekTags :
 
     /** The moved mark on occurrence [occurrenceId] in its day's row. */
     fun movedMark(occurrenceId: String): String = "week-moved-mark-$occurrenceId"
+}
+
+/** Test tags of a task's card (AC-29a), part of [WeekTags]. */
+interface TaskCardTags {
+    /** The card of occurrence [occurrenceId] in its day's row. */
+    fun task(occurrenceId: String): String = "week-task-$occurrenceId"
+
+    /** The round tick on occurrence [occurrenceId]'s card. */
+    fun tick(occurrenceId: String): String = "week-tick-$occurrenceId"
+
+    /** Move on occurrence [occurrenceId]'s card. */
+    fun moveButton(occurrenceId: String): String = "week-move-$occurrenceId"
 }
 
 /** Test tags of the waiting list (AC-32), part of [WeekTags]. */

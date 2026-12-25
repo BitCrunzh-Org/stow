@@ -104,7 +104,7 @@ internal fun AskView(
 @Composable
 internal fun DayChoiceView(
     choice: DayChoice,
-    actions: DayChoiceActions,
+    actions: MoveChoiceActions,
 ) {
     val title =
         when (choice) {

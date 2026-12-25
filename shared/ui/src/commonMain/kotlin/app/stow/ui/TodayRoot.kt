@@ -25,6 +25,7 @@ import app.stow.ui.today.PushScreenFlow
 import app.stow.ui.today.TodayActions
 import app.stow.ui.today.TodayFlow
 import app.stow.ui.today.TodayScreen
+import app.stow.ui.week.MoveChoiceActions
 import app.stow.ui.week.OpenDayScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -123,7 +124,8 @@ private class TodayActionsOf(
     private val launch: (suspend () -> Unit) -> Unit,
 ) : TodayActions,
     PostponeActions by PostponeActionsOf(flow, launch),
-    PushActions by PushActionsOf(push, launch) {
+    PushActions by PushActionsOf(push, launch),
+    MoveChoiceActions by MoveChoiceActionsOf(flow, launch) {
     override fun tick(row: TodayRow) = launch { flow.tick(row) }
 
     override fun openTask(row: TodayRow) = onOpenTask(row)
@@ -146,6 +148,18 @@ private class TodayActionsOf(
         day: LocalDate,
         time: LocalTime,
     ) = onAddAt(day, time)
+}
+
+/** Move and its day choice onto [flow]. */
+private class MoveChoiceActionsOf(
+    private val flow: TodayFlow,
+    private val launch: (suspend () -> Unit) -> Unit,
+) : MoveChoiceActions {
+    override fun moveChoice(row: TodayRow) = flow.moveChoice(row)
+
+    override fun chooseDay(date: LocalDate) = launch { flow.chooseDay(date) }
+
+    override fun closeDayChoice() = flow.closeDayChoice()
 }
 
 /** The Postpone sheet's choices onto [flow]. */

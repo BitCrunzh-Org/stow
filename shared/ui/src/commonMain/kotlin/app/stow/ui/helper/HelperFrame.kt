@@ -238,6 +238,8 @@ private fun PlanArea(
                 PlanPage(
                     shown = shown,
                     now = now,
+                    isWide = isWide,
+                    doing = doing,
                     chosenDay = choices.day,
                     onChooseDay = { choices.day = it },
                     openTask = choices.openTask,

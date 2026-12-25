@@ -31,6 +31,7 @@ import app.stow.ui.resources.today_earlier_not_marked
 import app.stow.ui.resources.today_folded
 import app.stow.ui.resources.today_unfolded
 import app.stow.ui.resources.today_with_time
+import app.stow.ui.task.quietTaskCard
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -99,7 +100,7 @@ private fun DoneGroup(
             stringResource(Res.string.today_done_heading)
         }
     FoldHeading(text, Fold(TodayTags.GROUP_DONE, TodayTags.DONE_ARROW, open), actions::toggleDone)
-    if (open) today.done.forEach { PlainRow(it, look) }
+    if (open) today.done.forEach { PlainRow(it, look, Modifier.quietTaskCard()) }
 }
 
 @Composable

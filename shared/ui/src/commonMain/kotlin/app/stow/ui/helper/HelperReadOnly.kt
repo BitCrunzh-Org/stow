@@ -12,6 +12,8 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import app.stow.ui.task.MoveButton
+import app.stow.ui.task.TickButton
 
 /**
  * Whether the helper's pages are only looked at, by the user on their phone (slice 005 AC-12). Then the buttons below
@@ -44,6 +46,22 @@ internal fun ChangeOutlinedButton(
     colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
     content = content,
 )
+
+/** As [ChangeButton]: the round tick on a task's card. */
+@Composable
+internal fun ChangeTick(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) = TickButton(title, onClick, modifier, enabled = !LocalReadOnly.current)
+
+/** As [ChangeButton]: Move on a task's card. */
+@Composable
+internal fun ChangeMove(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) = MoveButton(title, onClick, modifier, enabled = !LocalReadOnly.current)
 
 /** As [ChangeButton], without a box. */
 @Composable

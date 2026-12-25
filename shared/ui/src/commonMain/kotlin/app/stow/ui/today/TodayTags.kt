@@ -6,6 +6,7 @@ import kotlinx.datetime.LocalTime
  * Test tags of the Today view and the push screen; never shown to the user.
  * The Postpone sheet keeps the Next view's tags.
  */
+@Suppress("TooManyFunctions") // One for each kind of item in the view.
 object TodayTags {
     const val GROUP_WITH_TIME = "today-group-with-time"
     const val GROUP_ANY_TIME = "today-group-any-time"
@@ -36,11 +37,14 @@ object TodayTags {
     /** Every busy row of the list (AC-35 "Busy time"); one per busy block. */
     const val BUSY_ROW = "today-busy-row"
 
-    /** The row of occurrence [occurrenceId]. */
+    /** The card of occurrence [occurrenceId]. */
     fun row(occurrenceId: String): String = "today-row-$occurrenceId"
 
     /** The round tick of occurrence [occurrenceId]'s row. */
     fun tick(occurrenceId: String): String = "today-tick-$occurrenceId"
+
+    /** Move on occurrence [occurrenceId]'s card. */
+    fun moveButton(occurrenceId: String): String = "today-move-$occurrenceId"
 
     /** The priority mark in occurrence [occurrenceId]'s row. */
     fun priority(occurrenceId: String): String = "today-priority-$occurrenceId"

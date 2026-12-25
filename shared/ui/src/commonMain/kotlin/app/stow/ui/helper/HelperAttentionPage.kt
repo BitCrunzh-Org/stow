@@ -178,7 +178,7 @@ private fun AttentionLine(
 ) {
     Box(modifier) {
         if (onOpen != null) {
-            OpeningRow(tag, isOpen, onOpen, content)
+            OpeningRow(tag, isOpen, onOpen, content = content)
         } else {
             Row(
                 Modifier

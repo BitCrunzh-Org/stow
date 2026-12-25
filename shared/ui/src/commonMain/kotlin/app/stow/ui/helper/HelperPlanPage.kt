@@ -4,19 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -30,7 +26,6 @@ import app.stow.client.helper.HelperTaskRow
 import app.stow.client.helper.HelperTaskStatus
 import app.stow.client.views.BusyItem
 import app.stow.domain.Now
-import app.stow.ui.next.AnchorIcon
 import app.stow.ui.pictogram.PictogramCatalogue
 import app.stow.ui.pictogram.rememberPictograms
 import app.stow.ui.resources.Res
@@ -39,19 +34,16 @@ import app.stow.ui.resources.helper_day_empty
 import app.stow.ui.resources.helper_no_plan_yet
 import app.stow.ui.resources.helper_plan_of
 import app.stow.ui.resources.helper_plan_of_s
-import app.stow.ui.resources.helper_points
-import app.stow.ui.resources.ic_moved
 import app.stow.ui.resources.next_due_today
-import app.stow.ui.resources.subtask_progress
 import app.stow.ui.resources.task_form_preferred_any
 import app.stow.ui.resources.week_busy_range
+import app.stow.ui.task.CARD_GAP
 import app.stow.ui.text.dayMonth
 import app.stow.ui.text.dayName
 import app.stow.ui.today.BusyAmongRows
 import app.stow.ui.today.hourMinute
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -63,6 +55,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun PlanPage(
     shown: HelperPlanState.Shown,
     now: Now,
+    isWide: Boolean,
+    doing: HelperDoing,
     chosenDay: LocalDate?,
     onChooseDay: (LocalDate) -> Unit,
     openTask: OpenTask?,
@@ -87,7 +81,11 @@ internal fun PlanPage(
         Text(stringResource(Res.string.helper_no_plan_yet), style = MaterialTheme.typography.bodyLarge)
     } else {
         DaysPanel(days, chosen.date, nickname, onChooseDay)
-        DayPanel(chosen, openTask, onOpenTask, belowToday)
+        DayPanel(chosen, belowToday) { row, catalogue ->
+            val task = OpenTask(row.taskId, row.repeatDate)
+            val actions = cardActions(row, shown, now, doing, openTask)
+            TaskCard(row, catalogue, actions, isWide, isOpen = task == openTask) { onOpenTask(task) }
+        }
     }
 }
 
@@ -122,9 +120,8 @@ internal fun dateWords(date: LocalDate): String {
 @Composable
 private fun DayPanel(
     day: HelperPlanDay,
-    openTask: OpenTask?,
-    onOpenTask: (OpenTask) -> Unit,
     belowToday: @Composable () -> Unit,
+    taskCard: @Composable (HelperTaskRow, PictogramCatalogue?) -> Unit,
 ) {
     val catalogue = rememberPictograms(wanted = true)
     val title = if (day.isToday) stringResource(Res.string.next_due_today) else dateWords(day.date)
@@ -133,48 +130,13 @@ private fun DayPanel(
         if (day.tasks.isEmpty()) {
             Text(stringResource(Res.string.helper_day_empty), style = MaterialTheme.typography.bodyLarge)
         }
-        BusyAmongRows(day.tasks, { it.time }, day.busy, busyRow = { BusyLine(it) }) { row ->
-            val task = OpenTask(row.taskId, row.repeatDate)
-            TaskLine(row, catalogue, isOpen = task == openTask) { onOpenTask(task) }
-            HorizontalDivider()
+        Column(verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+            BusyAmongRows(day.tasks, { it.time }, day.busy, busyRow = { BusyLine(it) }) { row ->
+                key(row.taskId, row.repeatDate) { taskCard(row, catalogue) }
+            }
         }
         if (day.isToday) belowToday()
     }
-}
-
-/** A task of the day; pressing it opens it. */
-@Composable
-private fun TaskLine(
-    row: HelperTaskRow,
-    catalogue: PictogramCatalogue?,
-    isOpen: Boolean,
-    onOpen: () -> Unit,
-) {
-    OpeningRow(HelperTags.task(row.taskId, row.repeatDate), isOpen, onOpen) {
-        TaskPicture(row.pictogram, row.type, catalogue)
-        BesideOrBelow(end = { TimeAndPoints(row) }, Modifier.weight(1f)) {
-            Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(row.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
-                    if (row.anchored) AnchorIcon(Modifier.size(18.dp))
-                    // Decorative: the line below says that it moved.
-                    if (row.moved) Icon(painterResource(Res.drawable.ic_moved), null, Modifier.size(18.dp))
-                }
-                StatusText(row.status)
-                row.progress?.let { QuietText(stringResource(Res.string.subtask_progress, it.done, it.total)) }
-                if (row.moved) QuietText(movedWords(row.lastMove))
-            }
-        }
-    }
-}
-
-@Composable
-private fun TimeAndPoints(row: HelperTaskRow) {
-    Text(timeWords(row), style = MaterialTheme.typography.bodyMedium)
-    QuietText(stringResource(Res.string.helper_points, row.energy))
 }
 
 @Composable
@@ -220,7 +182,6 @@ private fun BusyLine(block: BusyItem) {
         words,
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
             .testTag(HelperTags.BUSY)
             .background(MaterialTheme.colorScheme.background, RoundedCornerShape(10.dp))
             .padding(12.dp),

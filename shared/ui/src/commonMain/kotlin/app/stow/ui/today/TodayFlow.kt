@@ -3,6 +3,7 @@ package app.stow.ui.today
 import app.stow.api.Action
 import app.stow.api.AppViewDto
 import app.stow.client.sync.ShownPlan
+import app.stow.client.views.HandMove
 import app.stow.client.views.MovedMark
 import app.stow.client.views.Moves
 import app.stow.client.views.NextTask
@@ -10,6 +11,7 @@ import app.stow.client.views.SubtaskProgress
 import app.stow.client.views.Today
 import app.stow.client.views.TodayModel
 import app.stow.client.views.TodayRow
+import app.stow.client.views.WeekModel
 import app.stow.domain.Now
 import app.stow.ui.next.NextProblem
 import app.stow.ui.next.PostponeOutcome
@@ -18,6 +20,7 @@ import app.stow.ui.next.Postponer
 import app.stow.ui.next.SnoozeKeeper
 import app.stow.ui.next.UndoOffer
 import app.stow.ui.task.SubtaskTicking
+import app.stow.ui.week.DayChoice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +38,8 @@ import kotlinx.datetime.LocalTime
  * switch (the list by default), kept while the app runs; [marks] the moved
  * marks by occurrence id, empty while Today's Moved mark detail is off
  * (AC-34, AC-35); [progress] the subtask progress by occurrence id, empty
- * while "Vis fremskridt for delopgaver" is off (spec 006 AC-12).
+ * while "Vis fremskridt for delopgaver" is off (spec 006 AC-12);
+ * [dayChoice] the open "Flyt til …" choice (AC-29a).
  */
 data class TodayState(
     val today: Today? = null,
@@ -47,6 +51,7 @@ data class TodayState(
     val calendarShown: Boolean = false,
     val marks: Map<String, MovedMark> = emptyMap(),
     val progress: Map<String, SubtaskProgress> = emptyMap(),
+    val dayChoice: DayChoice.Move? = null,
 )
 
 /**
@@ -135,6 +140,32 @@ class TodayFlow(
 
     /** Skip this time, with Undo. */
     suspend fun skip() = lock.withLock { settle(postponer.skip(shown.value.postpone)) }
+
+    /** Opens "Flyt til …" for [row] (AC-29a): the week's days but its own. An Anchored task has no Move. */
+    fun moveChoice(row: TodayRow) {
+        if (row.anchored) return
+        val days = WeekModel.days(now().date).filter { it != row.date }
+        shown.update { it.copy(dayChoice = DayChoice.Move(row, days)) }
+    }
+
+    /**
+     * Moves the task of the open choice to [date] by hand, as a drop in Week does. One that was anchored meanwhile
+     * stays where it is.
+     */
+    suspend fun chooseDay(date: LocalDate) =
+        lock.withLock {
+            val choice = shown.value.dayChoice ?: return@withLock
+            shown.update { it.copy(dayChoice = null) }
+            val current = plan.value ?: return@withLock
+            val move = WeekModel.drag(current, choice.row.occurrenceId, date, now())
+            if (move is HandMove.Move) move.actions.forEach { enqueue(it) }
+            recompute()
+        }
+
+    /** Closes the day choice; nothing is sent. */
+    fun closeDayChoice() {
+        shown.update { it.copy(dayChoice = null) }
+    }
 
     /** Sends a held [action] (Done, Skip) with the Undo bar. */
     private suspend fun held(action: Action) {
