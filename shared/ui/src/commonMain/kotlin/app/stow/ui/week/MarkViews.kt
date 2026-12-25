@@ -1,6 +1,5 @@
 package app.stow.ui.week
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.client.views.MovedMark
+import app.stow.ui.clickableForUser
 import app.stow.ui.next.MovedMarkBadge
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.moved_close
@@ -30,7 +30,9 @@ internal fun MovedMarkIcon(
     occurrenceId: String,
     actions: MarkActions,
 ) {
-    MovedMarkBadge(Modifier.testTag(WeekTags.movedMark(occurrenceId)).clickable { actions.openMark(occurrenceId) })
+    MovedMarkBadge(
+        Modifier.testTag(WeekTags.movedMark(occurrenceId)).clickableForUser { actions.openMark(occurrenceId) },
+    )
 }
 
 /** The open mark (AC-34): where the task came from and why, with Undo. */

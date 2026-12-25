@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,6 +54,8 @@ import app.stow.client.views.WaitingEntry
 import app.stow.client.views.Week
 import app.stow.client.views.WeekDay
 import app.stow.domain.Priority
+import app.stow.ui.LocalShownToHelper
+import app.stow.ui.clickableForUser
 import app.stow.ui.next.AnchorIcon
 import app.stow.ui.next.PriorityMark
 import app.stow.ui.next.UndoBar
@@ -67,6 +67,8 @@ import app.stow.ui.resources.next_energy
 import app.stow.ui.resources.week_move_to
 import app.stow.ui.resources.week_task_count
 import app.stow.ui.resources.week_waiting
+import app.stow.ui.restOfScreen
+import app.stow.ui.scrollsForUser
 import app.stow.ui.task.SubtaskProgressBar
 import app.stow.ui.text.dayName
 import app.stow.ui.text.plainWords
@@ -208,10 +210,9 @@ private fun Days(
     val catalogue = rememberPictograms(week.details.icons)
     Column(Modifier.fillMaxSize()) {
         Column(
-            Modifier
-                .weight(1f)
+            restOfScreen()
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .scrollsForUser()
                 .padding(16.dp),
             // A clear gap between days (AC-30 as changed 2026-12-22); each day's heading sits on its own band.
             verticalArrangement = Arrangement.spacedBy(DAY_GAP),
@@ -336,6 +337,10 @@ private fun TaskItem(
     onDragging: (Boolean) -> Unit,
     actions: WeekActions,
 ) {
+    if (LocalShownToHelper.current) {
+        TaskItemRow(row, look, actions, Modifier.semantics(mergeDescendants = true) {})
+        return
+    }
     val moveLabel = stringResource(Res.string.week_move_to)
     var origin by remember { mutableStateOf(Offset.Zero) }
     var start by remember(row) { mutableStateOf(Offset.Zero) }
@@ -346,9 +351,11 @@ private fun TaskItem(
         dragged = Offset.Zero
         onDragging(false)
     }
-    Row(
+    TaskItemRow(
+        row,
+        look,
+        actions,
         Modifier
-            .fillMaxWidth()
             .onGloballyPositioned { origin = it.positionInRoot() }
             .pointerInput(row) {
                 detectDragGesturesAfterLongPress(
@@ -372,7 +379,6 @@ private fun TaskItem(
                 translationX = dragged.x
                 translationY = dragged.y
             }.shadow(if (dragging) DRAG_LIFT else 0.dp)
-            .testTag(WeekTags.task(row.occurrenceId))
             .clickable { actions.openTask(row) }
             .semantics(mergeDescendants = true) {
                 customActions =
@@ -382,7 +388,24 @@ private fun TaskItem(
                             true
                         },
                     )
-            }.heightIn(min = 48.dp)
+            },
+    )
+}
+
+/** The row of a task with its tag; [modifier] is what can be done with it. */
+@Composable
+private fun TaskItemRow(
+    row: TodayRow,
+    look: TaskLook,
+    actions: WeekActions,
+    modifier: Modifier,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag(WeekTags.task(row.occurrenceId))
+            .then(modifier)
+            .heightIn(min = 48.dp)
             .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -435,7 +458,7 @@ private fun WaitingLine(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag(WeekTags.WAITING_LINE)
-            .clickable(onClick = actions::openWaiting)
+            .clickableForUser(actions::openWaiting)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         style = MaterialTheme.typography.titleMedium,
     )

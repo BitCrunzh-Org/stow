@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -27,6 +25,7 @@ import app.stow.api.NextDetailsDto
 import app.stow.client.views.Next
 import app.stow.client.views.TodayRow
 import app.stow.domain.Priority
+import app.stow.ui.LocalShownToHelper
 import app.stow.ui.pictogram.TaskPicture
 import app.stow.ui.pictogram.rememberPictograms
 import app.stow.ui.resources.Res
@@ -38,6 +37,7 @@ import app.stow.ui.resources.next_energy
 import app.stow.ui.resources.next_nothing_more_today
 import app.stow.ui.resources.next_postpone
 import app.stow.ui.resources.next_then
+import app.stow.ui.scrollsForUser
 import app.stow.ui.task.DoneQuestion
 import app.stow.ui.task.SubtaskActions
 import app.stow.ui.task.SubtaskList
@@ -117,7 +117,7 @@ private fun TaskShown(
     actions: NextActions,
 ) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().scrollsForUser().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         val catalogue = rememberPictograms(next.details.icons)
@@ -128,7 +128,7 @@ private fun TaskShown(
             style = MaterialTheme.typography.headlineLarge.copy(fontSize = TITLE_SIZE, lineHeight = TITLE_LINE),
         )
         // Each step with its tick under the title, so the user works through them here; no progress bar (AC-10).
-        SubtaskList(subtasks, actions)
+        SubtaskList(subtasks, actions.takeUnless { LocalShownToHelper.current })
         DueLine(next.details, row, moved)
         val note = row.note?.takeIf { next.details.taskNote }
         note?.let { Text(it, Modifier.testTag(NextTags.NOTE), style = MaterialTheme.typography.bodyLarge) }
@@ -147,12 +147,17 @@ private fun TaskShown(
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
-        Button(onClick = actions::done, modifier = Modifier.fillMaxWidth().testTag(NextTags.DONE)) {
-            Text(stringResource(Res.string.next_done))
-        }
-        OutlinedButton(onClick = actions::postpone, modifier = Modifier.fillMaxWidth().testTag(NextTags.POSTPONE)) {
-            Text(stringResource(Res.string.next_postpone))
-        }
+        if (!LocalShownToHelper.current) DoneAndPostpone(actions)
+    }
+}
+
+@Composable
+private fun DoneAndPostpone(actions: NextActions) {
+    Button(onClick = actions::done, modifier = Modifier.fillMaxWidth().testTag(NextTags.DONE)) {
+        Text(stringResource(Res.string.next_done))
+    }
+    OutlinedButton(onClick = actions::postpone, modifier = Modifier.fillMaxWidth().testTag(NextTags.POSTPONE)) {
+        Text(stringResource(Res.string.next_postpone))
     }
 }
 

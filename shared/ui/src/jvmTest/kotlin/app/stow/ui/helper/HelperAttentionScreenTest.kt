@@ -235,7 +235,6 @@ class HelperAttentionScreenTest {
         onAttention {
             onNodeWithTag(HelperTags.area(HelperArea.ATTENTION)).assertIsSelected()
             assertFalse(isShown(HelperTags.ATTENTION_NONE))
-            assertFalse(isShown(HelperTags.COMING))
             val places = rows.map { onNodeWithTag(it).fetchSemanticsNode().positionInRoot.y }
             assertEquals(places.sorted(), places, "the rows are in another order")
         }

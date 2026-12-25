@@ -29,7 +29,6 @@ import app.stow.ui.resources.helper_area_statistics
 import app.stow.ui.resources.helper_area_tasks
 import app.stow.ui.resources.helper_area_user_view
 import app.stow.ui.resources.helper_checking
-import app.stow.ui.resources.helper_coming
 import app.stow.ui.resources.helper_signed_in_as
 import app.stow.ui.resources.helper_state_not_allowed
 import app.stow.ui.resources.helper_state_not_connected
@@ -53,9 +52,9 @@ import kotlin.test.assertTrue
  *   T-9 adds `connectionArea`, what the Connection area holds ([HelperConnectionScreenTest]), and T-21 `sendHandled`
  *   ([HelperAttentionScreenTest]).
  * - [HelperTags] gains `PAGE` (the whole frame), `TITLE`, `USER` (the user's nickname), `HEADING` (the page's
- *   heading), `COMING`, `STATE`, and `area(area: HelperArea)`; `NICKNAME` is who is signed in.
+ *   heading), `STATE`, and `area(area: HelperArea)`; `NICKNAME` is who is signed in.
  * - Danish strings, texts for the owner to read: `helper_app_title` ("Stow for hjælpere"), `helper_area_*`,
- *   `helper_coming`, `helper_state_unreachable`, `helper_state_old` (`%1$s` a time), `helper_state_not_connected`,
+ *   `helper_state_unreachable`, `helper_state_old` (`%1$s` a time), `helper_state_not_connected`,
  *   `helper_state_waiting`, `helper_state_paused` (`%1$s` a day as 18/12), `helper_state_not_allowed`; loading is
  *   the existing `helper_checking`.
  *
@@ -140,20 +139,6 @@ class HelperFrameScreenTest {
         }
 
     @Test
-    fun `AC-22 an area that is not built yet says so in one line`() =
-        runComposeUiTest {
-            HelperPage(this).open()
-
-            HelperArea.entries.forEach { area ->
-                choose(HelperTags.area(area))
-                val lines = onAllNodesWithTag(HelperTags.COMING).fetchSemanticsNodes().map { it.says().trim() }
-                val isBuilt = area != HelperArea.USER_VIEW
-                val expected = if (isBuilt) emptyList() else listOf(words(Res.string.helper_coming))
-                assertEquals(expected, lines, "$area")
-            }
-        }
-
-    @Test
     fun `AC-22 the header names the web app and who is signed in and the menu the user`() =
         runComposeUiTest {
             HelperPage(this).open()
@@ -188,7 +173,6 @@ class HelperFrameScreenTest {
                 HelperPage(this, HelperPage.PHONE, state).open()
 
                 assertEquals(expected, says(HelperTags.STATE).trim(), "$state")
-                assertFalse(isShown(HelperTags.COMING), "$state")
                 val live = onNodeWithTag(HelperTags.STATE).fetchSemanticsNode().config
                 assertTrue(SemanticsProperties.LiveRegion in live, "$state is not read out when it appears")
             }

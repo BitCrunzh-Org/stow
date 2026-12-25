@@ -23,6 +23,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
+import app.stow.api.AppViewDto
 import app.stow.api.RepeatRuleDto
 import app.stow.api.helper.EndedConnectionDto
 import app.stow.api.helper.HelperPushPreview
@@ -42,6 +43,8 @@ import app.stow.ui.settings.SettingsTags
 import app.stow.ui.settings.page
 import app.stow.ui.signin.SignInTags
 import app.stow.ui.task.TaskFormTags
+import app.stow.ui.today.TodayTags
+import app.stow.ui.week.WeekTags
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -77,6 +80,9 @@ class HelperControlsTest {
     private val push =
         HelperPushPreview(listOf(HelperPushTaskDto(tidy.id, TODAY, tidy.title, null)), 1, emptyList())
 
+    private val today = HelperTags.view(AppViewDto.TODAY)
+    private val week = HelperTags.view(AppViewDto.WEEK)
+
     /** What there is to see: the area, and what to press there. */
     private val views =
         HelperArea.entries.associate { "$it" to (it to listOf<String>()) } +
@@ -87,6 +93,10 @@ class HelperControlsTest {
                 "a push" to (HelperArea.PLAN to listOf(HelperTags.PUSH)),
                 "a new task" to (HelperArea.TASKS to listOf(HelperTags.TASK_ADD, TaskFormTags.MORE)),
                 "a filter" to (HelperArea.TASKS to listOf(HelperTags.filterType(tidy.type))),
+                "the user's Today" to (HelperArea.USER_VIEW to listOf(today, TodayTags.GROUP_DONE)),
+                "the user's calendar" to (HelperArea.USER_VIEW to listOf(today, TodayTags.SHOW_CALENDAR)),
+                "the user's Week" to (HelperArea.USER_VIEW to listOf(week)),
+                "a day of the user's Week" to (HelperArea.USER_VIEW to listOf(week, WeekTags.dayHeading(TODAY))),
                 "deleting a task" to
                     (HelperArea.TASKS to listOf(HelperTags.listed(tidy.id), HelperTags.TASK_DELETE)),
                 "a smaller task" to

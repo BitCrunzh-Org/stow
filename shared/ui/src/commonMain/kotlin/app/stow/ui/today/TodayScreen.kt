@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +33,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.stow.client.views.Today
 import app.stow.client.views.TodayRow
+import app.stow.ui.LocalShownToHelper
 import app.stow.ui.next.PostponeActions
 import app.stow.ui.next.PostponeSheetView
 import app.stow.ui.next.UndoBar
@@ -42,6 +41,7 @@ import app.stow.ui.resources.Res
 import app.stow.ui.resources.next_postpone
 import app.stow.ui.resources.today_mark_done
 import app.stow.ui.resources.today_skip_earlier
+import app.stow.ui.scrollsForUser
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.format.char
@@ -126,7 +126,7 @@ fun TodayScreen(
 ) {
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().scrollsForUser().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             state.today?.let { today -> DayContent(today, state, actions) }
@@ -170,6 +170,10 @@ internal fun OpenRow(
     look: RowLook,
     actions: TodayActions,
 ) {
+    if (LocalShownToHelper.current) {
+        PlainRow(row, look)
+        return
+    }
     val postponeLabel = stringResource(Res.string.next_postpone)
     val fromEnd = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1f else 1f
     Row(
@@ -204,7 +208,7 @@ internal fun OpenRow(
     }
 }
 
-/** A row in Done: shown only. */
+/** A row in Done, and every row shown to the helper (spec 005 AC-25): shown only. */
 @Composable
 internal fun PlainRow(
     row: TodayRow,
@@ -230,6 +234,10 @@ internal fun EarlierRow(
     look: RowLook,
     actions: TodayActions,
 ) {
+    if (LocalShownToHelper.current) {
+        PlainRow(row, look)
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()

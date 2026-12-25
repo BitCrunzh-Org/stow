@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import app.stow.api.AppViewDto
 import app.stow.api.Routes
 import app.stow.api.helper.HelperPlan
 import app.stow.api.helper.HelpersResponse
@@ -228,6 +229,30 @@ class SeenByHelperScreenTest : HelperListsPage() {
                     assertEquals(expected, ui.lookAt(HelperTags.PAGE), "$area")
                 }
             }
+        }
+    }
+
+    @Test
+    fun `AC-12 AC-25 the user's views are as on the helper's own page`() {
+        val views = AppViewDto.entries.map { HelperTags.view(it) }
+        val web = mutableMapOf<String, Look>()
+        onWebPage(SEEN_PLAN) {
+            choose(HelperTags.area(HelperArea.USER_VIEW))
+            views.forEach {
+                choose(it)
+                web[it] = lookAt(HelperTags.PAGE)
+            }
+        }
+        seen {
+            ui.choose(HelperTags.area(HelperArea.USER_VIEW))
+            views.forEach {
+                ui.choose(it)
+                val (words, controls) = ui.lookAt(HelperTags.PAGE)
+                val expected = web.getValue(it)
+                assertTrue(expected.words.endsWith(words), "$it: $words\n  and not ${expected.words}")
+                assertEquals(expected.controls - HelperTags.SIGN_OUT, controls, it)
+            }
+            assertEquals(listOf("GET ${Routes.HELPERS_PREVIEW}"), requestsForThePage())
         }
     }
 
