@@ -1,8 +1,9 @@
 package app.stow.client.views
 
 import app.stow.api.OccurrenceOverridesDto
-import app.stow.client.store.StoreFixtures
+import app.stow.client.sync.ShownPlan
 import app.stow.client.views.TodayFixtures.TODAY
+import app.stow.client.views.TodayFixtures.afternoon
 import app.stow.client.views.TodayFixtures.ids
 import app.stow.client.views.TodayFixtures.occurrenceId
 import app.stow.client.views.TodayFixtures.occurrenceOf
@@ -17,21 +18,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * T-12 Today logic, "Earlier, not marked" (spec 003 AC-40; Tasks "Task status
- * and repetition" rule 4): undone occurrences from up to the late-marking
- * limit back — Missed, Not moved, or still Planned on a past day — show in a
- * folded group at the bottom of Today, hidden when empty, and can be marked
- * done or skipped.
+ * T-12 Today logic, an earlier day's tasks that are not marked (spec 003 AC-40; Tasks "Task status and repetition"
+ * rule 4), as changed by the owner on 2026-12-25 (T-44): Missed, Not moved, or still Planned ones show on the day
+ * they stand on, when the user goes back to it, and never on today.
  *
- * Intended API (names chosen here): `Today.earlierNotMarked: List<TodayRow>`
- * — empty when the group is hidden; its size is the count in "Earlier, not
- * marked (n)"; each row carries the task id and repeat date that `MarkDone`
- * and `MarkSkipped` need. The limit is the plan settings' `lateMarkingDays`.
- * The order of the rows is not fixed by these tests.
+ * API: `TodayModel.of(…, day = <an earlier day>).earlierNotMarked` holds them; each row carries the task id and repeat
+ * date that `MarkDone` and `MarkSkipped` need. How far back the arrows go is in [TodayOtherDaysTest], and today's own
+ * "Tidligere" in [TodayTidligereTest].
  *
- * Scenario: see [TodayFixtures]; today is Tuesday 15 December 2026, late
- * marking 3 days back, so Saturday 12 to Monday 14 December count and Friday
- * 11 December does not.
+ * Scenario: see [TodayFixtures]; today is Tuesday 15 December 2026, late marking 3 days back.
  */
 class TodayEarlierNotMarkedTest {
     private val laundry = openTask("laundry", title = "Vasketøj")
@@ -40,69 +35,35 @@ class TodayEarlierNotMarkedTest {
 
     private val monday = TODAY.plus(-1, DateTimeUnit.DAY)
     private val saturday = TODAY.plus(-3, DateTimeUnit.DAY)
-    private val friday = TODAY.plus(-4, DateTimeUnit.DAY)
+
+    private fun ShownPlan.on(day: LocalDate): Today = TodayModel.of(this, afternoon, null, day)
 
     @Test
-    fun `AC-40 lists a task still Planned on a past day as earlier not marked`() {
+    fun `AC-40 lists a task still Planned on a past day as not marked on that day`() {
         val plan = shown(listOf(laundry), listOf(occurrenceOf(laundry, date = monday)))
 
-        val today = todayOf(plan)
+        val today = plan.on(monday)
 
         assertEquals(listOf(occurrenceId(laundry, monday)), ids(today.earlierNotMarked))
     }
 
     @Test
-    fun `AC-40 lists a Missed Anchored task as earlier not marked`() {
+    fun `AC-40 lists a Missed Anchored task as not marked on that day`() {
         val plan =
             shown(listOf(medicine), listOf(occurrenceOf(medicine, date = monday, status = OccurrenceStatus.MISSED)))
 
-        val today = todayOf(plan)
+        val today = plan.on(monday)
 
         assertEquals(listOf(occurrenceId(medicine, monday)), ids(today.earlierNotMarked))
     }
 
     @Test
-    fun `AC-40 lists a Not moved task as earlier not marked`() {
+    fun `AC-40 lists a Not moved task as not marked on that day`() {
         val plan = shown(listOf(laundry), listOf(occurrenceOf(laundry, date = monday, notMoved = true)))
 
-        val today = todayOf(plan)
+        val today = plan.on(monday)
 
         assertEquals(listOf(occurrenceId(laundry, monday)), ids(today.earlierNotMarked))
-    }
-
-    @Test
-    fun `AC-40 includes the day exactly at the late-marking limit`() {
-        val plan = shown(listOf(laundry), listOf(occurrenceOf(laundry, date = saturday)))
-
-        val today = todayOf(plan)
-
-        assertEquals(listOf(occurrenceId(laundry, saturday)), ids(today.earlierNotMarked))
-    }
-
-    @Test
-    fun `AC-40 leaves out occurrences older than the late-marking limit`() {
-        val plan =
-            shown(
-                listOf(laundry, medicine),
-                listOf(
-                    occurrenceOf(laundry, date = friday),
-                    occurrenceOf(medicine, date = friday, status = OccurrenceStatus.MISSED),
-                ),
-            )
-
-        val today = todayOf(plan)
-
-        assertEquals(emptyList(), ids(today.earlierNotMarked))
-    }
-
-    @Test
-    fun `AC-40 follows the late-marking days in the plan settings`() {
-        val sevenDays = StoreFixtures.settings().copy(lateMarkingDays = 7)
-        val plan = shown(listOf(laundry), listOf(occurrenceOf(laundry, date = friday)), settings = sevenDays)
-
-        val today = todayOf(plan)
-
-        assertEquals(listOf(occurrenceId(laundry, friday)), ids(today.earlierNotMarked))
     }
 
     @Test
@@ -120,77 +81,39 @@ class TodayEarlierNotMarkedTest {
             tasks.zip(statuses).map { (task, status) -> occurrenceOf(task, date = monday, status = status) }
         val plan = shown(tasks, occurrences)
 
-        val today = todayOf(plan)
+        val today = plan.on(monday)
 
         assertEquals(emptyList(), ids(today.earlierNotMarked))
     }
 
     @Test
-    fun `AC-40 leaves today's tasks out of earlier not marked`() {
-        val plan = shown(listOf(laundry), listOf(occurrenceOf(laundry)))
-
-        val today = todayOf(plan)
-
-        assertEquals(emptyList(), ids(today.earlierNotMarked))
-        assertEquals(listOf(occurrenceId(laundry)), ids(today.anyTime))
-    }
-
-    @Test
-    fun `AC-40 leaves tasks on later days out of earlier not marked`() {
-        val wednesday = TODAY.plus(1, DateTimeUnit.DAY)
-        val plan = shown(listOf(laundry), listOf(occurrenceOf(laundry, date = wednesday)))
-
-        val today = todayOf(plan)
-
-        assertEquals(emptyList(), ids(today.earlierNotMarked))
-    }
-
-    @Test
-    fun `AC-40 hides the group when nothing earlier is left unmarked`() {
-        val plan =
-            shown(listOf(laundry), listOf(occurrenceOf(laundry, date = monday, status = OccurrenceStatus.DONE)))
-
-        val today = todayOf(plan)
-
-        assertEquals(0, today.earlierNotMarked.size)
-    }
-
-    @Test
-    fun `AC-40 counts every unmarked occurrence in the group`() {
+    fun `AC-40 AC-25a a task of an earlier day is on its own day and never on today`() {
         val plan =
             shown(
                 listOf(laundry, dishes, medicine),
                 listOf(
                     occurrenceOf(laundry, date = monday),
-                    occurrenceOf(laundry, date = saturday),
                     occurrenceOf(dishes, date = saturday, notMoved = true),
                     occurrenceOf(medicine, date = monday, status = OccurrenceStatus.MISSED),
                 ),
             )
 
-        val today = todayOf(plan)
-
-        assertEquals(4, today.earlierNotMarked.size)
         assertEquals(
-            setOf(
-                occurrenceId(laundry, monday),
-                occurrenceId(laundry, saturday),
-                occurrenceId(dishes, saturday),
-                occurrenceId(medicine, monday),
-            ),
-            ids(today.earlierNotMarked).toSet(),
+            setOf(occurrenceId(laundry, monday), occurrenceId(medicine, monday)),
+            ids(plan.on(monday).earlierNotMarked).toSet(),
         )
+        assertEquals(listOf(occurrenceId(dishes, saturday)), ids(plan.on(saturday).earlierNotMarked))
+        val today = todayOf(plan, nowOccurrenceId = occurrenceId(laundry, monday))
+        assertEquals(emptyList(), ids(today.earlierNotMarked + today.withTime + today.anyTime + today.done))
     }
 
     @Test
-    fun `AC-40 keeps earlier occurrences out of today's groups`() {
-        val plan = shown(listOf(laundry), listOf(occurrenceOf(laundry, date = monday)))
+    fun `AC-40 an earlier day has none that are not marked when all are done`() {
+        val done = occurrenceOf(laundry, date = monday, status = OccurrenceStatus.DONE)
+        val day = shown(listOf(laundry), listOf(done)).on(monday)
 
-        val today = todayOf(plan, nowOccurrenceId = occurrenceId(laundry, monday))
-
-        assertEquals(emptyList(), ids(today.withTime))
-        assertEquals(emptyList(), ids(today.anyTime))
-        assertEquals(emptyList(), ids(today.done))
+        assertEquals(emptyList(), ids(day.earlierNotMarked))
+        assertEquals(listOf(occurrenceId(laundry, monday)), ids(day.done))
     }
 
     @Test
@@ -198,7 +121,7 @@ class TodayEarlierNotMarkedTest {
         val moved = occurrenceOf(laundry, date = monday).copy(repeatDate = LocalDate(2026, 12, 12))
         val plan = shown(listOf(laundry), listOf(moved))
 
-        val row = todayOf(plan).earlierNotMarked.single()
+        val row = plan.on(monday).earlierNotMarked.single()
 
         assertEquals(laundry.id, row.taskId)
         assertEquals(LocalDate(2026, 12, 12), row.repeatDate)
@@ -206,11 +129,11 @@ class TodayEarlierNotMarkedTest {
     }
 
     @Test
-    fun `AC-48 shows the title changed for that time in earlier not marked`() {
+    fun `AC-48 shows the title changed for that time on an earlier day`() {
         val changed = OccurrenceOverridesDto(title = "Vask kun hvidt")
         val plan = shown(listOf(laundry), listOf(occurrenceOf(laundry, date = monday, overrides = changed)))
 
-        val row = todayOf(plan).earlierNotMarked.single()
+        val row = plan.on(monday).earlierNotMarked.single()
 
         assertEquals("Vask kun hvidt", row.title)
     }

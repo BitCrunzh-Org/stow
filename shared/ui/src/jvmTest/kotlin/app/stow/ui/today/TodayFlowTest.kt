@@ -127,7 +127,7 @@ class TodayFlowTest {
         }
 
     @Test
-    fun `AC-25 AC-40 Done and Tidligere start folded when Today opens and open and close on a tap`() =
+    fun `AC-25 AC-25a Done and Tidligere start folded when Today opens and open and close on a tap`() =
         runBlocking {
             val flow = flowOver()
             flow.refresh()

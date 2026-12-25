@@ -51,9 +51,7 @@ import app.stow.ui.resources.undo
 import app.stow.ui.screenReaderLabel
 import app.stow.ui.shownText
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -113,8 +111,7 @@ class TodayScreenTest {
     private val laundry = row("laundry", "Vasketøj")
     private val dishes = row("dishes", "Opvask")
     private val doneRows = (1..4).map { row("done$it", "Færdig $it") }
-    private val yesterday = TODAY.minus(1, DateTimeUnit.DAY)
-    private val earlier = row("gym", "Træning").copy(date = yesterday, repeatDate = yesterday)
+    private val earlier = row("gym", "Træning", LocalTime(9, 0))
 
     private fun today(
         withTime: List<TodayRow> = listOf(dentist, medicine),
@@ -145,12 +142,13 @@ class TodayScreenTest {
 
     private fun ComposeUiTest.topOf(tag: String) = onNodeWithTag(tag).getUnclippedBoundsInRoot().top
 
-    /** The test tags of the headings on the screen, top to bottom. */
+    /** The test tags of the groups' headings on the screen, top to bottom; the date's own is left out (AC-40). */
     private fun ComposeUiTest.headingTagsTopDown(): List<String> =
         onAllNodes(isHeading)
             .fetchSemanticsNodes()
             .sortedBy { it.boundsInRoot.top }
             .map { it.config.getOrNull(SemanticsProperties.TestTag).orEmpty() }
+            .filter { it != TodayTags.DAY_TITLE }
 
     private fun ComposeUiTest.stateOf(tag: String): String? =
         onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
@@ -175,13 +173,13 @@ class TodayScreenTest {
     }
 
     @Test
-    fun `AC-40 the earlier group is called Tidligere with its count`() {
+    fun `AC-25a the earlier group is called Tidligere with its count`() {
         assertEquals("Tidligere (1)", runBlocking { getPluralString(Res.plurals.today_earlier_not_marked, 1, 1) })
         assertEquals("Tidligere (3)", runBlocking { getPluralString(Res.plurals.today_earlier_not_marked, 3, 3) })
     }
 
     @Test
-    fun `AC-40 Today shows the earlier heading as Tidligere with its count`() =
+    fun `AC-25a Today shows the earlier heading as Tidligere with its count`() =
         runComposeUiTest {
             show()
 
@@ -232,7 +230,7 @@ class TodayScreenTest {
         }
 
     @Test
-    fun `AC-40 the open Tidligere rows sit above the tasks with a time`() =
+    fun `AC-25a the open Tidligere rows sit above the tasks with a time`() =
         runComposeUiTest {
             show(TodayState(today(), earlierOpen = true))
 
@@ -272,7 +270,7 @@ class TodayScreenTest {
     }
 
     @Test
-    fun `AC-40 Tidligere is folded with its count and a tap on the heading unfolds it`() {
+    fun `AC-25a Tidligere is folded with its count and a tap on the heading unfolds it`() {
         runComposeUiTest {
             show()
 

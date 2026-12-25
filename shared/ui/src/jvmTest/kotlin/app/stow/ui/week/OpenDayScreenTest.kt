@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import app.stow.client.views.DayPlace
 import app.stow.client.views.Today
 import app.stow.client.views.TodayRow
 import app.stow.domain.Priority
@@ -62,6 +63,7 @@ class OpenDayScreenTest {
             load = null,
             showPush = false,
             day = THURSDAY,
+            place = DayPlace.LATER,
         )
 
     private fun ComposeUiTest.show() {
@@ -91,6 +93,17 @@ class OpenDayScreenTest {
             back.performClick()
 
             assertEquals(1, backs)
+        }
+
+    @Test
+    fun `AC-40 an opened day has its way back to the week and no arrows or way to today`() =
+        runComposeUiTest {
+            show()
+
+            onNodeWithTag(WeekTags.DAY_BACK).assertExists()
+            listOf(TodayTags.DAY_BEFORE, TodayTags.DAY_AFTER, TodayTags.BACK_TO_TODAY, TodayTags.DAY_TITLE).forEach {
+                onNodeWithTag(it).assertDoesNotExist()
+            }
         }
 
     @Test

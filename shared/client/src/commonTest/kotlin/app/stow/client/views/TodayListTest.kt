@@ -27,7 +27,9 @@ import kotlin.test.assertTrue
  * time ("Nu og senere": every Planned task with a time today, the one
  * happening now included, in time order), Any time today (priority, then
  * planned order) and Done (folded with a count). There is no separate Now
- * group any more. Every row shows the values changed for this one time (AC-48).
+ * group any more. Those whose time is over are in "Tidligere" (T-44,
+ * [TodayTidligereTest]). Every row shows the values changed for this one time
+ * (AC-48).
  *
  * Intended API (plan 003 "views/TodayModel.kt"), package
  * `app.stow.client.views`, pure, no I/O, time passed in:
@@ -159,13 +161,14 @@ class TodayListTest {
     }
 
     @Test
-    fun `AC-25 keeps a fixed-time task whose time passed in Nu og senere until the server re-plans it`() {
+    fun `AC-25 AC-25a takes a fixed-time task whose time and duration passed out of Nu og senere`() {
         val gym = fixedTask("gym", LocalTime(14, 30), title = "Træning")
         val plan = shownToday(dentist, gym)
 
         val today = todayOf(plan, now = Now(TODAY, LocalTime(15, 0)))
 
-        assertEquals(listOf(occurrenceId(gym), occurrenceId(dentist)), ids(today.withTime))
+        assertEquals(listOf(occurrenceId(gym)), ids(today.earlierNotMarked))
+        assertEquals(listOf(occurrenceId(dentist)), ids(today.withTime))
     }
 
     @Test

@@ -160,12 +160,28 @@ class LocalApplyUnmarkDoneTest {
     }
 
     @Test
-    fun `AC-39a AC-40 a movable task of yesterday that is taken back is under Tidligere`() {
+    fun `AC-39a AC-40 a movable task of yesterday that is taken back is not marked on that day again`() {
         val yesterday = occurrence("occ", "laundry", MONDAY)
 
         val plan = shown(copyOf(laundry, yesterday), done(yesterday), back(yesterday))
 
-        assertEquals(listOf("occ"), TodayModel.of(plan, now, null).earlierNotMarked.map { it.occurrenceId })
+        val onItsDay = TodayModel.of(plan, now, null, MONDAY)
+        assertEquals(listOf("occ"), onItsDay.earlierNotMarked.map { it.occurrenceId })
+        assertEquals(emptyList(), TodayModel.of(plan, now, null).earlierNotMarked)
+    }
+
+    @Test
+    fun `AC-39a AC-25a a task of today that is taken back when its time is over is in Tidligere again`() {
+        val planned = occurrence("occ", "gym", TUESDAY).copy(time = LocalTime(8, 0))
+        val copy = copyOf(gym, planned)
+        val evening = Now(TUESDAY, LocalTime(21, 0))
+
+        fun idsOf(vararg actions: Action): List<String> {
+            val today = TodayModel.of(shown(copy, *actions), evening, null)
+            return today.earlierNotMarked.map { it.occurrenceId }
+        }
+        assertEquals(emptyList(), idsOf(done(planned)))
+        assertEquals(listOf("occ"), idsOf(done(planned), back(planned)))
     }
 
     @Test

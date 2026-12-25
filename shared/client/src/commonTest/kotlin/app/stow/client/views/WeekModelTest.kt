@@ -106,6 +106,26 @@ class WeekModelTest {
     }
 
     @Test
+    fun `AC-30 AC-25a today's tasks whose time is over stay on today in time order and are counted`() {
+        // It is 15:00: the walk at 9:00 and the call at 13:00 are in "Tidligere" in Today.
+        val call = fixedTask("call", LocalTime(13, 0))
+        val walk = fixedTask("walk", LocalTime(9, 0))
+        val plan = TodayFixtures.shownToday(laundry, medicine, call, walk)
+
+        val today = week(plan).days.first()
+
+        assertEquals(listOf(walk, call, medicine, laundry).map { occurrenceId(it) }, TodayFixtures.ids(today.rows))
+        assertEquals(4, today.taskCount)
+    }
+
+    @Test
+    fun `AC-30 AC-25a a birthday whose time is over is still named on today`() {
+        val party = fixedTask("party", LocalTime(9, 0), title = "Mormors kaffe").copy(type = TaskType.BIRTHDAY)
+
+        assertEquals(listOf("Mormors kaffe"), week(TodayFixtures.shownToday(party)).days.first().birthdays)
+    }
+
+    @Test
     fun `AC-30 hides the task count while the Tasks per day detail is off`() {
         val off = ViewSettingsDto(week = WeekDetailsDto(tasksPerDay = false))
         val plan = plan(listOf(laundry), listOf(occurrenceOf(laundry, THURSDAY)), viewSettings = off)

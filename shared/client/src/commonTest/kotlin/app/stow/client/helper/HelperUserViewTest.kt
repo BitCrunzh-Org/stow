@@ -67,7 +67,7 @@ import kotlin.time.Instant
  * - Busy time is always that of [HelperPlan.busy]: [HelperPlan.planSettings] can lack the private blocks.
  * - What the helper's plan does not have is left out: the calendar without plan settings (no waking hours), moved
  *   marks without the move history ([HelperPlan.moves] null; `moved` alone does not say that Stow did it), and
- *   "Venter (n)" without the waiting list. "Tidligere" stays empty, as the plan starts today.
+ *   "Venter (n)" without the waiting list. "Tidligere" holds today's own tasks whose time is over (slice 003 AC-25a).
  * - A postponed reminder is not in the helper's plan, and neither is the grace period without plan settings; Next then
  *   uses the task's own time and the 60 minutes the phone starts with.
  */
@@ -162,6 +162,23 @@ class HelperUserViewTest {
 
         val tomorrow = HelperUserView.today(plan, now, TOMORROW)
         assertEquals(TOMORROW to listOf("wash"), tomorrow.day to tomorrow.anyTime.map { it.taskId })
+    }
+
+    @Test
+    fun `AC-25 slice 003 AC-25a Today has the tasks whose time is over in Tidligere and Week still has them`() {
+        val tooth = task("tooth", LocalTime(8, 0))
+        val plan = plan(listOf(dinner, tooth))
+
+        val today = HelperUserView.today(plan, now)
+        assertEquals(listOf("tooth"), today.earlierNotMarked.map { it.taskId })
+        assertEquals(listOf("dinner"), today.withTime.map { it.taskId })
+        val rows =
+            HelperUserView
+                .week(plan, now)
+                .days
+                .first()
+                .rows
+        assertEquals(listOf("tooth", "dinner"), rows.map { it.taskId })
     }
 
     @Test

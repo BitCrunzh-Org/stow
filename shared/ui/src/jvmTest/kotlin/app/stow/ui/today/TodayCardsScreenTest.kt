@@ -32,10 +32,8 @@ import app.stow.ui.week.WeekUiFixtures.FRIDAY
 import app.stow.ui.week.WeekUiFixtures.THURSDAY
 import app.stow.ui.week.WeekUiFixtures.day
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -75,9 +73,8 @@ class TodayCardsScreenTest {
     private val laundry = row("laundry", "Vasketøj")
     private val dishes = row("dishes", "Opvask")
     private val doneRows = listOf(row("done1", "Støvsuge"), row("done2", "Feje"))
-    private val yesterday = TODAY.minus(1, DateTimeUnit.DAY)
-    private val gym = row("gym", "Træning", date = yesterday)
-    private val pills = row("pills", "Vitaminer", date = yesterday, anchored = true)
+    private val gym = row("gym", "Træning", LocalTime(9, 0))
+    private val pills = row("pills", "Vitaminer", LocalTime(10, 0), anchored = true)
     private val open = listOf(dentist, medicine, laundry, dishes)
     private val earlier = listOf(gym, pills)
 

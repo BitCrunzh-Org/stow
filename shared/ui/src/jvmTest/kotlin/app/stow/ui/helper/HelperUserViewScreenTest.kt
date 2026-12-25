@@ -39,6 +39,7 @@ import app.stow.ui.helper.HelperScreenFixtures.call
 import app.stow.ui.helper.HelperScreenFixtures.dentist
 import app.stow.ui.helper.HelperScreenFixtures.evening
 import app.stow.ui.helper.HelperScreenFixtures.laundry
+import app.stow.ui.helper.HelperScreenFixtures.medicine
 import app.stow.ui.helper.HelperScreenFixtures.shopping
 import app.stow.ui.helper.HelperScreenFixtures.shown
 import app.stow.ui.helper.HelperScreenFixtures.tidy
@@ -90,6 +91,7 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class HelperUserViewScreenTest {
+    private val medicineId = formOccurrenceId(medicine.id, TODAY)
     private val tidyId = formOccurrenceId(tidy.id, TODAY)
     private val eveningId = formOccurrenceId(evening.id, TODAY)
     private val shoppingId = formOccurrenceId(shopping.id, TODAY)
@@ -228,6 +230,28 @@ class HelperUserViewScreenTest {
         }
 
     @Test
+    fun `AC-25 slice 003 AC-25a the tasks whose time is over are in Tidligere which can be unfolded`() =
+        onUserView(view = AppViewDto.TODAY) {
+            assertSays(TodayTags.GROUP_EARLIER, "Tidligere (1)", words(Res.string.today_folded))
+            assertFalse(isShown(TodayTags.row(medicineId)))
+            choose(TodayTags.GROUP_EARLIER)
+            assertSays(TodayTags.row(medicineId), medicine.title, "08:00")
+        }
+
+    @Test
+    fun `AC-25 slice 003 AC-40 the user's view has no arrows to other days`() {
+        val arrows = listOf(TodayTags.DAY_BEFORE, TodayTags.DAY_AFTER, TodayTags.BACK_TO_TODAY)
+        onUserView(view = AppViewDto.TODAY) {
+            assertTrue(isShown(TodayTags.GROUP_ANY_TIME))
+            assertEquals(emptyList(), arrows.filter { isShown(it) })
+
+            choose(HelperTags.view(AppViewDto.WEEK))
+            choose(WeekTags.dayHeading(TUESDAY))
+            assertEquals(emptyList(), arrows.filter { isShown(it) })
+        }
+    }
+
+    @Test
     fun `AC-25 the calendar can be chosen when the user has it on`() =
         onUserView(view = AppViewDto.TODAY) { page ->
             choose(TodayTags.SHOW_CALENDAR)
@@ -311,7 +335,8 @@ class HelperUserViewScreenTest {
         val views =
             AppViewDto.entries.map { HelperTags.view(it) } + ViewLayout.entries.map { HelperTags.layout(it) }
         val listOrCalendar = listOf(TodayTags.SHOW_LIST, TodayTags.SHOW_CALENDAR)
-        val today = listOrCalendar + TodayTags.GROUP_DONE
+        // The medicine at 8:00 is in "Tidligere" (slice 003 AC-25a).
+        val today = listOrCalendar + TodayTags.GROUP_EARLIER + TodayTags.GROUP_DONE
         val looks =
             mapOf(
                 listOf(HelperTags.view(AppViewDto.NEXT)) to emptyList(),

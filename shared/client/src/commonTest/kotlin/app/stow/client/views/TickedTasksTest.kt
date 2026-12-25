@@ -69,12 +69,24 @@ class TickedTasksTest {
     }
 
     @Test
-    fun `AC-39a AC-40 a late task just ticked is still in Tidligere`() {
+    fun `AC-39a AC-40 a task just ticked on an earlier day is still among those not marked`() {
         val occurrences =
             listOf(done(first, YESTERDAY), done(second, YESTERDAY, OccurrenceStatus.MISSED), done(third, YESTERDAY))
-        val today = today(plan(tasks, occurrences), first, second, date = YESTERDAY)
+        val today = today(plan(tasks, occurrences), first, second, date = YESTERDAY, day = YESTERDAY)
 
         assertEquals(listOf(first, second).map { occurrenceId(it, YESTERDAY) }, ids(today.earlierNotMarked))
+        assertEquals(listOf(occurrenceId(third, YESTERDAY)), ids(today.done))
+    }
+
+    @Test
+    fun `AC-39a AC-25a a task of Tidligere just ticked is still there and not in Done`() {
+        val run = fixedTask("run", LocalTime(9, 0))
+        val swim = fixedTask("swim", LocalTime(10, 0))
+        val plan = plan(tasks + run + swim, listOf(done(run), done(swim)))
+
+        val today = today(plan, run)
+        assertEquals(listOf(occurrenceId(run)), ids(today.earlierNotMarked))
+        assertEquals(listOf(occurrenceId(swim)), ids(today.done))
     }
 
     @Test
