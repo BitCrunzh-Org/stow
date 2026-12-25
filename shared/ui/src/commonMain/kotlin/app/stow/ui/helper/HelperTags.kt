@@ -25,6 +25,9 @@ object HelperTags {
 
     const val VIEW_ABOUT = "helper-view-about"
 
+    /** The frame around the user's screen, with its edge. */
+    const val VIEW_FRAME = "helper-view-frame"
+
     const val DAY = "helper-chosen-day"
     const val BUSY = "helper-busy"
     const val LEGEND = "helper-legend"
@@ -131,6 +134,8 @@ object HelperTags {
     fun area(area: HelperArea) = "helper-area-$area"
 
     fun view(view: AppViewDto) = "helper-view-$view"
+
+    internal fun layout(layout: ViewLayout) = "helper-view-layout-$layout"
 
     fun day(date: LocalDate) = "helper-day-$date"
 

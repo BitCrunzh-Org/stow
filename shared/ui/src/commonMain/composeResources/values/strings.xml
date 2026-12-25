@@ -598,6 +598,11 @@
     <string name="helper_area_connection">Forbindelse</string>
     <string name="helper_area_user_view">Brugerens visning</string>
 
+    <!-- What the user's view is shown as wide as (slice 005 AC-25a): the label and its two choices -->
+    <string name="helper_view_layout">Vis som</string>
+    <string name="helper_view_phone">Telefon</string>
+    <string name="helper_view_tablet">Tablet</string>
+
     <!-- What the helper has of the plan (slice 005 AC-21, AC-15): times such as 14:05, days such as 18/12 -->
     <string name="helper_state_unreachable">Stow kan ikke nås lige nu. Siden prøver selv igen om lidt.</string>
     <string name="helper_state_old">Stow kan ikke nås lige nu. Det, du ser, er fra kl. %1$s.</string>
