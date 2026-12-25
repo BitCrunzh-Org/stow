@@ -97,6 +97,12 @@ import kotlin.test.assertTrue
 class SeenByHelperScreenTest : HelperListsPage() {
     private val everything = bo(ALL_PERMISSIONS)
     private val paused = NOBODY.copy(helper = bo().helper?.copy(pausedUntil = LocalDate(2026, 12, 21)))
+    private val movable = with(HelperScreenFixtures) { listOf(shopping, evening, tidy, call) }
+
+    /** The ticks and the Move buttons on the cards of Plan (AC-49). */
+    private val onCards =
+        movable.map { HelperTags.rowMove(it.id, TODAY) } +
+            (movable + medicine).map { HelperTags.rowDone(it.id, TODAY) }
     private val alertRow = HelperTags.alert(4)
     private val slidingRow = HelperTags.attentionSliding(tidy.id, TODAY)
 
@@ -106,7 +112,7 @@ class SeenByHelperScreenTest : HelperListsPage() {
             HelperArea.ATTENTION to
                 listOf(alertRow, slidingRow).map(HelperTags::handled) +
                 CheckInKind.KEEPS_SLIDING.answers.map { HelperTags.answer(slidingRow, it) },
-            HelperArea.PLAN to listOf(HelperTags.SETTINGS_OPEN, HelperTags.PUSH),
+            HelperArea.PLAN to listOf(HelperTags.SETTINGS_OPEN, HelperTags.PUSH) + onCards,
             HelperArea.TASKS to listOf(HelperTags.TASK_ADD),
         )
     private val changingTask =

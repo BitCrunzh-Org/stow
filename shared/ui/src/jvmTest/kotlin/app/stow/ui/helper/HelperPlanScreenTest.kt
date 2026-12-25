@@ -322,7 +322,11 @@ class HelperPlanScreenTest {
         onPlan {
             val areas = HelperArea.entries.map { HelperTags.area(it) }
             val today = plan.occurrences.filter { it.date == TODAY }.map { HelperTags.task(it.taskId, TODAY) }
-            val known = areas + plan.days.map { HelperTags.day(it.date) } + today + HelperTags.SIGN_OUT
+            val movable = listOf(shopping, evening, tidy, call)
+            val onCards =
+                movable.map { HelperTags.rowMove(it.id, TODAY) } +
+                    (movable + medicine).map { HelperTags.rowDone(it.id, TODAY) }
+            val known = areas + plan.days.map { HelperTags.day(it.date) } + today + onCards + HelperTags.SIGN_OUT
             assertEquals(known.toSet(), controlTags(onAllNodes(hasClickAction()).fetchSemanticsNodes()))
 
             choose(HelperTags.task(medicine.id, TODAY))
