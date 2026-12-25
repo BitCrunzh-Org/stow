@@ -29,6 +29,7 @@ import app.stow.ui.next.SCRIM_ALPHA
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.add_task
 import app.stow.ui.resources.helper_form_ask_first
+import app.stow.ui.task.SHEET_WIDTH
 import app.stow.ui.task.TaskFormScreen
 import app.stow.ui.task.TaskFormState
 import org.jetbrains.compose.resources.StringResource

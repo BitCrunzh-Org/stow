@@ -9,7 +9,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -30,7 +29,7 @@ import app.stow.ui.resources.helper_status_done
 import app.stow.ui.resources.ic_delete
 import app.stow.ui.resources.ic_done
 import app.stow.ui.resources.ic_edit
-import app.stow.ui.resources.ic_moved
+import app.stow.ui.resources.ic_move
 import app.stow.ui.resources.ic_skip
 import app.stow.ui.resources.ic_undo
 import app.stow.ui.resources.task_sheet_delete
@@ -38,6 +37,7 @@ import app.stow.ui.resources.task_sheet_edit
 import app.stow.ui.resources.today_skip_earlier
 import app.stow.ui.resources.undo
 import app.stow.ui.task.IconAndWord
+import app.stow.ui.task.requestFocusInView
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 
@@ -66,12 +66,6 @@ internal class TaskButtonFocus {
     suspend fun giveTo(button: TaskButton) {
         shown[button]?.requestFocusInView()
     }
-}
-
-/** Asks for the focus in what has just opened, once it is laid out: before that it is not scrolled to. */
-internal suspend fun FocusRequester.requestFocusInView() {
-    withFrameNanos {}
-    requestFocus()
 }
 
 /** For the buttons of the task that is opened now. */
@@ -111,7 +105,7 @@ internal fun TaskButtons(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (HelperTaskAction.MOVE in actions) {
             val modifier = focus.of(TaskButton.Move).testTag(HelperTags.TASK_MOVE)
-            TaskAction(Res.drawable.ic_moved, Res.string.helper_move, modifier) { doing.moving.open(details) }
+            TaskAction(Res.drawable.ic_move, Res.string.helper_move, modifier) { doing.moving.open(details) }
         }
         if (HelperTaskAction.SKIP in actions) {
             val modifier = focus.of(TaskButton.Skip).testTag(HelperTags.TASK_SKIP)

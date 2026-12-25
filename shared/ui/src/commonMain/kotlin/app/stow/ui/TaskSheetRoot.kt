@@ -14,7 +14,8 @@ import app.stow.ui.next.StoredSnoozes
 import app.stow.ui.task.HistoryActions
 import app.stow.ui.task.HistoryFlow
 import app.stow.ui.task.HistoryScreen
-import app.stow.ui.task.TaskChangeActions
+import app.stow.ui.task.SheetQuestion
+import app.stow.ui.task.SheetQuestionActions
 import app.stow.ui.task.TaskFormFlow
 import app.stow.ui.task.TaskSheetActions
 import app.stow.ui.task.TaskSheetFlow
@@ -90,7 +91,7 @@ private class TaskSheetActionsOf(
     private val launch: (suspend () -> Unit) -> Unit,
 ) : TaskSheetActions,
     PostponeActions by SheetPostponeActionsOf(flow, launch),
-    TaskChangeActions by TaskChangeActionsOf(flow, launch) {
+    SheetQuestionActions by SheetQuestionActionsOf(flow, launch) {
     override fun done() = launch { flow.done() }
 
     override fun postpone() = flow.openPostpone()
@@ -126,18 +127,14 @@ private class SheetPostponeActionsOf(
     override fun skip() = launch { flow.skip() }
 }
 
-/** The task sheet's changes to the task onto [flow]. */
-private class TaskChangeActionsOf(
+/** The task sheet's questions onto [flow]. */
+private class SheetQuestionActionsOf(
     private val flow: TaskSheetFlow,
     private val launch: (suspend () -> Unit) -> Unit,
-) : TaskChangeActions {
-    override fun anchor() = launch { flow.anchor() }
+) : SheetQuestionActions {
+    override fun ask(question: SheetQuestion) = flow.ask(question)
 
-    override fun unanchor() = launch { flow.unanchor() }
+    override fun confirmQuestion() = launch { flow.confirmQuestion() }
 
-    override fun makePrivate() = launch { flow.makePrivate() }
-
-    override fun makeShared() = launch { flow.makeShared() }
-
-    override fun delete() = launch { flow.delete() }
+    override fun closeQuestion() = flow.closeQuestion()
 }

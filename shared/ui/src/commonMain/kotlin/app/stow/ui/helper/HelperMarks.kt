@@ -33,6 +33,7 @@ import app.stow.ui.resources.helper_proposed
 import app.stow.ui.resources.helper_will_be_done
 import app.stow.ui.resources.helper_will_be_skipped
 import app.stow.ui.resources.undo
+import app.stow.ui.task.SHEET_WIDTH
 import app.stow.ui.today.MESSAGE_TIME
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred

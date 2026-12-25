@@ -16,7 +16,10 @@ interface TaskSheetSubtasks {
     /** "Ja, færdig" ([done]) does what Done does; "Ikke endnu" only closes the question; no question, nothing. */
     suspend fun answerDone(done: Boolean)
 
-    /** Reads the open sheet's ticks again from the shown plan (a sync pull); never asks the question. */
+    /**
+     * Reads the open sheet's ticks again from the shown plan (a sync pull); never asks the question. Closes a
+     * [SheetQuestion] whose task is gone (spec 003 AC-37a).
+     */
     fun refresh()
 }
 
@@ -34,7 +37,7 @@ internal class TaskSheetSubtasksOf(
             val asks = SubtaskTicking.asksDone(core.plan.value, mark)
             core.shown.update { state ->
                 val sheet = state.sheet?.copy(subtasks = SubtaskTicking.ticksOf(core.plan.value, row))
-                state.copy(sheet = sheet, askDone = asks)
+                state.copy(sheet = sheet, askDone = asks && state.question == null)
             }
         }
     }
@@ -53,7 +56,10 @@ internal class TaskSheetSubtasksOf(
     override fun refresh() {
         core.shown.update { state ->
             val sheet = state.sheet ?: return@update state
-            state.copy(sheet = sheet.copy(subtasks = SubtaskTicking.ticksOf(core.plan.value, sheet.row)))
+            state.copy(
+                sheet = sheet.copy(subtasks = SubtaskTicking.ticksOf(core.plan.value, sheet.row)),
+                question = state.question.takeIf { core.openTask() != null },
+            )
         }
     }
 }
