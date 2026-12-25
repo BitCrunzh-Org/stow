@@ -316,7 +316,7 @@ class ExpiredTest {
         val scenario = scenario(at(friday, 22))
         val bank = scenario.chore("Call the bank", friday, doneBy = friday)
 
-        val result = Planner.pushRestOfDay(scenario.input())
+        val result = Planner.pushRestOfDay(scenario.input(), Actor.USER)
 
         assertExpiredOnFriday(result, bank)
         val bankAfter = Replanned(result.occurrences).all(bank)
@@ -427,7 +427,7 @@ class ExpiredTest {
         scenario.chore("Laundry", thursday)
         val before = scenario.occurrence(bank)
 
-        val result = Planner.pushRestOfDay(scenario.input())
+        val result = Planner.pushRestOfDay(scenario.input(), Actor.USER)
 
         assertEquals(before, Replanned(result.occurrences).only(bank))
         assertTrue(result.moves.none { it.taskId == bank }, "${result.moves}")

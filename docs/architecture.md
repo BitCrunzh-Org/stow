@@ -67,7 +67,8 @@ kotlinx-datetime and kotlinx-serialization, and do no I/O.
 1. **Reading.** The phone keeps the user's plan for the look-ahead window in
    SQLite (SQLDelight) and pulls changes since its last cursor, and when a
    push nudge arrives. The helper web app keeps the plan in memory only, and
-   asks for the helper's whole plan again about once a minute
+   asks for the helper's whole plan again about once a minute, in the
+   background only while browser notifications are on
    (`specs/005-helper-web/plan.md`).
 2. **Writing.** Every change is an *action* ("mark done", "postpone 15 min",
    "add task"). The phone queues actions while offline and sends them in order.
@@ -107,13 +108,13 @@ BSD or similar, and must not send data to third parties.
 | Coroutines | kotlinx.coroutines | Apache-2.0 |
 | HTTP client | Ktor client | Apache-2.0 |
 | Local database (phone) | SQLDelight | Apache-2.0 |
-| Notifications | Platform APIs behind an expect/actual interface: UNUserNotificationCenter (iOS), NotificationManager + AlarmManager (Android) | n/a |
+| Notifications | Platform APIs behind an expect/actual interface: UNUserNotificationCenter (iOS), NotificationManager + AlarmManager (Android), the browser's `Notification` (helper web app) | n/a |
 | Server | Ktor server (Netty) | Apache-2.0 |
 | Database access | MariaDB 11.4 LTS or newer, MariaDB Connector/J, Exposed, HikariCP | GPL-2.0 (server) / LGPL-2.1 (driver) / Apache-2.0 |
 | Migrations | Flyway (community edition, with `flyway-mysql` for MariaDB) | Apache-2.0 |
 | Scheduled and background jobs | db-scheduler (jobs stored in MariaDB) | Apache-2.0 |
 | Mail | Jakarta Mail (Eclipse Angus) over SMTP | EPL-2.0 / GPL-2.0 with Classpath exception |
-| Background sync (phone) | Android WorkManager (`androidx.work:work-runtime`); iOS `BackgroundTasks` (platform) ([ADR-0015](adr/0015-background-sync-before-push.md), Proposed) | Apache-2.0 / n/a |
+| Background sync (phone) | Android WorkManager (`androidx.work:work-runtime`); iOS `BackgroundTasks` (platform) ([ADR-0015](adr/0015-background-sync-before-push.md), Accepted) | Apache-2.0 / n/a |
 | Push nudges | Pushy (APNs) and FCM HTTP v1 calls with the Ktor client; postponed until after the trial ([ADR-0015](adr/0015-background-sync-before-push.md)) | MIT / n/a |
 | Task pictograms (images, not code) | Mulberry Symbols, a hand-picked subset bundled as Compose vector drawables ([ADR-0016](adr/0016-mulberry-pictograms.md)) | CC BY-SA 4.0 |
 | HTML for print pages | kotlinx.html | Apache-2.0 |

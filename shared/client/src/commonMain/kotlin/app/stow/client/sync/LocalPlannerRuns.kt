@@ -100,7 +100,7 @@ internal fun ShownPlan.push(
     now: Now,
 ): ShownPlan? {
     val loaded = load(now)?.takeIf { date == now.date } ?: return null
-    return withPlanned(loaded, Planner.pushRestOfDay(loaded.input).occurrences)
+    return withPlanned(loaded, Planner.pushRestOfDay(loaded.input, Actor.USER).occurrences)
 }
 
 /**

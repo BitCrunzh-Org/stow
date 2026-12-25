@@ -95,11 +95,20 @@ connect two accounts on his own server.
 - [x] **T-25 Helper fields in the task form** — *(AC-42)* — runs in: sandbox;
       after slice 004 T-11
 
+- [x] **T-30 Clearer buttons in an opened task** — icons, Done first, Delete
+      apart, and a question before Skip, Delete and Undo of a move. *(AC-48)*
+      — runs in: sandbox
+
+- [ ] **T-31 Phone or tablet in User's view** — the choice and the frame.
+      *(AC-25a)* — runs in: sandbox
+- [ ] **T-32 Task cards in Plan** — a card per task with a tick and a Move
+      button. *(AC-49)* — runs in: sandbox
+
 ### Checks and walk-through
 
 - [x] **T-26 Scan and accessibility checks** — extend the slice 003 scans to
       the web app and helper routes. *(AC-43 … AC-45)* — runs in: sandbox, CI
 - [x] **T-27 Image with the web app** — Dockerfile and self-hosting notes.
       *(AC-2)* — runs in: CI
-- [ ] **T-28 Walk-through** — `walkthrough.md`; the owner runs it. *(AC-46)*
+- [x] **T-28 Walk-through** — `walkthrough.md`; the owner runs it. *(AC-46)*
       — *manual*
