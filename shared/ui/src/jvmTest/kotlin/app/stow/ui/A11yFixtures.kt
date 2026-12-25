@@ -29,6 +29,7 @@ import app.stow.ui.next.PostponeSheet
 import app.stow.ui.next.UndoOffer
 import app.stow.ui.settings.BusyDraft
 import app.stow.ui.settings.PlanSettingsFixtures.SCHOOL
+import app.stow.ui.task.SheetQuestion
 import app.stow.ui.task.TaskSheet
 import app.stow.ui.task.TaskSheetState
 import app.stow.ui.today.TodayState
@@ -163,6 +164,12 @@ object A11yFixtures {
     fun taskSheet(): TaskSheetState {
         val sheet = TaskSheet(medicine, anchored = true, private = true, addedBy = "Anne-Margrethe fra bostøtten")
         return TaskSheetState(sheet)
+    }
+
+    /** [question] about a repeating task with a long title, so all it can say shows (AC-37a). */
+    fun taskSheetAsking(question: SheetQuestion): TaskSheetState {
+        val sheet = TaskSheet(car, anchored = false, private = false, repeats = true)
+        return TaskSheetState(sheet, question = question)
     }
 
     /** An appointment about medicine, so both helper fields and the suggestion show (slice 005 AC-42). */

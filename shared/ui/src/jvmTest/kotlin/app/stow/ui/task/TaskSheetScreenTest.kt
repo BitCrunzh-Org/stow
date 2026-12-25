@@ -42,9 +42,10 @@ import kotlin.test.assertTrue
  * JVM target. The sheet is stateless: it shows a `TaskSheetState` (see [TaskSheetFlowTest]) and reports taps.
  *
  * API (names chosen here), package `app.stow.ui.task`:
- * - `interface TaskSheetActions : PostponeActions { fun done(); fun postpone(); fun edit(); fun anchor();
- *    fun unanchor(); fun makePrivate(); fun makeShared(); fun history(); fun delete(); fun close(); fun undo();
- *    fun undoGone() }` (`PostponeActions` from `app.stow.ui.next`: the Postpone sheet's choices).
+ * - `interface TaskSheetActions : PostponeActions { fun done(); fun postpone(); fun edit();
+ *    fun ask(question: SheetQuestion); fun confirmQuestion(); fun closeQuestion(); fun history(); fun close();
+ *    fun undo(); fun undoGone() }` (`PostponeActions` from `app.stow.ui.next`: the Postpone sheet's choices; the
+ *    three about a question from T-40, see [TaskSheetQuestionsScreenTest]).
  * - `@Composable fun TaskSheetView(state: TaskSheetState, actions: TaskSheetActions)`: draws nothing while
  *   `state.sheet`, `state.postpone` and `state.undo` are all null; the task sheet over the view while
  *   `state.sheet` is set; the Next view's Postpone sheet (`PostponeSheetView`, `NextTags`) while
@@ -211,35 +212,35 @@ class TaskSheetScreenTest {
         }
 
     @Test
-    fun `AC-37 Anchor and Make private report their taps`() =
+    fun `AC-37 Anchor and Make private ask when tapped`() =
         runComposeUiTest {
             show(sharedSheet)
 
             onNodeWithTag(TaskSheetTags.ANCHOR).performClick()
             onNodeWithTag(TaskSheetTags.MAKE_PRIVATE).performClick()
 
-            assertEquals(listOf("anchor", "make private"), taps)
+            assertEquals(listOf("ask ANCHOR", "ask MAKE_PRIVATE"), taps)
         }
 
     @Test
-    fun `AC-37 Unanchor and Make shared report their taps`() =
+    fun `AC-37 Unanchor and Make shared ask when tapped`() =
         runComposeUiTest {
             show(anchoredPrivateSheet)
 
             onNodeWithTag(TaskSheetTags.UNANCHOR).performClick()
             onNodeWithTag(TaskSheetTags.MAKE_SHARED).performClick()
 
-            assertEquals(listOf("unanchor", "make shared"), taps)
+            assertEquals(listOf("ask UNANCHOR", "ask MAKE_SHARED"), taps)
         }
 
     @Test
-    fun `AC-37 Delete reports its tap`() =
+    fun `AC-37 Delete asks when tapped`() =
         runComposeUiTest {
             show()
 
             onNodeWithTag(TaskSheetTags.DELETE).performClick()
 
-            assertEquals(listOf("delete"), taps)
+            assertEquals(listOf("ask DELETE"), taps)
         }
 
     @Test
@@ -307,17 +308,13 @@ class RecordingTaskSheetActions : TaskSheetActions {
 
     override fun edit() = tap("edit")
 
-    override fun anchor() = tap("anchor")
+    override fun ask(question: SheetQuestion) = tap("ask $question")
 
-    override fun unanchor() = tap("unanchor")
+    override fun confirmQuestion() = tap("confirm question")
 
-    override fun makePrivate() = tap("make private")
-
-    override fun makeShared() = tap("make shared")
+    override fun closeQuestion() = tap("close question")
 
     override fun history() = tap("history")
-
-    override fun delete() = tap("delete")
 
     override fun close() = tap("close")
 

@@ -44,7 +44,7 @@ import kotlin.test.assertTrue
  * Private). Gym ("Træning") was left Planned yesterday (Monday 14 December).
  *
  * API (names chosen here), package `app.stow.ui.task`:
- * - `data class TaskSheet(row: TodayRow, anchored: Boolean, private: Boolean)`: the task the sheet is open for;
+ * - `data class TaskSheet(row: TodayRow, anchored: Boolean, private: Boolean, …)`: the task the sheet is open for;
  *   `anchored` and `private` are the task's in the shown plan when the sheet opened.
  * - `data class TaskSheetState(sheet: TaskSheet? = null, postpone: PostponeSheet? = null,
  *    undo: UndoOffer? = null, problem: NextProblem? = null)`, reusing the Next view's `PostponeSheet`,
@@ -55,9 +55,9 @@ import kotlin.test.assertTrue
  *   `fun open(row: TodayRow)`, `fun close()`, `suspend fun done()`, `fun openPostpone()`,
  *   `fun closePostpone()`, `suspend fun later(minutes: Int)`, `suspend fun pickTime(time: LocalTime)`,
  *   `suspend fun anotherDay()`, `suspend fun skip()` (the Postpone sheet follows the `Postponer` rules, as in
- *   Next and Today), `fun edit()`, `suspend fun anchor()`, `suspend fun unanchor()`,
- *   `suspend fun makePrivate()`, `suspend fun makeShared()`, `suspend fun history()`, `suspend fun delete()`,
- *   `suspend fun undo()`, `fun undoGone()`. The app passes `TaskFormFlow::openEdit` as `openEdit` and
+ *   Next and Today), `fun edit()`, `suspend fun history()`, `suspend fun undo()`, `fun undoGone()`. Anchor,
+ *   Unanchor, Make private, Make shared and Delete go through a question since T-40 (AC-37a): see
+ *   [TaskSheetQuestionFlowTest]. The app passes `TaskFormFlow::openEdit` as `openEdit` and
  *   `HistoryFlow::open` as `openHistory`.
  *
  * Readings chosen: Anchor sends `EditTask` with the task as shown and Anchored on; Make private and Make shared
@@ -120,6 +120,12 @@ class TaskSheetFlowTest {
     private fun TaskSheetFlow.opened(task: TaskDto): TaskSheetFlow {
         open(rowOf(task))
         return this
+    }
+
+    /** Asks [question] and says yes to it (AC-37a, T-40). */
+    private suspend fun TaskSheetFlow.confirmed(question: SheetQuestion) {
+        ask(question)
+        confirmQuestion()
     }
 
     private fun ShownPlan?.task(id: String): TaskDto? = this?.tasks?.firstOrNull { it.id == id }
@@ -351,7 +357,7 @@ class TaskSheetFlowTest {
         runBlocking<Unit> {
             val flow = flow().opened(laundry)
 
-            flow.anchor()
+            flow.confirmed(SheetQuestion.ANCHOR)
 
             val expected = Action.EditTask("action-1", laundry.copy(anchored = true))
             assertEquals(listOf<Action>(expected), queue.enqueued)
@@ -368,7 +374,7 @@ class TaskSheetFlowTest {
         runBlocking<Unit> {
             val flow = flow().opened(medicine)
 
-            flow.anchor()
+            flow.confirmed(SheetQuestion.ANCHOR)
 
             assertEquals(emptyList(), queue.enqueued)
         }
@@ -378,7 +384,7 @@ class TaskSheetFlowTest {
         runBlocking<Unit> {
             val flow = flow().opened(medicine)
 
-            flow.unanchor()
+            flow.confirmed(SheetQuestion.UNANCHOR)
 
             assertEquals(listOf<Action>(Action.Unanchor("action-1", medicine.id)), queue.enqueued)
             assertEquals(
@@ -394,7 +400,7 @@ class TaskSheetFlowTest {
         runBlocking<Unit> {
             val flow = flow().opened(laundry)
 
-            flow.unanchor()
+            flow.confirmed(SheetQuestion.UNANCHOR)
 
             assertEquals(emptyList(), queue.enqueued)
         }
@@ -406,7 +412,7 @@ class TaskSheetFlowTest {
         runBlocking<Unit> {
             val flow = flow().opened(laundry)
 
-            flow.makePrivate()
+            flow.confirmed(SheetQuestion.MAKE_PRIVATE)
 
             val expected = Action.EditTask("action-1", laundry.copy(private = true))
             assertEquals(listOf<Action>(expected), queue.enqueued)
@@ -423,7 +429,7 @@ class TaskSheetFlowTest {
         runBlocking<Unit> {
             val flow = flow().opened(diary)
 
-            flow.makeShared()
+            flow.confirmed(SheetQuestion.MAKE_SHARED)
 
             val expected = Action.EditTask("action-1", diary.copy(private = false))
             assertEquals(listOf<Action>(expected), queue.enqueued)
@@ -440,7 +446,7 @@ class TaskSheetFlowTest {
         runBlocking<Unit> {
             val flow = flow().opened(diary)
 
-            flow.makePrivate()
+            flow.confirmed(SheetQuestion.MAKE_PRIVATE)
 
             assertEquals(emptyList(), queue.enqueued)
         }
@@ -451,11 +457,11 @@ class TaskSheetFlowTest {
             val flow = flow()
 
             flow.open(rowOf(laundry))
-            flow.anchor()
+            flow.confirmed(SheetQuestion.ANCHOR)
             flow.open(rowOf(medicine))
-            flow.unanchor()
+            flow.confirmed(SheetQuestion.UNANCHOR)
             flow.open(rowOf(diary))
-            flow.makeShared()
+            flow.confirmed(SheetQuestion.MAKE_SHARED)
 
             assertEquals(3, queue.enqueued.size)
             assertNull(flow.state.value.undo)
@@ -468,7 +474,7 @@ class TaskSheetFlowTest {
         runBlocking<Unit> {
             val flow = flow().opened(laundry)
 
-            flow.delete()
+            flow.confirmed(SheetQuestion.DELETE)
 
             assertEquals(listOf<Action>(Action.DeleteTask("action-1", laundry.id)), queue.enqueued)
             assertNull(queue.plan.value.task(laundry.id))
@@ -480,7 +486,7 @@ class TaskSheetFlowTest {
         runBlocking<Unit> {
             val flow = flow().opened(laundry)
 
-            flow.delete()
+            flow.confirmed(SheetQuestion.DELETE)
 
             assertEquals(UndoOffer("action-1"), flow.state.value.undo)
         }
@@ -491,7 +497,7 @@ class TaskSheetFlowTest {
     fun `AC-39 Undo after Delete brings the task back and the bar goes`() =
         runBlocking<Unit> {
             val flow = flow().opened(laundry)
-            flow.delete()
+            flow.confirmed(SheetQuestion.DELETE)
 
             flow.undo()
 
@@ -529,7 +535,7 @@ class TaskSheetFlowTest {
     fun `AC-39 Undo after the 5 second hold changes nothing and the bar goes`() =
         runBlocking<Unit> {
             val flow = flow().opened(laundry)
-            flow.delete()
+            flow.confirmed(SheetQuestion.DELETE)
             queue.holdOver = true
 
             flow.undo()
@@ -555,7 +561,7 @@ class TaskSheetFlowTest {
     fun `AC-39 Undo with no Undo bar showing takes nothing back`() =
         runBlocking<Unit> {
             val flow = flow().opened(laundry)
-            flow.anchor()
+            flow.confirmed(SheetQuestion.ANCHOR)
 
             flow.undo()
 

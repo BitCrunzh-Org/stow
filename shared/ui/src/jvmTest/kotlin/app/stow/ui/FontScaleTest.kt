@@ -55,6 +55,7 @@ import app.stow.ui.nav.ShellTags
 import app.stow.ui.nav.StowShell
 import app.stow.ui.next.NextScreen
 import app.stow.ui.next.NextTags
+import app.stow.ui.task.SheetQuestion
 import app.stow.ui.task.TaskFormActions
 import app.stow.ui.task.TaskFormLook
 import app.stow.ui.task.TaskFormScreen
@@ -299,6 +300,17 @@ class FontScaleTest {
                 TaskSheetTags.DELETE,
                 TaskSheetTags.CLOSE,
             )
+        }
+
+    @Test
+    fun `AC-37a AC-43 a question in the task sheet at the largest font size can be read and answered`() =
+        SheetQuestion.entries.forEach { question ->
+            runComposeUiTest {
+                showOnPhone { TaskSheetView(A11yFixtures.taskSheetAsking(question), noActions<TaskSheetActions>()) }
+
+                assertNoTextIsCutOff("the question $question")
+                assertReachable(TaskSheetTags.QUESTION_CONFIRM, TaskSheetTags.QUESTION_CANCEL)
+            }
         }
 
     @Test
