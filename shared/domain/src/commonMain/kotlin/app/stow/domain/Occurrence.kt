@@ -27,6 +27,10 @@ enum class OccurrenceStatus { PLANNED, DONE, SKIPPED, MOVED, CANCELLED, WAITING,
  * occurrences keep the date.
  * [overrides] are the values the user changed for this one time only (spec
  * 003 AC-48), null when it is the same as its series.
+ * [beforeDone] is what a Done occurrence goes back to when its mark is taken
+ * back (spec 003 AC-39a); null when it is not Done, and for a mark from before
+ * this was remembered. [takenBackAt] is when a mark as done was last taken
+ * back; the grace period starts again there.
  */
 data class Occurrence(
     val taskId: TaskId,
@@ -40,11 +44,19 @@ data class Occurrence(
     val postponedTo: LocalTime? = null,
     val ignoresDoneBy: Boolean = false,
     val overrides: OccurrenceOverrides? = null,
+    val beforeDone: BeforeDone? = null,
+    val takenBackAt: LocalDateTime? = null,
 ) {
     init {
         require(moveCount >= 0) { "Move count cannot be negative" }
     }
 }
+
+/** What marking an occurrence Done changes: its [status] and [waitingSince] from before the mark (spec 003 AC-39a). */
+data class BeforeDone(
+    val status: OccurrenceStatus,
+    val waitingSince: LocalDateTime? = null,
+)
 
 /**
  * The values changed for one time of a task, "only this time" (spec 003
@@ -92,3 +104,31 @@ fun Occurrence.movedTo(
         notMoved = false,
         postponedTo = null,
     )
+
+/** This occurrence marked Done, remembering what it was so the mark can be taken back (spec 003 AC-39a). */
+fun Occurrence.markedDone(): Occurrence =
+    copy(
+        status = OccurrenceStatus.DONE,
+        waitingSince = null,
+        beforeDone = BeforeDone(status, waitingSince),
+    )
+
+/**
+ * This Done occurrence with its mark taken back at [now] (spec 003 AC-39a): as
+ * it was before the mark, or Planned for a mark from before that was
+ * remembered. One of a task that is [anchored] is Missed instead of Planned
+ * when its day is an earlier one, as nothing re-plans it.
+ */
+fun Occurrence.unmarkedDone(
+    anchored: Boolean,
+    now: Now,
+): Occurrence {
+    val before = beforeDone ?: BeforeDone(OccurrenceStatus.PLANNED)
+    val missed = anchored && before.status == OccurrenceStatus.PLANNED && date < now.date
+    return copy(
+        status = if (missed) OccurrenceStatus.MISSED else before.status,
+        waitingSince = before.waitingSince,
+        beforeDone = null,
+        takenBackAt = LocalDateTime(now.date, now.time),
+    )
+}

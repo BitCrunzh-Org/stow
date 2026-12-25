@@ -36,6 +36,8 @@ private val LocalTime.minuteOfDay: Int get() = hour * MINUTES_PER_HOUR + minute
  * - Movable fixed-time: passed once its time, or its last postponed time, plus
  *   the grace period has passed (AC-11).
  * - Movable open for the day: passed once its day's waking hours have ended (AC-12).
+ * - Neither has passed during the grace period after its mark as done was taken
+ *   back (spec 003 AC-39a, see [takenBackJustNow]).
  * - A passed movable occurrence is due, unless auto-move is off for the task or
  *   in the user's settings; then it stays and is marked "Not moved" (AC-14).
  */
@@ -92,12 +94,37 @@ internal fun dayEnded(
     return minutesSinceStartOf(input, date) >= end.minuteOfDay
 }
 
+/**
+ * True during the grace period after the mark as done of [occurrence] was taken
+ * back (spec 003 AC-39a): the planner leaves it where it is until that ends.
+ */
+internal fun takenBackJustNow(
+    input: PlanInput,
+    occurrence: Occurrence,
+): Boolean {
+    val takenBackAt = occurrence.takenBackAt ?: return false
+    val graceEnd = takenBackAt.time.minuteOfDay + input.settings.gracePeriod.inWholeMinutes
+    return minutesSinceStartOf(input, takenBackAt.date) < graceEnd
+}
+
 /** True once a movable occurrence's slot or day has passed (AC-11, AC-12). */
 private fun hasPassed(
     input: PlanInput,
     occurrence: Occurrence,
 ): Boolean {
-    val start = occurrence.postponedTo ?: occurrence.time ?: return dayEnded(input, occurrence.date)
-    val graceEnd = start.minuteOfDay + input.settings.gracePeriod.inWholeMinutes
-    return minutesSinceStartOf(input, occurrence.date) >= graceEnd
+    val start = occurrence.postponedTo ?: occurrence.time
+    return when {
+        takenBackJustNow(input, occurrence) -> {
+            false
+        }
+
+        start == null -> {
+            dayEnded(input, occurrence.date)
+        }
+
+        else -> {
+            val graceEnd = start.minuteOfDay + input.settings.gracePeriod.inWholeMinutes
+            minutesSinceStartOf(input, occurrence.date) >= graceEnd
+        }
+    }
 }

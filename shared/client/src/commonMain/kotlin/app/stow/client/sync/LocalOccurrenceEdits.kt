@@ -10,9 +10,12 @@ import app.stow.api.TaskDto
 import app.stow.api.toDomain
 import app.stow.api.toDto
 import app.stow.domain.Now
+import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.TimeMode
+import app.stow.domain.markedDone
 import app.stow.domain.movedTo
+import app.stow.domain.unmarkedDone
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -73,8 +76,36 @@ internal fun ShownPlan.mark(
         val occurrence = target.occurrence
         val oldest = now.date.minus(target.settings.lateMarkingDays, DateTimeUnit.DAY)
         val tooLate = occurrence.status != OccurrenceStatus.WAITING && occurrence.date < oldest
-        if (occurrence.status !in MARKABLE || tooLate) null else occurrence.copy(status = status, waitingSince = null)
+        when {
+            occurrence.status !in MARKABLE || tooLate -> null
+            status == OccurrenceStatus.DONE -> occurrence.changed { markedDone() }
+            else -> occurrence.copy(status = status, waitingSince = null)
+        }
     }
+
+/**
+ * Takes a mark as done back (spec 003 AC-39a), up to the late-marking limit
+ * back; one made on the waiting list has no day to be late for. The phone does
+ * not re-plan it: the server does when the grace period has passed (AC-18).
+ */
+internal fun ShownPlan.unmarkDone(
+    action: Action.UnmarkDone,
+    now: Now,
+): ShownPlan? =
+    changeOccurrence(action.taskId, action.repeatDate) { target ->
+        val occurrence = target.occurrence
+        val oldest = now.date.minus(target.settings.lateMarkingDays, DateTimeUnit.DAY)
+        val tooLate = occurrence.beforeDone?.status != OccurrenceStatus.WAITING && occurrence.date < oldest
+        if (occurrence.status != OccurrenceStatus.DONE || tooLate) {
+            null
+        } else {
+            occurrence.changed { unmarkedDone(target.task.anchored, now) }
+        }
+    }
+
+/** This occurrence after [change]. The marks are kept by repeat date, which no change touches (spec 006 AC-4). */
+private fun OccurrenceDto.changed(change: Occurrence.() -> Occurrence): OccurrenceDto =
+    toDomain().change().toDto(id, repeatDate).copy(subtasksDone = subtasksDone)
 
 /**
  * Postpones a Planned fixed-time reminder of today by the minutes asked, from
@@ -113,9 +144,7 @@ internal fun ShownPlan.moveByHand(
         val time = if (target.task.timeMode == TimeMode.OPEN_FOR_DAY) null else action.toTime ?: stored.time
         val applies = !target.task.anchored && stored.status in MOVABLE_BY_HAND && action.toDate >= now.date
         if (applies) {
-            val after = stored.toDomain().movedTo(action.toDate, time).copy(handPlaced = true)
-            // The marks are kept by repeat date, which a move does not change (spec 006 AC-4).
-            after.toDto(stored.id, stored.repeatDate).copy(subtasksDone = stored.subtasksDone)
+            stored.changed { movedTo(action.toDate, time).copy(handPlaced = true) }
         } else {
             null
         }

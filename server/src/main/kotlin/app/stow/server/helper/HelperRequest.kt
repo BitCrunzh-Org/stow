@@ -71,7 +71,10 @@ private class Asked(
     constructor(rule: HelperAction, taskId: String) : this(rule, listOf(taskId))
 }
 
-/** What [action] is. Without `else`, as [HelperRules] is. */
+/**
+ * What [action] is. Without `else`, as [HelperRules] is. Whoever may mark a
+ * task done may also take that back (AC-49).
+ */
 @Suppress("CyclomaticComplexMethod") // one branch per kind of action, by design
 private fun askedBy(
     action: Action,
@@ -88,6 +91,7 @@ private fun askedBy(
         is Action.UndoMoves -> undoAsked(action, userId)
         is Action.Unanchor -> Asked(HelperAction.UNANCHOR, action.taskId)
         is Action.MarkDone -> Asked(HelperAction.MARK_DONE, action.taskId)
+        is Action.UnmarkDone -> Asked(HelperAction.MARK_DONE, action.taskId)
         is Action.MarkSkipped -> Asked(HelperAction.MARK_SKIPPED, action.taskId)
         is Action.MarkSubtask -> Asked(HelperAction.MARK_SUBTASK, action.taskId)
         is Action.PostponeReminder -> Asked(HelperAction.POSTPONE_REMINDER, action.taskId)

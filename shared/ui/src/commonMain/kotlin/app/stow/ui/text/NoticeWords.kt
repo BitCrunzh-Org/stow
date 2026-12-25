@@ -17,6 +17,7 @@ import app.stow.ui.resources.notice_push_rest_of_today
 import app.stow.ui.resources.notice_replan_expired
 import app.stow.ui.resources.notice_unanchor
 import app.stow.ui.resources.notice_undo_moves
+import app.stow.ui.resources.notice_unmark_done
 import app.stow.ui.resources.notice_update_plan_settings
 import app.stow.ui.resources.notice_update_reminder_settings
 import app.stow.ui.resources.notice_update_view_settings
@@ -30,6 +31,7 @@ private val wordsWithoutTask: Map<ActionKind, StringResource> =
         ActionKind.EDIT_TASK to Res.string.notice_edit_task,
         ActionKind.DELETE_TASK to Res.string.notice_delete_task,
         ActionKind.MARK_DONE to Res.string.notice_mark_done,
+        ActionKind.UNMARK_DONE to Res.string.notice_unmark_done,
         ActionKind.MARK_SKIPPED to Res.string.notice_mark_skipped,
         ActionKind.POSTPONE_REMINDER to Res.string.notice_postpone_reminder,
         ActionKind.MOVE_BY_HAND to Res.string.notice_move_by_hand,

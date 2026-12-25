@@ -17,7 +17,9 @@ import kotlin.time.Instant
  * - **Late** comes in the first look after the wait ended, if the helper could
  *   get alerts at that moment too. A wait that ended before the last look gives
  *   nothing, so neither a pause nor old unmarked tasks give a flood later. It
- *   comes once for each day and time an occurrence has.
+ *   comes once for each day and time an occurrence has. One whose mark as done
+ *   was taken back after its wait is late from then on, and that gives a new
+ *   alert unless one is still open (spec 003 AC-39a).
  * - The other four come from what just happened, and only if it is still so in
  *   the plan given. Not done comes once for each occurrence and Keeps sliding
  *   once for each task; the other two can come again after the first closed.
@@ -52,20 +54,23 @@ private class NewAlerts(
         val closing = closed.map { it.alert }.toSet()
         val stillOpen = input.alerts.filter { it.open && it !in closing }.map { it.facts }
         val everMade = input.alerts.map { it.facts }
-        return (late() + notDone() + fromEvents())
+        val lateAgain = late { it.byTakingBack }
+        return (late { !it.byTakingBack } + lateAgain + notDone() + fromEvents())
             .filter { tasks[it.taskId]?.private == false && ends.endOf(it) == null }
             .distinctBy { it.onceFor() }
             .filterNot { new ->
-                val earlier = if (new.kind.comesAgain()) stillOpen else everMade
+                val earlier = if (new.kind.comesAgain() || new in lateAgain) stillOpen else everMade
                 earlier.any { it.onceFor() == new.onceFor() }
             }
     }
 
-    private fun late(): List<AlertFacts> =
+    /** The occurrences that became late since the last look, of those whose wait ended as [which] says. */
+    private fun late(which: (WaitEnd) -> Boolean): List<AlertFacts> =
         input.occurrences.mapNotNull { at ->
             val occurrence = at.occurrence
             waitEnd(at)
-                ?.takeIf { it > input.lookedAt && it <= input.now && getsAlertsAt(it) }
+                ?.takeIf(which)
+                ?.takeIf { it.at > input.lookedAt && it.at <= input.now && getsAlertsAt(it.at) }
                 ?.let { AlertFacts(AlertKind.LATE, occurrence.taskId, at.repeatDate, occurrence.date, occurrence.time) }
         }
 
@@ -123,13 +128,22 @@ private class NewAlerts(
             null
         } else {
             input.occurrences
-                .mapNotNull(::waitEnd)
+                .mapNotNull { waitEnd(it)?.at }
                 .filter { it > input.now }
                 .minOrNull()
         }
 
-    /** When this occurrence is late if still not marked; a postponed reminder does not count. */
-    private fun waitEnd(at: AlertOccurrence): Instant? {
+    /** When an occurrence is late, and whether that is because its mark as done was taken back then. */
+    private class WaitEnd(
+        val at: Instant,
+        val byTakingBack: Boolean,
+    )
+
+    /**
+     * When this occurrence is late if still not marked: when its wait has ended
+     * and its mark is off, whichever comes last. A postponed reminder does not count.
+     */
+    private fun waitEnd(at: AlertOccurrence): WaitEnd? {
         val occurrence = at.occurrence
         val task = tasks[occurrence.taskId]
         val wait = task?.alertHelperAfter
@@ -137,7 +151,9 @@ private class NewAlerts(
         return if (wait == null || time == null || occurrence.status !in NOT_MARKED) {
             null
         } else {
-            occurrence.date.atTime(time).toInstant(input.zone) + wait
+            val end = occurrence.date.atTime(time).toInstant(input.zone) + wait
+            val takenBack = occurrence.takenBackAt?.toInstant(input.zone)
+            if (takenBack != null && takenBack > end) WaitEnd(takenBack, true) else WaitEnd(end, false)
         }
     }
 

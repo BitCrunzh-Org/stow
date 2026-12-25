@@ -48,6 +48,7 @@ internal fun mayMakeRoom(
  * occurrences as possible; among equally few, the lowest priority and those
  * without a Done by date go first. It never moves aside Anchored, hand-placed or
  * auto-move-off occurrences, ones of the same or higher priority, ones on today,
+ * ones whose mark as done was just taken back (spec 003 AC-39a),
  * or ones in [locked] (already placed or moved aside in this run).
  */
 internal fun findRoom(
@@ -102,6 +103,7 @@ private fun mayMoveAside(
         occurrence.status == OccurrenceStatus.PLANNED &&
         !owner.anchored &&
         !occurrence.handPlaced &&
+        !takenBackJustNow(input, occurrence) &&
         !owner.autoMoveOff &&
         input.settings.autoMove &&
         owner.priority < task.priority

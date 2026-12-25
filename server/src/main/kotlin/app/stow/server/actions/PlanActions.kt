@@ -10,10 +10,13 @@ import app.stow.api.TaskDto
 import app.stow.api.toDomain
 import app.stow.api.toDto
 import app.stow.domain.Now
+import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.TimeMode
 import app.stow.domain.coversEveryDay
+import app.stow.domain.markedDone
 import app.stow.domain.movedTo
+import app.stow.domain.unmarkedDone
 import app.stow.planner.Planner
 import app.stow.server.store.MoveRows
 import app.stow.server.store.OccurrenceRows
@@ -28,7 +31,7 @@ import kotlinx.datetime.minus
 import kotlin.time.Instant
 
 /**
- * The plan actions of AC-15: mark done or skipped, postpone, move by
+ * The plan actions of AC-15: mark done or skipped, take a mark as done back, postpone, move by
  * hand, unanchor, push, undo, re-plan an expired task and the plan settings,
  * postpone to another day (spec 003 AC-47) and edit one time (spec 003 AC-48).
  * Every function must run inside the caller's transaction, after the account
@@ -50,7 +53,7 @@ internal class PlanActions(
         val accountId = by.userId
         val reason =
             when (action) {
-                is Action.Unanchor -> unanchor(accountId, action.taskId, at)
+                is Action.Unanchor -> unanchor(tasks, accountId, action.taskId, at)
                 is Action.UpdatePlanSettings -> PlanSettingsRows.put(accountId, action.settings, at).let { null }
                 is Action.PushRestOfToday -> runs.push(accountId, action.date, at, pushAskedBy(by, action))
                 is Action.UndoMoves -> undo.apply(by, action, at)
@@ -69,6 +72,7 @@ internal class PlanActions(
         val reason =
             when (action) {
                 is Action.MarkDone -> mark(accountId, action.taskId, action.repeatDate, OccurrenceStatus.DONE, at)
+                is Action.UnmarkDone -> unmarkDone(accountId, action, at)
                 is Action.MarkSkipped -> mark(accountId, action.taskId, action.repeatDate, OccurrenceStatus.SKIPPED, at)
                 is Action.PostponeReminder -> postpone(accountId, action, at)
                 is Action.MoveByHand -> moveByHand(by, action, at)
@@ -132,7 +136,38 @@ internal class PlanActions(
             when {
                 occurrence.status !in MARKABLE -> RejectReason.NOT_APPLICABLE
                 occurrence.status != OccurrenceStatus.WAITING && occurrence.date < oldest -> RejectReason.TOO_LATE
+                status == OccurrenceStatus.DONE -> update(accountId, occurrence.changed { markedDone() }, at)
                 else -> update(accountId, occurrence.copy(status = status, waitingSince = null), at)
+            }
+        }
+
+    /**
+     * Takes a mark as done back (spec 003 AC-39a), up to the late-marking limit
+     * back; one made on the waiting list has no day to be late for. The planner
+     * leaves the occurrence where it is until the grace period has passed again.
+     */
+    private fun unmarkDone(
+        accountId: Long,
+        action: Action.UnmarkDone,
+        at: Instant,
+    ): RejectReason? =
+        withTarget(accountId, action.taskId, action.repeatDate, at) { target ->
+            val occurrence = target.occurrence
+            val oldest = target.now.date.minus(target.settings.lateMarkingDays, DateTimeUnit.DAY)
+            val wasWaiting = occurrence.beforeDone?.status == OccurrenceStatus.WAITING
+            when {
+                occurrence.status != OccurrenceStatus.DONE -> {
+                    RejectReason.NOT_APPLICABLE
+                }
+
+                !wasWaiting && occurrence.date < oldest -> {
+                    RejectReason.TOO_LATE
+                }
+
+                else -> {
+                    val before = occurrence.changed { unmarkedDone(target.task.anchored, target.now) }
+                    update(accountId, before, at)
+                }
             }
         }
 
@@ -264,20 +299,6 @@ internal class PlanActions(
             }
         }
 
-    /** Makes an Anchored task an ordinary one; nothing else about it changes. */
-    private fun unanchor(
-        accountId: Long,
-        taskId: String,
-        at: Instant,
-    ): RejectReason? {
-        val task = tasks.getInTransaction(accountId, taskId)
-        return when {
-            task == null -> RejectReason.TASK_NOT_FOUND
-            !task.anchored -> RejectReason.NOT_APPLICABLE
-            else -> tasks.replaceInTransaction(accountId, task.copy(anchored = false), at).let { null }
-        }
-    }
-
     /**
      * Puts an Expired occurrence back in the plan, only this time (#57): the
      * occurrence is marked to ignore its task's Done by date from now on (else
@@ -330,6 +351,21 @@ internal class PlanActions(
     }
 }
 
+/** Makes an Anchored task an ordinary one; nothing else about it changes. */
+private fun unanchor(
+    tasks: TaskStore,
+    accountId: Long,
+    taskId: String,
+    at: Instant,
+): RejectReason? {
+    val task = tasks.getInTransaction(accountId, taskId)
+    return when {
+        task == null -> RejectReason.TASK_NOT_FOUND
+        !task.anchored -> RejectReason.NOT_APPLICABLE
+        else -> tasks.replaceInTransaction(accountId, task.copy(anchored = false), at).let { null }
+    }
+}
+
 /** Who asked for the push [action], kept with its moves so the whole push can be undone. */
 private fun pushAskedBy(
     by: Acting,
@@ -346,6 +382,12 @@ private fun resultOf(
     } else {
         ActionResult.Rejected(action.clientActionId, reason)
     }
+
+/** This occurrence after [change], under the same id and repeat date. */
+private fun OccurrenceDto.changed(change: Occurrence.() -> Occurrence): OccurrenceDto {
+    val after = toDomain().change()
+    return after.toDto(id, repeatDate)
+}
 
 /** Stores [occurrence]; null, as the action is applied. */
 private fun update(

@@ -3,6 +3,7 @@
 
 package app.stow.api
 
+import app.stow.domain.BeforeDone
 import app.stow.domain.CancelNearNextRepeat
 import app.stow.domain.Energy
 import app.stow.domain.IfNotDone
@@ -240,6 +241,8 @@ fun CancelNearNextRepeatDto.toDomain(): CancelNearNextRepeat =
  * gave it. [ignoresDoneBy] is false when left out (older clients).
  * [overrides] are the values changed for this one time (spec 003 AC-48),
  * null when left out or when it is the same as its series.
+ * [beforeDone] and [takenBackAt] are as in the domain [Occurrence] (spec 003
+ * AC-39a), null when left out.
  * [subtasksDone] holds the ids of the task's subtasks ticked for this
  * occurrence, empty when left out (spec 006 AC-4, AC-5).
  */
@@ -258,7 +261,16 @@ data class OccurrenceDto(
     val postponedTo: LocalTime?,
     val ignoresDoneBy: Boolean = false,
     val overrides: OccurrenceOverridesDto? = null,
+    val beforeDone: BeforeDoneDto? = null,
+    val takenBackAt: LocalDateTime? = null,
     val subtasksDone: List<String> = emptyList(),
+)
+
+/** What a Done occurrence was before its mark (spec 003 AC-39a). */
+@Serializable
+data class BeforeDoneDto(
+    val status: OccurrenceStatus,
+    val waitingSince: LocalDateTime? = null,
 )
 
 fun Occurrence.toDto(
@@ -279,6 +291,8 @@ fun Occurrence.toDto(
         postponedTo = postponedTo,
         ignoresDoneBy = ignoresDoneBy,
         overrides = overrides?.toDto(),
+        beforeDone = beforeDone?.let { BeforeDoneDto(it.status, it.waitingSince) },
+        takenBackAt = takenBackAt,
     )
 
 /** The domain occurrence; throws [IllegalArgumentException] for overrides the domain refuses. */
@@ -295,6 +309,8 @@ fun OccurrenceDto.toDomain(): Occurrence =
         postponedTo = postponedTo,
         ignoresDoneBy = ignoresDoneBy,
         overrides = overrides?.toDomain(),
+        beforeDone = beforeDone?.let { BeforeDone(it.status, it.waitingSince) },
+        takenBackAt = takenBackAt,
     )
 
 /** Whole minutes; the API counts durations in minutes. */

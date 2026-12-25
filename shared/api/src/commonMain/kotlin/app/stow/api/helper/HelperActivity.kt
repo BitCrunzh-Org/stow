@@ -70,6 +70,9 @@ enum class HelperActivityKind {
     /** With the day it is back on. */
     MOVE_UNDONE,
     DONE,
+
+    /** A mark as done was taken back (spec 003 AC-39a); without a day when it is on the waiting list again. */
+    UNMARKED,
     SKIPPED,
     SUBTASK_TICKED,
     SUBTASK_UNTICKED,

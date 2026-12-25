@@ -177,6 +177,11 @@ object Occurrences : Table("occurrences") {
 
     /** The own reminder changed for this one time (V6, spec 004 AC-2). */
     val overrideOwnReminder = time("override_own_reminder").nullable()
+
+    /** What a Done occurrence was before its mark, and when a mark was taken back (V24, spec 003 AC-39a). */
+    val beforeDoneStatus = code("before_done_status", LENGTH_16).nullable()
+    val beforeDoneWaitingSince = datetime("before_done_waiting_since").nullable()
+    val takenBackAt = datetime("taken_back_at").nullable()
     val updatedAt = utcInstant("updated_at")
     override val primaryKey = PrimaryKey(accountId, id)
 }
