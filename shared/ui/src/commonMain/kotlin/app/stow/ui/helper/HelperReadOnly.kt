@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 
 /**
  * Whether the helper's pages are only looked at, by the user on their phone (slice 005 AC-12). Then the buttons below
@@ -28,13 +30,20 @@ internal fun ChangeButton(
     content: @Composable RowScope.() -> Unit,
 ) = Button(onClick, modifier, enabled = !LocalReadOnly.current, content = content)
 
-/** As [ChangeButton], outlined. */
+/** As [ChangeButton], outlined, with what is in it in [color]. */
 @Composable
 internal fun ChangeOutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
     content: @Composable RowScope.() -> Unit,
-) = OutlinedButton(onClick, modifier, enabled = !LocalReadOnly.current, content = content)
+) = OutlinedButton(
+    onClick,
+    modifier,
+    enabled = !LocalReadOnly.current,
+    colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
+    content = content,
+)
 
 /** As [ChangeButton], without a box. */
 @Composable

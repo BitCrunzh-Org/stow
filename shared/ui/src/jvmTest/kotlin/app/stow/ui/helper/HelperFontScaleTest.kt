@@ -293,6 +293,22 @@ class HelperFontScaleTest {
             assertReadable(HelperArea.PLAN, row, within = HelperTags.DETAILS)
         }
 
+    /** Only in the web app, as the buttons are turned off on the user's phone. */
+    @Test
+    fun `AC-43 AC-44 AC-48 the questions of an open task can be read at 200 percent`() =
+        mapOf(
+            HelperTags.TASK_SKIP to HelperTags.SKIP_DIALOG,
+            HelperTags.undoMove(2) to HelperTags.UNDO_MOVE_DIALOG,
+            HelperTags.TASK_DELETE to HelperTags.DELETE_DIALOG,
+        ).forEach { (button, dialog) ->
+            runSkikoComposeUiTest(Size(WIDTH, HEIGHT), Density(1f, LARGEST_FONT_SCALE)) {
+                openWebApp()
+                listOf(HelperTags.area(HelperArea.PLAN), HelperTags.task(tidy.id, TODAY), button).forEach { choose(it) }
+                val faults = faultsIn(within = dialog, isPhoneScreen = false)
+                assertTrue(faults.isEmpty(), "$dialog:\n${faults.joinToString("\n")}")
+            }
+        }
+
     @Test
     fun `AC-43 AC-44 Statistics can be read at 200 percent`() = assertReadable(HelperArea.STATISTICS)
 

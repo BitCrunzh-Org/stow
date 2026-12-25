@@ -216,10 +216,12 @@ class HelperActionsScreenTest {
             open(tidy)
             page.answer = { HelperSendResult.Refused(RejectReason.NOT_APPLICABLE) }
             choose(HelperTags.undoMove(2))
+            choose(HelperTags.UNDO_MOVE_CONFIRM)
             assertProblem(Res.string.helper_send_refused)
 
             page.answer = { HelperSendResult.Done }
             choose(HelperTags.undoMove(2))
+            choose(HelperTags.UNDO_MOVE_CONFIRM)
             assertEquals(List(2) { listOf<Action>(Action.UndoMoves("", listOf(2))) }, page.sent)
             assertTrue(isShown(HelperTags.DETAILS))
             assertFalse(isShown(HelperTags.SEND_PROBLEM))
@@ -240,6 +242,7 @@ class HelperActionsScreenTest {
             page.answer = { HelperSendResult.Refused(RejectReason.TASK_NOT_FOUND) }
             open(tidy)
             choose(HelperTags.TASK_SKIP)
+            choose(HelperTags.SKIP_CONFIRM)
             assertTrue(words(Res.string.helper_will_be_skipped, tidy.title) in says(HelperTags.MARK_NOTE))
             open(medicine)
             choose(HelperTags.TASK_DONE)
