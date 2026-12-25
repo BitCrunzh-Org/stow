@@ -108,9 +108,13 @@ later slice's job.
   any time. Preferred time "any" goes straight to the nearest fitting slot. A
   task open for the day is placed on a day, not at a time. New start times for
   a fixed-time task are on a 30-minute grid (:00 or :30).
-  A fixed-time occurrence that is re-planned because its time passed is never
-  placed later the same day, not even by the any-time fallback; it moves to
-  that time of day on a later day. On the day it moves to, it keeps its
+  A fixed-time occurrence that is re-planned because its time passed moves to
+  that time of day on a later day, with one exception: when AC-11 re-plans it
+  the same day, it first takes the nearest fitting slot later today, in the
+  same time of day if that has one, else at any time. If nothing fits later
+  today, one with Done by today stays where it is until the day ends; that is
+  no move and is not tried as one again. Any other goes to a later day by the
+  rule above. On the day it moves to, it keeps its
   original time if that time fits, otherwise it takes the nearest fitting
   grid time in the same time of day.
   *(Tasks: Finding a slot; owner answers to
@@ -119,7 +123,8 @@ later slice's job.
   [#12](https://github.com/BitCrunzh-Org/stow/issues/12),
   [#17](https://github.com/BitCrunzh-Org/stow/issues/17),
   [#18](https://github.com/BitCrunzh-Org/stow/issues/18) and
-  [#39](https://github.com/BitCrunzh-Org/stow/issues/39))*
+  [#39](https://github.com/BitCrunzh-Org/stow/issues/39), changed by the owner
+  2026-12-25)*
 
 ### When and what is re-planned
 
@@ -133,6 +138,8 @@ later slice's job.
   - **The same day:** once the grace period has passed after its time and
     duration. A postponed reminder moves its time to the last postponed time
     for this.
+  - An occurrence whose own time and duration are not over when the day ends is
+    not passed before they are.
   - With all three, the slot and the energy keep counting on the day until then.
 - **AC-12** A movable, Planned open-for-the-day occurrence is re-planned when
   the day ends (end of waking hours). *(Tasks: When a task is re-planned)*
@@ -239,7 +246,9 @@ ACs above.
     and date. The planner already returns both statuses with their move
     reasons, so this slice needs no change. (Owner decision, 2026-12-10)
 13. [#39](https://github.com/BitCrunzh-Org/stow/issues/39) A missed occurrence is never placed later the same day,
-    not even by the any-time fallback; only later days. (AC-10)
+    not even by the any-time fallback; only later days. (AC-10) Changed by the
+    owner 2026-12-25: a task that is re-planned the same day (AC-11) gets a
+    time later today if one fits.
 14. [#26](https://github.com/BitCrunzh-Org/stow/issues/26) Push the rest of the day and undo (owner, 2026-12-23, one
     card per point). (AC-20, AC-21)
     1. A pushed task whose Done by is today goes to the waiting list.

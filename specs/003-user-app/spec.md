@@ -495,7 +495,8 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
     default: as the first, but a task whose Done by date is today gets a new
     time as in the third;
   - **"Flyt den samme dag"** ("Move it the same day"): Stow finds a new time
-    once the wait has passed after the task should have been finished.
+    once the wait has passed after the task should have been finished. It is
+    later the same day if there is a free time, else on a later day.
 
   With the second and third choice the page also shows the wait: 30 minutes
   by default, down to 0.
