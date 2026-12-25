@@ -116,6 +116,7 @@ private fun ShownPlan.applied(
         is Action.MarkSubtask -> markSubtask(action, now)
 
         is Action.MarkDone,
+        is Action.UnmarkDone,
         is Action.MarkSkipped,
         is Action.PostponeReminder,
         is Action.MoveByHand,
@@ -132,6 +133,7 @@ private fun ShownPlan.appliedToOccurrence(
 ): ShownPlan? =
     when (action) {
         is Action.MarkDone -> mark(action.taskId, action.repeatDate, OccurrenceStatus.DONE, now)
+        is Action.UnmarkDone -> unmarkDone(action, now)
         is Action.MarkSkipped -> mark(action.taskId, action.repeatDate, OccurrenceStatus.SKIPPED, now)
         is Action.PostponeReminder -> postpone(action, now)
         is Action.MoveByHand -> moveByHand(action, now)

@@ -58,6 +58,8 @@ class ActionsTest {
             ),
             // Slice 006 T-1 (AC-3).
             Action.MarkSubtask("a-18", taskId = "task-laundry", repeatDate = MONDAY, subtaskId = "s-1", done = true),
+            // Slice 003 T-42 (AC-39a).
+            Action.UnmarkDone("a-19", taskId = "task-laundry", repeatDate = MONDAY),
         )
 
     private val actionList = ListSerializer(Action.serializer())
@@ -79,7 +81,7 @@ class ActionsTest {
     fun `AC-12 every action carries the id the client chose`() {
         val back = roundTrip(actionList, allActions)
 
-        assertEquals((1..18).map { "a-$it" }, back.map { it.clientActionId })
+        assertEquals((1..19).map { "a-$it" }, back.map { it.clientActionId })
     }
 
     @Test
@@ -100,6 +102,15 @@ class ActionsTest {
         val action = StowJson.decodeFromString(Action.serializer(), text)
 
         assertEquals(Action.MarkDone("x-1", "t-1", LocalDate(2026, 12, 1)), action)
+    }
+
+    @Test
+    fun `AC-39a taking a mark as done back is written and read in the pinned wire format`() {
+        val text = """{"type":"unmark_done","clientActionId":"u-1","taskId":"task-laundry","repeatDate":"2026-12-14"}"""
+        val action: Action = Action.UnmarkDone("u-1", "task-laundry", MONDAY)
+
+        assertEquals(StowJson.parseToJsonElement(text), ApiFixtures.jsonObjectOf(Action.serializer(), action))
+        assertEquals(action, StowJson.decodeFromString(Action.serializer(), text))
     }
 
     @Test
@@ -323,5 +334,6 @@ class ActionsTest {
             is Action.UpdateReminderSettings -> "update_reminder_settings"
             is Action.AnswerCheckIn -> "answer_check_in"
             is Action.MarkSubtask -> "mark_subtask"
+            is Action.UnmarkDone -> "unmark_done"
         }
 }

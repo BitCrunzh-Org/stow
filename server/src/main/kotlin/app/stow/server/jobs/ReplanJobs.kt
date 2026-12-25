@@ -115,8 +115,9 @@ class ReplanJobs(
     /**
      * The account's next run after now, or null without plan settings: the
      * earliest of each grace-period end still to come of a Planned occurrence
-     * of a movable fixed-time task, and the end of the user's waking hours
-     * today (or tomorrow, once today's has passed).
+     * of a movable fixed-time task, or of a Planned or Waiting one whose mark
+     * as done was taken back (spec 003 AC-39a), and the end of the user's
+     * waking hours today (or tomorrow, once today's has passed).
      */
     private fun nextRunAt(accountId: Long): Instant? {
         val now = clock.instant()
@@ -128,14 +129,15 @@ class ReplanJobs(
                     .filter { it.anchored }
                     .map { it.id }
                     .toSet()
+            val grace = Duration.ofMinutes(settings.gracePeriodMinutes.toLong())
+            val movable = OccurrenceRows.all(accountId).filter { it.taskId !in anchored }
+            val planned = movable.filter { it.status == OccurrenceStatus.PLANNED }
+            val waiting = movable.filter { it.status == OccurrenceStatus.WAITING }
             val graceEnds =
-                OccurrenceRows
-                    .all(accountId)
-                    .filter { it.status == OccurrenceStatus.PLANNED && it.taskId !in anchored }
-                    .mapNotNull { occurrence ->
-                        val start = occurrence.postponedTo ?: occurrence.time ?: return@mapNotNull null
-                        settings.at(occurrence.date, start, Duration.ofMinutes(settings.gracePeriodMinutes.toLong()))
-                    }
+                planned.mapNotNull { occurrence ->
+                    val start = occurrence.postponedTo ?: occurrence.time
+                    start?.let { settings.at(occurrence.date, it, grace) }
+                } + (planned + waiting).mapNotNull { it.takenBackAt }.map { settings.at(it.date, it.time, grace) }
             (graceEnds + endOfDay(settings, now)).filter { it.isAfter(now) }.minOrNull()
         }
     }

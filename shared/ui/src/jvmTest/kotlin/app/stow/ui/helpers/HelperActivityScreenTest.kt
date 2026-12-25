@@ -27,6 +27,7 @@ import app.stow.api.helper.HelperActivityKind.SLIDING_SMALLER
 import app.stow.api.helper.HelperActivityKind.SUBTASK_TICKED
 import app.stow.api.helper.HelperActivityKind.SUBTASK_UNTICKED
 import app.stow.api.helper.HelperActivityKind.UNKNOWN
+import app.stow.api.helper.HelperActivityKind.UNMARKED
 import app.stow.api.helper.HelperActivityKind.VIEW_SETTINGS_CHANGED
 import app.stow.api.helper.HelperActivityKind.WAKING_HOURS_CHANGED
 import kotlinx.datetime.LocalDate
@@ -46,9 +47,9 @@ import kotlin.time.Instant
  *   Den blev aflyst, fordi næste gang er tæt på."), `helpers_did_moved_expired` ("Flyttede %1$s. Den er udløbet, fordi
  *   senest-datoen er passeret."), `helpers_did_replanned` ("Satte %1$s tilbage i planen"), `helpers_did_undone`
  *   ("Flyttede %1$s tilbage til %2$s"), `helpers_did_undone_only` ("Fortrød en flytning af %1$s")
- * - `helpers_did_done` ("Markerede %1$s som udført"), `helpers_did_skipped` ("Sprang %1$s over"), `helpers_did_ticked`
- *   ("Satte flueben ved %2$s i %1$s"), `helpers_did_unticked` ("Fjernede fluebenet ved %2$s i %1$s"; %2$s is the
- *   subtask)
+ * - `helpers_did_done` ("Markerede %1$s som udført"), `helpers_did_unmarked` ("Fjernede markeringen af %1$s som
+ *   udført"), `helpers_did_skipped` ("Sprang %1$s over"), `helpers_did_ticked` ("Satte flueben ved %2$s i %1$s"),
+ *   `helpers_did_unticked` ("Fjernede fluebenet ved %2$s i %1$s"; %2$s is the subtask)
  * - `helpers_did_keep` ("Valgte at beholde %1$s, som den er"), `helpers_did_smaller` ("Valgte at gøre %1$s mindre"),
  *   `helpers_did_let_go` ("Valgte at lade %1$s gå"), `helpers_did_dismissed` ("Sprang spørgsmålet om %1$s over")
  * - the plurals `helpers_did_pushed` ("Skubbede resten af dagen (%1$d opgave)", "… opgaver)") and
@@ -112,6 +113,8 @@ class HelperActivityScreenTest : HelperListsPage() {
             did(33, VIEW_SETTINGS_CHANGED, null) to "Ændrede dine visninger",
             did(34, REMINDER_SETTINGS_CHANGED, null) to "Ændrede dine påmindelser eller din opfølgning",
             did(35, UNKNOWN, null) to "Ændrede noget",
+            // Slice 003 T-42 (AC-39a; spec 005 AC-49).
+            did(36, UNMARKED, "Medicin", MONDAY) to "Fjernede markeringen af Medicin som udført",
         )
 
     @Test

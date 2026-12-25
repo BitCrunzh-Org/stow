@@ -65,6 +65,7 @@ class HelperActionsRouteTest : HelperServerTest() {
     private companion object {
         const val NEVER_USED = "no-such-id"
         val ALL = Permission.entries.toSet()
+        val NAME_A_TASK = setOf("edit", "delete", "move", "undo", "done", "undone")
 
         /** The day is not full with a task for every action. */
         val ROOMY = settings(energyPerDay = 99, tasksPerDay = 60)
@@ -87,6 +88,7 @@ class HelperActionsRouteTest : HelperServerTest() {
             Kind("expired", Permission.MOVE_TASKS) { c, id, _ -> Action.ReplanExpired(c, id, D) },
             Kind("undo", Permission.MOVE_TASKS) { c, _, move -> Action.UndoMoves(c, listOf(move)) },
             Kind("done", Permission.MARK) { c, id, _ -> Action.MarkDone(c, id, D) },
+            Kind("undone", Permission.MARK) { c, id, _ -> Action.UnmarkDone(c, id, D) },
             Kind("skip", Permission.MARK) { c, id, _ -> Action.MarkSkipped(c, id, D) },
             Kind("tick", Permission.MARK) { c, id, _ -> mark(c, id, D, "s1") },
             Kind("sliding", Permission.ANSWER_SLIDING) { c, id, _ ->
@@ -112,6 +114,7 @@ class HelperActionsRouteTest : HelperServerTest() {
             user.token,
             Action.MoveByHand("setup-undo", "undo", D, day(1), null),
             Action.MoveByHand("setup-shared", "shared", D, day(1), null),
+            Action.MarkDone("setup-undone", "undone", D),
         )
         execute("UPDATE occurrences SET status = 'EXPIRED' WHERE task_id = 'expired'")
         askAboutSliding(user, "sliding")
@@ -190,7 +193,7 @@ class HelperActionsRouteTest : HelperServerTest() {
                     withClue("${kind.name} no. $index with $permissions") {
                         reasonOf(toPrivate) shouldNotBe null
                         reasonOf(toPrivate) shouldBe reasonOf(toUnknown)
-                        if (permissions == ALL && kind.name in setOf("edit", "delete", "move", "undo", "done")) {
+                        if (permissions == ALL && kind.name in NAME_A_TASK) {
                             reasonOf(toUnknown) shouldBe TASK_NOT_FOUND
                         }
                     }

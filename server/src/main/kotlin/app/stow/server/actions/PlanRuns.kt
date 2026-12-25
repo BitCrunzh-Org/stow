@@ -168,8 +168,10 @@ internal class PlanRuns(
      * touched yet (still Planned on their own day, never moved, postponed or
      * marked or changed for that one time) are made again from the edited
      * task; all others stay as they are, so the values changed for one time
-     * are kept (spec 003 AC-48). One the edit leaves exactly as it was is not
-     * written again, so the change feed carries only what changed.
+     * are kept (spec 003 AC-48). A mark as done that was taken back is no touch,
+     * and when that was stays, so the wait does too (AC-39a). One the edit
+     * leaves exactly as it was is not written again, so the change feed carries
+     * only what changed.
      */
     fun refreshAfterEdit(
         accountId: Long,
@@ -182,11 +184,13 @@ internal class PlanRuns(
         val untouched =
             stored.filter {
                 it.taskId == taskId && it.repeatDate >= today &&
-                    it == fresh(it.id, it.taskId, it.repeatDate, it.time)
+                    it.copy(takenBackAt = null) == fresh(it.id, it.taskId, it.repeatDate, it.time)
             }
-        val remade = window(accountId, at, stored - untouched.toSet()).toSet()
-        OccurrenceRows.delete(accountId, untouched.filter { it !in remade }.map { it.id }, at)
-        fillWindow(accountId, at)
+        val takenBackAt = untouched.associate { it.id to it.takenBackAt }
+        val remade =
+            window(accountId, at, stored - untouched.toSet()).map { it.copy(takenBackAt = takenBackAt[it.id]) }
+        OccurrenceRows.delete(accountId, (untouched - remade.toSet()).map { it.id }, at)
+        OccurrenceRows.insert(accountId, remade - untouched.toSet(), at)
     }
 
     /**

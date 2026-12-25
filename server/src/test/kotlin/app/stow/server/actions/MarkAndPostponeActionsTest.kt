@@ -189,6 +189,8 @@ class MarkAndPostponeActionsTest : PlanServerTest() {
                     Action.MoveByHand("c9", "missing", day(2), day(5), null),
                     Action.Unanchor("c10", "missing"),
                     Action.ReplanExpired("c11", "missing", day(2)),
+                    Action.UnmarkDone("c12", "t1", noSuchDay),
+                    Action.UnmarkDone("c13", "missing", day(2)),
                 )
             val response = postActions(alice.token, *actions.toTypedArray())
 

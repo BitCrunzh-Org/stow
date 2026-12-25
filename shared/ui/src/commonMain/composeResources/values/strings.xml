@@ -111,6 +111,7 @@
     <string name="notice_edit_task">En ændring af en opgave blev ikke gemt.</string>
     <string name="notice_delete_task">En opgave blev ikke slettet.</string>
     <string name="notice_mark_done">En opgave blev ikke markeret som færdig.</string>
+    <string name="notice_unmark_done">Markeringen som færdig blev ikke fjernet.</string>
     <string name="notice_mark_skipped">En opgave blev ikke sprunget over.</string>
     <string name="notice_postpone_reminder">En udsættelse til senere i dag blev ikke gemt.</string>
     <string name="notice_move_by_hand">En flytning blev ikke gemt.</string>
@@ -962,6 +963,7 @@
     <string name="helpers_did_undone">Flyttede %1$s tilbage til %2$s</string>
     <string name="helpers_did_undone_only">Fortrød en flytning af %1$s</string>
     <string name="helpers_did_done">Markerede %1$s som udført</string>
+    <string name="helpers_did_unmarked">Fjernede markeringen af %1$s som udført</string>
     <string name="helpers_did_skipped">Sprang %1$s over</string>
     <string name="helpers_did_ticked">Satte flueben ved %2$s i %1$s</string>
     <string name="helpers_did_unticked">Fjernede fluebenet ved %2$s i %1$s</string>

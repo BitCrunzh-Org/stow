@@ -44,6 +44,8 @@ internal class HelperActivityWatch(
 
             is Action.MarkDone -> once(HelperActivityKind.DONE, action.taskId, action.repeatDate)
 
+            is Action.UnmarkDone -> unmarked(action)
+
             is Action.MarkSkipped -> once(HelperActivityKind.SKIPPED, action.taskId, action.repeatDate)
 
             is Action.MoveByHand -> moved(action.taskId, action.repeatDate)
@@ -82,6 +84,13 @@ internal class HelperActivityWatch(
         taskId: String,
         repeatDate: LocalDate,
     ): Outcome = shown(taskId, repeatDate).let { did(kind, it.title, it.day) }
+
+    /** On the day it is back on, so none when it is on the waiting list again. */
+    private fun unmarked(action: Action.UnmarkDone): Outcome =
+        {
+            val after = shown(action.taskId, action.repeatDate)
+            listOf(HelperDid(HelperActivityKind.UNMARKED, after.title, after.day))
+        }
 
     private fun replanned(action: Action.ReplanExpired): Outcome =
         did(HelperActivityKind.REPLANNED, shown(action.taskId, action.repeatDate).title)

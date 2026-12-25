@@ -181,6 +181,7 @@ class FakeQueue(
     private fun Action.withId(id: String): Action =
         when (this) {
             is Action.MarkDone -> copy(clientActionId = id)
+            is Action.UnmarkDone -> copy(clientActionId = id)
             is Action.MarkSkipped -> copy(clientActionId = id)
             is Action.PostponeReminder -> copy(clientActionId = id)
             is Action.MoveByHand -> copy(clientActionId = id)

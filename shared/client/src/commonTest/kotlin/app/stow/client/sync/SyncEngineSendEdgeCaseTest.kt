@@ -314,6 +314,7 @@ class SyncEngineSendEdgeCaseTest {
                     edit(laundry, "Vask tøj") to ActionKind.EDIT_TASK,
                     Action.DeleteTask(placeholder, laundry) to ActionKind.DELETE_TASK,
                     Action.MarkDone(placeholder, laundry, MONDAY) to ActionKind.MARK_DONE,
+                    Action.UnmarkDone(placeholder, laundry, MONDAY) to ActionKind.UNMARK_DONE,
                     Action.MarkSkipped(placeholder, laundry, MONDAY) to ActionKind.MARK_SKIPPED,
                     Action.PostponeReminder(placeholder, laundry, MONDAY, minutes = 15) to ActionKind.POSTPONE_REMINDER,
                     Action.MoveByHand(placeholder, laundry, MONDAY, TUESDAY, null) to ActionKind.MOVE_BY_HAND,

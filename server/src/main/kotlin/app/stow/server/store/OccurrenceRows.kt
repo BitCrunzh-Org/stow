@@ -1,5 +1,6 @@
 package app.stow.server.store
 
+import app.stow.api.BeforeDoneDto
 import app.stow.api.EntityKind
 import app.stow.api.OccurrenceDto
 import app.stow.api.OccurrenceOverridesDto
@@ -132,6 +133,9 @@ internal object OccurrenceRows {
         this[Occurrences.overrideDurationMinutes] = overrides?.durationMinutes
         this[Occurrences.overrideNote] = overrides?.note
         this[Occurrences.overrideOwnReminder] = overrides?.ownReminder
+        this[Occurrences.beforeDoneStatus] = occurrence.beforeDone?.status?.name
+        this[Occurrences.beforeDoneWaitingSince] = occurrence.beforeDone?.waitingSince
+        this[Occurrences.takenBackAt] = occurrence.takenBackAt
         this[Occurrences.updatedAt] = now
     }
 
@@ -150,6 +154,11 @@ internal object OccurrenceRows {
             postponedTo = this[Occurrences.postponedTo],
             ignoresDoneBy = this[Occurrences.ignoresDoneBy],
             overrides = toOverridesDto(),
+            beforeDone =
+                this[Occurrences.beforeDoneStatus]?.let {
+                    BeforeDoneDto(OccurrenceStatus.valueOf(it), this[Occurrences.beforeDoneWaitingSince])
+                },
+            takenBackAt = this[Occurrences.takenBackAt],
         )
 }
 

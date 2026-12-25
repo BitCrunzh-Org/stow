@@ -147,6 +147,7 @@ class HelperPrivateMarkerTest : HelperServerTest() {
                 Action.AnswerCheckIn("{call}-4", CheckInKind.KEEPS_SLIDING, "{id}", D, SMALLER, LESS),
                 Action.MoveByHand("{call}-5", "{id}", D, day(2), null),
                 Action.MarkDone("{call}-6", "{id}", D),
+                Action.UnmarkDone("{call}-13", "{id}", D),
                 Action.UpdatePlanSettings("{call}-7", settings(energyPerDay = 30)),
                 Action.UpdateViewSettings("{call}-8", ViewSettingsDto(calendarOn = false)),
                 Action.UpdateReminderSettings("{call}-9", ReminderSettingsDto()),

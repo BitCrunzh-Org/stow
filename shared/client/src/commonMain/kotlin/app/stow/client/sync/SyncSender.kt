@@ -212,6 +212,7 @@ private fun Action.taskId(): String? =
         is Action.AnswerCheckIn -> taskId
 
         is Action.MarkDone,
+        is Action.UnmarkDone,
         is Action.MarkSkipped,
         is Action.PostponeReminder,
         is Action.MoveByHand,
@@ -233,6 +234,7 @@ private fun Action.taskId(): String? =
 private fun Action.occurrenceTaskId(): String? =
     when (this) {
         is Action.MarkDone -> taskId
+        is Action.UnmarkDone -> taskId
         is Action.MarkSkipped -> taskId
         is Action.PostponeReminder -> taskId
         is Action.MoveByHand -> taskId

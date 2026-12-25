@@ -34,6 +34,7 @@ import app.stow.ui.resources.helpers_did_ticked
 import app.stow.ui.resources.helpers_did_undone
 import app.stow.ui.resources.helpers_did_undone_only
 import app.stow.ui.resources.helpers_did_unknown
+import app.stow.ui.resources.helpers_did_unmarked
 import app.stow.ui.resources.helpers_did_unticked
 import app.stow.ui.resources.helpers_did_views
 import app.stow.ui.resources.helpers_did_waking
@@ -59,6 +60,7 @@ private val aboutTask: Map<HelperActivityKind, StringResource> =
         HelperActivityKind.REPLANNED to Res.string.helpers_did_replanned,
         HelperActivityKind.MOVE_UNDONE to Res.string.helpers_did_undone_only,
         HelperActivityKind.DONE to Res.string.helpers_did_done,
+        HelperActivityKind.UNMARKED to Res.string.helpers_did_unmarked,
         HelperActivityKind.SKIPPED to Res.string.helpers_did_skipped,
         HelperActivityKind.SUBTASK_TICKED to Res.string.helpers_did_edited,
         HelperActivityKind.SUBTASK_UNTICKED to Res.string.helpers_did_edited,

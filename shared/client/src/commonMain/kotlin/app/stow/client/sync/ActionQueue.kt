@@ -153,6 +153,7 @@ internal fun Action.withClientActionId(id: String): Action =
         is Action.MarkSubtask -> copy(clientActionId = id)
 
         is Action.MarkDone,
+        is Action.UnmarkDone,
         is Action.MarkSkipped,
         is Action.PostponeReminder,
         is Action.MoveByHand,
@@ -166,6 +167,7 @@ internal fun Action.withClientActionId(id: String): Action =
 private fun Action.occurrenceActionWithId(id: String): Action =
     when (this) {
         is Action.MarkDone -> copy(clientActionId = id)
+        is Action.UnmarkDone -> copy(clientActionId = id)
         is Action.MarkSkipped -> copy(clientActionId = id)
         is Action.PostponeReminder -> copy(clientActionId = id)
         is Action.MoveByHand -> copy(clientActionId = id)

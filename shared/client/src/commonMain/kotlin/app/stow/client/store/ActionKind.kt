@@ -26,6 +26,7 @@ enum class ActionKind {
     UPDATE_REMINDER_SETTINGS,
     ANSWER_CHECK_IN,
     MARK_SUBTASK,
+    UNMARK_DONE,
 }
 
 /** The [ActionKind] of this action. */
@@ -36,6 +37,7 @@ val Action.kind: ActionKind
             is Action.EditTask -> ActionKind.EDIT_TASK
             is Action.DeleteTask -> ActionKind.DELETE_TASK
             is Action.MarkDone -> ActionKind.MARK_DONE
+            is Action.UnmarkDone -> ActionKind.UNMARK_DONE
             is Action.MarkSkipped -> ActionKind.MARK_SKIPPED
             is Action.PostponeReminder -> ActionKind.POSTPONE_REMINDER
             is Action.MoveByHand -> ActionKind.MOVE_BY_HAND

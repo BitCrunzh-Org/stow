@@ -191,7 +191,7 @@ private class Replan(
         check.occurrences.forEachIndexed { index, occurrence -> working[index] = occurrence }
         val dueSet = check.toReplan.toSet()
         missed += working.indices.filter { input.occurrences[it] in dueSet && input.occurrences[it].time != null }
-        working.indices.filter(isExpiring).forEach(::expire)
+        working.indices.filter { isExpiring(it) && !takenBackJustNow(input, working[it]) }.forEach(::expire)
         val isDue = { index: Int ->
             input.occurrences[index] in dueSet && working[index].status == OccurrenceStatus.PLANNED
         }
@@ -240,10 +240,14 @@ private class Replan(
         moves += Move(from.taskId, fromSlot, MoveTarget.Cancelled, reason, Actor.PLANNER)
     }
 
-    /** Anchored occurrences are never moved, not even off the waiting list. */
+    /**
+     * Anchored occurrences are never moved, not even off the waiting list. One
+     * whose mark as done was just taken back stays on it for the grace period
+     * (spec 003 AC-39a).
+     */
     private fun isWaitingAndMovable(index: Int): Boolean {
         val waiting = working[index].status == OccurrenceStatus.WAITING
-        return waiting && !taskAt(index).anchored
+        return waiting && !taskAt(index).anchored && !takenBackJustNow(input, working[index])
     }
 
     /** The task of the occurrence at [index], as it is planned for that occurrence ([forOccurrence]). */

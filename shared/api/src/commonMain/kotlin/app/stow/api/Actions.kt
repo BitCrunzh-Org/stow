@@ -54,6 +54,15 @@ sealed class Action {
         val repeatDate: LocalDate,
     ) : Action()
 
+    /** Takes a mark as done back (spec 003 AC-39a): the occurrence is where it was before the mark. */
+    @Serializable
+    @SerialName("unmark_done")
+    data class UnmarkDone(
+        override val clientActionId: String,
+        val taskId: String,
+        val repeatDate: LocalDate,
+    ) : Action()
+
     @Serializable
     @SerialName("mark_skipped")
     data class MarkSkipped(
