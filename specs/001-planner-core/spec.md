@@ -112,8 +112,8 @@ later slice's job.
   that time of day on a later day, with one exception: when AC-11 re-plans it
   the same day, it first takes the nearest fitting slot later today, in the
   same time of day if that has one, else at any time. If nothing fits later
-  today, one with Done by today stays where it is until the day ends; that is
-  no move and is not tried as one again. Any other goes to a later day by the
+  today, one with Done by today stays where it is until the day ends, which
+  does not count as a move. Any other goes to a later day by the
   rule above. On the day it moves to, it keeps its
   original time if that time fits, otherwise it takes the nearest fitting
   grid time in the same time of day.
