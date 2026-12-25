@@ -54,6 +54,8 @@ The today view shows the whole day as a list or as a calendar, with a switch at 
 
 Each task sits on its own card, so it is clear that it can be tapped. It has a round tick to mark it done and a Move button to choose another day. An Anchored task has only the tick. Swiping a row shows Postpone.
 
+**Taking a tick back.** A ticked task stays in its place for 5 seconds, and pressing the tick again takes it back. Then it moves to Done. Pressing the tick of a task in Done takes it back too, and the task jumps back to where it was.
+
 **Calendar.** A timeline of the user's waking hours. Busy time shows as grey blocks with its rest time shaded. Fixed-time tasks sit at their time, and tasks open for the day sit in a strip at the top. Tapping an empty slot adds a task there.
 
 **Push the rest of today.** A button at the bottom of both list and calendar, as in the tasks spec. It is hidden when nothing is left that can move.

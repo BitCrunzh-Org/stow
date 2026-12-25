@@ -412,6 +412,23 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   seconds. Tapping it reverses the change, and the server never sees it:
   these actions wait 5 seconds in the queue before they can be sent, also
   across an app restart. *(Views: "Undo")*
+- **AC-39a** A tick can be taken back. In Today, in Week and in a day
+  opened from Week:
+  - a task ticked on its card stays in its place with the tick shown for the
+    5 seconds of AC-39; pressing the tick again takes it back, as Undo does,
+    and the server never sees it. Only then does the task move to Done (in
+    Week, leave the list);
+  - a task in the folded Done group has its tick shown; pressing it sends
+    `UnmarkDone`, and the task is at once back where it was before it was
+    marked: the same day and time, the waiting list, or Tidligere;
+  - `UnmarkDone` works for as long back as a task can be marked late
+    (default 7 days). It is rejected for a task that is not done;
+  - the wait before Stow re-plans an undone task starts again when the tick
+    is taken back, so the task does not jump on to another place at once;
+  - statistics, the day's load and the helper's alerts then follow the task
+    as any other task that is not done; ticked subtasks keep their ticks.
+
+  *(Owner 2026-12-25, #243; Tasks "Task status and repetition" rule 4)*
 - **AC-40** Undone occurrences from up to the late-marking limit back
   (default 7 days: Missed, Not moved, or still Planned on a past day) show
   in a folded "Tidligere (n)" group, closed when Today opens, at the top

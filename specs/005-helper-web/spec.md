@@ -278,7 +278,10 @@ Danish texts in this file are suggestions for the owner to read.
   tick for Done and a Move button, each only when the helper may do it
   (AC-22) and it fits the task. An Anchored task has the tick only. The
   tick has the short Undo and Move opens its page, as in an opened task
-  (AC-48). User's view stays only to look at (AC-25). *(Owner 2026-12-25)*
+  (AC-48). A tick can be taken back as in slice 003 AC-39a: within its 5
+  seconds, and later on a done task, by a helper who may mark tasks; it is
+  logged in Activity. User's view stays only to look at (AC-25). *(Owner
+  2026-12-25)*
 
 ### Alerts
 
