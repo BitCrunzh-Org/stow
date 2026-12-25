@@ -274,8 +274,9 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
   - a card has the tick, "Spring over" and, when the task is not Anchored,
     Move (AC-29a). A tick taken back puts the task in Tidligere again;
   - by default a task stays here until the day ends, and Stow then re-plans
-    the movable ones to later days (AC-41a). With "Flyt den samme dag" a
-    movable task leaves Tidligere when Stow gives it a new time;
+    the movable ones to later days (AC-41a). One that must be done
+    today, or any movable task with "Flyt den samme dag", leaves Tidligere
+    when Stow gives it a new time;
   - tasks without a time stay in Any time today, and tasks from earlier days
     are never here (AC-40).
 
@@ -486,18 +487,24 @@ phone (ADR-0013 "Consequences"). The owner answered OQ-1 to OQ-12 on
 ### Settings
 
 - **AC-41a** The planning settings ask "Når en opgave ikke blev nået" ("When a
-  task was missed"), with two choices:
-  - **"Flyt den, når dagen er slut"** ("Move it when the day is over"), the
-    default: nothing is re-planned during the day because its time passed;
+  task was missed"), with three choices:
+  - **"Flyt den, når dagen er slut"** ("Move it when the day is over"), for
+    all tasks: nothing is re-planned during the day because its time passed;
+  - **"Flyt den, når dagen er slut, bortset fra opgaver, som skal færdiggøres
+    samme dag"** ("..., except tasks that must be finished the same day"), the
+    default: as the first, but a task whose Done by date is today gets a new
+    time as in the third;
   - **"Flyt den samme dag"** ("Move it the same day"): Stow finds a new time
-    once the wait has passed after the task should have been finished. Only
-    then does the page show the wait: 30 minutes by default, down to 0.
+    once the wait has passed after the task should have been finished.
+
+  With the second and third choice the page also shows the wait: 30 minutes
+  by default, down to 0.
 
   The choice is a plan setting on the server, and the settings page shows the
   same rule in one plain sentence. A helper who may change the user's settings
   can change it too (slice 005 AC-33). The wait counts from the task's time
   plus its duration everywhere it is used: re-planning, how long a task stays
-  in Next (AC-22), and gentle repeats (slice 004 AC-4). With the default
+  in Next (AC-22), and gentle repeats (slice 004 AC-4). With the first
   choice those two keep the 30 minutes. Users who already have settings get
   the default choice, and a wait of exactly 60 minutes (the old default)
   becomes 30. *(Owner 2026-12-25; 001 AC-11)*

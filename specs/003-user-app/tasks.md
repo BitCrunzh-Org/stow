@@ -274,9 +274,9 @@ to T-37 may be done before the screens that use them.
       runs in: sandbox, CI
 - [ ] **T-45 When missed tasks are re-planned** — the setting in
       `shared/domain`, `shared/api` and the server (with a migration), the
-      planner's end of day or same day, the wait from the task's end, and the
+      planner's three ways, the wait from the task's end, and the
       server's jobs. *(001 AC-6, AC-11; 002 AC-22; AC-41a without its page)* —
       runs in: sandbox (with a DB), CI
-- [ ] **T-46 The setting for missed tasks** — the two choices and the wait on
+- [ ] **T-46 The setting for missed tasks** — the three choices and the wait on
       the planning page, for the user and for a helper who may change it.
       Needs T-45. *(AC-41a)* — runs in: sandbox, CI

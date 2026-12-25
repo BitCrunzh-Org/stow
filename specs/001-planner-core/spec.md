@@ -76,7 +76,7 @@ later slice's job.
   moved mark use. *(Tasks: Task status and repetition; owner answer to
   [#4](https://github.com/BitCrunzh-Org/stow/issues/4))*
 - **AC-6** User settings default to: missed tasks re-planned at the end of the
-  day, grace 30 min, waking hours 08:00–22:00
+  day except those with Done by today (AC-11), grace 30 min, waking hours 08:00–22:00
   every weekday, look-ahead 14 days, auto-move on, cancel near next repeat
   2 days, ask after 3 moves, late marking 7 days, and times of day morning
   08:00–12:00, afternoon 12:00–17:00, evening 17:00–22:00 (start included,
@@ -126,12 +126,14 @@ later slice's job.
 - **AC-11** When a movable, Planned fixed-time occurrence is re-planned follows
   the user's setting for missed tasks. *(Tasks: When a task is re-planned;
   Views: Postpone; owner 2026-12-25)*
-  - **End of day** (default): when its day ends undone, as in AC-12. During the
+  - **End of day:** when its day ends undone, as in AC-12. During the
     day the planner neither moves it nor counts it as passed.
+  - **End of day, except Done by today** (default): as End of day, but an
+    occurrence whose Done by date is today follows The same day.
   - **The same day:** once the grace period has passed after its time and
     duration. A postponed reminder moves its time to the last postponed time
     for this.
-  - With both, the slot and the energy keep counting on the day until then.
+  - With all three, the slot and the energy keep counting on the day until then.
 - **AC-12** A movable, Planned open-for-the-day occurrence is re-planned when
   the day ends (end of waking hours). *(Tasks: When a task is re-planned)*
 - **AC-13** An Anchored occurrence is never moved by the planner. When its day
