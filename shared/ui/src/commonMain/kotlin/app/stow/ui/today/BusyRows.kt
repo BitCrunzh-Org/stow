@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stow.client.views.BusyItem
 import app.stow.client.views.TodayRow
+import app.stow.ui.LocalShownToHelper
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.today_busy
 import kotlinx.datetime.LocalTime
@@ -59,7 +60,7 @@ internal fun <T> BusyAmongRows(
 
 /**
  * A busy block as a row (AC-35): its title, or "Optaget" without one, and its start time while Time is on.
- * Shown only: it cannot be ticked or opened.
+ * Shown only: it cannot be ticked or opened, so it is on no card; its text is in line with that of the cards.
  */
 @Composable
 private fun BusyRow(
@@ -70,7 +71,7 @@ private fun BusyRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .padding(start = 56.dp)
+            .padding(start = if (LocalShownToHelper.current) 16.dp else 60.dp)
             .testTag(TodayTags.BUSY_ROW)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,

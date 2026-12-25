@@ -15,6 +15,9 @@ import kotlinx.datetime.plus
 /** The number of days the Week view shows, today first (Views "Week view"). */
 private const val WEEK_DAYS = 7
 
+/** What a drag or "Flyt til …" moves; a Missed one is a task that was Anchored when its time passed. */
+private val MOVED_BY_HAND = setOf(OccurrenceStatus.PLANNED, OccurrenceStatus.MISSED)
+
 /**
  * What the Week view shows (spec 003 AC-30, AC-32, AC-33): [days] from today
  * on, and the counts of the Waiting and Expired lines; a line is hidden when
@@ -71,7 +74,7 @@ sealed class HandMove {
         }
     }
 
-    /** Nothing to do: same day, not Planned, not in the plan, or a day before today. */
+    /** Nothing to do: same day, neither Planned nor Missed, not in the plan, or a day before today. */
     data object NoMove : HandMove()
 }
 
@@ -89,8 +92,7 @@ object WeekModel {
         val details = ViewPrefs.of(plan.viewSettings).week
         val tasksById = plan.tasks.associateBy { it.id }
         val days =
-            (0 until WEEK_DAYS).map { offset ->
-                val date = now.date.plus(offset, DateTimeUnit.DAY)
+            days(now.date).map { date ->
                 val today = TodayModel.of(plan, now, null, day = date)
                 val rows = today.withTime + today.anyTime
                 WeekDay(
@@ -106,11 +108,15 @@ object WeekModel {
         return Week(days, Lists.waiting(plan).size, Lists.expired(plan, now).size, details)
     }
 
+    /** The days the Week view shows when it is [today]: today and the next 6 days. */
+    fun days(today: LocalDate): List<LocalDate> = (0 until WEEK_DAYS).map { today.plus(it, DateTimeUnit.DAY) }
+
     /**
      * Dragging occurrence [occurrenceId] to [toDate] (AC-31): a move by hand
      * at the occurrence's time (null when open for the day), also over the
-     * day's capacity. An Anchored task is never moved without the user's yes
-     * to unanchoring it first.
+     * day's capacity. A Missed one can be moved too, as from "Tidligere". An
+     * Anchored task is never moved without the user's yes to unanchoring it
+     * first.
      */
     fun drag(
         plan: ShownPlan,
@@ -121,7 +127,7 @@ object WeekModel {
         val occurrence =
             plan.occurrences
                 .firstOrNull { it.id == occurrenceId }
-                ?.takeIf { it.status == OccurrenceStatus.PLANNED && it.date != toDate && toDate >= now.date }
+                ?.takeIf { it.status in MOVED_BY_HAND && it.date != toDate && toDate >= now.date }
         val task = occurrence?.let { found -> plan.tasks.firstOrNull { it.id == found.taskId } }
         if (occurrence == null || task == null) return HandMove.NoMove
         val move = Action.MoveByHand("", task.id, occurrence.repeatDate, toDate, occurrence.time)

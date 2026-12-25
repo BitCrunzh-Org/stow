@@ -10,6 +10,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
@@ -28,6 +29,8 @@ import app.stow.api.helper.HelperWaitingDto
 import app.stow.client.helper.HelperArea
 import app.stow.client.helper.formOccurrenceId
 import app.stow.planner.LoadLevel
+import app.stow.ui.CardChecks.assertOnCards
+import app.stow.ui.CardChecks.node
 import app.stow.ui.helper.HelperScreenFixtures.THURSDAY
 import app.stow.ui.helper.HelperScreenFixtures.TODAY
 import app.stow.ui.helper.HelperScreenFixtures.TUESDAY
@@ -88,6 +91,7 @@ import kotlin.test.assertTrue
 class HelperUserViewScreenTest {
     private val tidyId = formOccurrenceId(tidy.id, TODAY)
     private val eveningId = formOccurrenceId(evening.id, TODAY)
+    private val shoppingId = formOccurrenceId(shopping.id, TODAY)
     private val laundryId = formOccurrenceId(laundry.id, TODAY)
     private val dentistId = formOccurrenceId(dentist.id, TODAY)
     private val week = (0..6).map { TODAY.plus(it, DateTimeUnit.DAY) }
@@ -327,6 +331,31 @@ class HelperUserViewScreenTest {
             }
         }
     }
+
+    @Test
+    fun `AC-25 AC-49 the tasks of Today and Week are on cards without a tick or Move`() =
+        onUserView(view = AppViewDto.TODAY, phone = true) {
+            fun assertOnlyLooksLikeCards(
+                cards: List<String>,
+                buttons: List<String>,
+            ) {
+                onNodeWithTag(cards.last()).performScrollTo()
+                assertOnCards(cards) { Offset(node(HelperPage.PAGE).boundsInRoot.left + 2f, it.center.y) }
+                val shown = buttons.filter { onAllNodes(hasTestTag(it), true).fetchSemanticsNodes().isNotEmpty() }
+                assertEquals(emptyList(), shown)
+            }
+            val today = listOf(shoppingId, eveningId)
+            assertOnlyLooksLikeCards(
+                today.map { TodayTags.row(it) },
+                (today + tidyId).flatMap { listOf(TodayTags.tick(it), TodayTags.moveButton(it)) },
+            )
+
+            choose(HelperTags.view(AppViewDto.WEEK))
+            assertOnlyLooksLikeCards(
+                today.map { WeekTags.task(it) },
+                (today + tidyId).flatMap { listOf(WeekTags.tick(it), WeekTags.moveButton(it)) },
+            )
+        }
 
     @Test
     fun `AC-25 a swipe or a drag of a task does nothing`() =

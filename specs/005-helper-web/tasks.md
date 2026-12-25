@@ -101,7 +101,7 @@ connect two accounts on his own server.
 
 - [ ] **T-31 Phone or tablet in User's view** — the choice and the frame.
       *(AC-25a)* — runs in: sandbox
-- [ ] **T-32 Task cards in Plan** — a card per task with a tick and a Move
+- [x] **T-32 Task cards in Plan** — a card per task with a tick and a Move
       button. *(AC-49)* — runs in: sandbox
 
 ### Checks and walk-through

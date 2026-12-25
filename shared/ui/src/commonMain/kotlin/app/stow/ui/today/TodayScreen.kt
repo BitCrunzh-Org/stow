@@ -1,33 +1,26 @@
 package app.stow.ui.today
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -39,9 +32,14 @@ import app.stow.ui.next.PostponeSheetView
 import app.stow.ui.next.UndoBar
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.next_postpone
-import app.stow.ui.resources.today_mark_done
 import app.stow.ui.resources.today_skip_earlier
 import app.stow.ui.scrollsForUser
+import app.stow.ui.task.CARD_GAP
+import app.stow.ui.task.MoveButton
+import app.stow.ui.task.TickButton
+import app.stow.ui.task.taskCard
+import app.stow.ui.week.DayChoiceView
+import app.stow.ui.week.MoveChoiceActions
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.format.char
@@ -56,6 +54,9 @@ internal val hourMinute =
         char(':')
         minute()
     }
+
+/** The space around what is on a card; the tick and Move have their own around their icons. */
+private val CARD_PADDING = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
 
 /** What the push controls and the push screen report; [PushScreenFlow] does the work. */
 interface PushActions {
@@ -88,7 +89,8 @@ interface TodayRowActions {
 interface TodayActions :
     PostponeActions,
     PushActions,
-    TodayRowActions {
+    TodayRowActions,
+    MoveChoiceActions {
     fun undo()
 
     fun undoGone()
@@ -111,11 +113,11 @@ interface TodayActions :
  * The Today view (AC-25 … AC-29, with AC-24 and AC-39): the list/calendar switch and the load bar at the
  * top (see [DayContent] and [TodayCalendarView]); the list has the groups "Tidligere", "Nu og senere",
  * Any time today and Done (see [Groups]; the first and last folded with a count and an arrow;
- * an empty group has no heading; busy rows among Nu og senere while Busy time is on, AC-35), each open row with a
- * round tick, the task sheet on a tap (AC-37) and Postpone on a swipe from
- * the end or as a screen reader action, each earlier row with the tick and
- * Skip (AC-40); "Push the rest of today" at the bottom with the push's Undo; the
- * Postpone sheet, the push screen and the Undo bar over it. Stateless; shows
+ * an empty group has no heading; busy rows among Nu og senere while Busy time is on, AC-35), each task on a
+ * card of its own (AC-29a), each open one with a round tick, Move unless it is Anchored, the task sheet on a tap
+ * (AC-37) and Postpone on a swipe from the end or as a screen reader action, each earlier one with Skip instead of
+ * the swipe (AC-40); "Push the rest of today" at the bottom with the push's Undo; the
+ * Postpone sheet, the day choice of Move, the push screen and the Undo bar over it. Stateless; shows
  * [state] and [push] and reports taps to [actions].
  */
 @Composable
@@ -127,7 +129,7 @@ fun TodayScreen(
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().scrollsForUser().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(CARD_GAP),
         ) {
             state.today?.let { today -> DayContent(today, state, actions) }
             PushControls(state.today?.showPush == true, push, actions)
@@ -136,6 +138,7 @@ fun TodayScreen(
             UndoBar(offer, TodayTags.UNDO, actions::undo, actions::undoGone, Modifier.align(Alignment.BottomCenter))
         }
         state.postpone?.let { sheet -> PostponeSheetView(sheet, state.problem, actions) }
+        state.dayChoice?.let { choice -> DayChoiceView(choice, actions) }
         if (push.open) PushOverlay(push, actions)
     }
 }
@@ -161,8 +164,8 @@ private fun DayContent(
 }
 
 /**
- * A Planned row of today: the round tick, the title and its time; a tap opens the task sheet (AC-37);
- * Postpone on a swipe or as an action.
+ * The card of a Planned task of today: the round tick, the title and its time, and Move unless it is Anchored
+ * (AC-29a); a tap opens the task sheet (AC-37); Postpone on a swipe or as an action.
  */
 @Composable
 internal fun OpenRow(
@@ -171,16 +174,14 @@ internal fun OpenRow(
     actions: TodayActions,
 ) {
     if (LocalShownToHelper.current) {
-        PlainRow(row, look)
+        PlainRow(row, look, Modifier.taskCard())
         return
     }
     val postponeLabel = stringResource(Res.string.next_postpone)
     val fromEnd = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1f else 1f
-    Row(
+    val swiped =
         Modifier
-            .fillMaxWidth()
-            .testTag(TodayTags.row(row.occurrenceId))
-            .semantics(mergeDescendants = true) {
+            .semantics {
                 customActions =
                     listOf(
                         CustomAccessibilityAction(postponeLabel) {
@@ -199,35 +200,63 @@ internal fun OpenRow(
                     dragged += amount
                     change.consume()
                 }
-            }.clickable { actions.openTask(row) },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Tick(row, actions)
-        RowText(row, look)
-    }
+            }
+    OpenCard(row, actions, swiped) { RowText(row, look) }
 }
 
-/** A row in Done, and every row shown to the helper (spec 005 AC-25): shown only. */
+/** A task's card with the tick, what [text] says of it, and Move; a tap on the rest opens the task sheet. */
 @Composable
-internal fun PlainRow(
+private fun OpenCard(
     row: TodayRow,
-    look: RowLook,
+    actions: TodayActions,
+    modifier: Modifier = Modifier,
+    text: @Composable () -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .padding(start = 56.dp)
             .testTag(TodayTags.row(row.occurrenceId))
-            .semantics(mergeDescendants = true) {},
+            .then(modifier)
+            .taskCard()
+            .clickable { actions.openTask(row) }
+            .padding(CARD_PADDING),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TickButton(row.title, { actions.tick(row) }, Modifier.testTag(TodayTags.tick(row.occurrenceId)))
+        Box(Modifier.weight(1f)) { text() }
+        if (!row.anchored) {
+            val move = Modifier.testTag(TodayTags.moveButton(row.occurrenceId))
+            MoveButton(row.title, { actions.moveChoice(row) }, move)
+        }
+    }
+}
+
+/** A card that is shown only, looking as [card] says: in Done, and every one shown to the helper (spec 005 AC-25). */
+@Composable
+internal fun PlainRow(
+    row: TodayRow,
+    look: RowLook,
+    card: Modifier,
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .testTag(TodayTags.row(row.occurrenceId))
+            .semantics(mergeDescendants = true) {}
+            .then(card)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
         RowText(row, look)
     }
 }
 
-/** A row of "Earlier, not marked" (AC-40): the round tick marks it done late, Skip skips it. */
+/**
+ * A card of "Earlier, not marked" (AC-40): the round tick marks it done late, Skip below its title skips it, and Move
+ * takes it to another day (AC-29a); a tap opens the task sheet.
+ */
 @Composable
 internal fun EarlierRow(
     row: TodayRow,
@@ -235,47 +264,19 @@ internal fun EarlierRow(
     actions: TodayActions,
 ) {
     if (LocalShownToHelper.current) {
-        PlainRow(row, look)
+        PlainRow(row, look, Modifier.taskCard())
         return
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .testTag(TodayTags.row(row.occurrenceId))
-            .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Tick(row, actions)
-        RowText(row, look)
-        TextButton(
-            onClick = { actions.skipEarlier(row) },
-            modifier = Modifier.testTag(TodayTags.skip(row.occurrenceId)),
-        ) {
-            Text(stringResource(Res.string.today_skip_earlier))
+    OpenCard(row, actions) {
+        Column {
+            RowText(row, look)
+            TextButton(
+                onClick = { actions.skipEarlier(row) },
+                modifier = Modifier.testTag(TodayTags.skip(row.occurrenceId)),
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                Text(stringResource(Res.string.today_skip_earlier))
+            }
         }
-    }
-}
-
-/** The round tick that marks [row] done, labelled with its title. */
-@Composable
-private fun Tick(
-    row: TodayRow,
-    actions: TodayActions,
-) {
-    val label = stringResource(Res.string.today_mark_done, row.title)
-    Box(
-        Modifier
-            .size(48.dp)
-            .testTag(TodayTags.tick(row.occurrenceId))
-            .clip(CircleShape)
-            .clickable { actions.tick(row) }
-            .semantics {
-                contentDescription = label
-                role = Role.Button
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(24.dp).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
     }
 }

@@ -139,6 +139,18 @@ object HelperTags {
         repeatDate: LocalDate,
     ) = "helper-task-$taskId-$repeatDate"
 
+    /** The round tick on the card of a task in Plan. */
+    fun rowDone(
+        taskId: String,
+        repeatDate: LocalDate,
+    ) = "helper-row-done-$taskId-$repeatDate"
+
+    /** Move on the card of a task in Plan. */
+    fun rowMove(
+        taskId: String,
+        repeatDate: LocalDate,
+    ) = "helper-row-move-$taskId-$repeatDate"
+
     fun taskList(list: HelperTaskList) = "helper-task-list-$list"
 
     fun filterType(type: TaskType) = "helper-filter-type-$type"

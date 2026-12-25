@@ -59,13 +59,17 @@ internal class HelperMoving(
     /** The move whose undo was sent last. */
     private var undone by mutableStateOf<Long?>(null)
 
-    /** The sheet has been open, until the focus is back on the button that opened it (AC-44). */
+    /** The sheet has been open from the opened task, until the focus is back on its Move button (AC-44). */
     var returnsFocus = false
 
-    fun open(task: HelperOpenedTask) {
+    /** With [fromCard] it is opened from the task's card in Plan, which takes the focus back itself. */
+    fun open(
+        task: HelperOpenedTask,
+        fromCard: Boolean = false,
+    ) {
         close()
         leaveTask()
-        returnsFocus = true
+        returnsFocus = !fromCard
         choice = MoveChoice(task, (task.place as? HelperTaskPlace.InPlan)?.row?.date)
     }
 

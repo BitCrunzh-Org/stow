@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.stow.api.helper.HelperTaskDto
 import app.stow.domain.Priority
@@ -51,6 +52,7 @@ internal fun OpeningRow(
     tag: String,
     isOpen: Boolean,
     onOpen: () -> Unit,
+    sidePadding: Dp = 0.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val focus = remember { FocusRequester() }
@@ -60,7 +62,11 @@ internal fun OpeningRow(
         hasBeenOpen = isOpen
     }
     TaskRow(
-        Modifier.testTag(tag).focusRequester(focus).clickable(role = Role.Button, onClick = onOpen),
+        Modifier
+            .testTag(tag)
+            .focusRequester(focus)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(horizontal = sidePadding),
         content,
     )
 }

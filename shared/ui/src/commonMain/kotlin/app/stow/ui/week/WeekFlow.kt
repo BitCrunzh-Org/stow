@@ -31,7 +31,7 @@ import kotlinx.datetime.LocalDate
  * [ask] the question before an Anchored task moves; [dayChoice] the open
  * "Flyt til …" or "Sæt på en dag" choice; [waiting] the waiting list,
  * longest waiting first, shown while [waitingOpen]; [undo] the Undo bar after
- * letting a task go. [expired] is the expired list through [expiredFilter],
+ * a tick or letting a task go. [expired] is the expired list through [expiredFilter],
  * shown while [expiredOpen] (AC-33); [marks] the moved marks by occurrence id
  * while Week's Moved mark detail is on, and [openMark] the tapped one (AC-34);
  * [progress] the subtask progress by occurrence id, empty while "Vis
@@ -99,7 +99,7 @@ internal class WeekCore(
     }
 }
 
-/** The waiting list's controls (AC-32). */
+/** The waiting list's controls (AC-32), and the Undo bar's, also after a tick (AC-29a). */
 interface WaitingControls {
     fun openWaiting()
 
@@ -108,7 +108,7 @@ interface WaitingControls {
     /** Lets [entry] go by skipping it, with the Undo bar (AC-39). */
     suspend fun letGo(entry: WaitingEntry)
 
-    /** Takes the let-go back while its hold lasts; the bar goes either way. */
+    /** Takes the offered action back while its hold lasts; the bar goes either way. */
     suspend fun undo()
 
     /** The Undo bar's time is over: it goes, and the action stays queued. */
@@ -159,7 +159,8 @@ private class WaitingControlsOf(
  */
 class WeekFlow private constructor(
     private val core: WeekCore,
-) : WaitingControls by WaitingControlsOf(core),
+) : DoneControls by DoneControlsOf(core),
+    WaitingControls by WaitingControlsOf(core),
     ExpiredControls by ExpiredControlsOf(core),
     MarkControls by MarkControlsOf(core) {
     constructor(

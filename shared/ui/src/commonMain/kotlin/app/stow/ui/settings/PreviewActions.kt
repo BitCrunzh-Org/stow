@@ -12,6 +12,7 @@ import app.stow.ui.today.TodayRowActions
 import app.stow.ui.week.DayChoiceActions
 import app.stow.ui.week.ExpiredActions
 import app.stow.ui.week.MarkActions
+import app.stow.ui.week.MoveChoiceActions
 import app.stow.ui.week.WaitingActions
 import app.stow.ui.week.WeekActions
 import kotlinx.datetime.LocalDate
@@ -67,11 +68,20 @@ private object NoTodayRowActions : TodayRowActions {
     override fun skipEarlier(row: TodayRow) = Unit
 }
 
+private object NoMoveChoiceActions : MoveChoiceActions {
+    override fun moveChoice(row: TodayRow) = Unit
+
+    override fun chooseDay(date: LocalDate) = Unit
+
+    override fun closeDayChoice() = Unit
+}
+
 internal object NoTodayActions :
     TodayActions,
     PostponeActions by NoPostponeActions,
     PushActions by NoPushActions,
-    TodayRowActions by NoTodayRowActions {
+    TodayRowActions by NoTodayRowActions,
+    MoveChoiceActions by NoMoveChoiceActions {
     override fun undo() = Unit
 
     override fun undoGone() = Unit
@@ -88,14 +98,8 @@ internal object NoTodayActions :
     ) = Unit
 }
 
-private object NoDayChoiceActions : DayChoiceActions {
-    override fun moveChoice(row: TodayRow) = Unit
-
+private object NoDayChoiceActions : DayChoiceActions, MoveChoiceActions by NoMoveChoiceActions {
     override fun placeChoice(entry: WaitingEntry) = Unit
-
-    override fun chooseDay(date: LocalDate) = Unit
-
-    override fun closeDayChoice() = Unit
 
     override fun answerUnanchor(yes: Boolean) = Unit
 }
@@ -139,6 +143,8 @@ internal object NoWeekActions :
     override fun openDay(date: LocalDate) = Unit
 
     override fun openTask(row: TodayRow) = Unit
+
+    override fun done(row: TodayRow) = Unit
 
     override fun drag(
         occurrenceId: String,

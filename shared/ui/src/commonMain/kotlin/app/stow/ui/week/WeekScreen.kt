@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -69,7 +68,12 @@ import app.stow.ui.resources.week_task_count
 import app.stow.ui.resources.week_waiting
 import app.stow.ui.restOfScreen
 import app.stow.ui.scrollsForUser
+import app.stow.ui.task.CARD_GAP
+import app.stow.ui.task.CARD_SHAPE
+import app.stow.ui.task.MoveButton
 import app.stow.ui.task.SubtaskProgressBar
+import app.stow.ui.task.TickButton
+import app.stow.ui.task.taskCard
 import app.stow.ui.text.dayName
 import app.stow.ui.text.plainWords
 import app.stow.ui.today.hourMinute
@@ -87,17 +91,20 @@ private val DAY_GAP = 16.dp
 /** The rounded band a day's heading sits on (AC-30). */
 private val HEADING_SHAPE = RoundedCornerShape(8.dp)
 
-/** What the day choice and the Anchored ask report (AC-31, AC-32). */
-interface DayChoiceActions {
+/** What Move on a task's card and its day choice report (AC-29a, AC-31). */
+interface MoveChoiceActions {
     /** "Flyt til …" on [row]: choose another day of the week. */
     fun moveChoice(row: TodayRow)
-
-    /** "Sæt på en dag" on the waiting [entry]. */
-    fun placeChoice(entry: WaitingEntry)
 
     fun chooseDay(date: LocalDate)
 
     fun closeDayChoice()
+}
+
+/** What the day choice and the Anchored ask report (AC-31, AC-32). */
+interface DayChoiceActions : MoveChoiceActions {
+    /** "Sæt på en dag" on the waiting [entry]. */
+    fun placeChoice(entry: WaitingEntry)
 
     /** The answer to "unanchor it first?": yes moves it, no leaves it. */
     fun answerUnanchor(yes: Boolean)
@@ -152,6 +159,9 @@ interface WeekActions :
     /** A tap on a task: the app opens the task sheet (AC-37). */
     fun openTask(row: TodayRow)
 
+    /** The round tick on a task's card: Done (AC-29a). */
+    fun done(row: TodayRow)
+
     /** A task dropped on another day (AC-31). */
     fun drag(
         occurrenceId: String,
@@ -162,9 +172,9 @@ interface WeekActions :
 /**
  * The Week view (AC-30, AC-31, AC-32): one row per day from today, each with
  * a heading (the day's name, number of tasks, load in words and birthdays; a
- * tap opens the day) and its tasks, which open the task sheet on a tap
- * (AC-37) and move to another day by a long press
- * and a drag, or by "Flyt til …" for a screen reader; the "Venter (n)" line at
+ * tap opens the day) and its tasks, each on a card of its own with a
+ * round tick and Move (AC-29a), which open the task sheet on a tap (AC-37) and also move to another day by a long
+ * press and a drag, or by "Flyt til …" for a screen reader; the "Venter (n)" line at
  * the bottom while something waits, and the "Udløbet (n)" line below it while
  * something expired (AC-33). A task the planner moved carries its mark while
  * [WeekState.marks] has it (AC-34). The waiting and expired lists, the open
@@ -224,6 +234,7 @@ private fun Days(
                         .zIndex(if (dragFrom == day.date) 1f else 0f)
                         .onGloballyPositioned { dayBounds[day.date] = it.boundsInRoot() }
                         .testTag(WeekTags.day(day.date)),
+                    verticalArrangement = Arrangement.spacedBy(CARD_GAP),
                 ) {
                     DayHeading(day, week.details.busyTime, actions)
                     day.rows.forEach { row ->
@@ -325,7 +336,7 @@ private data class TaskLook(
 )
 
 /**
- * A task in its day's row: a tap opens the task sheet (AC-37); after a long press it follows the finger,
+ * A task's card in its day's row: a tap opens the task sheet (AC-37); after a long press it follows the finger,
  * and dropped on another day's row ([dropOn] finds it) it reports the move; [onDragging] lifts its row
  * above the others meanwhile. When the planner moved it ([TaskLook.moved]), it carries the moved mark (AC-34).
  */
@@ -338,7 +349,7 @@ private fun TaskItem(
     actions: WeekActions,
 ) {
     if (LocalShownToHelper.current) {
-        TaskItemRow(row, look, actions, Modifier.semantics(mergeDescendants = true) {})
+        TaskItemRow(row, look, actions, Modifier.semantics(mergeDescendants = true) {}.taskCard())
         return
     }
     val moveLabel = stringResource(Res.string.week_move_to)
@@ -378,7 +389,8 @@ private fun TaskItem(
             .graphicsLayer {
                 translationX = dragged.x
                 translationY = dragged.y
-            }.shadow(if (dragging) DRAG_LIFT else 0.dp)
+            }.shadow(if (dragging) DRAG_LIFT else 0.dp, CARD_SHAPE)
+            .taskCard()
             .clickable { actions.openTask(row) }
             .semantics(mergeDescendants = true) {
                 customActions =
@@ -392,7 +404,7 @@ private fun TaskItem(
     )
 }
 
-/** The row of a task with its tag; [modifier] is what can be done with it. */
+/** The card of a task with its tag, the tick and Move; [modifier] is how it looks and what else can be done with it. */
 @Composable
 private fun TaskItemRow(
     row: TodayRow,
@@ -400,50 +412,63 @@ private fun TaskItemRow(
     actions: WeekActions,
     modifier: Modifier,
 ) {
+    val isPressed = !LocalShownToHelper.current
     Row(
         Modifier
             .fillMaxWidth()
             .testTag(WeekTags.task(row.occurrenceId))
             .then(modifier)
             .heightIn(min = 48.dp)
-            .padding(start = 8.dp),
+            .padding(horizontal = if (isPressed) 4.dp else 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        TaskItemContent(row, look, actions)
+        if (isPressed) {
+            TickButton(row.title, { actions.done(row) }, Modifier.testTag(WeekTags.tick(row.occurrenceId)))
+        }
+        TaskItemContent(row, look, Modifier.weight(1f), actions)
+        if (isPressed && !row.anchored) {
+            val move = Modifier.testTag(WeekTags.moveButton(row.occurrenceId))
+            MoveButton(row.title, { actions.moveChoice(row) }, move)
+        }
     }
 }
 
 /**
- * A task's picture while "Vis ikoner" is on and its title, then the details that are on (AC-35): time, energy,
- * priority mark on a High task and anchor; the moved mark while the planner moved it.
+ * A task's picture while "Vis ikoner" is on, its title with the priority mark on a High task and the anchor, then its
+ * time and energy, each only while its detail is on (AC-35); the moved mark after them while the planner moved it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RowScope.TaskItemContent(
+private fun TaskItemContent(
     row: TodayRow,
     look: TaskLook,
+    modifier: Modifier,
     actions: WeekActions,
 ) {
     val details = look.details
     // The title keeps the row's width; time and energy flow below it, so large fonts never squeeze it (AC-43).
-    Column(Modifier.weight(1f)) {
+    Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (details.icons) TaskPicture(row, PICTURE_SIZE, WeekTags.picture(row.occurrenceId), look.catalogue)
             Text(row.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
+            val high = row.priority == Priority.HIGH
+            if (details.priorityMark && high) PriorityMark(WeekTags.priority(row.occurrenceId))
+            if (details.anchorIcon && row.anchored) AnchorIcon()
         }
         look.progress?.let { SubtaskProgressBar(row.occurrenceId, it) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             val time = row.time?.takeIf { details.time }
             time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
             if (details.energy) {
                 Text(stringResource(Res.string.next_energy, row.energy), style = MaterialTheme.typography.bodyMedium)
             }
+            if (look.moved) MovedMarkIcon(row.occurrenceId, actions)
         }
     }
-    if (details.priorityMark && row.priority == Priority.HIGH) PriorityMark(WeekTags.priority(row.occurrenceId))
-    if (details.anchorIcon && row.anchored) AnchorIcon()
-    if (look.moved) MovedMarkIcon(row.occurrenceId, actions)
 }
 
 /** "Venter (n)" below the days; a tap opens the waiting list (AC-32). */

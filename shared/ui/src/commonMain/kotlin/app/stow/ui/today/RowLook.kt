@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,22 +40,22 @@ internal data class RowLook(
     val progress: Map<String, SubtaskProgress> = emptyMap(),
 )
 
-/** A task's picture in front of its title while "Vis ikoner" is on (AC-35 "Icons"). */
+/** The size of a task's picture (AC-35 "Icons") and of the moved mark, which is not pressed here. */
 private val PICTURE_SIZE = 24.dp
 
 /**
  * A task's picture while "Vis ikoner" is on, its title with the priority mark on a High task and the anchor icon,
- * then its time, energy and note, each only while its detail is on (AC-35); the moved mark after it while the
+ * then its time, energy and note, each only while its detail is on (AC-35); the moved mark after the energy while the
  * planner moved it (AC-34). A task with subtasks has its progress bar under the title (spec 006 AC-12).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RowScope.RowText(
+internal fun RowText(
     row: TodayRow,
     look: RowLook,
 ) {
     val details = look.details
-    Column(Modifier.weight(1f)) {
+    Column {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (details.icons) TaskPicture(row, PICTURE_SIZE, TodayTags.picture(row.occurrenceId), look.catalogue)
             Text(row.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
@@ -66,15 +65,20 @@ internal fun RowScope.RowText(
         }
         look.progress[row.occurrenceId]?.let { SubtaskProgressBar(row.occurrenceId, it) }
         // Flows onto a second line at large font sizes, so the energy is never squeezed into a broken word (AC-43).
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             val time = row.time?.takeIf { details.time }
             time?.let { Text(it.format(hourMinute), style = MaterialTheme.typography.bodyMedium) }
             if (details.energy) {
                 Text(stringResource(Res.string.next_energy, row.energy), style = MaterialTheme.typography.bodyMedium)
             }
+            if (row.occurrenceId in look.marks) {
+                MovedMarkBadge(Modifier.testTag(TodayTags.movedMark(row.occurrenceId)), PICTURE_SIZE)
+            }
         }
         val note = row.note?.takeIf { details.taskNote }
         note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
-    if (row.occurrenceId in look.marks) MovedMarkBadge(Modifier.testTag(TodayTags.movedMark(row.occurrenceId)))
 }
