@@ -255,7 +255,10 @@ class ReplanJobsTest : ReplanJobsServerTest() {
             val newYorkGraceEnd = at(D, time(11), NEW_YORK)
             runDueAt(newYorkGraceEnd)
             movesOf(bob.id, "t1").single().madeAt shouldBe kotlinInstant(newYorkGraceEnd)
-            movesOf(alice.id, "t1") shouldHaveSize 1
+            withClue("Alice's task moved to later today at 11:00 and is missed again by 17:00 in Copenhagen") {
+                movesOf(alice.id, "t1").map { it.madeAt } shouldContainExactly
+                    listOf(kotlinInstant(at(D, time(11))), kotlinInstant(newYorkGraceEnd))
+            }
         }
 
     @Test

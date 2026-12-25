@@ -1,5 +1,6 @@
 package app.stow.planner
 
+import app.stow.domain.BusyBlock
 import app.stow.domain.DayLimit
 import app.stow.domain.MissedTasks
 import app.stow.domain.MissedTasks.END_OF_DAY
@@ -39,11 +40,8 @@ import kotlin.time.Duration.Companion.minutes
  * and takes 30 minutes, the wait is 30 minutes and the day ends at 22:00. So with
  * "The same day" the call is due at 11:00, else at 22:00.
  *
- * Reading: AC-10 (#39) says a missed task is never placed later the same day.
- * For a task that must be done today, "The same day" is there so that "it can still
- * be done in time" (*Tasks*), and it "gets a new time" (AC-41a), so it is placed later
- * today. Every other missed task still goes to a later day, as in the worked
- * example "a task that keeps sliding".
+ * Where it goes then: later today if it is re-planned the same day and a time fits
+ * ([SameDaySlotTest]), else to a later day ([MissedTimeTest]).
  */
 class MissedTasksTest {
     private val sunday = LocalDate(2026, 12, 13)
@@ -218,17 +216,17 @@ class MissedTasksTest {
 
     @Test
     fun `AC-11 AC-18 a call that must be done today stays on today and moves no more when nothing fits`() {
-        // Monday at 21:00 for a call at 20:00: it needs 90 minutes, so there is no room before 22:00.
+        // Monday at 21:00 for a call at 19:00: it needs 90 minutes, so there is no room before 22:00.
         val task = call(doneBy = monday, time = at(19), duration = 90.minutes)
         var occurrence = task.planned()
 
         listOf(at(21), at(21, 10), at(21, 20), at(21, 30)).forEach { time ->
-            occurrence =
-                scenario(UserSettings.DEFAULT, Now(monday, time), task, occurrence).result().occurrences.single()
-            assertEquals(OccurrenceStatus.PLANNED to monday, occurrence.status to occurrence.date, "at $time")
+            val result = scenario(UserSettings.DEFAULT, Now(monday, time), task, occurrence).result()
+            assertEquals(emptyList(), result.moves, "at $time")
+            occurrence = result.occurrences.single()
         }
 
-        assertTrue(occurrence.moveCount <= 1, "it stays where it is, so it does not count as sliding: $occurrence")
+        assertEquals(task.planned(), occurrence, "it stays where it is, which does not count as a move")
     }
 
     // ---- The same day ------------------------------------------------------------------
@@ -263,10 +261,76 @@ class MissedTasksTest {
     }
 
     @Test
-    fun `AC-11 AC-10 the same day a call without a Done by date is planned again at once for the next day`() {
+    fun `AC-11 AC-10 the same day a call without a Done by date is planned again at once for later today`() {
         val move = scenario(choosing(SAME_DAY), Now(monday, at(11)), call()).result().moves.single()
 
+        assertEquals(Slot(monday, at(11, 30)), move.to)
+    }
+
+    @Test
+    fun `AC-11 AC-10 the same day a call without a Done by date goes to the next day if today is taken`() {
+        val scenario = scenario(choosing(SAME_DAY), Now(monday, at(11)), call())
+        scenario.busy(BusyBlock(setOf(DayOfWeek.MONDAY), at(11), at(22), energy = 0))
+
+        val move = scenario.result().moves.single()
+
         assertEquals(Slot(tuesday, at(10)), move.to)
+    }
+
+    // ---- Not over when the day ends ----------------------------------------------------
+
+    @Test
+    fun `AC-11 a call at 21 45 has not passed before it is over at 22 15`() {
+        listOf(END_OF_DAY, END_OF_DAY_EXCEPT_DUE_TODAY).forEach { choice ->
+            assertDueFrom(at(22, 15), choosing(choice), call(time = at(21, 45)))
+        }
+        // The wait comes after that when it is re-planned the same day.
+        assertDueFrom(at(22, 45), choosing(SAME_DAY), call(time = at(21, 45)))
+    }
+
+    @Test
+    fun `AC-11 a call that is over exactly when the day ends has passed then`() {
+        assertDueFrom(at(22), choosing(END_OF_DAY), call(time = at(21, 30)))
+    }
+
+    @Test
+    fun `AC-11 the postponed time and the duration changed for this time count for when it is over`() {
+        val postponed = call().planned().copy(postponedTo = at(21, 50))
+        assertDueFrom(at(22, 20), choosing(END_OF_DAY), call(), postponed)
+
+        val longer = call(time = at(21)).planned().copy(overrides = OccurrenceOverrides(duration = 90.minutes))
+        assertDueFrom(at(22, 30), choosing(END_OF_DAY), call(time = at(21)), longer)
+    }
+
+    @Test
+    fun `AC-11 a call that is over after midnight has passed then`() {
+        val task = call(time = at(23, 45))
+
+        assertFalse(isDue(choosing(END_OF_DAY), Now(monday, at(23, 59)), task))
+        assertFalse(isDue(choosing(END_OF_DAY), Now(tuesday, at(0, 14)), task))
+        assertTrue(isDue(choosing(END_OF_DAY), Now(tuesday, at(0, 15)), task))
+    }
+
+    @Test
+    fun `AC-11 AC-10 a call at 21 45 moves when it is over and only to a later day`() {
+        val task = call(time = at(21, 45))
+        assertEquals(emptyList(), scenario(choosing(END_OF_DAY), Now(monday, at(22, 14)), task).result().moves)
+
+        val move = scenario(choosing(END_OF_DAY), Now(monday, at(22, 15)), task).result().moves.single()
+
+        // Tuesday 21:45 would run past 22:00, so the nearest evening time that fits.
+        assertEquals(Slot(tuesday, at(21, 30)), move.to)
+    }
+
+    @Test
+    fun `AC-11 AC-14 a call at 21 45 with auto-move off is marked Not moved when it is over`() {
+        val task = call(time = at(21, 45), autoMoveOff = true)
+        val marks =
+            listOf(at(22), at(22, 14), at(22, 15)).map { time ->
+                checkDue(scenario(choosing(END_OF_DAY), Now(monday, time), task).input()).occurrences.single().notMoved
+            }
+
+        assertEquals(listOf(false, false, true), marks)
     }
 
     // ---- With all three ----------------------------------------------------------------

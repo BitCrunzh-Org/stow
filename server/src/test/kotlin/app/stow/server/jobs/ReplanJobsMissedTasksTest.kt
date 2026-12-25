@@ -12,6 +12,7 @@ import app.stow.domain.OccurrenceStatus.PLANNED
 import app.stow.server.testing.ChangeFeedTestSupport.changeLogSeqs
 import app.stow.server.testing.PlanTestSupport.D
 import app.stow.server.testing.PlanTestSupport.at
+import app.stow.server.testing.PlanTestSupport.busyAllDayEnergy
 import app.stow.server.testing.PlanTestSupport.day
 import app.stow.server.testing.PlanTestSupport.movesOf
 import app.stow.server.testing.PlanTestSupport.occurrence
@@ -23,8 +24,6 @@ import app.stow.server.testing.SubtaskTestSupport.shouldApply
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
-import io.kotest.matchers.comparables.shouldBeGreaterThan
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
@@ -36,8 +35,9 @@ import kotlin.test.Test
  *
  * `nextRunFor` is at the end of a wait only for an occurrence that is re-planned
  * then: any with SAME_DAY, with the default one whose Done by date is its own day,
- * and none with END_OF_DAY. The end of the day is always a run. "t" is on D at 10:00
- * and takes 30 minutes; the wait is 30 minutes.
+ * and none with END_OF_DAY. The end of the day is always a run. One that is not
+ * re-planned the same day and is not over when its day ends has a run when it is
+ * over. "t" is on D at 10:00 and takes 30 minutes; the wait is 30 minutes.
  */
 class ReplanJobsMissedTasksTest : ReplanJobsServerTest() {
     private fun choosing(choice: MissedTasks): PlanSettingsDto = plan.copy(missedTasks = choice)
@@ -91,10 +91,70 @@ class ReplanJobsMissedTasksTest : ReplanJobsServerTest() {
             movesOf(alice.id, "t") shouldHaveSize 1
             val moved = occurrence(alice.id, "t", D)
             (moved.status to moved.date) shouldBe (PLANNED to D)
-            val newTime = moved.time.shouldNotBeNull()
-            newTime shouldBeGreaterThan time(11)
-            withClue("its new time has a wait too, unless the day ends first") {
-                jobs.nextRunFor(alice.id) shouldBe minOf(at(D, newTime).plusSeconds(3600), at(D, time(22)))
+            moved.time shouldBe time(11, 30)
+            withClue("its new time has a wait too") {
+                jobs.nextRunFor(alice.id) shouldBe at(D, time(12, 30))
+            }
+
+            runDueAt(time(12, 30))
+            movesOf(alice.id, "t") shouldHaveSize 2
+            occurrence(alice.id, "t", D).let { it.date to it.time } shouldBe (D to time(13))
+        }
+
+    @Test
+    fun `AC-22 AC-10 the same day a task that can be done another day also gets a later time today`() =
+        withServer {
+            val alice = signedIn(choosing(SAME_DAY), planTask("t", time = time(10)))
+
+            runDueAt(time(11))
+
+            occurrence(alice.id, "t", D).let { it.date to it.time } shouldBe (D to time(11, 30))
+            jobs.nextRunFor(alice.id) shouldBe at(D, time(12, 30))
+        }
+
+    @Test
+    fun `AC-22 AC-10 a task that must be done today and finds no time stays and nothing is written`() =
+        withServer {
+            // Busy every day from 11:00 to 22:00.
+            val busy = busyAllDayEnergy(0).map { it.copy(start = time(11), end = time(22)) }
+            val byDefault = choosing(END_OF_DAY_EXCEPT_DUE_TODAY).copy(busy = busy)
+            val alice = signedIn(byDefault, planTask("t", time = time(10), doneBy = D))
+            val before = occurrence(alice.id, "t", D)
+            val seqs = changeLogSeqs(alice.id)
+
+            runDueAt(time(11))
+
+            occurrence(alice.id, "t", D) shouldBe before
+            plans.moves(alice.id).shouldBeEmpty()
+            plans.signals(alice.id).shouldBeEmpty()
+            changeLogSeqs(alice.id) shouldBe seqs
+            jobs.nextRunFor(alice.id) shouldBe at(D, time(22))
+        }
+
+    @Test
+    fun `AC-22 AC-11 a task that is not over when the day ends moves when it is over`() =
+        withServer {
+            // Over at 22:15, also when it is postponed to 21:45 or takes 75 minutes this time.
+            val late = signedIn(choosing(END_OF_DAY), planTask("t", time = time(21, 45)), email = "late@example.test")
+            val byDefault = choosing(END_OF_DAY_EXCEPT_DUE_TODAY)
+            val postponed = signedIn(byDefault, planTask("t", time = time(10)), email = "postponed@example.test")
+            val longer = signedIn(byDefault, planTask("t", time = time(21)), email = "longer@example.test")
+            shouldApply(longer.token, Action.EditOccurrence("longer", "t", D, durationMinutes = 75))
+            clock.setTo(at(D, time(21, 30)))
+            shouldApply(postponed.token, Action.PostponeReminder("later", "t", D, 15))
+            val users = listOf(late, postponed, longer)
+
+            runDueAt(time(22))
+            users.forEach {
+                plans.moves(it.id).shouldBeEmpty()
+                jobs.nextRunFor(it.id) shouldBe at(D, time(22, 15))
+            }
+
+            runDueAt(time(22, 15))
+            users.forEach {
+                occurrence(it.id, "t", D).let { o -> o.status to o.date } shouldBe (PLANNED to day(1))
+                // Tomorrow's end of the day, also for one that is at 21:45 tomorrow.
+                jobs.nextRunFor(it.id) shouldBe at(day(1), time(22))
             }
         }
 
