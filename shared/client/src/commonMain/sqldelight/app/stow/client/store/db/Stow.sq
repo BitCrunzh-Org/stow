@@ -125,6 +125,17 @@ CREATE TABLE local_snooze (
     PRIMARY KEY (task_id, repeat_date)
 );
 
+-- At most one row: the latest push of the rest of today, for its Undo until
+-- midnight across a restart (AC-29, T-21b). Its queued action id, its day
+-- (ISO text) and the highest move id in the plan it was confirmed on. Ids
+-- and a day only, never task text. A pull never touches it; sign-out does.
+CREATE TABLE kept_push (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    client_action_id TEXT NOT NULL,
+    push_date TEXT NOT NULL,
+    last_move_id_before INTEGER NOT NULL
+);
+
 -- Server copy
 
 allTasks:
@@ -316,3 +327,14 @@ DELETE FROM local_snooze WHERE task_id = ? AND repeat_date = ?;
 
 deleteAllSnoozes:
 DELETE FROM local_snooze;
+
+-- Kept push
+
+keptPush:
+SELECT client_action_id, push_date, last_move_id_before FROM kept_push WHERE id = 1;
+
+putKeptPush:
+INSERT OR REPLACE INTO kept_push (id, client_action_id, push_date, last_move_id_before) VALUES (1, ?, ?, ?);
+
+deleteKeptPush:
+DELETE FROM kept_push;
