@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
  *
  *     data class PushPreview(val moving: List<Occurrence>, val staying: List<Occurrence>)
  *     fun Planner.previewPushRestOfDay(input: PlanInput): PushPreview
- *     fun Planner.pushRestOfDay(input: PlanInput): PlanResult
+ *     fun Planner.pushRestOfDay(input: PlanInput, actor: Actor): PlanResult
  *     fun Planner.undoMoves(input: PlanInput, moves: List<Move>): PlanResult
  *     MoveReason.Push   // the reason on every move a push makes (AC-21)
  *
@@ -146,7 +146,7 @@ class PushTest {
 
     private fun PlanScenario.preview(): PushPreview = Planner.previewPushRestOfDay(input())
 
-    private fun PlanScenario.push(): PlanResult = Planner.pushRestOfDay(input())
+    private fun PlanScenario.push(): PlanResult = Planner.pushRestOfDay(input(), Actor.USER)
 
     private fun PushPreview.movingIds(): Set<TaskId> = moving.map { it.taskId }.toSet()
 

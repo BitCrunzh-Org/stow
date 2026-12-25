@@ -125,7 +125,7 @@ class SignalsTest {
         val photos = scenario.chore("Sort old photos", tuesday, priority = Priority.LOW)
         scenario.fullFrom(wednesday)
 
-        val result = Planner.pushRestOfDay(scenario.input())
+        val result = Planner.pushRestOfDay(scenario.input(), Actor.USER)
 
         assertEquals(OccurrenceStatus.WAITING, Replanned(result.occurrences).only(photos).status)
         assertEquals(1, result.signalsOf(SignalKind.ENTERED_WAITING_LIST, photos).size)
@@ -228,7 +228,7 @@ class SignalsTest {
         val scenario = scenario(tuesdayAfternoon)
         val vacuum = scenario.chore("Vacuum", tuesday, moveCount = 2)
 
-        val result = Planner.pushRestOfDay(scenario.input())
+        val result = Planner.pushRestOfDay(scenario.input(), Actor.USER)
 
         assertEquals(3, Replanned(result.occurrences).planned(vacuum).moveCount)
         assertEquals(1, result.signalsOf(SignalKind.KEEPS_SLIDING, vacuum).size)

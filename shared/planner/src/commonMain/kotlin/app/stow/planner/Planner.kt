@@ -87,7 +87,7 @@ object Planner {
      */
     fun pushRestOfDay(
         input: PlanInput,
-        actor: Actor = Actor.PLANNER,
+        actor: Actor,
     ): PlanResult {
         val tomorrow = input.now.date.plus(1, DateTimeUnit.DAY)
         return Replan(input, tomorrow, MoveReason.Push, actor).run(pushIndices(input))
