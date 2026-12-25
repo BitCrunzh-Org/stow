@@ -6,6 +6,8 @@ import app.stow.api.MoveReasonDto
 import app.stow.api.OccurrenceDto
 import app.stow.api.PushPreviewResponse
 import app.stow.client.net.ApiResult
+import app.stow.client.store.KeptPush
+import app.stow.client.store.LocalStore
 import app.stow.client.sync.ShownPlan
 import app.stow.client.sync.pushPreview
 import app.stow.domain.Now
@@ -119,13 +121,51 @@ sealed interface PushUndo {
     data object TryAgain : PushUndo
 }
 
+/** Where the push's Undo is kept (AC-29): only the latest push, until it is used or its day has passed. */
+interface PushUndoKeeper {
+    suspend fun kept(): KeptPush?
+
+    /** Keeps [push], replacing an older one. */
+    suspend fun keep(push: KeptPush)
+
+    suspend fun forget()
+}
+
+/** Keeps the push's Undo in memory only: it is gone when the app closes. */
+class MemoryPushUndo : PushUndoKeeper {
+    private var push: KeptPush? = null
+
+    override suspend fun kept(): KeptPush? = push
+
+    override suspend fun keep(push: KeptPush) {
+        this.push = push
+    }
+
+    override suspend fun forget() {
+        push = null
+    }
+}
+
+/** Keeps the push's Undo in the phone's [store], so it survives an app restart the same day (AC-29, T-21b). */
+class StoredPushUndo(
+    private val store: LocalStore,
+) : PushUndoKeeper {
+    override suspend fun kept(): KeptPush? = store.keptPush()
+
+    override suspend fun keep(push: KeptPush) = store.keepPush(push)
+
+    override suspend fun forget() = store.forgetPush()
+}
+
 /**
  * "Push the rest of today" (AC-28) and its same-day Undo (AC-29).
  *
  * [preview] sends the queue and then asks the server; [timeout] covers both
  * from the tap. Offline, on any answer but Ok, or after [timeout] it shows
  * the local preview. Showing the screen queues nothing. [confirm] queues
- * `PushRestOfToday` for today and remembers it; [undo] on the same day
+ * `PushRestOfToday` for today and keeps it in [keeper] (by default in
+ * memory; the app keeps it in its store, so it survives a restart until
+ * midnight); [undo] on the same day
  * takes it out of the queue if it is still there, or else queues
  * `UndoMoves` for that push's moves, and only then is the push forgotten.
  * When a sent push's moves cannot be found (offline, the sync fails, or the
@@ -142,9 +182,8 @@ sealed interface PushUndo {
 class PushFlow(
     private val port: PushFlowPort,
     private val timeout: Duration = PUSH_PREVIEW_TIMEOUT,
+    private val keeper: PushUndoKeeper = MemoryPushUndo(),
 ) {
-    private var pushed: Pushed? = null
-
     /** The push screen for [plan] at [now]. */
     suspend fun preview(
         plan: ShownPlan,
@@ -158,40 +197,53 @@ class PushFlow(
         }
     }
 
-    /** Confirm: queues `PushRestOfToday` for [now]'s day and remembers it for Undo. */
+    /**
+     * Confirm: queues `PushRestOfToday` for [now]'s day and keeps it for Undo,
+     * replacing an older push; with [undoable] false (the push moves nothing)
+     * no push is kept for Undo.
+     */
     suspend fun confirm(
         plan: ShownPlan,
         now: Now,
+        undoable: Boolean = true,
     ): Action {
         val queued = port.enqueue(Action.PushRestOfToday(clientActionId = "", date = now.date))
-        pushed = Pushed(queued.clientActionId, now.date, plan.moves.maxOfOrNull { it.id } ?: Long.MIN_VALUE)
+        if (undoable) {
+            keeper.keep(KeptPush(queued.clientActionId, now.date, plan.moves.maxOfOrNull { it.id } ?: Long.MIN_VALUE))
+        } else {
+            keeper.forget()
+        }
         return queued
     }
 
-    /** Whether Undo shows: a push is remembered and [today] is its day. */
-    fun canUndo(today: LocalDate): Boolean = pushed?.date == today
+    /** Whether Undo shows: a push is kept and [today] is its day. A push of an earlier day is forgotten. */
+    suspend fun canUndo(today: LocalDate): Boolean {
+        val push = keeper.kept() ?: return false
+        if (push.date < today) keeper.forget()
+        return push.date == today
+    }
 
     /**
-     * Undo of the remembered push, looking for its moves in [plan] (see the
-     * class notes). The push is forgotten only when it is taken out of the
-     * queue or its `UndoMoves` is queued.
+     * Undo of the kept push, looking for its moves in [plan] (see the
+     * class notes). The push is forgotten when it is taken out of the queue,
+     * its `UndoMoves` is queued, or it is too late.
      */
     suspend fun undo(
         plan: ShownPlan,
         today: LocalDate,
     ): PushUndo {
-        val push = pushed
+        val push = keeper.kept()
         return when {
             push == null -> PushUndo.NothingToUndo
-            push.date != today -> PushUndo.TooLate
+            push.date != today -> forget(PushUndo.TooLate)
             port.takeBack(push.clientActionId) -> forget(PushUndo.TakenOut)
             else -> undoSent(push, plan)
         }
     }
 
     /** Forgets the push and returns [result]. */
-    private fun forget(result: PushUndo): PushUndo {
-        pushed = null
+    private suspend fun forget(result: PushUndo): PushUndo {
+        keeper.forget()
         return result
     }
 
@@ -200,10 +252,10 @@ class PushFlow(
      * [plan] has none yet; [PushUndo.TryAgain] when they still cannot be found.
      */
     private suspend fun undoSent(
-        push: Pushed,
+        push: KeptPush,
         plan: ShownPlan,
     ): PushUndo {
-        val moveIds = push.movesIn(plan).ifEmpty { syncedPlan()?.let(push::movesIn).orEmpty() }
+        val moveIds = push.movesIn(plan).ifEmpty { syncedPlan()?.let { push.movesIn(it) }.orEmpty() }
         if (moveIds.isEmpty()) return PushUndo.TryAgain
         val queued = port.enqueue(Action.UndoMoves(clientActionId = "", moveIds = moveIds))
         return forget(PushUndo.Sent(queued as Action.UndoMoves))
@@ -219,16 +271,10 @@ class PushFlow(
         } catch (e: Exception) {
             null
         }
-
-    /** A confirmed push: its queued id, its day and the highest move id known when it was made. */
-    private class Pushed(
-        val clientActionId: String,
-        val date: LocalDate,
-        val lastMoveIdBefore: Long,
-    ) {
-        fun movesIn(plan: ShownPlan): List<Long> = plan.moves.filter(::isOfThisPush).map { it.id }
-
-        private fun isOfThisPush(move: MoveDto): Boolean =
-            move.reason == MoveReasonDto.Push && move.fromDate == date && move.id > lastMoveIdBefore
-    }
 }
+
+/** The moves of this push in [plan]: reason Push, from its day, above [KeptPush.lastMoveIdBefore]. */
+private fun KeptPush.movesIn(plan: ShownPlan): List<Long> = plan.moves.filter { isOfThisPush(it) }.map { it.id }
+
+private fun KeptPush.isOfThisPush(move: MoveDto): Boolean =
+    move.reason == MoveReasonDto.Push && move.fromDate == date && move.id > lastMoveIdBefore

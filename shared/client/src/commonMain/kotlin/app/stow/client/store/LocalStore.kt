@@ -79,9 +79,20 @@ data class LocalSnooze(
 )
 
 /**
+ * The latest push of the rest of today, kept for its Undo until midnight,
+ * also across a restart (AC-29): its queued [clientActionId], its [date] and
+ * the highest move id in the plan it was confirmed on. No task text.
+ */
+data class KeptPush(
+    val clientActionId: String,
+    val date: LocalDate,
+    val lastMoveIdBefore: Long,
+)
+
+/**
  * The app's SQLite store (plan 003 "store/LocalStore.kt"): the server copy and
  * feed cursor (AC-12), the queue of unsent actions, reject notices, local
- * snoozes and the account email. The session token is never stored here.
+ * snoozes, the kept push (AC-29) and the account email. The session token is never stored here.
  */
 @Suppress("TooManyFunctions") // one function per thing the store keeps, by design
 interface LocalStore {
@@ -102,7 +113,7 @@ interface LocalStore {
      * caller makes sure no action is marked applied while a pull is on its
      * way, so every one of them was applied before this pull started and the
      * feed covers it. Unsent actions, notices, snoozes and account are never
-     * touched. On failure nothing changes and the error is rethrown.
+     * touched, nor is the kept push. On failure nothing changes and the error is rethrown.
      */
     suspend fun applyFeed(
         feed: ChangeFeed,
@@ -182,6 +193,15 @@ interface LocalStore {
         repeatDate: LocalDate,
     )
 
-    /** Deletes everything on sign-out (AC-9); the next pull is a full plan. */
+    /** The kept push (AC-29), or null when there is none. */
+    suspend fun keptPush(): KeptPush?
+
+    /** Keeps [push], replacing the one kept: only the latest push can be undone. */
+    suspend fun keepPush(push: KeptPush)
+
+    /** Forgets the kept push. */
+    suspend fun forgetPush()
+
+    /** Deletes everything on sign-out (AC-9), the kept push too; the next pull is a full plan. */
     suspend fun wipe()
 }

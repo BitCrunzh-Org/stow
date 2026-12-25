@@ -28,10 +28,12 @@ data class PushScreenState(
  *
  * - [open] shows the screen at once, then the preview [PushFlow.preview] gives.
  * - [confirm] queues the push and closes the screen; Undo is offered for
- *   the rest of the day, unless the preview confirmed moved nothing.
+ *   the rest of the day, also after a restart, unless the preview confirmed
+ *   moved nothing (then no push is kept for Undo).
  * - [undo] says its outcome in [PushScreenState.message]; the Undo button
  *   goes after it brought the push back or it is too late, and stays after
- *   [PushUndo.TryAgain]. On another day [refresh] takes the button away.
+ *   [PushUndo.TryAgain]. [refresh] shows the button when the kept push is
+ *   today's (as after a restart) and takes it away otherwise.
  *
  * Meant for one screen on the main thread.
  */
@@ -64,7 +66,7 @@ class PushScreenFlow(
             shown.value.preview
                 ?.text
                 ?.movingCount ?: 0
-        push.confirm(current, now())
+        push.confirm(current, now(), undoable = moving > 0)
         shown.update { it.copy(open = false, preview = null, undoOffered = moving > 0, message = null) }
     }
 
@@ -76,9 +78,10 @@ class PushScreenFlow(
         shown.update { it.copy(undoOffered = stays && it.undoOffered, message = outcome) }
     }
 
-    /** Time has passed: on another day than the push's the Undo button goes. */
-    fun refresh() {
-        if (!push.canUndo(now().date)) shown.update { it.copy(undoOffered = false) }
+    /** Looks again: the Undo button shows when a push of today is kept, and goes otherwise. */
+    suspend fun refresh() {
+        val offered = push.canUndo(now().date)
+        shown.update { it.copy(undoOffered = offered) }
     }
 
     /** The message has been shown and goes. */

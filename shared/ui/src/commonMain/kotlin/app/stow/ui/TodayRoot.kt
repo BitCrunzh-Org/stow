@@ -15,6 +15,7 @@ import app.stow.client.net.StowApi
 import app.stow.client.store.LocalStore
 import app.stow.client.sync.SyncEngine
 import app.stow.client.views.PushFlow
+import app.stow.client.views.StoredPushUndo
 import app.stow.client.views.SyncPushPort
 import app.stow.client.views.TodayRow
 import app.stow.domain.Now
@@ -48,14 +49,17 @@ internal fun phoneNow(clock: Clock): () -> Now =
 
 /**
  * The push screen's state holder over the engine and the API (AC-28, AC-29).
- * The main screen keeps it, so the push's Undo lasts the day across view changes.
+ * The main screen keeps it, and the push's Undo is kept in the phone's store, so it lasts the day across view
+ * changes and app restarts (T-21b).
  */
 @Composable
 internal fun rememberPushScreenFlow(engine: SyncEngine): PushScreenFlow {
     val api = koinInject<StowApi>()
     val clock = koinInject<Clock>()
-    return remember(engine, api, clock) {
-        PushScreenFlow(PushFlow(SyncPushPort(engine, api)), engine.plan, phoneNow(clock))
+    val store = koinInject<LocalStore>()
+    return remember(engine, api, clock, store) {
+        val push = PushFlow(SyncPushPort(engine, api), keeper = StoredPushUndo(store))
+        PushScreenFlow(push, engine.plan, phoneNow(clock))
     }
 }
 
