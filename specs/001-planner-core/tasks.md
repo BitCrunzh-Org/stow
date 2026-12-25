@@ -34,6 +34,10 @@ Each task is one PR. Test-writer first, then implementer.
 - [x] **T-14 Expired tasks** — Expired status, Done by passed goes to the
       expired list instead of the waiting list (replaces the T-8 behaviour),
       and the expired signal (#24). *(AC-5, AC-18a, AC-23)*
+- [ ] **T-15 Push moves name who pushed** — a push's moves carry the
+      actor who asked for it (user, or a helper with permission) instead of
+      the planner, through to the server's move history and the change
+      feed. *(AC-21; #26 answer 5)*
 
 Open questions are tracked as `spec-question` issues; a task that depends on
 one waits for its answer.
