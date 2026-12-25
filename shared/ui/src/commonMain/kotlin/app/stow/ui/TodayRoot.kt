@@ -14,14 +14,17 @@ import androidx.compose.ui.Modifier
 import app.stow.client.net.StowApi
 import app.stow.client.store.LocalStore
 import app.stow.client.sync.SyncEngine
+import app.stow.client.views.DayPlace
 import app.stow.client.views.PushFlow
 import app.stow.client.views.StoredPushUndo
 import app.stow.client.views.SyncPushPort
+import app.stow.client.views.Today
 import app.stow.client.views.TodayRow
 import app.stow.domain.Now
 import app.stow.ui.next.PostponeActions
 import app.stow.ui.next.StoredSnoozes
 import app.stow.ui.next.UndoOffer
+import app.stow.ui.today.DayActions
 import app.stow.ui.today.PushActions
 import app.stow.ui.today.PushScreenFlow
 import app.stow.ui.today.TodayActions
@@ -71,7 +74,8 @@ internal fun rememberPushScreenFlow(engine: SyncEngine): PushScreenFlow {
  * A tapped empty calendar slot goes to [onAddAt] with its day and time (the add sheet, AC-26); a tapped task
  * goes to [onOpenTask] (the task sheet, AC-37).
  * With a [day], that day opened from the Week view shows in the Today layout, with [onBack] to the week (AC-30).
- * Today itself (no [day]) has the check-in cards on top (spec 004 AC-17 … AC-19); Make smaller goes to
+ * Without a [day] it starts on today and the arrows lead to other days (AC-40); a change of [todayAsked] leads back.
+ * Today itself has the check-in cards on top (spec 004 AC-17 … AC-19), the other days do not; Make smaller goes to
  * [onSmaller] with the occurrence id.
  */
 @Composable
@@ -84,6 +88,7 @@ internal fun TodayRoot(
     onAddAt: (LocalDate, LocalTime) -> Unit,
     onOpenTask: (TodayRow) -> Unit,
     onSmaller: (String) -> Unit = {},
+    todayAsked: Int = 0,
 ) {
     val clock = koinInject<Clock>()
     val scope = rememberCoroutineScope()
@@ -93,6 +98,7 @@ internal fun TodayRoot(
             TodayFlow(engine.plan, phoneNow(clock), engine::enqueue, engine::cancel, snoozes, day)
         }
     LaunchedEffect(flow) { engine.plan.collect { flow.refresh() } }
+    LaunchedEffect(flow, todayAsked) { if (day == null) flow.showToday() }
     LaunchedEffect(flow, push) {
         while (true) {
             push.refresh()
@@ -110,7 +116,8 @@ internal fun TodayRoot(
         }
     if (day == null) {
         Column(Modifier.fillMaxSize()) {
-            CheckInRoot(engine, onSmaller)
+            val isToday = state.today?.let { it.place == DayPlace.TODAY } ?: true
+            if (isToday) CheckInRoot(engine, onSmaller)
             Box(Modifier.weight(1f)) { TodayScreen(state, pushState, actions) }
         }
     } else {
@@ -132,7 +139,8 @@ private class TodayActionsOf(
     TodayRowActions by TodayRowActionsOf(flow, onOpenTask, launch),
     PostponeActions by PostponeActionsOf(flow, launch),
     PushActions by PushActionsOf(push, launch),
-    MoveChoiceActions by MoveChoiceActionsOf(flow, launch) {
+    MoveChoiceActions by MoveChoiceActionsOf(flow, launch),
+    DayActions by DayActionsOf(flow, launch) {
     override fun tickGone(offer: UndoOffer) = launch { flow.tickGone(offer) }
 
     override fun undo() = launch { flow.undo() }
@@ -149,6 +157,25 @@ private class TodayActionsOf(
         day: LocalDate,
         time: LocalTime,
     ) = onAddAt(day, time)
+}
+
+/** The arrows to other days and "I dag" onto [flow] (AC-40). */
+private class DayActionsOf(
+    private val flow: TodayFlow,
+    private val launch: (suspend () -> Unit) -> Unit,
+) : DayActions {
+    override fun dayBefore() = showDay { it.dayBefore }
+
+    override fun dayAfter() = showDay { it.dayAfter }
+
+    override fun backToToday() = launch { flow.showToday() }
+
+    private fun showDay(dayFrom: (Today) -> LocalDate?) =
+        launch {
+            flow.state.value.today
+                ?.let(dayFrom)
+                ?.let { flow.showDay(it) }
+        }
 }
 
 /** What is done on a task's card onto [flow], a tapped task to [onOpenTask]. */

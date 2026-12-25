@@ -95,10 +95,10 @@ object WeekModel {
     ): Week {
         val details = ViewPrefs.of(plan.viewSettings).week
         val tasksById = plan.tasks.associateBy { it.id }
+        val shown = plan.beforeTicks(ticked)
         val days =
             days(now.date).map { date ->
-                val today = TodayModel.of(plan, now, null, day = date, ticked = ticked)
-                val rows = today.withTime + today.anyTime
+                val rows = with(TodayModel.plannedOn(shown, date)) { fixed + open }
                 WeekDay(
                     date = date,
                     dayOfWeek = date.dayOfWeek,

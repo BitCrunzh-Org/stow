@@ -13,7 +13,21 @@ object TodayTags {
     const val GROUP_DONE = "today-group-done"
     const val GROUP_EARLIER = "today-group-earlier"
 
-    /** The fold arrow in the "Earlier, not marked" heading's line. */
+    /** The date at the top, and the arrows beside it (AC-40). */
+    const val DAY_TITLE = "today-day-title"
+    const val DAY_BEFORE = "today-day-before"
+    const val DAY_AFTER = "today-day-after"
+
+    /** "I dag", on every other day. */
+    const val BACK_TO_TODAY = "today-back-to-today"
+
+    /** The heading over an earlier day's tasks that are not marked. */
+    const val GROUP_NOT_MARKED = "today-group-not-marked"
+
+    /** The line on an earlier day with nothing. */
+    const val NOTHING = "today-nothing"
+
+    /** The fold arrow in the "Tidligere" heading's line. */
     const val EARLIER_ARROW = "today-earlier-arrow"
 
     /** The fold arrow in the Done heading's line. */
@@ -55,7 +69,7 @@ object TodayTags {
     /** The moved mark in occurrence [occurrenceId]'s row. */
     fun movedMark(occurrenceId: String): String = "today-moved-mark-$occurrenceId"
 
-    /** Skip on occurrence [occurrenceId]'s row in "Earlier, not marked". */
+    /** Skip on occurrence [occurrenceId]'s row in "Tidligere" or on an earlier day. */
     fun skip(occurrenceId: String): String = "today-skip-$occurrenceId"
 
     /** The empty calendar slot starting at [time]. */

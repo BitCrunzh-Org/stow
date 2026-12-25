@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import app.stow.client.views.DayPlace
 import app.stow.client.views.Today
 import app.stow.client.views.TodayRow
 import app.stow.ui.LocalShownToHelper
@@ -76,7 +77,7 @@ interface PushActions {
 
 /** What a task's row in the Today view reports. */
 interface TodayRowActions {
-    /** The round tick: Done, also late on a row of "Earlier, not marked" (AC-40). */
+    /** The round tick: Done, also late in "Tidligere" (AC-25a) and on an earlier day (AC-40). */
     fun tick(row: TodayRow)
 
     /** A press on a tick that is checked: takes back that the task is done (AC-39a). */
@@ -87,7 +88,7 @@ interface TodayRowActions {
 
     fun postpone(row: TodayRow)
 
-    /** Skip on a row of "Earlier, not marked" (AC-40). */
+    /** Skip on a row of "Tidligere" (AC-25a) or of an earlier day (AC-40). */
     fun skipEarlier(row: TodayRow)
 }
 
@@ -96,7 +97,8 @@ interface TodayActions :
     PostponeActions,
     PushActions,
     TodayRowActions,
-    MoveChoiceActions {
+    MoveChoiceActions,
+    DayActions {
     /** The time in which the tick of [offer] keeps its task in its place is over (AC-39a). */
     fun tickGone(offer: UndoOffer)
 
@@ -119,29 +121,36 @@ interface TodayActions :
 }
 
 /**
- * The Today view (AC-25 … AC-29, with AC-24 and AC-39): the list/calendar switch and the load bar at the
+ * The Today view (AC-25 … AC-29, with AC-24 and AC-39): the date with the arrows to other days (AC-40; see
+ * [DayHeader], left out while [showsDate] is false), the list/calendar switch and the load bar at the
  * top (see [DayContent] and [TodayCalendarView]); the list has the groups "Tidligere", "Nu og senere",
  * Any time today and Done (see [Groups]; the first and last folded with a count and an arrow;
  * an empty group has no heading; busy rows among Nu og senere while Busy time is on, AC-35), each task on a
  * card of its own (AC-29a), each open one with a round tick, Move unless it is Anchored, the task sheet on a tap
  * (AC-37) and Postpone on a swipe from the end or as a screen reader action, each earlier one with Skip instead of
- * the swipe (AC-40), and one just ticked with only its tick to press until its time is over (AC-39a); "Push the rest
- * of today" at the bottom with the push's Undo; the Postpone sheet, the day choice of Move, the push screen and the
- * Undo bar over it. Stateless; shows [state] and [push] and reports taps to [actions].
+ * the swipe (AC-25a, AC-40), and one just ticked with only its tick to press until its time is over (AC-39a);
+ * "Push the rest of today" at the bottom with the push's Undo, on today only; the Postpone sheet, the day choice of
+ * Move, the push screen and the Undo bar over it. Stateless; shows [state] and [push] and reports taps to [actions].
  */
 @Composable
 fun TodayScreen(
     state: TodayState,
     push: PushScreenState,
     actions: TodayActions,
+    showsDate: Boolean = true,
 ) {
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().scrollsForUser().padding(16.dp),
+            // Another day starts at its top.
+            Modifier.fillMaxSize().scrollsForUser(page = state.today?.day).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(CARD_GAP),
         ) {
-            state.today?.let { today -> DayContent(today, state, actions) }
-            PushControls(state.today?.showPush == true, push, actions)
+            state.today?.let { today ->
+                if (showsDate) DayHeader(today, actions)
+                DayContent(today, state, actions)
+            }
+            val isToday = state.today?.let { it.place == DayPlace.TODAY } ?: true
+            if (isToday) PushControls(state.today?.showPush == true, push, actions)
         }
         state.undo?.let { offer ->
             UndoBar(offer, TodayTags.UNDO, actions::undo, actions::undoGone, Modifier.align(Alignment.BottomCenter))
@@ -314,8 +323,9 @@ internal fun PlainRow(
 }
 
 /**
- * A card of "Earlier, not marked" (AC-40): the round tick marks it done late, Skip below its title skips it, and Move
- * takes it to another day (AC-29a); a tap opens the task sheet. Just ticked it has only the tick.
+ * A card of "Tidligere" (AC-25a) or of an earlier day's "Ikke markeret" (AC-40): the round tick marks it done late,
+ * Skip below its title skips it, and Move takes it to another day (AC-29a); a tap opens the task sheet. Just ticked it
+ * has only the tick.
  */
 @Composable
 internal fun EarlierRow(

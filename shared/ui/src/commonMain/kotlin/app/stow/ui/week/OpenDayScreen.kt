@@ -28,7 +28,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * A day tapped in the Week view (AC-30): its name and the way back to the week ([onBack]) at the top, over
- * that day in the Today layout ([TodayScreen] with [state], [push] and [actions]).
+ * that day in the Today layout ([TodayScreen] with [state], [push] and [actions]), without the date and its arrows
+ * (AC-40).
  */
 @Composable
 fun OpenDayScreen(
@@ -54,6 +55,6 @@ fun OpenDayScreen(
                 )
             }
         }
-        Box(restOfScreen().fillMaxWidth()) { TodayScreen(state, push, actions) }
+        Box(restOfScreen().fillMaxWidth()) { TodayScreen(state, push, actions, showsDate = false) }
     }
 }

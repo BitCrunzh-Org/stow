@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.stow.client.views.DayPlace
 import app.stow.client.views.Today
 import app.stow.ui.pictogram.rememberPictograms
 import app.stow.ui.resources.Res
@@ -29,6 +30,8 @@ import app.stow.ui.resources.today_done
 import app.stow.ui.resources.today_done_heading
 import app.stow.ui.resources.today_earlier_not_marked
 import app.stow.ui.resources.today_folded
+import app.stow.ui.resources.today_not_marked
+import app.stow.ui.resources.today_nothing_that_day
 import app.stow.ui.resources.today_unfolded
 import app.stow.ui.resources.today_with_time
 import org.jetbrains.compose.resources.painterResource
@@ -40,9 +43,10 @@ private const val OPEN_ARROW_DEGREES = 0f
 private const val FOLDED_ARROW_DEGREES = -90f
 
 /**
- * The list's groups, top to bottom (AC-25, AC-40 as changed 2026-12-22): "Tidligere" (folded),
+ * The list's groups, top to bottom (AC-25, AC-25a): "Tidligere" (folded),
  * "Nu og senere" (every task with a time, the one happening now included, with the busy rows among them
  * while Busy time is on, AC-35), Any time today and Done (folded). An empty group has no heading.
+ * An earlier day has [EarlierDayGroups] instead (AC-40).
  */
 @Composable
 internal fun Groups(
@@ -52,6 +56,10 @@ internal fun Groups(
 ) {
     val catalogue = rememberPictograms(today.details.icons)
     val look = RowLook(today.details, state.marks, catalogue, state.progress, state.ticked.keys)
+    if (today.place == DayPlace.EARLIER) {
+        EarlierDayGroups(today, look, actions)
+        return
+    }
     EarlierGroup(today, state.earlierOpen, look, actions)
     val busy = today.busy.takeIf { today.details.busyTime }.orEmpty()
     if (today.withTime.isNotEmpty() || busy.isNotEmpty()) {
@@ -65,7 +73,32 @@ internal fun Groups(
     DoneGroup(today, state.doneOpen, look, actions)
 }
 
-/** "Tidligere (n)", folded; open, each row can still be marked done or skipped (AC-40). */
+/** An earlier day (AC-40): "Ikke markeret", then Done, both always open; or a line that there was nothing. */
+@Composable
+private fun EarlierDayGroups(
+    today: Today,
+    look: RowLook,
+    actions: TodayActions,
+) {
+    if (today.earlierNotMarked.isEmpty() && today.done.isEmpty()) {
+        Text(
+            stringResource(Res.string.today_nothing_that_day),
+            Modifier.padding(top = 8.dp).testTag(TodayTags.NOTHING),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        return
+    }
+    if (today.earlierNotMarked.isNotEmpty()) {
+        Heading(stringResource(Res.string.today_not_marked), TodayTags.GROUP_NOT_MARKED)
+        today.earlierNotMarked.forEach { EarlierRow(it, look, actions) }
+    }
+    if (today.done.isNotEmpty()) {
+        Heading(doneWords(today), TodayTags.GROUP_DONE)
+        DoneRows(today, look, actions)
+    }
+}
+
+/** "Tidligere (n)", folded; open, each row can still be marked done, skipped or moved (AC-25a). */
 @Composable
 private fun EarlierGroup(
     today: Today,
@@ -92,15 +125,27 @@ private fun DoneGroup(
     actions: TodayActions,
 ) {
     if (today.done.isEmpty()) return
+    FoldHeading(doneWords(today), Fold(TodayTags.GROUP_DONE, TodayTags.DONE_ARROW, open), actions::toggleDone)
+    if (open) DoneRows(today, look, actions)
+}
+
+@Composable
+private fun doneWords(today: Today): String {
     val count = today.done.size
-    val text =
-        if (today.details.doneCount) {
-            pluralStringResource(Res.plurals.today_done, count, count)
-        } else {
-            stringResource(Res.string.today_done_heading)
-        }
-    FoldHeading(text, Fold(TodayTags.GROUP_DONE, TodayTags.DONE_ARROW, open), actions::toggleDone)
-    if (open) today.done.forEach { DoneRow(it, look, it.occurrenceId in today.canUntick, actions) }
+    return if (today.details.doneCount) {
+        pluralStringResource(Res.plurals.today_done, count, count)
+    } else {
+        stringResource(Res.string.today_done_heading)
+    }
+}
+
+@Composable
+private fun DoneRows(
+    today: Today,
+    look: RowLook,
+    actions: TodayActions,
+) {
+    today.done.forEach { DoneRow(it, look, it.occurrenceId in today.canUntick, actions) }
 }
 
 @Composable
