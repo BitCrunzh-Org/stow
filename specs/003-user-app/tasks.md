@@ -267,7 +267,7 @@ to T-37 may be done before the screens that use them.
       seconds, and the tick in Done can be pressed. Also in the helper's
       Plan (slice 005 AC-49). Needs T-41 and T-42. *(AC-39a)* — runs in:
       sandbox, CI
-- [ ] **T-44 Going to other days from Today** — arrows back and forward and
+- [x] **T-44 Going to other days from Today** — arrows back and forward and
       an "I dag" button in Today, the list of an earlier day with its tasks
       not marked and done, and "Tidligere" with today's own passed tasks
       only. *(AC-40, AC-25a, with AC-25, AC-29a, AC-39a)* —
