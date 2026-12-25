@@ -1,27 +1,15 @@
 package app.stow.ui.helper
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -31,7 +19,6 @@ import app.stow.client.helper.HelperMove
 import app.stow.client.helper.HelperOpenedTask
 import app.stow.client.helper.HelperTaskPlace
 import app.stow.ui.next.AnchorIcon
-import app.stow.ui.next.SCRIM_ALPHA
 import app.stow.ui.resources.Res
 import app.stow.ui.resources.helper_detail_type
 import app.stow.ui.resources.helper_detail_when
@@ -50,14 +37,12 @@ import app.stow.ui.resources.task_form_priority
 import app.stow.ui.resources.task_form_repeat
 import app.stow.ui.resources.task_sheet_close
 import app.stow.ui.resources.task_sheet_history
-import app.stow.ui.task.KeyboardStaysIn
+import app.stow.ui.task.OverPage
 import app.stow.ui.text.moveWhereWords
 import app.stow.ui.text.plainWords
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-
-internal val SHEET_WIDTH = 560.dp
 
 /**
  * An opened task over the page (slice 005 AC-24, AC-27, AC-48): how it stands with it and at once its [buttons], then
@@ -83,46 +68,6 @@ internal fun TaskDetails(
         subtasks()
         details.history?.let { History(it, userNickname, undo) }
         deleteButton()
-    }
-}
-
-/**
- * A sheet tagged [tag] over the dimmed page, with the keyboard in it. Escape and a press on the dimmed page close
- * it, and [content] has a button that does too. The press does not when something is typed in it ([isTyped]), as that
- * would be gone.
- */
-@Composable
-internal fun OverPage(
-    isWide: Boolean,
-    tag: String,
-    onClose: () -> Unit,
-    isTyped: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    KeyboardStaysIn(onEscape = onClose) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA))
-                // Not a control: the close button says the same in words.
-                .pointerInput(onClose, isTyped) { detectTapGestures { if (!isTyped) onClose() } },
-        )
-        Box(Modifier.fillMaxSize(), contentAlignment = if (isWide) Alignment.Center else Alignment.BottomCenter) {
-            Surface(
-                Modifier
-                    .padding(top = 24.dp)
-                    .widthIn(max = SHEET_WIDTH)
-                    .fillMaxWidth()
-                    .testTag(tag),
-                shape = MaterialTheme.shapes.large,
-            ) {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    content = content,
-                )
-            }
-        }
     }
 }
 

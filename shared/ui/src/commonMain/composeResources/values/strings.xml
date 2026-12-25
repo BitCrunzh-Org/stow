@@ -410,6 +410,21 @@
     <string name="task_sheet_delete">Slet</string>
     <string name="task_sheet_close">Luk</string>
 
+    <!-- Asked before a button in the task sheet acts at once (AC-37a): %1$s is the title of the task. Delete reuses
+         checkin_let_go_* and helper_delete_all_times, and the way back in the others helper_question_back -->
+    <string name="task_sheet_ask_anchor">Vil du forankre %1$s?</string>
+    <string name="task_sheet_ask_anchor_about">Så bliver den på sin dag, og Stow flytter den ikke.</string>
+    <string name="task_sheet_ask_anchor_yes">Ja, forankr</string>
+    <string name="task_sheet_ask_unanchor">Vil du fjerne forankringen af %1$s?</string>
+    <string name="task_sheet_ask_unanchor_about">Så må Stow flytte den.</string>
+    <string name="task_sheet_ask_unanchor_yes">Ja, fjern forankring</string>
+    <string name="task_sheet_ask_private">Vil du gøre %1$s privat?</string>
+    <string name="task_sheet_ask_private_about">Så kan din hjælper ikke se den.</string>
+    <string name="task_sheet_ask_private_yes">Ja, gør privat</string>
+    <string name="task_sheet_ask_shared">Vil du dele %1$s?</string>
+    <string name="task_sheet_ask_shared_about">Så kan din hjælper se den.</string>
+    <string name="task_sheet_ask_shared_yes">Ja, gør delt</string>
+
     <!-- Settings (AC-21, AC-35): the view settings; T-28 adds plan settings and the account -->
     <string name="settings_title">Indstillinger</string>
     <string name="settings_close">Luk indstillinger</string>

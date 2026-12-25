@@ -1,6 +1,7 @@
 package app.stow.ui.task
 
 import app.stow.api.Action
+import app.stow.api.RepeatRuleDto
 import app.stow.api.TaskDto
 import app.stow.client.sync.ShownPlan
 import app.stow.client.views.NextTask
@@ -24,7 +25,8 @@ import kotlinx.datetime.LocalTime
 /**
  * The task the sheet is open for (AC-37): [anchored] and [private] are the task's when the sheet opened;
  * [subtasks] the occurrence's subtasks with their ticks (spec 006 AC-9), read again after each tick;
- * [addedBy] the nickname of the helper who added the task, null for the user's own (spec 005 AC-41).
+ * [addedBy] the nickname of the helper who added the task, null for the user's own (spec 005 AC-41). [repeats] and
+ * [taskTitle] are the whole task's, for a question about it (AC-37a); [row] may have another title for this one time.
  */
 data class TaskSheet(
     val row: TodayRow,
@@ -32,12 +34,14 @@ data class TaskSheet(
     val private: Boolean,
     val subtasks: List<SubtaskTick> = emptyList(),
     val addedBy: String? = null,
+    val repeats: Boolean = false,
+    val taskTitle: String = row.title,
 )
 
 /**
  * What the task sheet shows (AC-37, AC-39): [sheet] is null while no task sheet is open; the Postpone sheet,
  * the Undo bar and a refused choice's [problem] are the Next view's; [askDone] while "Er hele opgaven færdig?"
- * shows (spec 006 AC-11).
+ * shows (spec 006 AC-11); [question] while one of the sheet's buttons asks first (AC-37a).
  */
 data class TaskSheetState(
     val sheet: TaskSheet? = null,
@@ -45,6 +49,7 @@ data class TaskSheetState(
     val undo: UndoOffer? = null,
     val problem: NextProblem? = null,
     val askDone: Boolean = false,
+    val question: SheetQuestion? = null,
 )
 
 /** The Postpone sheet opened from the task sheet; the choices follow the [Postponer] rules (AC-24). */
@@ -62,19 +67,6 @@ interface TaskSheetPostpone {
     suspend fun skip()
 }
 
-/** The task sheet's changes to the task itself (AC-37); each sends nothing when the task is already so. */
-interface TaskSheetChanges {
-    suspend fun anchor()
-
-    suspend fun unanchor()
-
-    suspend fun makePrivate()
-
-    suspend fun makeShared()
-
-    suspend fun delete()
-}
-
 /**
  * The task sheet's state holder (plan 003 `task`; AC-37, AC-39) over the shown [plan] at [now]; actions go
  * to [enqueue] and Undo to [cancel]. Edit goes to [openEdit] with the occurrence and History to [openHistory]
@@ -86,7 +78,7 @@ class TaskSheetFlow private constructor(
     private val openEdit: (String) -> Unit,
     private val openHistory: suspend (String) -> Unit,
 ) : TaskSheetPostpone by TaskSheetPostponeOf(core),
-    TaskSheetChanges by TaskSheetChangesOf(core),
+    TaskSheetQuestions by TaskSheetQuestionsOf(core),
     TaskSheetSubtasks by TaskSheetSubtasksOf(core) {
     @Suppress("LongParameterList") // the API the tests pin: the views' flow parameters plus Edit and History
     constructor(
@@ -110,8 +102,11 @@ class TaskSheetFlow private constructor(
                     ?.let { occurrence -> current.tasks.firstOrNull { it.id == occurrence.taskId } }
             } ?: return
         val subtasks = SubtaskTicking.ticksOf(core.plan.value, row)
-        val sheet = TaskSheet(row, task.anchored, task.private, subtasks, task.addedBy)
-        core.shown.update { it.copy(sheet = sheet, postpone = null, problem = null, askDone = false) }
+        val repeats = task.repeat != RepeatRuleDto.None
+        val sheet = TaskSheet(row, task.anchored, task.private, subtasks, task.addedBy, repeats, task.title)
+        core.shown.update {
+            it.copy(sheet = sheet, postpone = null, problem = null, askDone = false, question = null)
+        }
     }
 
     /**
@@ -126,7 +121,7 @@ class TaskSheetFlow private constructor(
 
     /** Closes the sheet; nothing is sent. */
     fun close() {
-        core.shown.update { it.copy(sheet = null, askDone = false) }
+        core.shown.update { it.copy(sheet = null, askDone = false, question = null) }
     }
 
     /** Done on that time of the task, with Undo (AC-39). */
@@ -201,7 +196,14 @@ internal class TaskSheetCore(
         val queued = enqueue(action)
         val offer = if (held) UndoOffer(queued.clientActionId) else null
         shown.update {
-            it.copy(sheet = null, postpone = null, undo = offer ?: it.undo, problem = null, askDone = false)
+            it.copy(
+                sheet = null,
+                postpone = null,
+                undo = offer ?: it.undo,
+                problem = null,
+                askDone = false,
+                question = null,
+            )
         }
     }
 }
@@ -215,7 +217,7 @@ internal class TaskSheetPostponeOf(
             core.shown.value.sheet
                 ?.row ?: return
         val sheet = core.postponer.open(row) ?: return
-        core.shown.update { it.copy(sheet = null, postpone = sheet, problem = null) }
+        core.shown.update { it.copy(sheet = null, postpone = sheet, problem = null, question = null) }
     }
 
     override fun closePostpone() {
@@ -247,42 +249,6 @@ internal class TaskSheetPostponeOf(
                     }
                 }
             }
-        }
-    }
-}
-
-/** Anchor, Unanchor, Make private, Make shared and Delete on the open task. */
-internal class TaskSheetChangesOf(
-    private val core: TaskSheetCore,
-) : TaskSheetChanges {
-    override suspend fun anchor() {
-        change { if (it.anchored) null else Action.EditTask("", it.copy(anchored = true)) }
-    }
-
-    override suspend fun unanchor() {
-        change { if (it.anchored) Action.Unanchor("", it.id) else null }
-    }
-
-    override suspend fun makePrivate() {
-        change { if (it.private) null else Action.EditTask("", it.copy(private = true)) }
-    }
-
-    override suspend fun makeShared() {
-        change { if (it.private) Action.EditTask("", it.copy(private = false)) else null }
-    }
-
-    override suspend fun delete() {
-        core.lock.withLock {
-            val task = core.openTask() ?: return
-            core.send(Action.DeleteTask("", task.id), held = true)
-        }
-    }
-
-    /** Sends what [actionFor] gives for the open task, without Undo; null sends nothing. */
-    private suspend fun change(actionFor: (TaskDto) -> Action?) {
-        core.lock.withLock {
-            val action = core.openTask()?.let(actionFor) ?: return
-            core.send(action, held = false)
         }
     }
 }

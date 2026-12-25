@@ -16,4 +16,10 @@ object TaskSheetTags {
     const val DELETE = "task-sheet-delete"
     const val CLOSE = "task-sheet-close"
     const val UNDO = "task-sheet-undo"
+
+    /** The icon in each button with a word (AC-37a). */
+    const val BUTTON_ICON = "task-sheet-button-icon"
+    const val QUESTION = "task-sheet-question"
+    const val QUESTION_CONFIRM = "task-sheet-question-confirm"
+    const val QUESTION_CANCEL = "task-sheet-question-cancel"
 }
