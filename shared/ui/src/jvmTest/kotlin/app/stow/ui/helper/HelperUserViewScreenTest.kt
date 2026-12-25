@@ -85,7 +85,8 @@ import kotlin.test.assertTrue
  *   the calendar and the push. Otherwise the helper would see buttons that never work, next to areas where they do.
  *   A subtask is said with its state, as for a helper who may not tick.
  * - Tasks, moved marks, "Venter (n)" and "Udløbet (n)" are shown but open nothing; Plan and Tasks have the details.
- * - The choice of view, a day in Week and the way back, list or calendar, and the folded Done do work.
+ * - The choice of view, a day in Week and the way back, list or calendar, and the folded Done do work. So does that of
+ *   phone or tablet (AC-25a), which is in [HelperUserViewLayoutScreenTest].
  */
 @OptIn(ExperimentalTestApi::class)
 class HelperUserViewScreenTest {
@@ -307,7 +308,8 @@ class HelperUserViewScreenTest {
 
     @Test
     fun `AC-25 only what shows something else can be pressed`() {
-        val views = AppViewDto.entries.map { HelperTags.view(it) }
+        val views =
+            AppViewDto.entries.map { HelperTags.view(it) } + ViewLayout.entries.map { HelperTags.layout(it) }
         val listOrCalendar = listOf(TodayTags.SHOW_LIST, TodayTags.SHOW_CALENDAR)
         val today = listOrCalendar + TodayTags.GROUP_DONE
         val looks =
@@ -340,7 +342,8 @@ class HelperUserViewScreenTest {
                 buttons: List<String>,
             ) {
                 onNodeWithTag(cards.last()).performScrollTo()
-                assertOnCards(cards) { Offset(node(HelperPage.PAGE).boundsInRoot.left + 2f, it.center.y) }
+                // Within the edge of the frame around the user's screen (AC-25a).
+                assertOnCards(cards) { Offset(node(HelperTags.VIEW_FRAME).boundsInRoot.left + 4f, it.center.y) }
                 val shown = buttons.filter { onAllNodes(hasTestTag(it), true).fetchSemanticsNodes().isNotEmpty() }
                 assertEquals(emptyList(), shown)
             }

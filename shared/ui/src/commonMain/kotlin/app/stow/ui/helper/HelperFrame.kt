@@ -84,6 +84,9 @@ internal data class TaskChoices(
     val filter: HelperTaskFilter = HelperTaskFilter(),
 )
 
+/** What the user's screen is shown as wide as in "Brugerens visning" (AC-25a). */
+internal enum class ViewLayout { PHONE, TABLET }
+
 /** What the helper has chosen to see in "Brugerens visning"; without a [view] it is the user's start view. */
 internal data class UserViewChoices(
     val view: AppViewDto? = null,
@@ -92,6 +95,7 @@ internal data class UserViewChoices(
     val isCalendar: Boolean = false,
     val isDoneOpen: Boolean = false,
     val isEarlierOpen: Boolean = false,
+    val layout: ViewLayout = ViewLayout.PHONE,
 )
 
 /** What the helper has chosen in the areas that show the plan; it holds nothing of the plan itself. */
