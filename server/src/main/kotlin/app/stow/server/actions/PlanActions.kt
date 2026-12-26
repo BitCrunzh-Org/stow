@@ -174,8 +174,8 @@ internal class PlanActions(
     /**
      * Postpones a Planned fixed-time reminder of today by the minutes asked,
      * from now or from its time or last postponed time if later. It stays on
-     * its slot (also when Anchored); re-planning waits for the grace period
-     * after the postponed time. A postpone past midnight does not apply.
+     * its slot (also when Anchored); re-planning counts from the postponed
+     * time. A postpone past midnight does not apply.
      */
     private fun postpone(
         accountId: Long,

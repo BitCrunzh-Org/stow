@@ -199,6 +199,9 @@ object PlanSettings : Table("plan_settings") {
     val wakingHours = text("waking_hours", BIN)
     val dayLimits = text("day_limits", BIN)
     val busyBlocks = text("busy_blocks", BIN)
+
+    /** When missed tasks are re-planned (V25, spec 003 AC-41a). */
+    val missedTasks = code("missed_tasks", LENGTH_32)
     val updatedAt = utcInstant("updated_at")
     override val primaryKey = PrimaryKey(accountId)
 }

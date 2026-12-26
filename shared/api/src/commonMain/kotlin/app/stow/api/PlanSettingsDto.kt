@@ -3,6 +3,7 @@ package app.stow.api
 import app.stow.domain.BusyBlock
 import app.stow.domain.DayLimit
 import app.stow.domain.DayLimits
+import app.stow.domain.MissedTasks
 import app.stow.domain.TimeRange
 import app.stow.domain.TimesOfDay
 import app.stow.domain.UserSettings
@@ -15,7 +16,8 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * The user's plan settings: IANA [timeZone], planner settings, day limits,
- * waking hours and busy time (AC-12, AC-15).
+ * waking hours and busy time (AC-12, AC-15). [missedTasks] has a default so
+ * settings written before it existed still read (spec 003 AC-41a).
  */
 @Serializable
 data class PlanSettingsDto(
@@ -30,6 +32,7 @@ data class PlanSettingsDto(
     val timesOfDay: TimesOfDayDto,
     val dayLimits: Map<DayOfWeek, DayLimitDto>,
     val busy: List<BusyBlockDto>,
+    val missedTasks: MissedTasks = MissedTasks.END_OF_DAY_EXCEPT_DUE_TODAY,
 )
 
 @Serializable
@@ -98,10 +101,12 @@ fun planSettingsDto(
             ),
         dayLimits = dayLimits.byDay.mapValues { DayLimitDto(it.value.energy, it.value.tasks) },
         busy = busy.map { it.toDto() },
+        missedTasks = settings.missedTasks,
     )
 
 fun PlanSettingsDto.toUserSettings(): UserSettings =
     UserSettings(
+        missedTasks = missedTasks,
         gracePeriod = gracePeriodMinutes.minutes,
         wakingHours = WakingHours(wakingHours.mapValues { it.value.toDomain() }),
         lookAheadDays = lookAheadDays,

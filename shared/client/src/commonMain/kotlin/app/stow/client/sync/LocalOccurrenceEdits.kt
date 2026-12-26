@@ -86,7 +86,7 @@ internal fun ShownPlan.mark(
 /**
  * Takes a mark as done back (spec 003 AC-39a), up to the late-marking limit
  * back; one made on the waiting list has no day to be late for. The phone does
- * not re-plan it: the server does when the grace period has passed (AC-18).
+ * not re-plan it: the server does, not before the grace period has passed (AC-18).
  */
 internal fun ShownPlan.unmarkDone(
     action: Action.UnmarkDone,

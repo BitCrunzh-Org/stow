@@ -7,6 +7,7 @@ import app.stow.api.PlanSettingsDto
 import app.stow.api.StowJson
 import app.stow.api.TimeRangeDto
 import app.stow.api.TimesOfDayDto
+import app.stow.domain.MissedTasks
 import app.stow.server.db.PlanSettings
 import kotlinx.datetime.DayOfWeek
 import kotlinx.serialization.encodeToString
@@ -46,6 +47,7 @@ internal object PlanSettingsRows {
                     timesOfDay = StowJson.decodeFromString<TimesOfDayDto>(row[PlanSettings.timesOfDay]),
                     dayLimits = StowJson.decodeFromString<Map<DayOfWeek, DayLimitDto>>(row[PlanSettings.dayLimits]),
                     busy = StowJson.decodeFromString<List<BusyBlockDto>>(row[PlanSettings.busyBlocks]),
+                    missedTasks = MissedTasks.valueOf(row[PlanSettings.missedTasks]),
                 )
             }
 
@@ -80,6 +82,7 @@ internal object PlanSettingsRows {
         this[PlanSettings.wakingHours] = StowJson.encodeToString(settings.wakingHours)
         this[PlanSettings.dayLimits] = StowJson.encodeToString(settings.dayLimits)
         this[PlanSettings.busyBlocks] = StowJson.encodeToString(settings.busy)
+        this[PlanSettings.missedTasks] = settings.missedTasks.name
         this[PlanSettings.updatedAt] = now
     }
 }

@@ -3,12 +3,18 @@
 
 package app.stow.planner
 
+import app.stow.domain.MissedTasks
 import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.Task
+import app.stow.domain.UserSettings
+import app.stow.domain.WakingHours
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.plus
 
 /**
  * What is due at `now` (AC-11 to AC-14).
@@ -33,10 +39,10 @@ private val LocalTime.minuteOfDay: Int get() = hour * MINUTES_PER_HOUR + minute
  * statuses are left as they are. Nothing is moved here.
  *
  * - Anchored: never due. Becomes Missed once its day has ended (AC-13).
- * - Movable fixed-time: passed once its time, or its last postponed time, plus
- *   the grace period has passed (AC-11).
- * - Movable open for the day: passed once its day's waking hours have ended (AC-12).
- * - Neither has passed during the grace period after its mark as done was taken
+ * - Movable: passed as the user's setting for missed tasks says (AC-11), or
+ *   once its day's waking hours have ended when open for the day (AC-12), see
+ *   [passesAt].
+ * - None has passed during the grace period after its mark as done was taken
  *   back (spec 003 AC-39a, see [takenBackJustNow]).
  * - A passed movable occurrence is due, unless auto-move is off for the task or
  *   in the user's settings; then it stays and is marked "Not moved" (AC-14).
@@ -57,7 +63,7 @@ internal fun checkDue(input: PlanInput): DueCheck {
                     occurrence
                 }
 
-                !hasPassed(input, occurrence) -> {
+                !hasPassed(input, task, occurrence) -> {
                     occurrence
                 }
 
@@ -107,24 +113,61 @@ internal fun takenBackJustNow(
     return minutesSinceStartOf(input, takenBackAt.date) < graceEnd
 }
 
-/** True once a movable occurrence's slot or day has passed (AC-11, AC-12). */
+/** True once a movable occurrence of [task] has passed (AC-11, AC-12, see [passesAt]). */
 private fun hasPassed(
     input: PlanInput,
+    task: Task,
     occurrence: Occurrence,
-): Boolean {
+): Boolean =
+    !takenBackJustNow(input, occurrence) &&
+        LocalDateTime(input.now.date, input.now.time) >= passesAt(task, occurrence, input.settings, input.waking)
+
+/**
+ * When a movable [occurrence] of [task] passes, on the user's clock. It should be
+ * finished at its last postponed time, or else its time, plus its duration (the
+ * one changed for this time counts).
+ *
+ * - Fixed-time and re-planned the same day ([isReplannedSameDay]): when the
+ *   grace period has passed after that (AC-11).
+ * - Any other fixed-time one: when its day has ended and it should be finished,
+ *   which may be after midnight (AC-11).
+ * - Open for the day: when its day has ended (AC-12).
+ */
+internal fun passesAt(
+    task: Task,
+    occurrence: Occurrence,
+    settings: UserSettings,
+    waking: WakingHours,
+): LocalDateTime {
+    val planned = task.forOccurrence(occurrence)
+    val dayEnd =
+        waking
+            .on(occurrence.date.dayOfWeek)
+            .end.minuteOfDay
+            .toLong()
     val start = occurrence.postponedTo ?: occurrence.time
-    return when {
-        takenBackJustNow(input, occurrence) -> {
-            false
+    val finish = start?.let { it.minuteOfDay + planned.duration.inWholeMinutes }
+    val minutes =
+        when {
+            finish == null -> dayEnd
+            isReplannedSameDay(planned, occurrence, settings) -> finish + settings.gracePeriod.inWholeMinutes
+            else -> maxOf(dayEnd, finish)
         }
-
-        start == null -> {
-            dayEnded(input, occurrence.date)
-        }
-
-        else -> {
-            val graceEnd = start.minuteOfDay + input.settings.gracePeriod.inWholeMinutes
-            minutesSinceStartOf(input, occurrence.date) >= graceEnd
-        }
-    }
+    val minuteOfDay = (minutes % MINUTES_PER_DAY).toInt()
+    return LocalDateTime(
+        occurrence.date.plus(minutes / MINUTES_PER_DAY, DateTimeUnit.DAY),
+        LocalTime(minuteOfDay / MINUTES_PER_HOUR, minuteOfDay % MINUTES_PER_HOUR),
+    )
 }
+
+/** Whether [occurrence], [planned] as its task is for it, does not wait for the end of its day (AC-11). */
+private fun isReplannedSameDay(
+    planned: Task,
+    occurrence: Occurrence,
+    settings: UserSettings,
+): Boolean =
+    when (settings.missedTasks) {
+        MissedTasks.END_OF_DAY -> false
+        MissedTasks.END_OF_DAY_EXCEPT_DUE_TODAY -> planned.doneBy == occurrence.date
+        MissedTasks.SAME_DAY -> true
+    }

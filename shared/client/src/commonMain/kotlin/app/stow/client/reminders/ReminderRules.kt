@@ -92,7 +92,8 @@ internal class ReminderRules(
     /**
      * At the occurrence's time minus "remind before", or at its postponed time
      * as is (AC-6), then gentle repeats from there up to the end of the grace
-     * period after the due (postponed) time.
+     * period after the due (postponed) time and the duration, the one changed
+     * for this time counting.
      */
     private fun fixedTime(
         occurrence: OccurrenceDto,
@@ -102,7 +103,8 @@ internal class ReminderRules(
         val postponed = occurrence.postponedTo?.let { instant(occurrence.date, it) }
         val due = postponed ?: instant(occurrence.date, time)
         val first = postponed ?: (due - task.remindBefore.offset)
-        val graceEnd = due + user.gracePeriod
+        val duration = (occurrence.overrides?.durationMinutes ?: task.durationMinutes).minutes
+        val graceEnd = due + duration + user.gracePeriod
         val repeats =
             (1..reminders.gentleRepeats)
                 .map { n -> n to first + GENTLE_REPEAT_GAP * n }

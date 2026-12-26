@@ -82,6 +82,7 @@ sealed interface HelperSettingsChange {
         override fun onto(now: PlanSettingsDto): PlanSettingsDto {
             fun <T> kept(of: PlanSettingsDto.() -> T): T = newest(opened.of(), chosen.of(), now.of())
             return now.copy(
+                missedTasks = kept { missedTasks },
                 gracePeriodMinutes = kept { gracePeriodMinutes },
                 lookAheadDays = kept { lookAheadDays },
                 autoMove = kept { autoMove },

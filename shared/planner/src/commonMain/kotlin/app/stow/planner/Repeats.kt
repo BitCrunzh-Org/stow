@@ -14,8 +14,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
 /**
- * How far a repeating occurrence may move (AC-19): its series' [nextDate],
- * and the [lastDay] it may be moved to. With cancel near next repeat on
+ * How far a repeating occurrence may move to another day (AC-19): its series'
+ * [nextDate], and the [lastDay] it may be moved to. With cancel near next repeat on
  * ([cancelNear]) for N days, a day N days or fewer before [nextDate] is too
  * close (owner answer to #25), so [lastDay] is N + 1 days before it; with it
  * off, [lastDay] is the day before [nextDate]. Either way an occurrence never
