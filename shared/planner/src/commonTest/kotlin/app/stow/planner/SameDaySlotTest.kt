@@ -31,7 +31,9 @@ import kotlin.time.Duration.Companion.minutes
  * slot later today, on the 30-minute grid and strictly after now: in its own
  * time of day if that has one, else at any time. If nothing fits later today,
  * one with Done by today stays where it is until the day ends, which is not a
- * move; any other goes to a later day by the rule in [MissedTimeTest].
+ * move; any other goes to a later day by the rule in [MissedTimeTest]. A time
+ * later today is allowed however near the task's next repeat is; only a move to
+ * another day can be cancelled for that (AC-19).
  * When it is re-planned is in [MissedTasksTest].
  *
  * Unless a test says otherwise the user has "The same day" for missed tasks with
@@ -312,6 +314,7 @@ class SameDaySlotTest {
     private fun PlanScenario.vacuumingMissedOn(
         day: LocalDate,
         cancelNear: CancelNearNextRepeat = CancelNearNextRepeat.Days(2),
+        doneBy: LocalDate? = null,
     ) {
         val task =
             Task.create(
@@ -324,13 +327,29 @@ class SameDaySlotTest {
                 duration = 30.minutes,
                 repeat = RepeatRule.Weekdays(setOf(DayOfWeek.SATURDAY)),
                 cancelNearNextRepeat = cancelNear,
+                doneBy = doneBy,
             )
         series(task, listOf(Occurrence(vacuuming, day, at(10)), Occurrence(vacuuming, saturday, at(10))))
     }
 
+    /** A walk every day at 13:00 for 30 minutes, missed on Monday, with the next one on Tuesday. */
+    private fun PlanScenario.dailyWalk(): TaskId {
+        val task =
+            Task.create(
+                id = TaskId("Walk"),
+                title = "Walk",
+                date = monday,
+                type = TaskType.OTHER,
+                timeMode = TimeMode.FIXED_TIME,
+                time = at(13),
+                duration = 30.minutes,
+                repeat = RepeatRule.Daily,
+            )
+        return series(task, listOf(Occurrence(task.id, monday, at(13)), Occurrence(task.id, tuesday, at(13))))
+    }
+
     @Test
-    fun `AC-10 AC-19 a repeating task gets a time later today while today is not near its next repeat`() {
-        // Wednesday is 3 days before Saturday.
+    fun `AC-10 AC-19 a repeating task gets a time later today 3 days before its next repeat`() {
         val scenario = scenario(on = wednesday)
         scenario.vacuumingMissedOn(wednesday)
 
@@ -351,14 +370,45 @@ class SameDaySlotTest {
     }
 
     @Test
-    fun `AC-10 AC-19 a time later today does not count when today is near the next repeat`() {
-        // Thursday is 2 days before Saturday, so its free afternoon is as near as Friday is.
+    fun `AC-10 AC-19 a repeating task gets a time later today even when today is near its next repeat`() {
+        // Thursday is 2 days before Saturday. Friday would be too near, but a time later today is always allowed.
         val scenario = scenario(on = thursday)
         scenario.vacuumingMissedOn(thursday)
 
         val move = scenario.result().moves.single()
 
-        assertEquals(MoveTarget.Cancelled to MoveReason.NearNextRepeat(saturday), move.to to move.reason)
+        assertEquals(Slot(thursday, at(11, 30)), move.to)
+    }
+
+    @Test
+    fun `AC-10 AC-19 by default a repeating task done by today gets a time later today near its next repeat`() {
+        val scenario = scenario(on = thursday, settings = UserSettings.DEFAULT)
+        scenario.vacuumingMissedOn(thursday, doneBy = thursday)
+
+        val move = scenario.result().moves.single()
+
+        assertEquals(Slot(thursday, at(11, 30)), move.to)
+    }
+
+    @Test
+    fun `AC-10 AC-19 a daily task gets a time later today though its next repeat is tomorrow`() {
+        // The walk is over at 13:30 and its wait at 14:00.
+        val scenario = scenario(now = at(14))
+        val walk = scenario.dailyWalk()
+
+        val move = Move(walk, Slot(monday, at(13)), Slot(monday, at(14, 30)), MoveReason.Automatic, Actor.PLANNER)
+        assertEquals(listOf(move), scenario.result().moves)
+    }
+
+    @Test
+    fun `AC-10 AC-19 a daily task is cancelled when nothing is free later today`() {
+        val scenario = scenario(now = at(14))
+        scenario.busy(busyMonday(at(14), at(22)))
+        scenario.dailyWalk()
+
+        val move = scenario.result().moves.single()
+
+        assertEquals(MoveTarget.Cancelled to MoveReason.NearNextRepeat(tuesday), move.to to move.reason)
     }
 
     @Test
