@@ -277,6 +277,6 @@ to T-37 may be done before the screens that use them.
       planner's three ways, the wait from the task's end, and the
       server's jobs. *(001 AC-6, AC-11; 002 AC-22; AC-41a without its page)* —
       runs in: sandbox (with a DB), CI
-- [ ] **T-46 The setting for missed tasks** — the three choices and the wait on
+- [x] **T-46 The setting for missed tasks** — the three choices and the wait on
       the planning page, for the user and for a helper who may change it.
       Needs T-45. *(AC-41a)* — runs in: sandbox, CI
