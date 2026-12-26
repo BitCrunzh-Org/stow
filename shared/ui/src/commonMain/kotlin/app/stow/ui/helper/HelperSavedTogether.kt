@@ -9,6 +9,7 @@ import app.stow.api.PlanSettingsDto
 import app.stow.api.TimeRangeDto
 import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperSettingsChange
+import app.stow.domain.MissedTasks
 import app.stow.domain.PreferredTime
 import app.stow.ui.settings.DaysActions
 import app.stow.ui.settings.PlanningActions
@@ -121,6 +122,8 @@ internal class HelperPlanning(
     onLate: (StringResource) -> Unit,
 ) : SavedTogether<PreferredTime>(page, sender, onLate, HelperSettingsChange::Planning),
     PlanningActions {
+    override fun missedTasks(choice: MissedTasks) = edit { it.copy(missedTasks = choice) }
+
     override fun gracePeriod(minutes: Int) = edit { it.withGracePeriod(minutes) }
 
     override fun lookAheadDays(days: Int) = edit { it.withLookAheadDays(days) }

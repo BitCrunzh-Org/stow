@@ -338,6 +338,18 @@ class HardCodedTextTest {
     }
 
     @Test
+    fun `AC-41a the words about missed tasks are blame-free`() {
+        val words =
+            stringsIn(File(moduleDir(), "src/commonMain/composeResources/values/strings.xml"))
+                .filterKeys { it.startsWith("settings_missed") || it.startsWith("settings_grace") }
+        assertTrue(words.keys.any { it.startsWith("settings_missed") }, "no settings_missed words, only ${words.keys}")
+
+        val found = words.flatMap { (key, value) -> blameFindings(value).map { "$key: $it" } }
+
+        assertTrue(found.isEmpty(), "words that blame the user, say it plainly instead:\n" + found.joinToString("\n"))
+    }
+
+    @Test
     fun `AC-23 the Android words are blame-free`() {
         val words = stringsIn(androidStrings)
         assertTrue(words.isNotEmpty(), "$androidStrings holds no strings")

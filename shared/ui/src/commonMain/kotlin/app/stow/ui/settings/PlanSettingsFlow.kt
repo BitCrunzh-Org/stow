@@ -6,6 +6,7 @@ import app.stow.api.DayLimitDto
 import app.stow.api.PlanSettingsDto
 import app.stow.api.TimeRangeDto
 import app.stow.client.sync.ShownPlan
+import app.stow.domain.MissedTasks
 import app.stow.domain.PreferredTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +51,7 @@ data class PlanSettingsState(
  * that is sent only when saved. Busy titles are task text: nothing here logs.
  */
 class PlanSettingsFlow private constructor(
-    private val store: PlanSettingsStore,
+    internal val store: PlanSettingsStore,
 ) : BusyEditing by BusyDrafts(store) {
     constructor(
         plan: StateFlow<ShownPlan?>,
@@ -109,6 +110,9 @@ class PlanSettingsFlow private constructor(
         store.changeRange(start, end) { settings, range -> settings.withTimeOfDay(part, range) }
     }
 }
+
+/** Sets when a missed task gets a new time (AC-41a); the wait stays as it is. */
+suspend fun PlanSettingsFlow.setMissedTasks(choice: MissedTasks) = store.change { it.copy(missedTasks = choice) }
 
 /** The screen state and the one way a plan-settings change is sent, for [PlanSettingsFlow] and [BusyDrafts]. */
 internal class PlanSettingsStore(

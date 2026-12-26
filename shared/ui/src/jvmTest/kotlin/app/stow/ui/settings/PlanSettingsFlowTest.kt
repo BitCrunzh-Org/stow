@@ -9,6 +9,7 @@ import app.stow.api.TimeRangeDto
 import app.stow.api.toBusyBlocks
 import app.stow.client.sync.LocalApply
 import app.stow.client.sync.ShownPlan
+import app.stow.domain.MissedTasks
 import app.stow.domain.PreferredTime
 import app.stow.ui.next.FakeQueue
 import app.stow.ui.next.NextFixtures
@@ -46,6 +47,7 @@ import kotlin.test.assertTrue
  *   from the plan when made), `fun refresh()`, and
  *   `suspend fun setDayLimit(day: DayOfWeek, energy: Int, tasks: Int)`,
  *   `suspend fun setWakingHours(day: DayOfWeek, start: LocalTime, end: LocalTime)`,
+ *   `suspend fun setMissedTasks(choice: MissedTasks)` (T-46),
  *   `suspend fun setGracePeriod(minutes: Int)`, `suspend fun setLookAheadDays(days: Int)`,
  *   `suspend fun setAutoMove(on: Boolean)`, `suspend fun setCancelNearNextRepeat(days: Int?)` (null is off),
  *   `suspend fun setAskAfterMoves(moves: Int)`, `suspend fun setLateMarkingDays(days: Int)`,
@@ -217,6 +219,42 @@ class PlanSettingsFlowTest {
             flow.setGracePeriod(15)
 
             assertEquals(listOf(SETTINGS.copy(gracePeriodMinutes = 15)), sent())
+        }
+
+    @Test
+    fun `AC-41a each choice for missed tasks sends the settings with that choice and the same wait`() =
+        runBlocking<Unit> {
+            MissedTasks.entries.forEach { choice ->
+                val before = SETTINGS.copy(missedTasks = MissedTasks.entries.first { it != choice })
+                val flow = flowOver(before.copy(gracePeriodMinutes = 45))
+
+                flow.setMissedTasks(choice)
+
+                assertEquals(listOf(before.copy(missedTasks = choice, gracePeriodMinutes = 45)), sent())
+            }
+        }
+
+    @Test
+    fun `AC-41a the choice and the wait changed after it are sent together`() =
+        runBlocking<Unit> {
+            val flow = flowOver()
+
+            flow.setMissedTasks(MissedTasks.SAME_DAY)
+            flow.setGracePeriod(0)
+
+            val both = SETTINGS.copy(missedTasks = MissedTasks.SAME_DAY, gracePeriodMinutes = 0)
+            assertEquals(both, sent().last())
+            assertEquals(both, flow.state.value.settings)
+        }
+
+    @Test
+    fun `AC-41a the choice there already is sends nothing`() =
+        runBlocking<Unit> {
+            val flow = flowOver()
+
+            flow.setMissedTasks(SETTINGS.missedTasks)
+
+            assertEquals(emptyList(), queue.enqueued)
         }
 
     @Test

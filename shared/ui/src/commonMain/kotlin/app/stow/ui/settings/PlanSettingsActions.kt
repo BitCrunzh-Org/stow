@@ -1,6 +1,7 @@
 package app.stow.ui.settings
 
 import app.stow.api.BusyBlockDto
+import app.stow.domain.MissedTasks
 import app.stow.domain.PreferredTime
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
@@ -32,6 +33,8 @@ interface PlannerSettingsActions :
 
 /** What the planning page reports. */
 interface PlanningActions {
+    fun missedTasks(choice: MissedTasks)
+
     fun gracePeriod(minutes: Int)
 
     fun lookAheadDays(days: Int)
