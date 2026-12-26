@@ -55,12 +55,17 @@ object Planner {
      * when it cannot otherwise be placed in time (AC-16). One with no slot goes
      * on its Done by day if it has one today or later (AC-18), else it waits
      * (AC-17); one already waiting keeps the time it started waiting.
+     * A fixed-time one re-planned before its own day ends first gets a slot
+     * later today, for which nothing is moved aside. If none fits, one with Done
+     * by today stays where it is, which is no move, and any other goes to a later
+     * day by the rules above (AC-10, AC-11).
      * One taken off today (pushed, or its fixed time passed) that is still
      * waiting is never placed later the same day, only from tomorrow on
      * (AC-10 with the owner's answer to #39, AC-20; see [takenOffToday]).
      * A repeating occurrence is never placed onto or past its next repeat, nor
-     * within its cancel near next repeat days of it; one that only fits there
-     * is cancelled when that setting is on (AC-19).
+     * on another day within its cancel near next repeat days of it; one that only
+     * fits there is cancelled when that setting is on (AC-19). A time later the
+     * same day is always allowed.
      * The caller runs this whenever room may have appeared.
      *
      * Signals (AC-23): expired for each expiry, entered waiting list when an occurrence newly waits,
@@ -121,6 +126,18 @@ object Planner {
         moves: List<Move>,
     ): PlanResult = undo(input, moves)
 
+    /**
+     * When [occurrence], Planned and of the movable [task], has passed and
+     * [replan] takes it, on the user's clock (AC-11, AC-12): the caller knows
+     * from it when to run. The grace period after a mark as done was taken back
+     * (spec 003 AC-39a) is not counted.
+     */
+    fun passesAt(
+        task: Task,
+        occurrence: Occurrence,
+        settings: UserSettings,
+    ): LocalDateTime = passesAt(task, occurrence, settings, settings.wakingHours)
+
     /** The energy, task count and load level of [date] (AC-7, AC-8). */
     fun dayLoad(
         input: PlanInput,
@@ -177,6 +194,11 @@ private class Replan(
     private val firstDayFor: (Int) -> LocalDate = {
         val tomorrow = input.now.date.plus(1, DateTimeUnit.DAY)
         if (takenOffToday(input.now, working[it])) maxOf(firstDay, tomorrow) else firstDay
+    }
+
+    /** The input as planned so far, without the occurrence at an index. */
+    private val without: (Int) -> PlanInput = { index ->
+        input.copy(occurrences = working.filterIndexed { i, _ -> i != index })
     }
 
     /** Indices of fixed-time occurrences due because their time passed (AC-10, #17 and #18). */
@@ -266,14 +288,23 @@ private class Replan(
         index: Int,
         lastDay: LocalDate?,
     ): Slot? {
-        val others = input.copy(occurrences = working.filterIndexed { i, _ -> i != index })
         val missedSlot = if (index in missed) input.occurrences[index].let { Slot(it.date, it.time) } else null
-        return findSlot(others, taskAt(index), firstDayFor(index), missedSlot, lastDay)
+        return findSlot(without(index), taskAt(index), firstDayFor(index), missedSlot, lastDay)
     }
 
+    /**
+     * Places the occurrence at [index]. One that is re-planned the same day goes
+     * later today if a slot fits; if not, one with Done by today stays as it is
+     * (AC-10, AC-11).
+     */
     private fun place(index: Int) {
         locked += index
         val task = taskAt(index)
+        if (index in missed && isBeforeDayEnd(input, working[index])) {
+            val laterToday = findSlotLaterToday(without(index), task, working[index])
+            if (laterToday != null) moveTo(index, laterToday, reason)
+            if (laterToday != null || task.doneBy == input.now.date) return
+        }
         val lastDay = limitAt(index)?.lastDay
         val nearest = nearestFor(index, lastDay)
         val room =

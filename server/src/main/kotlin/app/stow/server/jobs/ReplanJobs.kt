@@ -1,7 +1,10 @@
 package app.stow.server.jobs
 
 import app.stow.api.PlanSettingsDto
+import app.stow.api.toDomain
+import app.stow.api.toUserSettings
 import app.stow.domain.OccurrenceStatus
+import app.stow.planner.Planner
 import app.stow.server.actions.PlanRuns
 import app.stow.server.actions.PlanWatch
 import app.stow.server.actions.nowIn
@@ -15,11 +18,9 @@ import com.github.kagkarlsson.scheduler.task.TaskInstanceId
 import com.github.kagkarlsson.scheduler.task.helper.CustomTask
 import com.github.kagkarlsson.scheduler.task.helper.Tasks
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.plus
-import kotlinx.datetime.toJavaLocalDate
-import kotlinx.datetime.toJavaLocalTime
+import kotlinx.datetime.toJavaLocalDateTime
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.time.Clock
@@ -31,8 +32,9 @@ import javax.sql.DataSource
 /**
  * Scheduled re-planning (AC-22; design §3; Tasks "When a task is re-planned";
  * ADR-0005 "Jobs"): the server re-plans a user without any client action when
- * a fixed-time occurrence passes its grace period and when the user's day
- * ends, both in the user's time zone.
+ * the user's day ends and, for one that is re-planned the same day (spec 001
+ * AC-11), when a fixed-time occurrence passes its grace period, both in the
+ * user's time zone.
  *
  * Each account with plan settings has one db-scheduler job, kept in MariaDB's
  * `scheduled_tasks` table, so every server instance on the database (and the
@@ -114,31 +116,32 @@ class ReplanJobs(
 
     /**
      * The account's next run after now, or null without plan settings: the
-     * earliest of each grace-period end still to come of a Planned occurrence
-     * of a movable fixed-time task, or of a Planned or Waiting one whose mark
-     * as done was taken back (spec 003 AC-39a), and the end of the user's
-     * waking hours today (or tomorrow, once today's has passed).
+     * earliest still to come of when each Planned occurrence of a movable task
+     * passes ([Planner.passesAt]), the end of the grace period of each Planned
+     * or Waiting one whose mark as done was taken back (spec 003 AC-39a), and
+     * the end of the user's waking hours today (or tomorrow, once today's has
+     * passed).
      */
     private fun nextRunAt(accountId: Long): Instant? {
         val now = clock.instant()
         return transaction(database) {
             val settings = PlanSettingsRows.get(accountId) ?: return@transaction null
-            val anchored =
+            val user = settings.toUserSettings()
+            val movableTasks =
                 tasks
                     .allInTransaction(accountId)
-                    .filter { it.anchored }
-                    .map { it.id }
-                    .toSet()
-            val grace = Duration.ofMinutes(settings.gracePeriodMinutes.toLong())
-            val movable = OccurrenceRows.all(accountId).filter { it.taskId !in anchored }
+                    .filterNot { it.anchored }
+                    .associate { it.id to it.toDomain() }
+            val movable = OccurrenceRows.all(accountId).filter { it.taskId in movableTasks }
             val planned = movable.filter { it.status == OccurrenceStatus.PLANNED }
             val waiting = movable.filter { it.status == OccurrenceStatus.WAITING }
-            val graceEnds =
-                planned.mapNotNull { occurrence ->
-                    val start = occurrence.postponedTo ?: occurrence.time
-                    start?.let { settings.at(occurrence.date, it, grace) }
-                } + (planned + waiting).mapNotNull { it.takenBackAt }.map { settings.at(it.date, it.time, grace) }
-            (graceEnds + endOfDay(settings, now)).filter { it.isAfter(now) }.minOrNull()
+            val passes =
+                planned.map {
+                    settings.at(Planner.passesAt(movableTasks.getValue(it.taskId), it.toDomain(), user))
+                }
+            val grace = Duration.ofMinutes(settings.gracePeriodMinutes.toLong())
+            val waitEnds = (planned + waiting).mapNotNull { it.takenBackAt }.map { settings.at(it, grace) }
+            (passes + waitEnds + endOfDay(settings, now)).filter { it.isAfter(now) }.minOrNull()
         }
     }
 
@@ -148,20 +151,18 @@ class ReplanJobs(
         now: Instant,
     ): Instant {
         val today = nowIn(settings, kotlin.time.Instant.fromEpochSeconds(now.epochSecond, now.nano)).date
-        val end = settings.at(today, settings.wakingHours.getValue(today.dayOfWeek).end)
+        val end = settings.at(LocalDateTime(today, settings.wakingHours.getValue(today.dayOfWeek).end))
         if (end.isAfter(now)) return end
         val tomorrow = today.plus(1, DateTimeUnit.DAY)
-        return settings.at(tomorrow, settings.wakingHours.getValue(tomorrow.dayOfWeek).end)
+        return settings.at(LocalDateTime(tomorrow, settings.wakingHours.getValue(tomorrow.dayOfWeek).end))
     }
 
     private fun PlanSettingsDto.at(
-        date: LocalDate,
-        time: LocalTime,
+        dateTime: LocalDateTime,
         plus: Duration = Duration.ZERO,
     ): Instant =
-        date
-            .toJavaLocalDate()
-            .atTime(time.toJavaLocalTime())
+        dateTime
+            .toJavaLocalDateTime()
             .plus(plus)
             .atZone(ZoneId.of(timeZone))
             .toInstant()

@@ -20,7 +20,7 @@ enum class OccurrenceStatus { PLANNED, DONE, SKIPPED, MOVED, CANCELLED, WAITING,
  * [handPlaced] means the user put it in its slot; [waitingSince] is when it went
  * on the waiting list (AC-17); [notMoved] is the "Not moved" mark (AC-14).
  * [postponedTo] is the last time the reminder was postponed to, null if never;
- * the grace period starts there instead of at [time] (AC-11).
+ * it counts as the time instead of [time] for when the occurrence has passed (AC-11).
  * [ignoresDoneBy] marks an occurrence the user re-planned by hand after it
  * expired, "only this time" (spec 002 AC-15, #57): it is planned as if its
  * task had no Done by date and never expires again; the task and its other

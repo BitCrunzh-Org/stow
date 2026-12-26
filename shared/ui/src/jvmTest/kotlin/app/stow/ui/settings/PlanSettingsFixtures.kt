@@ -12,7 +12,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 
 /**
- * Plan settings for the T-28 tests: the domain defaults (grace period 60 minutes, look-ahead 14 days,
+ * Plan settings for the T-28 tests: the domain defaults (grace period 30 minutes, look-ahead 14 days,
  * auto-move on, cancel near next repeat 2 days, ask after 3 moves, late marking 7 days, mornings 08:00 to 12:00)
  * in Europe/Copenhagen; 8 energy points and 6 tasks a day but 5 and 4 on Mondays; waking hours 08:00 to 22:00
  * but 10:00 to 23:00 on Saturdays; and two busy blocks: school on weekdays 08:00 to 15:00 titled "Skole", and

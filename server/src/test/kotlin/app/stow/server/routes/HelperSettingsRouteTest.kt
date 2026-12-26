@@ -11,6 +11,7 @@ import app.stow.api.TimeRangeDto
 import app.stow.api.ViewSettingsDto
 import app.stow.api.helper.HelperActivityKind
 import app.stow.domain.FollowUpLevel
+import app.stow.domain.MissedTasks
 import app.stow.domain.helper.Permission
 import app.stow.domain.helper.PermissionPreset
 import app.stow.server.testing.ActionTestSupport.applied
@@ -139,6 +140,7 @@ class HelperSettingsRouteTest : HelperServerTest() {
                 { it.copy(wakingHours = it.wakingHours + (DayOfWeek.SATURDAY to TimeRangeDto(time(10), time(20)))) },
             Permission.CHANGE_CAPACITY to { it.copy(busy = it.busy + WALK) },
             Permission.CHANGE_SETTINGS to { it.copy(gracePeriodMinutes = 90) },
+            Permission.CHANGE_SETTINGS to { it.copy(missedTasks = MissedTasks.END_OF_DAY) },
             Permission.CHANGE_SETTINGS to { it.copy(lookAheadDays = 10) },
             Permission.CHANGE_SETTINGS to { it.copy(autoMove = false) },
             Permission.CHANGE_SETTINGS to { it.copy(cancelNearNextRepeatDays = null) },

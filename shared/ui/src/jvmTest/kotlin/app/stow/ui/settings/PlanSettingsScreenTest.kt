@@ -145,7 +145,7 @@ class PlanSettingsScreenTest {
         return LocalTime.parse(words[words.size - 2]) to LocalTime.parse(words.last())
     }
 
-    /** The number at the end of the one tap reported, such as `grace 75`. */
+    /** The number at the end of the one tap reported, such as `grace 45`. */
     private fun reportedNumber(): Int =
         actions.taps
             .single()
@@ -482,7 +482,7 @@ class PlanSettingsScreenTest {
         runComposeUiTest {
             show(SettingsPage.PLANNING)
 
-            assertTrue("60" in shown(SettingsTags.GRACE))
+            assertTrue("30" in shown(SettingsTags.GRACE))
             assertTrue("14" in shown(SettingsTags.LOOK_AHEAD))
             assertTrue("2" in shown(SettingsTags.CANCEL_NEAR))
             assertTrue("3" in shown(SettingsTags.ASK_AFTER))
@@ -499,7 +499,7 @@ class PlanSettingsScreenTest {
             click(SettingsTags.more(SettingsTags.GRACE))
 
             assertTrue(actions.taps.single().startsWith("grace "))
-            assertTrue(reportedNumber() > 60)
+            assertTrue(reportedNumber() > 30)
         }
 
     @Test

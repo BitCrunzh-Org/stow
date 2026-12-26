@@ -17,6 +17,7 @@ import app.stow.api.toDayLimits
 import app.stow.api.toDomain
 import app.stow.api.toUserSettings
 import app.stow.domain.IfNotDone
+import app.stow.domain.MissedTasks
 import app.stow.domain.Now
 import app.stow.domain.PreferredTime
 import app.stow.domain.Priority
@@ -99,7 +100,10 @@ object PlanTestSupport {
     fun kotlinInstant(instant: java.time.Instant): kotlin.time.Instant =
         kotlin.time.Instant.fromEpochSeconds(instant.epochSecond, instant.nano)
 
-    /** Waking hours 08:00 to 22:00, default times of day, grace 60 minutes, late marking 7 days. */
+    /**
+     * Waking hours 08:00 to 22:00, default times of day, late marking 7 days. Missed tasks are re-planned the same
+     * day, 30 minutes after they should have been finished: an hour after the time of a [planTask], which takes 30.
+     */
     fun settings(
         timeZone: String = ZONE,
         energyPerDay: Int = 20,
@@ -110,7 +114,7 @@ object PlanTestSupport {
         val defaults = TimesOfDay.DEFAULT
         return PlanSettingsDto(
             timeZone = timeZone,
-            gracePeriodMinutes = 60,
+            gracePeriodMinutes = 30,
             wakingHours = DayOfWeek.entries.associateWith { TimeRangeDto(time(8), time(22)) },
             lookAheadDays = lookAheadDays,
             autoMove = true,
@@ -125,6 +129,7 @@ object PlanTestSupport {
                 ),
             dayLimits = DayOfWeek.entries.associateWith { DayLimitDto(energy = energyPerDay, tasks = tasksPerDay) },
             busy = busy,
+            missedTasks = MissedTasks.SAME_DAY,
         )
     }
 

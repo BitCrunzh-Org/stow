@@ -58,7 +58,7 @@ import kotlin.test.assertTrue
  *   T-15, AC-25 walk-through) and not tested here.
  *
  * Scenario: see [ReminderFixtures]; Tuesday 15 December 07:30 in
- * Copenhagen (UTC+01:00), waking hours 08:00 to 22:00, grace 60 minutes.
+ * Copenhagen (UTC+01:00), waking hours 08:00 to 22:00, grace 30 minutes.
  */
 class ReminderSyncTest {
     private val noRepeats = ReminderSettingsDto(gentleRepeats = 0)

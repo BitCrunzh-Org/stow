@@ -140,12 +140,13 @@ class TodayTidligereTest {
 
     @Test
     fun `AC-22 AC-25a a task in Tidligere is still Next while its grace period lasts`() {
-        // The grace period is 60 minutes, and the gym takes 45.
+        // The gym takes 45 minutes and the grace period is 30, so until 15:15.
         val plan = shownToday(gym, openTask("laundry"))
         assertEquals(1, todayOf(plan, at(14, 50)).earlierNotMarked.size)
 
         assertEquals(gym.id, NextTask.of(plan, at(14, 50)).task?.taskId)
-        assertEquals("task-laundry", NextTask.of(plan, at(15, 1)).task?.taskId)
+        assertEquals(gym.id, NextTask.of(plan, at(15, 15)).task?.taskId)
+        assertEquals("task-laundry", NextTask.of(plan, at(15, 16)).task?.taskId)
     }
 
     @Test

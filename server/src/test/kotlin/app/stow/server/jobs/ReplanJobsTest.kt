@@ -64,7 +64,8 @@ import kotlin.test.Test
  * the shared planner run on the stored plan, as in `ReplanAfterBatchTest`.
  */
 class ReplanJobsTest : ReplanJobsServerTest() {
-    private val grace: Duration = Duration.ofMinutes(60)
+    /** The 30 minutes a task here takes and the grace period of 30. */
+    private val durationAndGrace: Duration = Duration.ofMinutes(60)
 
     private fun slotOf(occurrence: OccurrenceDto) = occurrence.date to occurrence.time
 
@@ -76,7 +77,7 @@ class ReplanJobsTest : ReplanJobsServerTest() {
     // ---- Grace period ----
 
     @Test
-    fun `AC-22 a fixed-time task's re-plan is scheduled at its time plus the grace period in the user's zone`() =
+    fun `AC-22 a fixed-time task's re-plan is scheduled after its duration and grace period in the user's zone`() =
         withServer {
             val alice = signedIn(plan, planTask("t1", time = time(10)))
 
@@ -146,7 +147,7 @@ class ReplanJobsTest : ReplanJobsServerTest() {
             postActions(alice.token, Action.PostponeReminder("p1", "t1", D, 30)).results() shouldContainExactly
                 listOf(applied("p1"))
             val postponedTo = occurrence(alice.id, "t1", D).postponedTo.shouldNotBeNull()
-            val graceEnd = at(D, postponedTo) + grace
+            val graceEnd = at(D, postponedTo) + durationAndGrace
 
             jobs.nextRunFor(alice.id) shouldBe graceEnd
 
@@ -254,7 +255,10 @@ class ReplanJobsTest : ReplanJobsServerTest() {
             val newYorkGraceEnd = at(D, time(11), NEW_YORK)
             runDueAt(newYorkGraceEnd)
             movesOf(bob.id, "t1").single().madeAt shouldBe kotlinInstant(newYorkGraceEnd)
-            movesOf(alice.id, "t1") shouldHaveSize 1
+            withClue("Alice's task moved to later today at 11:00 and is missed again by 17:00 in Copenhagen") {
+                movesOf(alice.id, "t1").map { it.madeAt } shouldContainExactly
+                    listOf(kotlinInstant(at(D, time(11))), kotlinInstant(newYorkGraceEnd))
+            }
         }
 
     @Test

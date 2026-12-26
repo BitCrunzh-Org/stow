@@ -52,12 +52,27 @@ data class TimesOfDay(
     }
 }
 
+/** When a missed fixed-time task that can move is re-planned (spec 001 AC-11, spec 003 AC-41a). */
+enum class MissedTasks {
+    /** When its day ends. */
+    END_OF_DAY,
+
+    /** As [END_OF_DAY], but one whose Done by date is its own day as [SAME_DAY]. */
+    END_OF_DAY_EXCEPT_DUE_TODAY,
+
+    /** Once the grace period has passed after its time and duration. */
+    SAME_DAY,
+}
+
 /**
  * The user's planner settings (*Tasks*: Decided questions).
  *
+ * [gracePeriod] is the wait after a task should have been finished; [missedTasks]
+ * says which tasks are re-planned when it has passed.
  * [cancelNearNextRepeatDays] is null when cancel near next repeat is off.
  */
 data class UserSettings(
+    val missedTasks: MissedTasks,
     val gracePeriod: Duration,
     val wakingHours: WakingHours,
     val lookAheadDays: Int,
@@ -70,7 +85,8 @@ data class UserSettings(
     companion object {
         val DEFAULT =
             UserSettings(
-                gracePeriod = 60.minutes,
+                missedTasks = MissedTasks.END_OF_DAY_EXCEPT_DUE_TODAY,
+                gracePeriod = 30.minutes,
                 wakingHours = WakingHours.everyDay(TimeRange(LocalTime(8, 0), LocalTime(22, 0))),
                 lookAheadDays = 14,
                 autoMove = true,

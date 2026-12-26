@@ -6,6 +6,7 @@ import app.stow.domain.DayLimit
 import app.stow.domain.DayLimits
 import app.stow.domain.Energy
 import app.stow.domain.IfNotDone
+import app.stow.domain.MissedTasks
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.PreferredTime
 import app.stow.domain.Priority
@@ -93,7 +94,7 @@ internal object ApiFixtures {
     /** Settings that differ from the defaults everywhere, with a different day on Saturday. */
     val customSettings: UserSettings =
         UserSettings(
-            gracePeriod = 30.minutes,
+            gracePeriod = 45.minutes,
             wakingHours =
                 WakingHours(
                     DayOfWeek.entries.associateWith { day ->
@@ -115,6 +116,7 @@ internal object ApiFixtures {
                     afternoon = TimeRange(LocalTime(11, 0), LocalTime(16, 0)),
                     evening = TimeRange(LocalTime(16, 0), LocalTime(21, 0)),
                 ),
+            missedTasks = MissedTasks.SAME_DAY,
         )
 
     /** Lower limits on work days than at the weekend. */

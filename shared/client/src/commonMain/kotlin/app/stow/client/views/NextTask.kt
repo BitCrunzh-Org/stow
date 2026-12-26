@@ -9,7 +9,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 /** The grace period before there are plan settings (Views "Reminders"). */
-private const val DEFAULT_GRACE_MINUTES = 60
+private const val DEFAULT_GRACE_MINUTES = 30
 
 /** How long before its due time a fixed-time task becomes Next (AC-22 rule 1). */
 private const val DUE_SOON_MINUTES = 30
@@ -52,8 +52,8 @@ data class LocalSnooze(
  * The rules, in order, over today's Planned occurrences:
  * 1. A fixed-time task from 30 minutes before its due time (its postponed
  *    time when it has one, else its time) to the end of the grace period
- *    after it (plan settings, 60 minutes without them); the earliest due
- *    time first.
+ *    after its due time and duration (plan settings, 30 minutes without
+ *    them), whatever is chosen for missed tasks; the earliest due time first.
  * 2. Else the first task open for the day in the Today "Any time" order.
  * 3. Else the next fixed-time task later today, the earliest due time first.
  *
@@ -111,7 +111,9 @@ object NextTask {
         ): TodayRow? {
             val byDue = fixed.mapNotNull { row -> dueOf(row)?.let { row to it } }.sortedBy { it.second }
             val dueNow =
-                byDue.firstOrNull { (_, due) -> nowMinutes in due - DUE_SOON_MINUTES..due + graceMinutes }
+                byDue.firstOrNull { (row, due) ->
+                    nowMinutes in due - DUE_SOON_MINUTES..due + row.durationMinutes + graceMinutes
+                }
             val later = byDue.firstOrNull { (_, due) -> due - DUE_SOON_MINUTES > nowMinutes }
             return dueNow?.first ?: open.firstOrNull() ?: later?.first
         }

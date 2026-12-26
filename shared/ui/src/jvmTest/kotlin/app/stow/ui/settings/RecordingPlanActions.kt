@@ -7,7 +7,7 @@ import kotlinx.datetime.LocalTime
 
 /**
  * [PlanSettingsActions] that write down every tap in [taps] as a short line, such as `day limit MONDAY 6 4`,
- * `waking SATURDAY 10:30 23:00`, `grace 75`, `cancel near null`, `edit busy 0` or `save busy`, and every
+ * `waking SATURDAY 10:30 23:00`, `grace 45`, `cancel near null`, `edit busy 0` or `save busy`, and every
  * busy draft the editor reports in [drafts], for the plan settings screen tests (T-28).
  */
 class RecordingPlanActions : PlanSettingsActions {

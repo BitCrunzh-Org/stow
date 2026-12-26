@@ -64,6 +64,9 @@ import kotlin.test.Test
  * - A series edited meanwhile: the occurrence follows it as one never ticked does, and keeps its wait.
  */
 class UnmarkDoneActionTest : PlanServerTest() {
+    /** The wait is an hour here, so it is not the same as the duration. */
+    private val hourPlan = plan.copy(gracePeriodMinutes = 60)
+
     private fun done(
         taskId: String,
         repeatDate: LocalDate = D,
@@ -93,7 +96,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     fun `AC-39a a task ticked at 9 and taken back at 14 is in its slot and does not move until 15`() =
         withServer {
             clock.setTo(at(D, time(8)))
-            val alice = signedIn(plan, planTask("t", time = time(9)))
+            val alice = signedIn(hourPlan, planTask("t", time = time(9)))
             val before = occurrence(alice.id, "t", D)
             clock.setTo(at(D, time(9)))
             shouldApply(alice.token, done("t"))
@@ -102,19 +105,19 @@ class UnmarkDoneActionTest : PlanServerTest() {
             shouldApply(alice.token, back("t"))
             occurrence(alice.id, "t", D) shouldBe before.takenBack(D, 14)
             clock.setTo(at(D, time(14, 59)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
             occurrence(alice.id, "t", D) shouldBe before.takenBack(D, 14)
             movesOf(alice.id, "t").shouldBeEmpty()
 
             clock.setTo(at(D, time(15)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
             movesOf(alice.id, "t") shouldHaveSize 1
         }
 
     @Test
     fun `AC-39a a task moved by hand and postponed keeps its place its moves and its postponed time`() =
         withServer {
-            val alice = signedIn(plan, planTask("t", date = day(1), time = time(9)))
+            val alice = signedIn(hourPlan, planTask("t", date = day(1), time = time(9)))
             shouldApply(
                 alice.token,
                 Action.MoveByHand("move", "t", day(1), D, time(10)),
@@ -133,17 +136,17 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a a task open for today stays today until the day ends`() =
         withServer {
-            val alice = signedIn(plan, planTask("t"))
+            val alice = signedIn(hourPlan, planTask("t"))
             shouldApply(alice.token, done("t"))
             clock.setTo(at(D, time(14)))
             shouldApply(alice.token, back("t"))
 
             clock.setTo(at(D, time(21, 59)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
             occurrence(alice.id, "t", D).let { it.status to it.date } shouldBe (PLANNED to D)
 
             clock.setTo(at(D, time(22)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
             occurrence(alice.id, "t", D).let { it.status to it.date } shouldBe (PLANNED to day(1))
         }
 
@@ -168,9 +171,9 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a a missed Anchored task marked late is missed on its day again`() =
         withServer {
-            val alice = signedIn(plan, dailyAnchored)
+            val alice = signedIn(hourPlan, dailyAnchored)
             clock.setTo(at(day(1), time(9)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
             val before = occurrence(alice.id, "r", D)
             before.status shouldBe MISSED
 
@@ -194,7 +197,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a a movable task of yesterday stays on its day in that planner run and is planned again after an hour`() =
         withServer {
-            val alice = signedIn(plan, planTask("t"))
+            val alice = signedIn(hourPlan, planTask("t"))
             shouldApply(alice.token, done("t"))
             clock.setTo(at(day(1), time(14)))
 
@@ -203,23 +206,23 @@ class UnmarkDoneActionTest : PlanServerTest() {
             movesOf(alice.id, "t").shouldBeEmpty()
 
             clock.setTo(at(day(1), time(15)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
             occurrence(alice.id, "t", D).let { it.status to it.date } shouldBe (PLANNED to day(1))
         }
 
     @Test
     fun `AC-39a a task that Stow does not move stays on its day as not moved`() =
         withServer {
-            val alice = signedIn(plan, planTask("t").copy(autoMoveOff = true))
+            val alice = signedIn(hourPlan, planTask("t").copy(autoMoveOff = true))
             clock.setTo(at(day(1), time(9)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
             val before = occurrence(alice.id, "t", D)
             before.notMoved shouldBe true
 
             shouldApply(alice.token, done("t"))
             shouldApply(alice.token, back("t"))
             clock.setTo(at(day(1), time(12)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
 
             occurrence(alice.id, "t", D) shouldBe before.takenBack(day(1), 9)
         }
@@ -227,7 +230,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a yesterday's time of a daily task never ends up on the day of today's`() =
         withServer {
-            val alice = signedIn(plan, planTask("r", repeat = RepeatRuleDto.Daily))
+            val alice = signedIn(hourPlan, planTask("r", repeat = RepeatRuleDto.Daily))
             shouldApply(alice.token, done("r"))
             clock.setTo(at(day(1), time(9)))
 
@@ -236,7 +239,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
                 listOf(PLANNED to D, PLANNED to day(1))
 
             clock.setTo(at(day(1), time(10)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
             occurrencesOf(alice.id, "r").take(2).map { it.status to it.date } shouldBe
                 listOf(CANCELLED to D, PLANNED to day(1))
         }
@@ -244,7 +247,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a a mark stored before places were remembered goes back as Planned and an old Anchored one as Missed`() =
         withServer {
-            val alice = signedIn(plan, planTask("old"), planTask("fixed", anchored = true), planTask("new", day(1)))
+            val alice = signedIn(hourPlan, planTask("old"), planTask("fixed", anchored = true), planTask("new", day(1)))
             // As an earlier version stored them.
             execute("UPDATE occurrences SET status = 'DONE'")
             clock.setTo(at(day(1), time(9)))
@@ -259,7 +262,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a ticked subtasks keep their ticks`() =
         withServer {
-            val alice = signedIn(plan, withSubtasks(planTask("t"), "Find poser", "Hæng op"))
+            val alice = signedIn(hourPlan, withSubtasks(planTask("t"), "Find poser", "Hæng op"))
             shouldApply(alice.token, mark("tick", "t", D, "s1"), done("t"))
 
             shouldApply(alice.token, back("t"))
@@ -273,7 +276,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a the phone gets the place with the mark and the time it was taken back`() =
         withServer {
-            val alice = signedIn(plan, planTask("t"))
+            val alice = signedIn(hourPlan, planTask("t"))
             shouldApply(alice.token, done("t"))
 
             suspend fun ApplicationTestBuilder.synced() = snapshot(alice.token).feed.occurrences.single()
@@ -290,10 +293,10 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a a mark can be taken back up to 7 days later and not after that`() =
         withServer {
-            val alice = signedIn(plan, dailyAnchored, planTask("n"))
+            val alice = signedIn(hourPlan, dailyAnchored, planTask("n"))
             shouldApply(alice.token, done("r"), done("r", day(1), id = "done-next"))
             clock.setTo(at(day(8), time(9)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
             val before = occurrence(alice.id, "r", D)
 
             postActions(alice.token, back("r"), back("r", day(1), id = "limit")).results() shouldContainExactly
@@ -318,7 +321,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a a task that is not done is rejected NOT_APPLICABLE and stays as it is`() =
         withServer {
-            val alice = signedIn(plan, planTask("t"), planTask("s"), dailyAnchored)
+            val alice = signedIn(hourPlan, planTask("t"), planTask("s"), dailyAnchored)
             shouldApply(alice.token, Action.MarkSkipped("skip", "s", D))
             clock.setTo(at(D, time(10)))
             val before = listOf("t", "s").map { occurrence(alice.id, it, D) }
@@ -341,7 +344,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a sent again with the same id it does not take a later mark back`() =
         withServer {
-            val alice = signedIn(plan, planTask("t"))
+            val alice = signedIn(hourPlan, planTask("t"))
             shouldApply(alice.token, done("t"), back("t"), done("t", id = "again"))
 
             shouldApply(alice.token, back("t"))
@@ -354,7 +357,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     @Test
     fun `AC-39a a task taken back can be ticked and taken back again`() =
         withServer {
-            val alice = signedIn(plan, planTask("t"))
+            val alice = signedIn(hourPlan, planTask("t"))
             val before = occurrence(alice.id, "t", D)
             shouldApply(alice.token, done("t"), back("t"))
             clock.setTo(at(D, time(11)))
@@ -368,7 +371,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     fun `AC-39a a task taken back follows a new time of its task as one never ticked`() =
         withServer {
             val task = planTask("t", time = time(9))
-            val alice = signedIn(plan, task)
+            val alice = signedIn(hourPlan, task)
             shouldApply(alice.token, done("t"), back("t"))
 
             shouldApply(alice.token, edit("edit", task.copy(time = time(19))))
@@ -380,7 +383,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
     fun `AC-39a a new title during the wait does not make the task jump on`() =
         withServer {
             val task = planTask("t", time = time(9))
-            val alice = signedIn(plan, task)
+            val alice = signedIn(hourPlan, task)
             shouldApply(alice.token, done("t"))
             clock.setTo(at(D, time(14)))
             shouldApply(alice.token, back("t"))
@@ -391,7 +394,7 @@ class UnmarkDoneActionTest : PlanServerTest() {
             occurrence(alice.id, "t", D).let { it.date to it.time } shouldBe (D to time(9))
             movesOf(alice.id, "t").shouldBeEmpty()
             clock.setTo(at(D, time(15)))
-            tick(alice.token, plan)
+            tick(alice.token, hourPlan)
             occurrence(alice.id, "t", D).let { it.date to it.time } shouldNotBe (D to time(9))
         }
 }

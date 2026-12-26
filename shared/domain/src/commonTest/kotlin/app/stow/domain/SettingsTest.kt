@@ -20,8 +20,13 @@ class SettingsTest {
     // ---------------------------------------------------------------- AC-6
 
     @Test
-    fun `AC-6 the grace period is 60 minutes by default`() {
-        assertEquals(60.minutes, defaults.gracePeriod)
+    fun `AC-6 the grace period is 30 minutes by default`() {
+        assertEquals(30.minutes, defaults.gracePeriod)
+    }
+
+    @Test
+    fun `AC-6 AC-11 missed tasks wait for the end of the day except those due today by default`() {
+        assertEquals(MissedTasks.END_OF_DAY_EXCEPT_DUE_TODAY, defaults.missedTasks)
     }
 
     @Test
@@ -145,7 +150,8 @@ class SettingsTest {
     fun `AC-6 the user can adjust the other settings`() {
         val adjusted =
             defaults.copy(
-                gracePeriod = 30.minutes,
+                gracePeriod = 45.minutes,
+                missedTasks = MissedTasks.SAME_DAY,
                 lookAheadDays = 21,
                 autoMove = false,
                 cancelNearNextRepeatDays = null,
@@ -153,7 +159,8 @@ class SettingsTest {
                 lateMarkingDays = 3,
             )
 
-        assertEquals(30.minutes, adjusted.gracePeriod)
+        assertEquals(45.minutes, adjusted.gracePeriod)
+        assertEquals(MissedTasks.SAME_DAY, adjusted.missedTasks)
         assertEquals(21, adjusted.lookAheadDays)
         assertFalse(adjusted.autoMove)
         assertNull(adjusted.cancelNearNextRepeatDays, "null means cancel near next repeat is off")

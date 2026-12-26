@@ -1,6 +1,7 @@
 package app.stow.planner
 
 import app.stow.domain.DayLimit
+import app.stow.domain.MissedTasks
 import app.stow.domain.Now
 import app.stow.domain.Occurrence
 import app.stow.domain.OccurrenceStatus
@@ -23,15 +24,17 @@ import kotlin.time.Duration.Companion.minutes
  * again when the tick is taken back, so the task does not jump on to another
  * place at once".
  *
- * Rule: for the user's grace period (60 minutes) after `Occurrence.takenBackAt`
+ * Rule: for the user's grace period (60 minutes here) after `Occurrence.takenBackAt`
  * the planner does not re-plan the occurrence, whether it is Planned (fixed time
  * or open for the day, today or an earlier day) or Waiting. The rules it had
  * before also still hold: a task open for today stays until the day ends. After
- * that the planner treats it like any other.
+ * that the planner treats it like any other. The user has "The same day" for missed
+ * tasks (spec 001 AC-11) unless a test says otherwise; the call takes 30 minutes.
  */
 class TakenBackTest {
     private val sunday = LocalDate(2026, 12, 13)
     private val monday = LocalDate(2026, 12, 14)
+    private val anHour = sameDaySettings.copy(gracePeriod = 60.minutes)
     private val roomy = DayLimit(energy = 20, tasks = 10)
 
     private fun at(
@@ -72,7 +75,7 @@ class TakenBackTest {
         task: Task,
         now: LocalTime,
         vararg occurrences: Occurrence,
-        settings: UserSettings = UserSettings.DEFAULT,
+        settings: UserSettings = anHour,
     ): PlanResult {
         val scenario = PlanScenario(Now(monday, now), roomy, settings)
         scenario.series(task, occurrences.toList())
@@ -103,7 +106,7 @@ class TakenBackTest {
     @Test
     fun `AC-39a the wait is the user's own grace period`() {
         val call = bank().takenBack(monday, at(14))
-        val thirtyMinutes = UserSettings.DEFAULT.copy(gracePeriod = 30.minutes)
+        val thirtyMinutes = anHour.copy(gracePeriod = 30.minutes)
 
         assertStays(call, replan(bank(), at(14, 29), call, settings = thirtyMinutes))
         assertEquals(1, replan(bank(), at(14, 30), call, settings = thirtyMinutes).moves.size)
@@ -112,11 +115,26 @@ class TakenBackTest {
     @Test
     fun `AC-39a a tick taken back before the time or a postponed reminder shortens no wait`() {
         val early = bank().takenBack(monday, at(8, 30))
-        assertStays(early, replan(bank(), at(9, 59), early))
-        assertEquals(1, replan(bank(), at(10), early).moves.size)
+        assertStays(early, replan(bank(), at(10, 29), early))
+        assertEquals(1, replan(bank(), at(10, 30), early).moves.size)
 
         val postponed = bank().takenBack(monday, at(9, 30)).copy(postponedTo = at(13))
-        assertStays(postponed, replan(bank(), at(13, 59), postponed))
+        assertStays(postponed, replan(bank(), at(14, 29), postponed))
+    }
+
+    @Test
+    fun `AC-39a AC-41a a call taken back stays until the day ends when missed tasks wait for that`() {
+        val call = bank().takenBack(monday, at(14))
+        val late = bank().takenBack(monday, at(21, 45))
+
+        listOf(MissedTasks.END_OF_DAY, MissedTasks.END_OF_DAY_EXCEPT_DUE_TODAY).forEach { choice ->
+            val settings = UserSettings.DEFAULT.copy(missedTasks = choice)
+            assertStays(call, replan(bank(), at(14, 30), call, settings = settings))
+            assertStays(call, replan(bank(), at(21, 59), call, settings = settings))
+            assertEquals(1, replan(bank(), at(22), call, settings = settings).moves.size, "$choice")
+            assertStays(late, replan(bank(), at(22, 14), late, settings = settings))
+            assertEquals(1, replan(bank(), at(22, 15), late, settings = settings).moves.size, "$choice")
+        }
     }
 
     @Test

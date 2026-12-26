@@ -27,9 +27,12 @@ import kotlin.time.Duration.Companion.minutes
  * AC-11 to AC-14, the *Tasks* spec sections "When a task is re-planned", "What is
  * moved" and "Task status and repetition" (rule 3), and the *Views* spec "Postpone":
  *
- * - a movable fixed-time task is re-planned once its time has passed by the grace
- *   period (60 minutes by default) without being marked done; postponing the
- *   reminder counts as still on, so the grace period starts at the last postponed time;
+ * - with "The same day" for missed tasks, which the tests here have unless they say
+ *   otherwise, a movable fixed-time task is re-planned once the grace period (30
+ *   minutes by default) has passed after its time and duration (30 minutes for the
+ *   tasks here) without it being marked done; postponing the reminder counts as still
+ *   on, so the last postponed time counts as its time. The other two choices are in
+ *   [MissedTasksTest];
  * - a movable task open for the day stays on its day until the day ends (end of
  *   waking hours, 22:00 by default), then is re-planned;
  * - a task is moved only when it is still Planned, its slot or day has passed, it
@@ -146,16 +149,16 @@ class DueTest {
     ): Occurrence = Occurrence(taskId = id, date = on, time = time, status = status, postponedTo = postponedTo)
 
     private fun settingsWith(
-        grace: Duration = 60.minutes,
+        grace: Duration = 30.minutes,
         autoMove: Boolean = true,
         waking: WakingHours = UserSettings.DEFAULT.wakingHours,
-    ): UserSettings = UserSettings.DEFAULT.copy(gracePeriod = grace, autoMove = autoMove, wakingHours = waking)
+    ): UserSettings = sameDaySettings.copy(gracePeriod = grace, autoMove = autoMove, wakingHours = waking)
 
     private fun inputOf(
         now: Now,
         tasks: List<Task>,
         occurrences: List<Occurrence> = tasks.map { it.occurrence() },
-        settings: UserSettings = UserSettings.DEFAULT,
+        settings: UserSettings = sameDaySettings,
     ): PlanInput =
         PlanInput(
             now = now,
@@ -170,14 +173,14 @@ class DueTest {
     private fun check(
         now: Now,
         vararg tasks: Task,
-        settings: UserSettings = UserSettings.DEFAULT,
+        settings: UserSettings = sameDaySettings,
     ): DueCheck = checkDue(inputOf(now, tasks.toList(), settings = settings))
 
     private fun check(
         now: Now,
         occurrences: List<Occurrence>,
         tasks: List<Task>,
-        settings: UserSettings = UserSettings.DEFAULT,
+        settings: UserSettings = sameDaySettings,
     ): DueCheck = checkDue(inputOf(now, tasks, occurrences, settings))
 
     private fun DueCheck.isDue(task: Task): Boolean = toReplan.any { it.taskId == task.id }
@@ -196,8 +199,9 @@ class DueTest {
     // ------------------------------------------------------------ AC-11 fixed-time grace period
 
     @Test
-    fun `AC-11 a movable task at 10 with 60 min grace is not due at 10 59`() {
-        // Monday, phone the bank at 10:00, not done. Grace is 60 minutes, so at 10:59 it waits.
+    fun `AC-11 a movable task at 10 taking 30 min with 30 min grace is not due at 10 59`() {
+        // Monday, phone the bank at 10:00, not done. It should be done at 10:30 and grace
+        // is 30 minutes, so at 10:59 it waits.
         val bank = movableFixed(monday, at(10))
 
         val result = check(Now(monday, at(10, 59)), bank)
@@ -207,7 +211,7 @@ class DueTest {
     }
 
     @Test
-    fun `AC-11 a movable task at 10 with 60 min grace is due at 11 01 when still undone`() {
+    fun `AC-11 a movable task at 10 taking 30 min with 30 min grace is due at 11 01 when still undone`() {
         val bank = movableFixed(monday, at(10))
 
         val result = check(Now(monday, at(11, 1)), bank)
@@ -226,12 +230,12 @@ class DueTest {
 
     @Test
     fun `AC-11 the grace period is the user setting`() {
-        // Grace set to 30 minutes: a 10:00 task is due at 10:31 and not at 10:29.
+        // Grace set to 15 minutes: a 10:00 task of 30 minutes is due at 10:46 and not at 10:44.
         val bank = movableFixed(monday, at(10))
-        val thirtyMinutes = settingsWith(grace = 30.minutes)
+        val fifteenMinutes = settingsWith(grace = 15.minutes)
 
-        assertFalse(check(Now(monday, at(10, 29)), bank, settings = thirtyMinutes).isDue(bank))
-        assertTrue(check(Now(monday, at(10, 31)), bank, settings = thirtyMinutes).isDue(bank))
+        assertFalse(check(Now(monday, at(10, 44)), bank, settings = fifteenMinutes).isDue(bank))
+        assertTrue(check(Now(monday, at(10, 46)), bank, settings = fifteenMinutes).isDue(bank))
     }
 
     @Test
@@ -256,7 +260,7 @@ class DueTest {
 
     @Test
     fun `AC-11 a fixed-time task whose grace runs past the end of its day is due the next morning`() {
-        // Sunday at 21:30 with 60 min grace would end at 22:30. By Monday 08:00 it has passed.
+        // Sunday at 21:30, 30 minutes long, with 30 min grace would end at 22:30. By Monday 08:00 it has passed.
         val bank = movableFixed(sunday, at(21, 30))
 
         val result = check(Now(monday, at(8)), bank)
@@ -319,8 +323,8 @@ class DueTest {
     }
 
     @Test
-    fun `AC-11 a postponed reminder starts the grace period at the postponed time`() {
-        // 10:00 task, reminder postponed to 10:30. Grace now runs to 11:30, so at 11:15 it waits.
+    fun `AC-11 a postponed reminder counts as the time the grace period is worked out from`() {
+        // 10:00 task, reminder postponed to 10:30, so done at 11:00. Grace now runs to 11:30, so at 11:15 it waits.
         val bank = movableFixed(monday, at(10))
         val postponed = bank.occurrence(postponedTo = at(10, 30))
 
@@ -342,7 +346,7 @@ class DueTest {
     @Test
     fun `AC-11 a reminder postponed to a later time keeps the task off the re-plan list until then plus grace`() {
         // 10:00 task, postponed by 1 hour to 11:00, and again until 13:00 (the last postponed time).
-        // Grace runs to 14:00: not due at 13:45, due at 14:01.
+        // It would be done at 13:30 and grace runs to 14:00: not due at 13:45, due at 14:01.
         val bank = movableFixed(monday, at(10))
         val postponed = bank.occurrence(postponedTo = at(13))
 

@@ -48,7 +48,7 @@ class ReminderFieldsTest {
     private val fourPointsSixTasks = DayLimit(energy = 4, tasks = 6)
     private val quarterToEight = LocalTime(7, 45)
 
-    private fun scenario(now: Now = tuesdayMorning): PlanScenario = PlanScenario(now, fourPointsSixTasks)
+    private fun scenario(now: Now = tuesdayMorning) = PlanScenario(now, fourPointsSixTasks, sameDaySettings)
 
     /** Laundry on [day]: movable, open for the day, 1 point, with an optional own reminder. */
     private fun laundry(
@@ -149,7 +149,7 @@ class ReminderFieldsTest {
 
     @Test
     fun `AC-1 a fixed-time task is moved to the same new slot whatever its Remind choice`() {
-        // Tuesday 11:30. Call the bank at 10:00 was not done and the grace period (60 minutes) has passed.
+        // Tuesday 11:30. Call the bank at 10:00 was not done; its 30 minutes and the grace period of 30 have passed.
         val now = Now(tuesday, LocalTime(11, 30))
         val results =
             RemindBefore.entries.associateWith { choice ->

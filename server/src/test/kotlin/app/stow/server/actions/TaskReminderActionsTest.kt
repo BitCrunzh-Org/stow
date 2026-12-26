@@ -67,7 +67,7 @@ import kotlin.test.Test
  *   new day). An own reminder does not give an open task a time in the plan.
  *
  * Scenarios: "D" is Tuesday 15 December 2026, 09:00 in Copenhagen unless a
- * test says otherwise; 20 points and 10 tasks a day; grace period 60 minutes;
+ * test says otherwise; 20 points and 10 tasks a day; grace period 30 minutes;
  * waking hours 08:00 to 22:00.
  */
 class TaskReminderActionsTest : PlanServerTest() {

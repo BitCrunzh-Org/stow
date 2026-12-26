@@ -2,6 +2,7 @@ package app.stow.client.views
 
 import app.stow.api.Action
 import app.stow.api.NextDetailsDto
+import app.stow.api.OccurrenceOverridesDto
 import app.stow.api.ViewSettingsDto
 import app.stow.client.store.StoreFixtures
 import app.stow.client.sync.ShownPlan
@@ -13,6 +14,7 @@ import app.stow.client.views.TodayFixtures.openTask
 import app.stow.client.views.TodayFixtures.shown
 import app.stow.client.views.TodayFixtures.shownToday
 import app.stow.client.views.TodayFixtures.todayOf
+import app.stow.domain.MissedTasks
 import app.stow.domain.Now
 import app.stow.domain.OccurrenceStatus
 import app.stow.domain.Priority
@@ -43,13 +45,14 @@ import kotlin.test.assertNull
  * Readings chosen where the spec is open:
  * - A fixed-time task's due time is its postponed time when it has one, else
  *   its time; rule 1 holds from 30 minutes before the due time up to the end
- *   of the grace period after it (60 minutes without plan settings).
+ *   of the grace period after the due time and the task's duration, whatever is
+ *   chosen for missed tasks (AC-41a; 30 minutes without plan settings).
  * - Several rule-1 tasks: the earliest due time first.
  * - A fixed-time task past its grace period and still Planned is not shown.
  * - "Then:" is the task Next would show with the shown task left out.
  *
  * Scenario: see [TodayFixtures]; today is Tuesday 15 December 2026, grace
- * period 60 minutes.
+ * period 30 minutes; tasks take 30 minutes unless a test says otherwise.
  */
 class NextTaskTest {
     private val dentist = fixedTask("dentist", LocalTime(15, 20), title = "Tandlæge")
@@ -109,7 +112,7 @@ class NextTaskTest {
     }
 
     @Test
-    fun `AC-22 counts the grace period from the postponed time`() {
+    fun `AC-22 counts the duration and the grace period from the postponed time`() {
         val postponed = occurrenceOf(dentist).copy(postponedTo = LocalTime(16, 0))
         val plan = shown(listOf(dentist, dishes), listOf(postponed, occurrenceOf(dishes)))
 
@@ -129,7 +132,48 @@ class NextTaskTest {
         val settings = StoreFixtures.settings().copy(gracePeriodMinutes = 15)
         val plan = shown(listOf(dentist, dishes), listOf(occurrenceOf(dentist), occurrenceOf(dishes)), settings)
 
-        assertEquals(occurrenceId(dishes), next(plan, at(15, 40)).task?.occurrenceId)
+        // 15:20, 30 minutes long and 15 minutes of grace: until 16:05.
+        assertEquals(occurrenceId(dentist), next(plan, at(16, 5)).task?.occurrenceId)
+        assertEquals(occurrenceId(dishes), next(plan, at(16, 6)).task?.occurrenceId)
+    }
+
+    @Test
+    fun `AC-22 AC-41a a long task stays Next until its duration and the grace period have passed`() {
+        val exam = fixedTask("exam", LocalTime(9, 0), durationMinutes = 180)
+        val plan = shownToday(exam, dishes)
+
+        assertEquals(occurrenceId(exam), next(plan, at(12, 30)).task?.occurrenceId)
+        assertEquals(occurrenceId(dishes), next(plan, at(12, 31)).task?.occurrenceId)
+    }
+
+    @Test
+    fun `AC-22 AC-41a the duration changed for this time counts for how long a task stays Next`() {
+        val longer = occurrenceOf(dentist, overrides = OccurrenceOverridesDto(durationMinutes = 90))
+        val plan = shown(listOf(dentist, dishes), listOf(longer, occurrenceOf(dishes)))
+
+        assertEquals(occurrenceId(dentist), next(plan, at(17, 20)).task?.occurrenceId)
+        assertEquals(occurrenceId(dishes), next(plan, at(17, 21)).task?.occurrenceId)
+    }
+
+    @Test
+    fun `AC-22 AC-41a a task stays Next as long whatever is chosen for missed tasks`() {
+        MissedTasks.entries.forEach { choice ->
+            val settings = StoreFixtures.settings().copy(missedTasks = choice)
+            val occurrences = listOf(occurrenceOf(dentist), occurrenceOf(dishes))
+            val plan = shown(listOf(dentist, dishes), occurrences, settings)
+
+            assertEquals(occurrenceId(dentist), next(plan, at(16, 20)).task?.occurrenceId, "$choice")
+            assertEquals(occurrenceId(dishes), next(plan, at(16, 21)).task?.occurrenceId, "$choice")
+        }
+    }
+
+    @Test
+    fun `AC-22 AC-41a the grace period is 30 minutes before there are plan settings`() {
+        val occurrences = listOf(occurrenceOf(dentist), occurrenceOf(dishes))
+        val plan = shown(listOf(dentist, dishes), occurrences, settings = null)
+
+        assertEquals(occurrenceId(dentist), next(plan, at(16, 20)).task?.occurrenceId)
+        assertEquals(occurrenceId(dishes), next(plan, at(16, 21)).task?.occurrenceId)
     }
 
     @Test

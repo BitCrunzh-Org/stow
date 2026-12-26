@@ -17,6 +17,7 @@ import app.stow.client.helper.HelperPlanFixtures.TOMORROW
 import app.stow.domain.DayLimit
 import app.stow.domain.DayLimits
 import app.stow.domain.FollowUpLevel
+import app.stow.domain.MissedTasks
 import app.stow.domain.ReminderSound
 import app.stow.domain.UserSettings
 import kotlinx.coroutines.test.runCurrent
@@ -272,6 +273,7 @@ class HelperSettingsChangeTest {
         val edits: List<(PlanSettingsDto) -> PlanSettingsDto> =
             listOf(
                 { it.copy(gracePeriodMinutes = 90) },
+                { it.copy(missedTasks = MissedTasks.SAME_DAY) },
                 { it.copy(lookAheadDays = 10) },
                 { it.copy(autoMove = !opened.autoMove) },
                 // Off, which is not the same as not chosen.

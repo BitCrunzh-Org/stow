@@ -21,14 +21,16 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * T-12 worked examples (AC-24): the three worked examples of the *Tasks* spec,
  * run end to end through [Planner.replan] and [Planner.pushRestOfDay], step by
  * step. Each later step starts from the occurrences the planner returned in the
  * step before. Both users hold 8 energy points and 6 tasks per day, with the
- * default settings (grace 60 min, waking hours 08-22, look-ahead 14 days,
- * cancel near next repeat 2 days, ask after 3 moves).
+ * default settings (missed tasks re-planned at the end of the day, grace 30 min,
+ * waking hours 08-22, look-ahead 14 days, cancel near next repeat 2 days, ask
+ * after 3 moves).
  *
  * Only planner results are asserted: dates, times where the spec determines
  * them, statuses, moves with their reasons, and signals. Out of the planner's
@@ -272,14 +274,15 @@ class WorkedExamplesTest {
             type = TaskType.HOUSEHOLD,
             timeMode = TimeMode.FIXED_TIME,
             time = at(10),
+            duration = 30.minutes,
             energy = Energy(energy),
             repeat = RepeatRule.Weekdays(setOf(DayOfWeek.SATURDAY)),
             cancelNearNextRepeat = CancelNearNextRepeat.Days(2),
         )
 
-    /** Saturday 19 at 11:00: the grace period of vacuuming at 10:00 ends. */
+    /** Saturday 19 at 22:00: the day ends, and neither vacuuming (10:00) nor teeth brushing (21:00) is done. */
     private fun keepsSliding(): PlanInput {
-        val scenario = PlanScenario(Now(saturday19, at(11)), eightPointsSixTasks)
+        val scenario = PlanScenario(Now(saturday19, at(22)), eightPointsSixTasks)
         scenario.busy(BusyBlock(setOf(DayOfWeek.SUNDAY), at(8), at(13), energy = 0))
         val slidTwice = Occurrence(vacuuming, saturday19, at(10), moveCount = 2)
         scenario.series(vacuumingTask(), listOf(slidTwice, nextVacuuming))
@@ -298,12 +301,12 @@ class WorkedExamplesTest {
         val input = keepsSliding()
         val smaller = input.tasks.map { if (it.id == vacuuming) vacuumingTask("Vacuum the living room", 1) else it }
         return input
-            .after(step1, Now(saturday19, at(11, 5)))
+            .after(step1, Now(saturday19, at(22, 5)))
             .copy(tasks = smaller, keepsSlidingAsked = setOf(vacuuming))
     }
 
     @Test
-    fun `AC-24 keeps sliding step 1 vacuuming missed at 11 00 on Saturday moves to Monday at 10 00`() {
+    fun `AC-24 keeps sliding step 1 vacuuming not done when Saturday ends moves to Monday at 10 00`() {
         val result = Planner.replan(keepsSliding())
 
         val moved = result.slidingVacuuming()
@@ -312,6 +315,15 @@ class WorkedExamplesTest {
         val from = Slot(saturday19, at(10))
         val move = Move(vacuuming, from, Slot(monday21, at(10)), MoveReason.Automatic, Actor.PLANNER)
         assertEquals(listOf(move), result.moves)
+    }
+
+    @Test
+    fun `AC-24 AC-11 keeps sliding step 1 vacuuming stays on Saturday until the day ends`() {
+        listOf(at(11), at(21, 59)).forEach { time ->
+            val before = keepsSliding().copy(now = Now(saturday19, time))
+
+            assertEquals(emptyList(), Planner.replan(before).moves, "at $time")
+        }
     }
 
     @Test
@@ -336,18 +348,19 @@ class WorkedExamplesTest {
 
     @Test
     fun `AC-24 keeps sliding step 4 teeth brushing not done at 22 00 is Missed stays and raises no signal`() {
+        // It is Missed in the same run at 22:00 that moves vacuuming, and stays so after step 3.
         val step1 = Planner.replan(keepsSliding())
         val step3 = Planner.replan(madeSmaller(step1))
 
-        val result = Planner.replan(madeSmaller(step1).after(step3, Now(saturday19, at(22))))
-
-        assertEquals(Occurrence(teeth, saturday19, at(21), status = OccurrenceStatus.MISSED), result.only(teeth))
-        assertEquals(emptyList(), result.movesOf(teeth), "it does not move")
-        assertEquals(emptyList(), result.signals, "nobody is alerted")
+        listOf(step1, step3).forEach { result ->
+            assertEquals(Occurrence(teeth, saturday19, at(21), status = OccurrenceStatus.MISSED), result.only(teeth))
+            assertEquals(emptyList(), result.movesOf(teeth), "it does not move")
+            assertEquals(emptyList(), result.signals.filter { it.taskId == teeth }, "nobody is alerted")
+        }
     }
 
     /**
-     * Runs the planner at 11:00 on each of [days] in turn, starting from step 3.
+     * Runs the planner when each of [days] ends (22:00) in turn, starting from step 3.
      * [extraBusy] adds busy time from the start, for the variant of step 5.
      */
     private fun slideOn(
@@ -357,7 +370,7 @@ class WorkedExamplesTest {
         val step1 = Planner.replan(keepsSliding())
         var input = madeSmaller(step1).let { it.copy(busy = it.busy + extraBusy) }
         return days.map { day ->
-            Planner.replan(input.copy(now = Now(day, at(11)))).also { input = input.after(it) }
+            Planner.replan(input.copy(now = Now(day, at(22)))).also { input = input.after(it) }
         }
     }
 
@@ -380,10 +393,9 @@ class WorkedExamplesTest {
     }
 
     /**
-     * Step 5 as written. Missed at 10:00 on Wednesday, the next morning outside the
-     * cancel window would be Saturday 26 or later (not allowed). AC-10 (owner answer
-     * to #39): a missed fixed-time occurrence is never placed later the same day, not
-     * even by the any-time fallback, so the rest of Wednesday is out and the only
+     * Step 5 as written. Not done when Wednesday ends, the next morning outside the
+     * cancel window would be Saturday 26 or later (not allowed). AC-10: at the end of
+     * the day a missed fixed-time occurrence only goes to later days, and the only
      * fitting slots before Saturday are Thursday and Friday, within 2 days: Cancelled.
      */
     @Test

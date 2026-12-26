@@ -119,7 +119,7 @@ private fun blockedSpans(
  *
  * [missed] is given only when the occurrence is re-planned because its fixed
  * time passed: its old date and time. Then the search follows [afterMissed]
- * and never uses a later slot on that date (#39).
+ * and never uses a later slot on that date (#39); [findSlotLaterToday] does.
  * With [lastDay], no day after it is searched (AC-19, see [RepeatLimit]).
  */
 internal fun findSlot(
@@ -148,7 +148,8 @@ internal fun findSlotOn(
     date: LocalDate,
 ): Slot? = nearestSlot(input, task, listOf(date))
 
-private fun nearestSlot(
+/** The nearest slot on [days] where [task] fits, by the rules of [findSlot] for one that was not missed. */
+internal fun nearestSlot(
     input: PlanInput,
     task: Task,
     days: List<LocalDate>,
@@ -166,8 +167,8 @@ private fun nearestSlot(
 
 /**
  * The slot for a fixed-time occurrence missed on [missedDate] at [missedTime]
- * (AC-10, owner answers to #12, #17, #18 and #39). Its time of day is the one
- * [missedTime] falls in or is nearest to. It is never placed later on
+ * on a later day (AC-10, owner answers to #12, #17, #18 and #39). Its time of
+ * day is the one [missedTime] falls in or is nearest to. It is never placed later on
  * [missedDate], at any time; on the nearest later day where it fits in that
  * time of day it keeps [missedTime] if that fits, else it takes the fitting grid
  * time in that time of day nearest to [missedTime] (the earlier one on a tie).
@@ -201,7 +202,7 @@ private fun searchDays(input: PlanInput): List<LocalDate> =
     (0..input.settings.lookAheadDays).map { input.now.date.plus(it, DateTimeUnit.DAY) }
 
 /** The earliest fitting grid start on the earliest day, among starts that pass [startAllowed]. */
-private fun nearestOnGrid(
+internal fun nearestOnGrid(
     input: PlanInput,
     task: Task,
     days: List<LocalDate>,

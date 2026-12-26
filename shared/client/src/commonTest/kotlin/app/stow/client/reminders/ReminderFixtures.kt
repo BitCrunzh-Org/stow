@@ -24,7 +24,8 @@ import kotlin.time.Instant
 /**
  * Plans for the reminder planning tests (spec 004 T-5), built on
  * [StoreFixtures]: the week of Monday 14 December 2026, waking hours 08:00 to
- * 22:00 every day, a grace period of 60 minutes. The phone is in Copenhagen,
+ * 22:00 every day, a grace period of 30 minutes after the
+ * task's 30 minutes. The phone is in Copenhagen,
  * which is UTC+01:00 in December; a fixed offset is used so the tests also
  * run where there is no time-zone database (Wasm). Unless a test says
  * otherwise, it is Tuesday 15 December at 07:30, before any reminder.
