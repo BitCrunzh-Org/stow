@@ -34,6 +34,7 @@ import app.stow.client.sync.SyncStatus
 import app.stow.client.views.FormHelper
 import app.stow.client.views.TodayRow
 import app.stow.domain.IfNotDone
+import app.stow.domain.MissedTasks
 import app.stow.domain.Now
 import app.stow.ui.A11yFixtures.noActions
 import app.stow.ui.helpers.ALL_PERMISSIONS
@@ -57,6 +58,13 @@ import app.stow.ui.nav.ShellTags
 import app.stow.ui.nav.StowShell
 import app.stow.ui.next.NextScreen
 import app.stow.ui.next.NextTags
+import app.stow.ui.settings.PlanSettingsActions
+import app.stow.ui.settings.PlanSettingsFixtures.SETTINGS
+import app.stow.ui.settings.PlanningPage
+import app.stow.ui.settings.SettingsTags
+import app.stow.ui.settings.less
+import app.stow.ui.settings.missedTasks
+import app.stow.ui.settings.more
 import app.stow.ui.task.SheetQuestion
 import app.stow.ui.task.TaskFormActions
 import app.stow.ui.task.TaskFormLook
@@ -370,6 +378,21 @@ class FontScaleTest {
             assertNoTextIsCutOff("the app frame")
             val tabs = AppViewDto.entries.map { ShellTags.tab(it) }
             assertReachable(ShellTags.ADD_BUTTON, ShellTags.SETTINGS_BUTTON, *tabs.toTypedArray())
+        }
+
+    @Test
+    fun `AC-41a AC-43 the planning settings at the largest font size cut off no text and keep the choices in reach`() =
+        runComposeUiTest {
+            showOnPhone {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    PlanningPage(SETTINGS, problem = null, noActions<PlanSettingsActions>())
+                }
+            }
+
+            assertNoTextIsCutOff("the planning settings")
+            val choices = MissedTasks.entries.map { SettingsTags.missedTasks(it) }
+            val wait = listOf(SettingsTags.less(SettingsTags.GRACE), SettingsTags.more(SettingsTags.GRACE))
+            assertReachable(*(choices + SettingsTags.MISSED_RULE + SettingsTags.GRACE + wait).toTypedArray())
         }
 
     @Test

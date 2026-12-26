@@ -2,6 +2,7 @@ package app.stow.ui.helper
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -17,6 +18,7 @@ import app.stow.client.helper.HelperPlanState
 import app.stow.client.helper.HelperSendResult
 import app.stow.client.helper.HelperSettingsChange
 import app.stow.domain.FollowUpLevel
+import app.stow.domain.MissedTasks
 import app.stow.domain.PreferredTime
 import app.stow.domain.helper.Permission
 import app.stow.domain.helper.PermissionPreset
@@ -34,6 +36,7 @@ import app.stow.ui.settings.ViewDetail
 import app.stow.ui.settings.energy
 import app.stow.ui.settings.followUp
 import app.stow.ui.settings.less
+import app.stow.ui.settings.missedTasks
 import app.stow.ui.settings.more
 import app.stow.ui.settings.page
 import app.stow.ui.settings.timeOfDayEnd
@@ -61,6 +64,8 @@ import kotlin.time.Duration.Companion.minutes
  * Readings:
  * - Planning has the Save of the days: it is mostly steppers, and each save plans the user's tasks anew. Views,
  *   reminders and follow-up are saved at each tap, as on the phone, so those pages have no Save.
+ * - The setting for missed tasks (slice 003 AC-41a, T-46) is on Planning with the phone's tags, see
+ *   `MissedTasksSettingScreenTest`, and is saved with the rest of that page.
  * - `SETTINGS_SAVED` comes only when the server says so. Until then, and until a newer plan comes, the page shows what
  *   was chosen, and taps made meanwhile all count.
  * - A tap that was not done goes back to what the user has, with `SEND_PROBLEM`: the same tap then tries again.
@@ -164,6 +169,7 @@ class HelperOtherSettingsScreenTest {
 
             assertEquals(capacityPages, tabs())
             assertFalse(isShown(grace))
+            MissedTasks.entries.forEach { assertFalse(isShown(SettingsTags.missedTasks(it)), "$it") }
             assertTrue(isShown(SettingsTags.energy(MONDAY)))
             choose(HelperTags.SETTINGS_SAVE)
 
@@ -213,6 +219,44 @@ class HelperOtherSettingsScreenTest {
                     timesOfDay = newer.timesOfDay.copy(morning = morning),
                 )
             assertEquals(expected, page.saved<HelperSettingsChange.OfPlan, _>(newer) { onto(it) })
+        }
+
+    @Test
+    fun `AC-33 AC-41a the choice for missed tasks and the wait are saved together and nothing else is changed`() =
+        onSettings(SettingsPage.PLANNING) { page ->
+            onNodeWithTag(SettingsTags.missedTasks(MissedTasks.END_OF_DAY_EXCEPT_DUE_TODAY)).assertIsSelected()
+            choose(SettingsTags.missedTasks(MissedTasks.SAME_DAY))
+            choose(SettingsTags.more(grace))
+            onNodeWithTag(SettingsTags.missedTasks(MissedTasks.SAME_DAY)).assertIsSelected()
+            val rule = says(SettingsTags.MISSED_RULE)
+            assertTrue(Regex("\\b45\\b").containsMatchIn(rule), rule)
+            assertEquals(emptyList(), page.settingsSent, "not saved yet")
+
+            choose(HelperTags.SETTINGS_SAVE)
+            assertSaved()
+
+            assertEquals(1, page.settingsSent.size)
+            // What the user has changed since stays.
+            val newer = planning.copy(lookAheadDays = 5, autoMove = false)
+            val expected = newer.copy(missedTasks = MissedTasks.SAME_DAY, gracePeriodMinutes = 45)
+            assertEquals(expected, page.saved<HelperSettingsChange.OfPlan, _>(newer) { onto(it) })
+        }
+
+    @Test
+    fun `AC-33 AC-41a with the end of the day chosen the helper sees no wait and the user keeps theirs`() =
+        onSettings(SettingsPage.PLANNING) { page ->
+            val longer = planning.copy(gracePeriodMinutes = 45)
+            page.state = with(planning = longer)
+            waitForIdle()
+
+            choose(SettingsTags.missedTasks(MissedTasks.END_OF_DAY))
+            assertFalse(isShown(grace))
+            onNodeWithTag(SettingsTags.missedTasks(MissedTasks.SAME_DAY)).assertIsNotSelected()
+            choose(HelperTags.SETTINGS_SAVE)
+            assertSaved()
+
+            val expected = longer.copy(missedTasks = MissedTasks.END_OF_DAY)
+            assertEquals(expected, page.saved<HelperSettingsChange.OfPlan, _>(longer) { onto(it) })
         }
 
     @Test

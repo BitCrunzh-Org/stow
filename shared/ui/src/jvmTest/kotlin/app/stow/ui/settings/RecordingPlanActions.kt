@@ -1,14 +1,15 @@
 package app.stow.ui.settings
 
 import app.stow.api.BusyBlockDto
+import app.stow.domain.MissedTasks
 import app.stow.domain.PreferredTime
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 
 /**
  * [PlanSettingsActions] that write down every tap in [taps] as a short line, such as `day limit MONDAY 6 4`,
- * `waking SATURDAY 10:30 23:00`, `grace 45`, `cancel near null`, `edit busy 0` or `save busy`, and every
- * busy draft the editor reports in [drafts], for the plan settings screen tests (T-28).
+ * `waking SATURDAY 10:30 23:00`, `grace 45`, `missed tasks SAME_DAY`, `cancel near null`, `edit busy 0` or
+ * `save busy`, and every busy draft the editor reports in [drafts], for the plan settings screen tests (T-28).
  */
 class RecordingPlanActions : PlanSettingsActions {
     val taps = mutableListOf<String>()
@@ -29,6 +30,8 @@ class RecordingPlanActions : PlanSettingsActions {
         start: LocalTime,
         end: LocalTime,
     ) = tap("waking $day $start $end")
+
+    override fun missedTasks(choice: MissedTasks) = tap("missed tasks $choice")
 
     override fun gracePeriod(minutes: Int) = tap("grace $minutes")
 
