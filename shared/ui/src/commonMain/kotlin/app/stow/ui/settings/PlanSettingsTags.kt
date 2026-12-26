@@ -1,5 +1,6 @@
 package app.stow.ui.settings
 
+import app.stow.domain.MissedTasks
 import app.stow.domain.PreferredTime
 import kotlinx.datetime.DayOfWeek
 
@@ -21,6 +22,9 @@ fun SettingsTags.tasks(day: DayOfWeek): String = "settings-tasks-$day"
 fun SettingsTags.wakingStart(day: DayOfWeek): String = "settings-waking-start-$day"
 
 fun SettingsTags.wakingEnd(day: DayOfWeek): String = "settings-waking-end-$day"
+
+/** The choice of [choice] for missed tasks. */
+fun SettingsTags.missedTasks(choice: MissedTasks): String = "settings-missed-tasks-$choice"
 
 fun SettingsTags.timeOfDayStart(part: PreferredTime): String = "settings-time-of-day-start-$part"
 

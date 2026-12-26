@@ -12,6 +12,7 @@ import app.stow.client.auth.SessionManager
 import app.stow.client.reminders.ExactAlarms
 import app.stow.client.sync.SyncEngine
 import app.stow.domain.FollowUpLevel
+import app.stow.domain.MissedTasks
 import app.stow.domain.PreferredTime
 import app.stow.domain.ReminderSound
 import app.stow.ui.helpers.HelpersRoot
@@ -27,6 +28,7 @@ import app.stow.ui.settings.SettingsScreen
 import app.stow.ui.settings.ViewDetail
 import app.stow.ui.settings.ViewSettingsActions
 import app.stow.ui.settings.ViewSettingsFlow
+import app.stow.ui.settings.setMissedTasks
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -136,6 +138,8 @@ private class PlannerActionsOf(
         start: LocalTime,
         end: LocalTime,
     ) = launch { flow.setWakingHours(day, start, end) }
+
+    override fun missedTasks(choice: MissedTasks) = launch { flow.setMissedTasks(choice) }
 
     override fun gracePeriod(minutes: Int) = launch { flow.setGracePeriod(minutes) }
 

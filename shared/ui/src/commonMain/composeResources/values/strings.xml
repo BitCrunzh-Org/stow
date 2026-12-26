@@ -506,7 +506,14 @@
     <string name="settings_busy_add_pause">Hold pause i en periode</string>
     <string name="settings_busy_cancel">Annuller</string>
     <string name="settings_busy_remove">Slet den optagede tid</string>
-    <string name="settings_grace">Ventetid før en opgave med tidspunkt flyttes: %1$d min.</string>
+    <string name="settings_missed">Når en opgave ikke blev nået</string>
+    <string name="settings_missed_end_of_day">Flyt den, når dagen er slut</string>
+    <string name="settings_missed_except_due_today">Flyt den, når dagen er slut, bortset fra opgaver, som skal færdiggøres samme dag</string>
+    <string name="settings_missed_same_day">Flyt den samme dag</string>
+    <string name="settings_missed_rule_end_of_day">Stow finder en ny plads til opgaven, når dagen er slut.</string>
+    <string name="settings_missed_rule_except_due_today">Stow finder en ny plads til opgaven, når dagen er slut. Skal den færdiggøres samme dag, sker det %1$d min. efter, at den skulle være færdig.</string>
+    <string name="settings_missed_rule_same_day">Stow finder en ny plads til opgaven %1$d min. efter, at den skulle være færdig: senere samme dag, hvis der er plads, og ellers en senere dag.</string>
+    <string name="settings_grace">Ventetid, fra opgaven skulle være færdig: %1$d min.</string>
     <string name="settings_grace_less">Kortere ventetid</string>
     <string name="settings_grace_more">Længere ventetid</string>
     <plurals name="settings_look_ahead">

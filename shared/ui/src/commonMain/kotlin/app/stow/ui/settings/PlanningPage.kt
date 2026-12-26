@@ -1,6 +1,8 @@
 package app.stow.ui.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -8,6 +10,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.stow.api.PlanSettingsDto
 import app.stow.api.TimeRangeDto
+import app.stow.domain.MissedTasks
 import app.stow.domain.PreferredTime
 import app.stow.domain.UserSettings
 import app.stow.ui.resources.Res
@@ -28,6 +31,13 @@ import app.stow.ui.resources.settings_late_marking_more
 import app.stow.ui.resources.settings_look_ahead
 import app.stow.ui.resources.settings_look_ahead_less
 import app.stow.ui.resources.settings_look_ahead_more
+import app.stow.ui.resources.settings_missed
+import app.stow.ui.resources.settings_missed_end_of_day
+import app.stow.ui.resources.settings_missed_except_due_today
+import app.stow.ui.resources.settings_missed_rule_end_of_day
+import app.stow.ui.resources.settings_missed_rule_except_due_today
+import app.stow.ui.resources.settings_missed_rule_same_day
+import app.stow.ui.resources.settings_missed_same_day
 import app.stow.ui.resources.settings_time_zone
 import app.stow.ui.resources.settings_times_of_day
 import app.stow.ui.resources.setup_end
@@ -42,9 +52,9 @@ import org.jetbrains.compose.resources.stringResource
 private const val GRACE_STEP_MINUTES = 15
 
 /**
- * The planner settings (AC-41): grace period, look-ahead days, the auto-move default, cancel near next repeat
- * (days or off), ask after this many moves, late-marking days, the times of day, and the time zone, which
- * follows the phone and is only shown (AC-19).
+ * The planner settings (AC-41): missed tasks and the wait (AC-41a), look-ahead days, the auto-move default,
+ * cancel near next repeat (days or off), ask after this many moves, late-marking days, the times of day, and the
+ * time zone, which follows the phone and is only shown (AC-19).
  */
 @Composable
 internal fun PlanningPage(
@@ -70,13 +80,7 @@ internal fun PlanningRows(
     askAfter: @Composable (moves: Int) -> String = { pluralStringResource(Res.plurals.settings_ask_after, it, it) },
     belowTime: @Composable (PreferredTime) -> Unit = {},
 ) {
-    val grace = settings.gracePeriodMinutes
-    Stepper(
-        value = stringResource(Res.string.settings_grace, grace),
-        tag = SettingsTags.GRACE,
-        less = Step(stringResource(Res.string.settings_grace_less)) { actions.gracePeriod(grace - GRACE_STEP_MINUTES) },
-        more = Step(stringResource(Res.string.settings_grace_more)) { actions.gracePeriod(grace + GRACE_STEP_MINUTES) },
-    )
+    MissedTasksRows(settings.missedTasks, settings.gracePeriodMinutes, actions)
     CountStepper(
         lookAheadWords,
         settings.lookAheadDays,
@@ -102,6 +106,49 @@ internal fun PlanningRows(
     )
     TimesOfDay(settings, actions, belowTime)
 }
+
+/**
+ * When a missed task gets a new time (AC-41a): the choices with the [chosen] one, its rule in one sentence and, when
+ * the choice uses it, the wait of [grace] minutes.
+ */
+@Composable
+private fun MissedTasksRows(
+    chosen: MissedTasks,
+    grace: Int,
+    actions: PlanningActions,
+) {
+    Heading(Res.string.settings_missed)
+    Column(Modifier.selectableGroup()) {
+        MissedTasks.entries.forEach { choice ->
+            ChoiceRow(stringResource(choice.words()), SettingsTags.missedTasks(choice), chosen == choice, true) {
+                actions.missedTasks(choice)
+            }
+        }
+    }
+    Text(stringResource(chosen.rule(), grace), Modifier.testTag(SettingsTags.MISSED_RULE))
+    if (chosen == MissedTasks.END_OF_DAY) return
+    Stepper(
+        value = stringResource(Res.string.settings_grace, grace),
+        tag = SettingsTags.GRACE,
+        less = Step(stringResource(Res.string.settings_grace_less)) { actions.gracePeriod(grace - GRACE_STEP_MINUTES) },
+        more = Step(stringResource(Res.string.settings_grace_more)) { actions.gracePeriod(grace + GRACE_STEP_MINUTES) },
+    )
+}
+
+private fun MissedTasks.words(): StringResource =
+    when (this) {
+        MissedTasks.END_OF_DAY -> Res.string.settings_missed_end_of_day
+        MissedTasks.END_OF_DAY_EXCEPT_DUE_TODAY -> Res.string.settings_missed_except_due_today
+        MissedTasks.SAME_DAY -> Res.string.settings_missed_same_day
+    }
+
+/** The rule in plain words; `%1$d` is the wait in those that use it. */
+private fun MissedTasks.rule(): StringResource =
+    when (this) {
+        MissedTasks.END_OF_DAY -> Res.string.settings_missed_rule_end_of_day
+        MissedTasks.END_OF_DAY_EXCEPT_DUE_TODAY -> Res.string.settings_missed_rule_except_due_today
+        MissedTasks.SAME_DAY -> Res.string.settings_missed_rule_same_day
+    }
 
 /** The words of a counted setting: the value with its count, and the two button labels. */
 private class Count(

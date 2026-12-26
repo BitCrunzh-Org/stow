@@ -27,6 +27,10 @@ object SettingsTags {
 
     // Plan settings (T-28)
 
+    /** The sentence with the rule of the chosen option for missed tasks (T-46). */
+    const val MISSED_RULE = "settings-missed-rule"
+
+    /** The wait; not there when missed tasks wait for the end of the day. */
     const val GRACE = "settings-grace"
     const val LOOK_AHEAD = "settings-look-ahead"
     const val CANCEL_NEAR = "settings-cancel-near"
